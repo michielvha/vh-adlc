@@ -52,10 +52,10 @@ review.
 Not included: spec review freshness, guidance on what to list in `covers`, and what a repeated review looks at.
 A Git older than 2.38 keeps today's behavior.
 
-Nothing is implemented yet. A prototype gave the expected answer on both incidents. The one advisory review found
-three gaps and a nit, all fixed in this revision; the first version missed the thrown-away change above. The Test
-Plan lists the planned checks. Acceptance authorizes implementation on a feature branch. Opening the pull request follows the
-ship request already given; merging needs separate approval, and the release follows the merge.
+You accepted this scope on 2026-12-22. It is implemented, its Go tests pass, and the built binary gives the expected
+answer on both incidents; the criteria below hold the evidence. The advisory spec review found three gaps and a nit,
+all fixed before you accepted; the first version missed the thrown-away change above. Merging needs your separate
+approval, and the release follows the merge.
 
 ### Background
 
@@ -183,14 +183,22 @@ next answer. The change ships in the `vh-adlc` binary by the normal release and 
 
 ## Acceptance Criteria
 
-- [ ] AC-01: After a feature branch merges the default branch without conflicts and without other changes, its implementation review stays current even though the merge changed covered paths, including a covered path both sides had changed, and `vh-adlc fresh` lists those paths under `inherited`.
-- [ ] AC-02: After a merge of the default branch, a covered path makes the implementation review stale when its content at `HEAD` differs from the clean merge of the reviewed commit and the merged default-branch commit, or when that merge has a conflict in it. This holds for a feature commit before or after the merge, an edit made inside the merge commit, a dropped default-branch change, a conflict resolved to new text or to either side, and content merged from a branch that is not on the default branch.
-- [ ] AC-03: When the reviewed commit is already on the default branch, every later change to a covered path makes the implementation review stale.
-- [ ] AC-04: With a Git older than 2.38, several merge bases, or a merge Git cannot complete, `vh-adlc fresh` still answers and every changed covered path counts.
-- [ ] AC-05: `vh-adlc fresh` answers correctly when the repository's object directory is read-only, leaves no new object or temporary directory behind, and never runs a merge driver or clean filter configured on the host.
-- [ ] AC-06: Spec review freshness and version-only changes give the same answer as before, and every review state in the output has an `inherited` list.
-- [ ] AC-07: On the two reported Stackweaver merges, the check-mode review is current with `changes.json` listed as inherited, and the client catalogue review is stale for exactly the three paths its branch changed.
-- [ ] AC-08: The public documentation says which merged changes leave a review current, which still make it stale, what `inherited` lists, and that this needs Git 2.38, using "inherited" as the glossary defines it.
+- [x] AC-01: After a feature branch merges the default branch without conflicts and without other changes, its implementation review stays current even though the merge changed covered paths, including a covered path both sides had changed, and `vh-adlc fresh` lists those paths under `inherited`.
+      Evidence: `go test -count=1 ./internal/fresh ./cmd/vh-adlc` at `787774eb` passes `TestInheritedChanges` (one and two clean merges, a path both sides changed, a deleted path) and `TestFreshInherited`; with the comparison switched off, both fail.
+- [x] AC-02: After a merge of the default branch, a covered path makes the implementation review stale when its content at `HEAD` differs from the clean merge of the reviewed commit and the merged default-branch commit, or when that merge has a conflict in it. This holds for a feature commit before or after the merge, an edit made inside the merge commit, a dropped default-branch change, a conflict resolved to new text or to either side, and content merged from a branch that is not on the default branch.
+      Evidence: `TestFeatureSideChanges` passes at `787774eb` for commits before and after the merge, an edit and a mode change inside it, a dropped main change, text conflicts resolved three ways, a binary conflict and a sibling branch. Ignoring the conflict list fails the binary case.
+- [x] AC-03: When the reviewed commit is already on the default branch, every later change to a covered path makes the implementation review stale.
+      Evidence: `TestReviewedCommitOnDefaultBranch` passes at `787774eb` and fails without the reachability guard.
+- [x] AC-04: With a Git older than 2.38, several merge bases, or a merge Git cannot complete, `vh-adlc fresh` still answers and every changed covered path counts.
+      Evidence: `TestMergeUnavailable` passes at `787774eb` for Git 2.37, a failing `merge-tree`, no temporary directory and two merge bases. The Git 2.37 case uses a wrapper that reports the version, not an old Git.
+- [x] AC-05: `vh-adlc fresh` answers correctly when the repository's object directory is read-only, leaves no new object or temporary directory behind, and never runs a merge driver or clean filter configured on the host.
+      Evidence: `TestMergeLeavesNoTrace` passes at `787774eb` with a read-only object directory, a host merge driver and a host clean filter; removing each protection fails a case. Checked on Linux only.
+- [x] AC-06: Spec review freshness and version-only changes give the same answer as before, and every review state in the output has an `inherited` list.
+      Evidence: `go test -count=1 ./...` passes at `787774eb` with the earlier `internal/fresh` tests unchanged; the golden `fresh.json` failed until both states carried `inherited`.
+- [x] AC-07: On the two reported Stackweaver merges, the check-mode review is current with `changes.json` listed as inherited, and the client catalogue review is stale for exactly the three paths its branch changed.
+      Evidence: the binary built at `7ef63b8b`, run in a scratch clone of Stackweaver: at `b899879ec` with main at `7f0ff10b5`, R-4 is current with `scripts/changelog/data/changes.json` inherited; at `5e80eb861` with main at `bfd2c182d`, R-4 is stale for `base-operations.json`, `stamp.txt` and `client.go` alone, with the other four paths inherited. Stackweaver is private, so only its owner can repeat this.
+- [x] AC-08: The public documentation says which merged changes leave a review current, which still make it stale, what `inherited` lists, and that this needs Git 2.38, using "inherited" as the glossary defines it.
+      Evidence: read the six pages at `787774eb` against Design and the glossary, and searched the public docs for other statements about covered changes and Git versions; none contradicts the rule.
 
 ## Test Plan
 
@@ -217,7 +225,8 @@ next answer. The change ships in the `vh-adlc` binary by the normal release and 
       Evidence: `go test -count=1 ./cmd/vh-adlc -run TestFreshInherited` passes, and fails on both answers when the comparison is switched off.
 - [x] T5 `docs/concepts/`, `docs/reference/`, `docs/get-started/installation.md` - the six pages in `covers` state the rule and Git 2.38, and a search of the public docs finds no contradicting statement (AC-08)
       Evidence: read the six pages against Design and the glossary; `grep` over `docs/concepts`, `docs/reference`, `docs/get-started` and `docs/user-guides` for covered changes, staleness and Git versions found no other statement the rule contradicts.
-- [ ] T6 `docs/specs/merge-aware-freshness.md` - the two Stackweaver merges replayed with the built binary, with the results recorded as evidence (AC-07)
+- [x] T6 `docs/specs/merge-aware-freshness.md` - the two Stackweaver merges replayed with the built binary, with the results recorded as evidence (AC-07)
+      Evidence: see AC-07.
 
 ## Open Questions
 
