@@ -11,6 +11,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { loadSettings, sourcePath } from "./settings";
+import { docsCache } from "../loop/pages";
 import type { Inventory, Settings } from "./types";
 import{persistVerification,verificationReceipt,inspectSources,inspectIssues,inspectSearch,withVerificationBoundary,selectVerificationCache,type VerificationRecord}from"./verification";
 
@@ -162,8 +163,8 @@ export async function engineeringInputs(input:string,checkout:string,plugin:stri
   if(result.exitCode!==0)throw Error("native trial knowledge collection failed");
   const record=JSON.parse(result.stdout.toString()),revision=record.knowledge?.revision;
   if(record.command!=="knowledge"||record.result!=="answered"||typeof revision!=="string"||!/^[0-9a-f]{40}$/.test(revision))throw Error("native trial knowledge result is unavailable");
-  const {homedir}=await import("node:os"),cache=process.platform==="darwin"?join(homedir(),"Library/Caches"):process.env.XDG_CACHE_HOME??join(homedir(),".cache");
-  for(const page of pages){const path=join(input,"engineering",page);mkdirSync(dirname(path),{recursive:true});writeFileSync(path,readFileSync(join(cache,"vh-adlc/docs",revision,page)));}
+  const repository=record.knowledge.conventions_repository,cache=docsCache(repository===undefined?revision:`${repository}@${revision}`);
+  for(const page of pages){const path=join(input,"engineering",page);mkdirSync(dirname(path),{recursive:true});writeFileSync(path,readFileSync(join(cache,page)));}
   const bytes=json({command,result:record,pages,revision});writeFileSync(join(input,"knowledge.json"),bytes);
   const path=join(input,"manifest.json"),manifest=JSON.parse(readFileSync(path,"utf8")) as InputManifest;
   manifest.engineering=files(join(input,"engineering"));manifest.knowledge_hash=digest(bytes);writeFileSync(path,JSON.stringify(manifest,null,2)+"\n");
