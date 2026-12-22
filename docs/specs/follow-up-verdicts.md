@@ -203,7 +203,8 @@ require the sentence about recording drops without approval to be gone. They fai
 - [ ] T3 `tests/vh-adlc/scenarios/run.ts` - `S17.followup.merged` extended, `S17.followup.all-drop`, `S17.followup.none-filed` and `S17.followup.unreadable` added, and replies kept in the evidence; the extended scenario fails on the unchanged skills (AC-01, AC-02, AC-03, AC-04, AC-05)
 - [x] T4 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `plugins/vh-adlc/references/authority.md` - recorded verdicts come first and one answer covers recording; T1 and `direct-operation-compatibility.test.ts` pass (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06)
       Evidence: `bun test tests/vh-adlc/proportional-review.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts`: 46 pass, 0 fail; the three T1 cases failed before this change.
-- [ ] T5 `docs/concepts/feature-documents.md`, `docs/reference/operations.md` - both pages state both points; read against T4's text (AC-07)
+- [x] T5 `docs/concepts/feature-documents.md`, `docs/reference/operations.md` - both pages state both points; read against T4's text (AC-07)
+      Evidence: read both passages against the ship text of the previous commit: each says recorded verdicts on an open PR are not asked again and one answer covers recording without an issue.
 - [ ] T6 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - plugin version 0.60.0 in both; the package version checks pass (Design, compatibility)
 - [ ] T7 `tests/vh-adlc/evidence/claude-code/` - the four follow-up scenarios and the two controls pass one at a time, their replies are read, and the evidence is committed (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06)
 
