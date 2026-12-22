@@ -41,7 +41,9 @@ Required checks:
 - `go mod tidy -diff` in `plugins/paseo-hosts`, the check #280 and #254 failed
 - the retro typecheck and `build-zip.ts --check` with Bun 1.5.0, the checks #372 failed
 - the package version test, the check #355 failed
-- CI passes on the final head before merge; it runs every typecheck and suite with the new versions
+- CI passes on the final head before merge; it runs the plugin typechecks and all suites with the new versions. SEO evidence
+  has its own workflow, which passed at `8254cf0f` ([run](https://github.com/michielvha/vh-adlc/actions/runs/50972044976)); its
+  files have not changed since
 
 ## Evidence
 
