@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { promisify } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 import { checkMobileBus, monitorMobileBus } from './fixtures/mobile-bus.js';
 
 const enabled = process.env.REMOTE_GUI_MOBILE_E2E === '1';
@@ -173,6 +173,31 @@ setInterval(async ()=>{
             focusReplies.push([response.status(), field?.mode]);
             if (field) lastSample = { field, started: response.request().timing().startTime };
         });
+        await page.addInitScript(() => {
+            window.typingNotices = [];
+            addEventListener('DOMContentLoaded', () => {
+                const hint = document.getElementById('mobile-hint');
+                if (!hint) return;
+                new MutationObserver(() => window.typingNotices.push([Date.now(), hint.hidden ? 'keyboard closed' : hint.textContent]))
+                    .observe(hint, { attributes: true, childList: true, characterData: true, subtree: true });
+            });
+        });
+        // Missing text has three causes that look alike in the field: the viewer
+        // discarded a key and said so, it closed the keyboard, or it sent the key
+        // and the remote side lost it.
+        async function typingEvidence(since, firstFrame) {
+            const notices = await page.evaluate(() => window.typingNotices).catch(() => []);
+            return 'viewer notices, in ms since typing began: '
+                + JSON.stringify(notices.filter(([time]) => time >= since).map(([time, text]) => [time - since, text]))
+                + '; RFB key frames: ' + JSON.stringify(keyFrames.slice(firstFrame))
+                + '; focus replies: ' + JSON.stringify(focusReplies.slice(-8));
+        }
+        async function assertTyped(expected, since, firstFrame) {
+            const value = observations.value;
+            if (isDeepStrictEqual(value, expected)) return;
+            assert.fail('The remote field holds ' + JSON.stringify(value) + ' instead of ' + JSON.stringify(expected)
+                + '; ' + await typingEvidence(since, firstFrame));
+        }
         await page.goto(session.url);
         await page.getByRole('link', { name: 'Open session' }).click();
         await page.getByText('Shared browser connected').waitFor({ timeout: 15000 });
@@ -318,6 +343,7 @@ setInterval(async ()=>{
         await resumed.waitFor({ timeout: 1500 });
         const address = 'http://127.0.0.1:' + fixture.address().port + '/t';
         const addressKeyStart = keyFrames.length;
+        const addressStarted = Date.now();
         for (const character of address) await page.keyboard.insertText(character);
         await page.keyboard.press('Shift+ArrowLeft');
         await page.keyboard.insertText('s');
@@ -331,8 +357,7 @@ setInterval(async ()=>{
         if (!observations.geometry) {
             await captureFailure();
             assert.fail('The corrected address did not load. Fixture reads: ' + JSON.stringify(fixtureReads)
-                + '; RFB key frames: ' + JSON.stringify(keyFrames.slice(addressKeyStart))
-                + '; focus replies: ' + JSON.stringify(focusReplies.slice(-8)));
+                + '; ' + await typingEvidence(addressStarted, addressKeyStart));
         }
         // Safari can end the native input session before its visual viewport
         // reports that the keyboard has finished moving off screen.
@@ -566,16 +591,18 @@ setInterval(async ()=>{
         assert.deepEqual(observations.layout, { left: 50, keptFocus: true });
         assert.equal(await editorFocused(), true, 'field movement around the verified point closed the editor');
         const unicodeStart = keyFrames.length;
+        const unicodeStarted = Date.now();
         await page.keyboard.insertText('ée\u0301😀');
         const expectedValue = [0x7a, 0xe9, 0x65, 0x0301, 0x1f600];
         for (let i = 0; i < 30 && observations.value?.length !== expectedValue.length; i++) await delay(50);
-        assert.deepEqual(observations.value, expectedValue);
+        await assertTyped(expectedValue, unicodeStarted, unicodeStart);
         const pairs = [0xe9, 0x65, 0x01000301, 0x0101f600].flatMap(key => [[key, 1], [key, 0]]);
         assert.deepEqual(keyFrames.slice(unicodeStart), pairs);
         const deleteStart = keyFrames.length;
+        const deleteStarted = Date.now();
         await page.keyboard.press('Backspace');
         for (let i = 0; i < 30 && observations.value?.length !== expectedValue.length - 1; i++) await delay(50);
-        assert.deepEqual(observations.value, expectedValue.slice(0, -1));
+        await assertTyped(expectedValue.slice(0, -1), deleteStarted, deleteStart);
         assert.deepEqual(keyFrames.slice(deleteStart), [[0xff08, 1], [0xff08, 0]]);
         const moveKeys = keyFrames.length;
         await editor.evaluate(node => {
