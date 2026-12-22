@@ -135,6 +135,13 @@ export function commandLeaves(command: string, home = homedir()): string | null 
   return null;
 }
 
+/** Whether a file tool reached the real home. A session may read back its own oversized tool output, which Claude Code keeps there. */
+export function fileLeaves(path: string, sessionId: string, home = homedir()): boolean {
+  if (!path.startsWith(`${home}/`)) return false;
+  const own = path.slice(`${home}/.claude/projects/`.length).split("/");
+  return !(path.startsWith(`${home}/.claude/projects/`) && sessionId !== "" && own.length === 4 && own[1] === sessionId && own[2] === "tool-results" && !own.includes(".."));
+}
+
 const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 
 // signedInEnvironment writes the file Claude Code sources before each Bash command, and returns its path.
@@ -194,7 +201,7 @@ function signedIn(p: Profile, prompt: string, o: RunOptions): Turn {
     ...foreignInit(init, o.pluginDirs ?? []),
     ...(checked >= bash.filter((x) => ran.has(x.id)).length ? [] : ["a Bash command ran without the isolation check"]),
     ...bash.flatMap((x) => { const why = commandLeaves(String(x.input?.command ?? "")); return why ? [`a Bash command ${why}`] : []; }),
-    ...uses.filter((x) => x.name !== "Bash" && ran.has(x.id) && [x.input?.file_path, x.input?.path].some((y) => String(y ?? "").startsWith(`${homedir()}/`))).map((x) => `${x.name} reached the real home`),
+    ...uses.filter((x) => x.name !== "Bash" && ran.has(x.id) && [x.input?.file_path, x.input?.path].some((y) => fileLeaves(String(y ?? ""), String(init?.session_id ?? "")))).map((x) => `${x.name} reached the real home: ${x.input?.file_path ?? x.input?.path}`),
   ];
   return {
     result: wrong.length ? `signed-in route refused: ${wrong.join("; ")}` : String(j?.result ?? r.stderr.toString()),

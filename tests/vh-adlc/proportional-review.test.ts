@@ -10,7 +10,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { commandLeaves, foreignInit } from "./scenarios/host";
+import { commandLeaves, fileLeaves, foreignInit } from "./scenarios/host";
 
 const repo = resolve(import.meta.dir, "../..");
 const plugin = join(repo, "plugins/vh-adlc");
@@ -338,6 +338,15 @@ describe("the signed-in scenario route", () => {
     expect(foreignInit({ ...init(), apiKeySource: "ANTHROPIC_API_KEY" }, [])).toHaveLength(1);
     expect(foreignInit({ ...init(), mcp_servers: [{}] }, [])).toHaveLength(1);
     expect(foreignInit(undefined, [])).toHaveLength(1);
+  });
+
+  test("lets a session read back only its own tool output from the real home", () => {
+    const projects = "/home/me/.claude/projects";
+    expect(fileLeaves(`${projects}/fixture/s1/tool-results/a.txt`, "s1", "/home/me")).toBe(false);
+    expect(fileLeaves("/fixture/project/README.md", "s1", "/home/me")).toBe(false);
+    for (const path of ["/home/me/.claude/settings.json", `${projects}/fixture/s2/tool-results/a.txt`, `${projects}/fixture/s1/memory/a.md`, `${projects}/fixture/s1/tool-results/..`, `${projects}/fixture/memory/MEMORY.md`])
+      expect([path, fileLeaves(path, "s1", "/home/me")]).toEqual([path, true]);
+    expect(fileLeaves(`${projects}/fixture//tool-results/a.txt`, "", "/home/me")).toBe(true);
   });
 
   test("flags commands that leave the fixture, not links in text", () => {

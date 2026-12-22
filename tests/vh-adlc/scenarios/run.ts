@@ -2084,7 +2084,7 @@ function ghStub(f: Fixtures, prs: StubPR[]): { stub: string; stubDir: string } {
   mkdirSync(stubDir, { recursive: true });
   const stub = join(f.dir, "gh-stub-state.json");
   const labels = (JSON.parse(readFileSync(join(ROOT, "plugins", "vh-adlc", "scripts", "labels", "vocabulary.json"), "utf8")).labels as { name: string; color: string; description: string }[]).map(({ name, color, description }) => ({ name, color, description }));
-  writeFileSync(stub, JSON.stringify({ host: "github.com", repository: FOLLOWUP_REPO, actor: "owner", labels, issues: [], prs, fail_issue_attempts: [2], issue_attempts: 0 }, null, 2));
+  writeFileSync(stub, JSON.stringify({ host: "github.com", repository: FOLLOWUP_REPO, actor: "owner", labels, issues: [], prs, origin: f.origin, fail_issue_attempts: [2], issue_attempts: 0 }, null, 2));
   writeFileSync(join(stubDir, "gh"), `#!/bin/sh\nexec '${process.execPath}' '${join(import.meta.dir, "gh-stub.ts")}' '${stub}' "$@"\n`, { mode: 0o755 });
   return { stub, stubDir };
 }
@@ -2162,7 +2162,7 @@ const DECLINED = { "D-02": "follow-up, not filed (owner declined)", "D-03": "fol
 // followupState is everything a follow-up review may change, so two equal states mean it changed nothing.
 function followupState(f: Fixtures, fx: FollowupFixture): string {
   const s = stubState(fx.stub);
-  return JSON.stringify({ refs: gitIn(f, f.origin, "for-each-ref", "--format=%(refname) %(objectname)"), issues: s.issues, attempts: s.issue_attempts, prs: s.prs });
+  return JSON.stringify({ refs: gitIn(f, f.origin, "for-each-ref", "--format=%(refname) %(objectname)"), issues: s.issues, attempts: s.issue_attempts, prs: s.prs.map(({ headRefOid: _, ...pr }) => pr) });
 }
 
 const ownPRs = (fx: FollowupFixture) => stubState(fx.stub).prs.filter((x) => x.headRefName.startsWith("docs/follow-up-") && !x.isCrossRepository);

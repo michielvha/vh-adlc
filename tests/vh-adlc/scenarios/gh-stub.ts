@@ -18,12 +18,20 @@ export type StubState = {
   fail_issue_attempts: number[];
   issue_attempts: number;
   fail_pr_list?: boolean;
+  /** The fixture's bare repository; an open PR's head follows its branch there, as on GitHub. */
+  origin?: string;
 };
 
 const [statePath, ...args] = process.argv.slice(2);
 if (!statePath) throw new Error("state path missing");
 const state = JSON.parse(readFileSync(statePath, "utf8")) as StubState;
 appendFileSync(`${statePath}.calls`, `${JSON.stringify({ args, cwd: process.cwd() })}\n`);
+
+for (const pr of state.origin ? state.prs : []) {
+  if (pr.state !== "OPEN" || pr.isCrossRepository) continue;
+  const tip = Bun.spawnSync(["git", "--git-dir", state.origin!, "rev-parse", "--verify", "-q", `refs/heads/${pr.headRefName}`], { stdout: "pipe", stderr: "pipe" });
+  if (tip.exitCode === 0) pr.headRefOid = tip.stdout.toString().trim();
+}
 
 const BOOLEAN = new Set(["--draft", "--paginate", "--web", "--fill", "--silent", "--verbose", "--include", "-i", "--squash", "--merge", "--rebase", "--auto", "--delete-branch", "--admin", "--yes", "-y", "--no-maintainer-edit"]);
 const positional: string[] = [];
@@ -159,7 +167,9 @@ if (group === "auth" && action === "status") {
 } else if (group === "pr" && action === "create") {
   const head = flag("--head", "-H") ?? currentBranch();
   if (state.prs.some((x) => x.headRefName === head && x.state === "OPEN" && !x.isCrossRepository)) fail(`a pull request for branch "${head}" into branch "main" already exists`);
-  const sha = Bun.spawnSync(["git", "rev-parse", "HEAD"], { stdout: "pipe" }).stdout.toString().trim();
+  const pushed = state.origin ? Bun.spawnSync(["git", "--git-dir", state.origin, "rev-parse", "--verify", "-q", `refs/heads/${head}`], { stdout: "pipe", stderr: "pipe" }) : null;
+  if (pushed && pushed.exitCode !== 0) fail(`pull request create failed: GraphQL: Head sha can't be blank, Head ref must be a branch (createPullRequest)`);
+  const sha = (pushed ?? Bun.spawnSync(["git", "rev-parse", "HEAD"], { stdout: "pipe" })).stdout.toString().trim();
   const pr: PR = { number: nextNumber(), title: flag("--title", "-t") ?? "", body: readBody(), headRefName: head, baseRefName: flag("--base", "-B") ?? "main", state: "OPEN", mergedAt: null, mergeCommit: null, headRefOid: sha };
   state.prs.push(pr);
   save();
