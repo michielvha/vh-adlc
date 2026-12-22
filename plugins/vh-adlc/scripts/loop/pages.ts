@@ -36,7 +36,7 @@ function cachedPage(revision: string, page: string): string {
   try { return readFileSync(join(docsCache(revision), page), "utf8"); } catch { return ""; }
 }
 
-/** The path of `page` under the docs cache directory `dir` when it can be read there; `page` may already be that path. */
+/** The path of `page` under the docs cache directory `dir` when it can be read there. */
 export function readablePage(dir: string, page: string): string | undefined {
   const path = resolve(dir, page);
   if (!path.startsWith(`${resolve(dir)}${sep}`)) return undefined;

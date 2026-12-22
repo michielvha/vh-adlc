@@ -56,6 +56,21 @@ At `7775cfb5cdc2aae5040f756a4f0bde7a6530b378`, clean tree, outside any sandbox: 
 pass, 0 fail, 0 skipped, across 8 files in 88 s. The two test groups this change touches, repeated ten times
 with `--rerun-each 10`: 110 pass, 0 fail.
 
+Two review attempts at `47e031ebb3f5b26911dee8aa6aeb67610ec773dc` ran through this repository's Codex command
+route and stayed pending, so neither is stored under Reviews:
+
+- The first ended after 3 s with "Review pending. I could not execute the required independent review in this
+  context." Its session log holds no tool call, as in #378, but the reply names no page. That dispatch had
+  included the caller's section of the maintenance review instructions, which describes returning `review
+  pending`; the later dispatches leave it out.
+- The second read `conventions/feature-documents.md` at the path the prompt names as its first tool call and
+  returned one finding: an absolute path that contains a space was cut at the space, so a false claim was
+  not rejected. The route could not attest the model, because Codex 0.179.0 logged its own
+  `codex-auto-review` approval helper beside `gpt-6.2-sol`. That is outside this task.
+
+The finding is fixed: with a space in the test cache's path the absolute-path test failed first, and it passes
+with the fix. The required checks pass on the commit that adds this paragraph.
+
 ## Reviews
 
 ## State

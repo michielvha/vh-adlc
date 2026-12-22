@@ -143,9 +143,11 @@ describe("replies", () => {
 describe("a missing-page claim is checked against the cache", () => {
   const PAGE = "conventions/feature-documents.md";
   function cache(state: "readable" | "absent" | "unreadable") {
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-pages-")));
-    made.push(dir);
-    mkdirSync(join(dir, "conventions"));
+    const parent = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-pages-")));
+    made.push(parent);
+    // A home or cache directory may hold a space.
+    const dir = join(parent, "My Cache");
+    mkdirSync(join(dir, "conventions"), { recursive: true });
     if (state === "readable") writeFileSync(join(dir, PAGE), "# Feature documents\n");
     // A directory at the page's path fails to read for every user, root included, unlike a mode change.
     if (state === "unreadable") mkdirSync(join(dir, PAGE));
