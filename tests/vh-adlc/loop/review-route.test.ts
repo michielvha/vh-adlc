@@ -671,6 +671,8 @@ describe("the link check over the owning worktree", () => {
     expect(protectedLinkCheck(root, [], [index])).toEqual({});
     expect(protectedLinkCheck(root, [], [index], { afterList: dir => { if (dir === "src") renameSync(index, `${index}.away`); } })).toEqual({ changed: index });
     expect(protectedLinkCheck(root, [], [index])).toEqual({ changed: index });
+    symlinkSync(`${index}.away`, index);
+    expect(protectedLinkCheck(root, [], [index])).toEqual({ changed: index });
   });
 
   test("a file with a second hard link is reported by path", async () => {

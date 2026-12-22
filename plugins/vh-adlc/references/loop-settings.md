@@ -187,7 +187,8 @@ a detached process that started during the review from the same terminal or app,
 identify, leaves the review pending with its process ID. The route never stops such a process, because
 another program may own it. On macOS a review also stays pending when a protected file already has a second hard
 link, when a `review_scratch` entry resolves onto a protected path, and when a protected file, the
-index included, is missing or can't be read while the route checks for hard links, which is worth a retry. On a host with neither
+index included, is missing or can't be read while the route checks for hard links, which is worth a retry.
+An index or `HEAD` that is a symlink is refused the same way. On a host with neither
 boundary, including a process already inside another Seatbelt sandbox, a command-route review stays
 pending.
 

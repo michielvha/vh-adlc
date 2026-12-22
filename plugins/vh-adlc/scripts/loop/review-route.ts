@@ -383,11 +383,13 @@ export function protectedLinkCheck(root: string, scratch: string[], extra: strin
   const found = walk("");
   if (found) return found;
   // The Git metadata comes last, so a file moved away during the walk is seen. A missing one is never taken for
-  // a repository that has none yet: nothing tells the two apart.
+  // a repository that has none yet: nothing tells the two apart. Anything but a regular file is refused too,
+  // because a symlink's target may lie outside the protected paths.
   for (const path of extra) {
     let info;
     try { info = lstatSync(path); } catch { return { changed: path }; }
-    if (info.isFile() && info.nlink > 1) return { linked: path };
+    if (!info.isFile()) return { changed: path };
+    if (info.nlink > 1) return { linked: path };
   }
   return {};
 }

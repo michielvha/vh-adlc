@@ -188,6 +188,23 @@ darwin("macOS cleanup stays unconfirmed when the host refuses the process scan",
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+darwin("a process that only names the marker in its arguments is not the client's", async () => {
+  const { OWNER_MARKER_VARIABLE, markedProcesses } = await import("../../../plugins/vh-adlc/scripts/triage/owned-process");
+  const marker = `arguments-${crypto.randomUUID()}`, entry = `${OWNER_MARKER_VARIABLE}=${marker}`;
+  const env = { PATH: "/usr/bin:/bin" }, children = [Bun.spawn([...idle, entry], { env }), Bun.spawn(idle, { env: { ...env, [OWNER_MARKER_VARIABLE]: marker } })];
+  try { expect(markedProcesses(marker)).toEqual([children[1]!.pid]); } finally { for (const child of children) child.kill("SIGKILL"); }
+});
+
+test("a process that exits during the scan leads to another listing, so its child is seen", async () => {
+  const { collectProcesses } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
+  const known = new Map([[10, { pid: 10, ppid: 5, unique: 100n, coalition: 7n }], [21, { pid: 21, ppid: 1, unique: 202n, coalition: 7n }]]);
+  // 20 is listed, forks 21 and exits before it is read.
+  const listings = [[10, 20], [10, 21]];
+  expect(collectProcesses(() => listings.shift()!, pid => known.get(pid))).toEqual([...known.values()]);
+  let next = 100;
+  expect(collectProcesses(() => [next++], () => undefined)).toBeUndefined();
+});
+
 test("a process counts as unattributed only when it is new, detached and from this coalition, or unreadable", async () => {
   const { unattributedAmong } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
   const self = { pid: 10, ppid: 5, unique: 100n, coalition: 7n };

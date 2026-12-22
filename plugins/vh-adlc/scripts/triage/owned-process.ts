@@ -293,7 +293,7 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
     if (groupGone) groupAbsent = true;
     // A detached process may be about to exit by itself, so give it the same reap window.
     let unattributed = marked ? unattributedNow() : "unavailable";
-    while (unattributed.length > 0 && unattributed !== "unavailable" && final !== null && Date.now() < settle) {
+    while (marked && unattributed.length > 0 && final !== null && Date.now() < settle) {
       await Bun.sleep(20);
       unattributed = unattributedNow();
     }

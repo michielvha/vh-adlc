@@ -47,12 +47,29 @@ function facts(pid: number): ProcessFacts | UnreadableProcess | undefined {
   return gone(pid) ? undefined : { pid, unreadable: true };
 }
 
+/**
+ * Every running process. One that exits before it is read may have forked a child after the listing, so the
+ * list is taken again until no newly listed process is lost; undefined when that never settles.
+ */
+export function collectProcesses(list: () => number[], read: typeof facts): ProcessScan | undefined {
+  const seen = new Set<number>(), scan: ProcessScan = [];
+  for (let round = 0; round < 20; round++) {
+    let lost = false;
+    for (const pid of list()) {
+      if (seen.has(pid)) continue;
+      seen.add(pid);
+      const entry = read(pid);
+      if (entry) scan.push(entry); else lost = true;
+    }
+    if (!lost) return scan;
+  }
+  return undefined;
+}
 /** Every running process, or undefined when this host does not let this process look. */
 function scanProcesses(): { self: ProcessFacts; scan: ProcessScan } | undefined {
   try {
-    const scan = processIds().map(facts).filter(entry => entry !== undefined);
-    const self = scan.find(entry => entry.pid === process.pid);
-    return self && !("unreadable" in self) ? { self, scan } : undefined;
+    const scan = collectProcesses(processIds, facts), self = scan?.find(entry => entry.pid === process.pid);
+    return scan && self && !("unreadable" in self) ? { self, scan } : undefined;
   } catch { return undefined; }
 }
 
@@ -78,6 +95,16 @@ export function unattributedProcesses(since: bigint | undefined): number[] | und
 }
 
 /**
+ * The environment in a KERN_PROCARGS2 reply: the argument count, the executable's path, padding, the
+ * arguments, then the environment. An empty first argument looks like padding, which can only hide an entry.
+ */
+function environmentOf(reply: Buffer): string[] {
+  const strings = reply.toString("latin1", 4).split("\0");
+  let first = 1;
+  while (first < strings.length && strings[first] === "") first++;
+  return strings.slice(first + reply.readInt32LE(0));
+}
+/**
  * Process ids whose readable environment holds `entry`, other than this process; undefined when the processes
  * can't be listed. A process whose environment can't be read is left out: that is normal for other users'
  * processes, and unattributedProcesses reports one that may be the client's.
@@ -89,7 +116,7 @@ export function processesWithEnvironment(entry: string): number[] | undefined {
       if (pid === process.pid) return false;
       const name = new Int32Array([CTL_KERN, KERN_PROCARGS2, pid]), size = new BigUint64Array([BigInt(buffer.length)]);
       return system().sysctl(ptr(name), name.length, ptr(buffer), ptr(size), null, 0) === 0
-        && buffer.toString("latin1", 0, Number(size[0])).split("\0").includes(entry);
+        && size[0]! > 4n && environmentOf(buffer.subarray(0, Number(size[0]))).includes(entry);
     });
   } catch { return undefined; }
 }
