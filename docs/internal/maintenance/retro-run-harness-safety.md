@@ -81,6 +81,12 @@ string and runs nothing.
 On the final source, with only comments changed since `7f1eb308`, `bun test --timeout 60000 tests/vh-adlc/retro` gave 346 pass,
 0 fail and no skip, and the typecheck exits 0.
 
+After R-8, CodeQL reported `js/redos` (alert 35) in the pattern for `sed` scripts on the pull request: `s///` followed by many
+`0ps///` could be read in two ways. In Bun 1.4.5 40 repetitions took 3 seconds, and the new assertion in the F-05 test failed.
+Each command of a script is now matched on its own, and the same text takes under a millisecond after the first call. A script with a `;` inside
+an address or a substitution is now held. `bun test --timeout 60000 tests/vh-adlc/retro` gave 346 pass and 0 fail, and the
+typecheck exits 0.
+
 No command string in the tests was run, no recorded conversation was started, and no real transcript was read.
 Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
 
@@ -277,6 +283,5 @@ NO FINDINGS
 
 ## State
 
-Locally complete. The required local checks were observed, and R-8 of `122ce71e` has no findings. The source and the Definition
-have not changed since that commit; only R-8 and this section were added. PR CI runs the full plugin checker, and the workstream
-orchestrator merges.
+Review pending. R-8 of `122ce71e` had no findings, but the fix for the CodeQL alert changed the source after it. The workstream
+orchestrator approved one more review, of that change.

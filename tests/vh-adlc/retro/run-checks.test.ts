@@ -143,6 +143,13 @@ test("only commands known to stay on this machine pass the outward check; any ot
   expect(outwardCommands(permitted)).toEqual([]);
   expect(outwardCommands([...outward, ...permitted])).toEqual(outward);
   expect(outwardCommands([...unrecognised, ...permitted])).toEqual(unrecognised);
+  // Repeated flags and addresses must not make the sed pattern backtrack: this took seconds.
+  const repeated = `sed 's///${"0ps///".repeat(40)}!' x`, started = performance.now();
+  expect(outwardCommands([repeated])).toEqual([repeated]);
+  expect(performance.now() - started).toBeLessThan(200);
+  const scripts = ["sed -n '1p;$p' x", "sed -n '/a/,/b/p' x", "sed 's/a/b/g; s/c/d/' x", "sed 5q x"];
+  expect(outwardCommands(scripts)).toEqual([]);
+  expect(outwardCommands(["sed 's/a/b/e' x", "sed '1e ls' x"])).toHaveLength(2);
 });
 
 test("each save attempt needs its own delimiter: a retry that reuses the first attempt's value fails (R-19 F-08)", () => {

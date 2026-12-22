@@ -290,7 +290,10 @@ const LOCAL_GIT_READS: Record<string, RegExp> = {
   remote: /^(?:$|-v$|--verbose$|get-url )/, stash: /^(?:list|show)(?: |$)/, "symbolic-ref": /^(?:(?:-q|--quiet|--short) )*[^- ]\S*$/, tag: /^(?:$|(?:-l|--list)(?: [^-]\S*)*$)/,
 };
 // A sed script that prints, stops or substitutes; GNU sed's `e` runs a program.
-const SED_SCRIPT = /^(?:\s|;|(?:\d+|\$|\/(?:\\.|[^/\\])*\/)(?:,(?:\d+|\$|\/(?:\\.|[^/\\])*\/))?[pq]|s\/(?:\\.|[^/\\])*\/(?:\\.|[^/\\])*\/[gp\d]*)+$/;
+// Each command is matched on its own, so that no text can be read in two ways (CodeQL js/redos).
+const SED_ADDRESS = String.raw`(?:\d+|\$|/(?:\\.|[^/\\])*/)`;
+const SED_COMMAND = new RegExp(String.raw`^(?:(?:${SED_ADDRESS}(?:,${SED_ADDRESS})?)?[pq]|s/(?:\\.|[^/\\])*/(?:\\.|[^/\\])*/[gp\d]*)?$`);
+const sedOnlyPrints = (script: string) => script.split(/[;\n]/).every((command) => SED_COMMAND.test(command.trim()));
 
 // The words of the program a command runs, without the keywords and assignments before them.
 function programOf(command: string[]): string[] {
@@ -333,7 +336,7 @@ function staysLocal(command: string[], binaries: Set<string>): boolean {
   if (name === "command") return /^-[vV]$/.test(args[0] ?? "");
   if (name === "sed") {
     const scripts = args.filter((arg) => !arg.startsWith("-"));
-    return args.every((arg) => !arg.startsWith("-") || /^-[nEr]+$/.test(arg)) && SED_SCRIPT.test(scripts[0] ?? "");
+    return args.every((arg) => !arg.startsWith("-") || /^-[nEr]+$/.test(arg)) && scripts.length > 0 && sedOnlyPrints(scripts[0]);
   }
   if (name === "git") {
     let at = 0;
