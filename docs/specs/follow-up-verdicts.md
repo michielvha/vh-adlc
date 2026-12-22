@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner at 837b71ea after advisory review R-2; the remaining tasks are being planned."
+status: in-progress
+status_description: "Being implemented on feat/follow-up-verdicts: trimming to the accepted smaller scope."
 issue: https://github.com/michielvha/vh-adlc/issues/199
 branch: feat/follow-up-verdicts
 goal: "After a feature merges, an explicit ship request records every follow-up verdict: dropped entries without a question, and the rest after one answer that also covers recording when no issue is filed."
@@ -143,6 +143,10 @@ worktrees and the feature document. A person reads the replies, which the eviden
       Evidence: read both passages against the ship text of the previous commit: each says recorded verdicts on an open PR are not asked again and one answer covers recording without an issue.
 - [x] T6 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - plugin version 0.60.0 in both; the package version checks pass (Design, compatibility)
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000`: 115 pass, 0 fail with 0.60.0 in both files.
+- [ ] T8 `tests/vh-adlc/proportional-review.test.ts` - the follow-up cases require the smaller rule in ship and the authority rows, and the cut rule to be gone; they fail on the branch's wide text and on the text at 64899672 (AC-06, AC-11)
+- [ ] T9 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/references/authority.md`, `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `docs/concepts/feature-documents.md`, `docs/reference/operations.md` - the smaller rule in the first two, the other three back to 64899672; T8 and `direct-operation-compatibility.test.ts` pass (AC-06, AC-08, AC-09, AC-10, AC-11)
+- [ ] T10 `tests/vh-adlc/scenarios/run.ts` - `S17.followup.one-drop` and `S17.followup.none-filed` as the Test Plan describes, unchanged state includes the checkout, and the scenarios of the cut rule removed; both pass a dry run without a model and fail when the stand-in agent leaves a local branch (AC-08, AC-09, AC-10)
+- [ ] T11 `tests/vh-adlc/evidence/claude-code/` - both scenarios pass on the new text, a person reads the replies, and the evidence is committed (AC-08, AC-09, AC-10)
 
 ## Open Questions
 
