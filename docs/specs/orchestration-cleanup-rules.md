@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Being built on feat/orchestration-cleanup-rules."
+status: complete
+status_description: "Complete on feat/orchestration-cleanup-rules; implementation review R-2 met every criterion at f1817129. The PR waits for its merge."
 issue: https://github.com/michielvha/vh-adlc/issues/167
 branch: feat/orchestration-cleanup-rules
 goal: "An orchestrator archives exactly the session its rules or the owner's pick allow, on work state read at that moment and without losing files open work needs, and a stale or workerless session no longer blocks new starts."
@@ -202,10 +202,14 @@ old text in the next release.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling, and none of the wording they replace.
-- [ ] AC-02: The Admission and Close-out sections of `docs/concepts/orchestration.md` tell an owner the same as the reference about a stale batch member, a workerless session, a named ignored file, the clean-up list, the exact-ID pick and the re-read before an archive.
-- [ ] AC-03: `docs/specs/workstream-orchestration.md` carries the outcome note in its Owner summary and the 0.32.0 note under T1, with its normative sections unchanged.
-- [ ] AC-04: Both plugin manifests carry the same version, and it differs from the default branch's.
+- [x] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling, and none of the wording they replace.
+      Evidence: `BUN_ENABLE_CRASH_REPORTING=0 bun test tests/vh-adlc/check.test.ts --timeout 60000` at `464cf078`, macOS: 132 pass, 0 fail, including the exact-spelling, removal and old-wording checks over all ten sentences. The same checks failed on the old reference (T1). CI run https://github.com/michielvha/vh-adlc/actions/runs/50988415389 at `464cf078` ran the full `bun test tests/vh-adlc --parallel` suite on Linux: 5215 pass, 30 skip, 0 fail; its macOS checker job: 1525 pass, 2 skip, 0 fail. Limitations: text checks only; no live host run.
+- [x] AC-02: The Admission and Close-out sections of `docs/concepts/orchestration.md` tell an owner the same as the reference about a stale batch member, a workerless session, a named ignored file, the clean-up list, the exact-ID pick and the re-read before an archive.
+      Evidence: the same local and CI runs: the guide sections equal their pinned text, and a copy without any one of the six statements fails. Read against the reference: the stale member follows S-10 and S-52, the workerless session S-56, the named file S-57 and S-87, the list S-59, the pick S-88, and the re-read S-89. Limitations: the comparison of meaning is a reading, not a test.
+- [x] AC-03: `docs/specs/workstream-orchestration.md` carries the outcome note in its Owner summary and the 0.32.0 note under T1, with its normative sections unchanged.
+      Evidence: `git diff origin/main -- docs/specs/workstream-orchestration.md` at `464cf078`: 11 lines added, none removed, at the end of the Owner summary and under T1. They agree with that document's Review Log rows R-7 to R-9 and with R-9 F-01. Limitations: none.
+- [x] AC-04: Both plugin manifests carry the same version, and it differs from the default branch's.
+      Evidence: the same local and CI runs with `origin/main` fetched: the manifest and version-change checks pass. Both manifests read 0.59.0 and main reads 0.57.11. Limitations: no catalog install was run.
 
 ## Test Plan
 
@@ -218,12 +222,18 @@ old text in the next release.
 
 ## Tasks
 
-- [ ] T1 `tests/vh-adlc/check.test.ts` - `requiredSentences()` reads this document last, with the exact-spelling check over its ten sentences, the removal and old-wording mutations, and the session hygiene checks using the merged text for replaced IDs; `bun test tests/vh-adlc/check.test.ts` fails because the reference still has the old sentences (AC-01)
-- [ ] T2 `plugins/vh-adlc/references/orchestrate.md` - the seven replaced and three new sentences; the T1 checks pass (AC-01)
-- [ ] T3 `tests/vh-adlc/check.test.ts` - the guide's Admission section pinned, the Close-out pin updated, and a copy without any one of the six statements failing; the checks fail because the guide has the old text (AC-02)
-- [ ] T4 `docs/concepts/orchestration.md` - Admission, its ramp diagram and Close-out say what the reference says; the T3 checks pass (AC-02)
-- [ ] T5 `docs/specs/workstream-orchestration.md` - the outcome note in the Owner summary and the 0.32.0 note under T1; `git diff origin/main` on that file shows additions only, in those two places (AC-03)
-- [ ] T6 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both at 0.59.0; the manifest and version-change checks pass with `origin/main` fetched (AC-04)
+- [x] T1 `tests/vh-adlc/check.test.ts` - `requiredSentences()` reads this document last, with the exact-spelling check over its ten sentences, the removal and old-wording mutations, and the session hygiene checks using the merged text for replaced IDs; `bun test tests/vh-adlc/check.test.ts` fails because the reference still has the old sentences (AC-01)
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` on the claim commit `884925e5` with only the checker changed, macOS: 117 pass, 7 fail. Every failure reports the ten sentences of this document as missing, or the seven old sentences as superseded wording.
+- [x] T2 `plugins/vh-adlc/references/orchestrate.md` - the seven replaced and three new sentences; the T1 checks pass (AC-01)
+      Evidence: the same command with the reference changed: 123 pass, 1 fail. The clean-up rules checks pass; the one failure is "a package change comes with a version change", which T6 answers.
+- [x] T3 `tests/vh-adlc/check.test.ts` - the guide's Admission section pinned, the Close-out pin updated, and a copy without any one of the six statements failing; the checks fail because the guide has the old text (AC-02)
+      Evidence: the same command before the guide changed: 121 pass, 4 fail: the pinned-section check, the new clean-up statement check and the Close-out pin fail on the old guide text; the fourth is the version check.
+- [x] T4 `docs/concepts/orchestration.md` - Admission, its ramp diagram and Close-out say what the reference says; the T3 checks pass (AC-02)
+      Evidence: the same command with the guide changed: 124 pass, 1 fail, the version check T6 answers.
+- [x] T5 `docs/specs/workstream-orchestration.md` - the outcome note in the Owner summary and the 0.32.0 note under T1; `git diff origin/main` on that file shows additions only, in those two places (AC-03)
+      Evidence: `git diff --stat origin/main -- docs/specs/workstream-orchestration.md`: 11 insertions, 0 deletions, at the end of the Owner summary and under T1. `vh-adlc lint` on that file passes.
+- [x] T6 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both at 0.59.0; the manifest and version-change checks pass with `origin/main` fetched (AC-04)
+      Evidence: `bun test` on `check.test.ts`, `loop/owner-asks.test.ts` and `orchestration-goal-no-progress.test.ts`, macOS, `origin/main` fetched at 0.57.3 and both manifests at 0.59.0: 146 pass, 0 fail.
 
 ## Open Questions
 
@@ -235,6 +245,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | R-1 | spec | `5acb4501` | gpt-6.2-sol | procedural | 0 blocking, 2 should-fix, 0 nit; both applied |
 | 2026-12-22 | R-1 | spec | `78d56ca0600cdf7ba0894af8f9133a7ddbc398f9` | n/a | n/a | accepted by owner |
+| 2026-12-22 | R-2 | implementation | `f1817129` | gemini-4-neon-high | procedural | AC-01 to AC-04 met, no findings. The orchestrator ran it from its own session in place of the configured Codex route and relayed the reviewer as the owner's choice. The model name comes from the event log; the reply says "Gemini Neon (High)". The orchestrator added a paragraph to the route's prompt: the full suite cannot run there, CI runs it per pushed commit, and CI runs are readable through the public API. |
 
 ### R-1
 
@@ -251,6 +262,24 @@ SEVERITY: should-fix
 WHERE: Design, S-52.
 EVIDENCE: The existing rule in `plugins/vh-adlc/references/orchestrate.md:69` disqualifies batches with any member recorded as pending or failed. The new wording attaches "before its first step" to all three states, potentially allowing a batch containing a failed worker to count toward the ramp.
 PROPOSAL: Retain the existing pending and failed conditions without qualification, and add staleness before the first step as a separate condition.
+
+### R-2
+
+CRITERION: AC-01 `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling, and none of the wording they replace.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts --timeout 60000` at `f1817129` on macOS: 132 pass, 0 fail (and 199 pass, 0 fail across the five offline orchestration test files `check.test.ts`, `clean-siblings.test.ts`, `loop/owner-asks.test.ts`, `orchestration-goal-no-progress.test.ts` and `proportional-review.test.ts`). I read `plugins/vh-adlc/references/orchestrate.md` at lines 78, 80 (`## Admission`), 137 (`## The brief`), 344 (`## Watchers and tools`), and 353, 357, 361, 365, 367, 369 (`## Close-out`), plus the checker's `requiredSentences()`, `misspelledSentences()`, `sentenceViolations()` and both AC-01 tests (`tests/vh-adlc/check.test.ts:581-663, :890-908`): all ten sentences match verbatim in their named sections, and the checker verifies removal of each of the ten and rejection of every superseded version of the seven replaced IDs. In a temporary clone of `f1817129` outside the repository, dropping S-89, changing letter case in S-59 (`forge CLI` to `Forge CLI`), and appending the old S-10 text each failed `check.test.ts`. Limitations: text and unit checks only; no live host run, and `criterion-verdict-review.test.ts` needs GitHub network access unavailable in this sandbox.
+
+CRITERION: AC-02 The Admission and Close-out sections of `docs/concepts/orchestration.md` tell an owner the same as the reference about a stale batch member, a workerless session, a named ignored file, the clean-up list, the exact-ID pick and the re-read before an archive.
+VERDICT: met
+EVIDENCE: Same `bun test tests/vh-adlc/check.test.ts --timeout 60000` run at `f1817129` (132 pass, 0 fail): `PINNED_GUIDE` pins both `## Admission` and `## Close-out` whole (`tests/vh-adlc/check.test.ts:1092-1093, :1335`), and the AC-02 test (`:1347-1364`) verifies all six statements fail when removed. In the temporary clone, removing the pick statement from `## Close-out` and removing the stale-member branch from the `## Admission` ramp diagram each failed both guide tests. Comparison of the pinned text in `docs/concepts/orchestration.md` against `plugins/vh-adlc/references/orchestrate.md`: stale batch member (guide lines 66-81) matches S-10 and S-52 (`orchestrate.md:78, :80`); workerless session (guide lines 205-209) matches S-36 and S-56 (`:353, :357`); named ignored file (guide lines 215-221) matches S-87 and S-57 (`:137, :361`); clean-up list (guide lines 223-225) matches S-59 (`:365`); exact-ID pick (guide lines 225-226) matches S-88 (`:367`); re-read before an archive (guide lines 228-229) matches S-89 (`:369`). Limitations: comparing meaning between guide and reference is a reading, not an automated check.
+
+CRITERION: AC-03 `docs/specs/workstream-orchestration.md` carries the outcome note in its Owner summary and the 0.32.0 note under T1, with its normative sections unchanged.
+VERDICT: met
+EVIDENCE: `git diff origin/main -- docs/specs/workstream-orchestration.md` at `f1817129` (`origin/main` at `5c391c10`): 11 lines added, 0 removed, confined to the end of `### Owner summary` (lines 91-98) and under `T1` in `## Tasks` (lines 596-597). `vh-adlc lint docs/specs/workstream-orchestration.md` passed, and `vh-adlc fresh docs/specs/workstream-orchestration.md` reported no `baseline-changed` finding, confirming the normative sections are untouched. I checked both notes against `docs/specs/workstream-orchestration.md` Review Log rows R-7 to R-9 (lines 630-633), R-9 F-01 (lines 1123-1128), `git show 4221d175:plugins/vh-adlc/plugin.json` (`0.32.0`), `docs/specs/orchestration-session-hygiene.md` (S-30, S-45), and `docs/specs/orchestration-cleanup-rules.md` (S-50); every recorded fact agrees. Limitations: none.
+
+CRITERION: AC-04 Both plugin manifests carry the same version, and it differs from the default branch's.
+VERDICT: met
+EVIDENCE: Same `bun test tests/vh-adlc/check.test.ts --timeout 60000` run at `f1817129` with `origin/main` at `5c391c10`: both "portable and Claude metadata describe one shared package" and "a package change comes with a version change" passed. Read directly at `f1817129`: `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json` both read `0.59.0`, while `origin/main` (`5c391c10`) reads `0.57.11` in both manifests. In the temporary clone, changing `plugins/vh-adlc/plugin.json` to `0.59.1` failed the shared-package test, and setting both manifests back to `0.57.11` failed the version-change test. Limitations: no catalog install was run.
 
 ## Sources
 

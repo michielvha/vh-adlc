@@ -3,7 +3,7 @@
 ## Definition
 
 - Outcome: combine four finished changes to the Codex review route into one branch, so they share one CI run and one review.
-- Task base: `92779f3a7703eb48eb5c139cd612f32bbe001b6b`. Main was merged in several times, last at `ed4d90a53406fedf89d973b10aa0e2c5d8e09a41`, so `git diff ed4d90a53406fedf89d973b10aa0e2c5d8e09a41 HEAD` shows the batch alone. Those merges conflicted only on the version.
+- Task base: `92779f3a7703eb48eb5c139cd612f32bbe001b6b`. Main was merged in several times, last at `53ef6cb019fafa8a12d8b18786f9d53cf3f1a01b`, so `git diff 53ef6cb019fafa8a12d8b18786f9d53cf3f1a01b HEAD` shows the batch alone. Those merges conflicted only on the version.
 - Merged heads, in order, each with a merge commit:
   1. [#402](https://github.com/michielvha/vh-adlc/pull/402) at `0234a88e903e722d2bd68822c597c336c31759b1`: keep advice for a missing reviewer out of the reviewer's pages ([record](maintenance-review-reader.md)).
   2. [#405](https://github.com/michielvha/vh-adlc/pull/405) at `6c8b10e90dae80dfe86ac67cf00cd7342f875182`: leave a Codex review pending when the reviewer read nothing ([record](review-no-command-guard.md)). It was also merged to main on its own while this batch was being built, so its check and the change to `.vh-adlc/loop.yaml` are no longer part of the difference with main.
@@ -14,7 +14,7 @@
   - On macOS, cleanup stops only the client's own process group. Any other process that may belong to the run is named and never stopped, and the review stays pending: one that shows the run's marker, a detached one that started during the run in the same coalition, and one the kernel does not describe. This replaces the rule in the macOS record that cleanup stops processes by their marker.
   - A failed process scan is final. Confirmation needs the group gone and one complete scan that names nothing.
   - A process group that macOS briefly refuses to probe is probed again within the reap window, and only "no such process" confirms.
-- Affected paths: the files the four changes touch and this record. The plugin version is 0.58.1 in both manifests.
+- Affected paths: the files the four changes touch and this record. The plugin version is 0.59.1 in both manifests.
 - Verification inputs: the affected paths and the tests that read them. `vh-adlc.lock.json` and the version lines in the two manifests are not review inputs, because no code this batch changes reads them. `check` and `loop/plugin-version` do read them, so those two test files run again after any change to the lock or the version.
 - Required checks: every line each change adds or removes is carried over except the edits under Conflicts; the focused tests pass on macOS outside any sandbox; PR CI passes; one independent review of the batch has no open findings at the final source.
 - Landing: with a merge commit, after the owner approves it.
@@ -49,12 +49,13 @@ The batch review must cover these fixes, because no stored review does:
 - Measured by the macOS session on `c4181b30`'s cleanup: 0 of 420 quiet runs ended unconfirmed. In 300 scans the kernel described every live process. In a stress run cleanup stayed unconfirmed in 60 of 60 cases while a detached writer was alive. Of the 22 tests in `triage/owned-process`, 8 fail on the cleanup before it; 2 of those only because a function is new or renamed.
 - F-05 and F-06 of R-2, failing first: a non-text output counted as reading, a linked log was read, and a FIFO as log blocked the old code until it was killed after 15 s.
 - At `4567b69cfe0c46c764935a77dcdc44c7d54497c5`, clean tree, the same command as above on macOS outside any sandbox: 371 pass, 5 skip, 0 fail. The cleanup and attestation tests repeated ten times at `c4181b30`: 510 pass, 0 fail.
+- One Codex start through the merged route at `54bdc4e50284b30c5dbb57ec9f20ca511e3a8f0d`, with Codex 0.179.0. Codex refused at its usage limit and exited, and the route returned pending for that exit. A cleanup failure is returned before the exit code, so cleanup had confirmed: starting Codex left no helper behind. Codex ran no command in it.
 
 ## Known limits
 
 - On macOS a leftover process keeps running until the user stops it. The pending reason gives its program and process ID.
 - A process that another program in the same terminal or app detaches during a review leaves that review pending.
-- No real Codex run has gone through this cleanup, because the Codex allowance was used up. If Codex leaves a helper behind that shows the marker, the review will stay pending and name it. Before, such a helper was stopped without a message.
+- No complete Codex review has gone through this cleanup, because the Codex allowance was used up; only the start described above has. The first real review is the full test. If Codex leaves a helper behind that shows the marker, the review will stay pending and name it. Before, such a helper was stopped without a message.
 - On Linux, a process ID reused between the scan and the signal could reach another process, as before.
 
 ## Reviews
