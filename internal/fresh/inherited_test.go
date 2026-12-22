@@ -126,6 +126,28 @@ func TestInheritedChanges(t *testing.T) {
 		f.merge("main")
 		wantPaths(t, f, nil, []string{bothPath, mainPath, "src/renamed.go"})
 	})
+	t.Run("a path both sides changed and main renamed out of covers", func(t *testing.T) {
+		f := diverged(t)
+		f.onMain(func() {
+			f.repo.Write("archive/keep", "")
+			f.repo.Git("mv", bothPath, "archive/both.go")
+		})
+		f.merge("main")
+		wantPaths(t, f, nil, []string{bothPath, mainPath})
+	})
+	t.Run("a renamed path with little of the reviewed version left", func(t *testing.T) {
+		f := diverged(t)
+		f.repo.Write(mainPath, strings.Replace(lines(nil), "line b\nline c\nline d\n", "", 1))
+		f.repo.Commit("shorten a file")
+		f.review("R-3", rules.KindImplementation, f.repo.Git("rev-parse", "--short=7", "HEAD"))
+		f.repo.Commit("record the review")
+		f.onMain(func() {
+			f.repo.Write("archive/main.go", lines(map[int]string{6: "main", 7: "main", 8: "main", 9: "main"}))
+			f.repo.Remove(mainPath)
+		})
+		f.merge("main")
+		wantPaths(t, f, nil, []string{bothPath, mainPath})
+	})
 	t.Run("a submodule main moved, hidden by configuration", func(t *testing.T) {
 		f := diverged(t)
 		f.repo.Git("config", "diff.ignoreSubmodules", "all")
@@ -214,6 +236,69 @@ func TestFeatureSideChanges(t *testing.T) {
 			},
 			stale: []string{bothPath}, inherited: []string{mainPath},
 		},
+		// The feature's own file at the new path makes this conflict, and with or
+		// without rename detection Git names only that path.
+		"conflict at the new path of a file main renamed": {
+			change: func(f *fixture) {
+				f.repo.Write("archive/main.go", "package other\n")
+				f.repo.Commit("add an uncovered file")
+				f.review("R-3", rules.KindImplementation, f.repo.Git("rev-parse", "--short=7", "HEAD"))
+				f.repo.Commit("record the review")
+				f.onMain(func() {
+					f.repo.Write("archive/keep", "")
+					f.repo.Git("mv", mainPath, "archive/main.go")
+				})
+				f.mergeEdited("main", func() { f.repo.Write("archive/main.go", "package resolved\n") })
+			},
+			stale: []string{mainPath}, inherited: []string{bothPath},
+		},
+		// The feature's reviewed work moved the file out of covers, so Git names
+		// only the new path for main's conflicting change to the covered one.
+		"conflict in a file the feature renamed out of covers": {
+			change: func(f *fixture) {
+				f.repo.Write("archive/keep", "")
+				f.repo.Git("mv", bothPath, "archive/both.go")
+				f.repo.Commit("move a file out of covers")
+				f.review("R-3", rules.KindImplementation, f.repo.Git("rev-parse", "--short=7", "HEAD"))
+				f.repo.Commit("record the review")
+				f.onMain(func() { f.repo.Write(bothPath, lines(map[int]string{1: "main", 9: "main"})) })
+				f.mergeEdited("main", func() {
+					f.repo.Write("archive/both.go", lines(map[int]string{1: "resolved", 9: "main"}))
+				})
+			},
+			stale: []string{bothPath}, inherited: []string{mainPath},
+		},
+		// Git moves the feature's new file along with the directory main renamed,
+		// which no diff shows as a rename of that file.
+		"later edit to a file moved with its directory": {
+			change: func(f *fixture) {
+				f.repo.Git("config", "merge.directoryRenames", "true")
+				f.onMain(func() { f.repo.Write("src/dir/old.go", lines(nil)) })
+				f.merge("main")
+				f.repo.Write("src/dir/new.go", "package dir\n")
+				f.repo.Commit("add a file")
+				f.review("R-3", rules.KindImplementation, f.repo.Git("rev-parse", "--short=7", "HEAD"))
+				f.repo.Commit("record the review")
+				f.onMain(func() {
+					f.repo.Write("archive/keep", "")
+					f.repo.Git("mv", "src/dir", "archive/dir")
+				})
+				f.merge("main")
+				f.repo.Write("archive/dir/new.go", "package dir // later\n")
+				f.repo.Commit("feature work on the moved file")
+			},
+			stale: []string{"src/dir/new.go"}, inherited: []string{"src/dir/old.go"},
+		},
+		"later edit to a changed file main renamed out of covers": {
+			change:    editRenamed(bothPath, map[int]string{1: "feature", 5: "later", 9: "main"}),
+			stale:     []string{bothPath},
+			inherited: []string{mainPath},
+		},
+		"later edit to an unchanged file main renamed out of covers": {
+			change:    editRenamed(mainPath, map[int]string{5: "later", 9: "main"}),
+			stale:     []string{mainPath},
+			inherited: []string{bothPath},
+		},
 		"submodule moved after the merge, hidden by configuration": {
 			change: func(f *fixture) {
 				f.repo.Git("config", "diff.ignoreSubmodules", "all")
@@ -259,6 +344,21 @@ func TestFeatureSideChanges(t *testing.T) {
 			c.change(f)
 			wantPaths(t, f, c.stale, c.inherited)
 		})
+	}
+}
+
+// editRenamed merges main after it moved path out of covers, then commits a
+// feature edit to the file at its new, uncovered path.
+func editRenamed(path string, edited map[int]string) func(f *fixture) {
+	return func(f *fixture) {
+		moved := "archive/" + filepath.Base(path)
+		f.onMain(func() {
+			f.repo.Write("archive/keep", "")
+			f.repo.Git("mv", path, moved)
+		})
+		f.merge("main")
+		f.repo.Write(moved, lines(edited))
+		f.repo.Commit("feature work on the moved file")
 	}
 }
 
@@ -366,6 +466,13 @@ func TestLocalHistory(t *testing.T) {
 		main := f.repo.Git("rev-parse", "main")
 		f.repo.Git("replace", main, f.repo.Git("commit-tree", "-p", main+"^", "-m", "stand-in", "HEAD^{tree}"))
 		wantPaths(t, f, []string{mainPath}, []string{bothPath})
+	})
+	t.Run("replaced feature commit without a merge", func(t *testing.T) {
+		f := diverged(t)
+		f.repo.Write("src/a.go", "package a // later\n")
+		head := f.repo.Commit("feature work after the review")
+		f.repo.Git("replace", head, f.repo.Git("commit-tree", "-p", head+"^", "-m", "stand-in", head+"^^{tree}"))
+		wantPaths(t, f, []string{"src/a.go"}, []string{})
 	})
 	t.Run("grafted commit", func(t *testing.T) {
 		f := landed(t)

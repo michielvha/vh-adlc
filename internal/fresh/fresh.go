@@ -74,6 +74,7 @@ type computer struct {
 // Compute answers the freshness of the document's reviews.
 func Compute(ctx context.Context, g gitcmd.Git, d *doc.Doc) (*Result, []report.Finding, error) {
 	res := &Result{}
+	g = ownHistory(g)
 	baseRef, err := defaultBranch(ctx, g, res)
 	if err != nil {
 		return nil, nil, err
