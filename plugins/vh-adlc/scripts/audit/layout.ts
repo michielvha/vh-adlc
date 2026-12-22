@@ -55,11 +55,25 @@ export function insertEntries(config:Settings,lines:string[],findings:NewFinding
   }
   return lines.join("\n");
 }
-export function addSectionNotes(config:Settings,snap:Snapshot,bytes:string,notes:SectionNote[],options:{at:string;run_id:string;ids:string[];earlier?:boolean}) {
+/** Find a declared section of the original ledger in its rendered update. New finding bodies and the pass summary can
+ *  repeat its title, so it is matched by its position among the original headings: a new finding is skipped with
+ *  everything below it, and the summary comes after them all. */
+function originalSection(config:Settings,original:string,lines:string[],title:string,added:string[]) {
+  const source=section(original.split("\n"),title),position=[...markdownSections(original).headings.values()].findIndex(row=>row.at===source.at);
+  let inAdded=false;
+  const kept=[...markdownSections(lines.join("\n")).headings.values()].filter(row=>{
+    if(row.level<=config.profile.finding_level)inAdded=added.some(id=>row.title.startsWith(id+" - "));
+    return !inAdded;
+  });
+  const place=kept[position];
+  if(!place||place.title!==title||place.level!==source.level)return fail();
+  return {level:place.level,body:place.afterHeading};
+}
+export function addSectionNotes(config:Settings,snap:Snapshot,bytes:string,notes:SectionNote[],options:{at:string;run_id:string;ids:string[];original:string;added:string[];earlier?:boolean}) {
   if(!Array.isArray(notes))fail();const lines=bytes.split("\n"),seen=new Set<string>();
   const updates=notes.map(note=>{
     if(!note||Object.keys(note).some(key=>!["heading","ids","text","evidence"].includes(key))||!(config.profile.section_note_headings??[]).includes(note.heading)||seen.has(note.heading)||!Array.isArray(note.ids)||new Set(note.ids).size!==note.ids.length||note.ids.some(id=>!options.ids.includes(id))||snap.mode==="fix"&&!note.ids.length||typeof note.text!=="string"||!note.text.trim()||note.text.includes("\0")||!Array.isArray(note.evidence)||!note.evidence.length||note.evidence.some(artifact=>!validArtifact(snap.artifact_root,artifact)))fail();
-    seen.add(note.heading);const place=section(lines,note.heading,options.earlier);boundedBody(note.text,place.level);
+    seen.add(note.heading);const place=options.earlier?section(lines,note.heading,true):originalSection(config,options.original,lines,note.heading,options.added);boundedBody(note.text,place.level);
     return {at:place.body,body:["",`**Audit update (${options.at}):**`,"",note.text,"",`Source: ${snap.source.commit}; run: ${options.run_id}; selected IDs: ${note.ids.join(", ")||"coverage observation"}.`,"Prior section observations remain historical unless reaffirmed by this pass.",""]};
   }).sort((a,b)=>b.at-a.at);
   for(const update of updates)lines.splice(update.at,0,...update.body);return lines.join("\n");

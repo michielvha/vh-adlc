@@ -213,6 +213,29 @@ test.each([
   expect(validateLedgerCandidate(config, snap, candidate, document).valid).toBe(true);
 });
 
+test.each([
+  ["missing", "", 'missing declared Markdown heading "Fully fixed"'],
+  ["single", "\n## Fully fixed\n\nEarlier observation.\n", null],
+  ["duplicate", "\n## Fully fixed\n\nEarlier observation.\n\n## Fully fixed\n\nAnother one.\n", 'duplicate declared Markdown heading "Fully fixed"'],
+] as const)("a section update is matched against the ledger's own headings, not the generated text: %s", (_, sections, refusal) => {
+  const f = fixture(); projects.push(f); const heading = "Fully fixed";
+  f.settings(baseSettings({ profile: { ...baseSettings().profile, section_note_headings: [heading] } }));
+  f.write("docs/audit.md", ledger.replace("## Severity index", "## How this audit was performed\n\nEarlier pass.\n\n## Severity index") + sections);
+  f.commit();
+  const config = loadSettings(f.root), snap = captureSnapshot(config, { mode: "full", ids: ["AUD-001"], artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
+  const document = { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] };
+  // The new finding goes before the ledger's own section and the pass summary after it; both repeat its title.
+  const candidate = () => createLedgerCandidate(config, snap, { document, at: "2026-11-02", run_id: "own-heading",
+    new_findings: [{ id: "AUD-003", severity: "High", title: "New cause", body: "Observed scenario.\n\n#### Fully fixed\n\nNothing yet." }],
+    section_notes: [{ heading, ids: ["AUD-001"], text: "Checked observation.", evidence: [f.artifact("section.txt")] }] });
+
+  if (refusal) { expect(candidate).toThrow(refusal); return; }
+  const { bytes } = candidate();
+  expect(bytes).toContain("\n## Fully fixed\n\n**Audit update (2026-11-02):**\n\nChecked observation.\n");
+  expect(bytes.match(/\*\*Audit update/g)).toHaveLength(1);
+  expect(bytes).toContain("#### Fully fixed\n\nNothing yet."); expect(bytes).toContain("### Fully fixed\n\n| ID |");
+});
+
 test.each(["missing", "older"])("a %s comparison remains honest while the next scope baseline permits isolated default application", kind => {
   const c = context(), comparison = kind === "missing" ? "0".repeat(40) : c.base;
   c.f.write("src/app.ts", "export const answer = 43; // current default delta\n"); const head = c.f.commit(); git(c.f.root, "update-ref", "refs/remotes/origin/main", head);

@@ -130,7 +130,7 @@ function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOpt
     lines.push("", "Assessed still present: " + (present.join(", ") || "none in the selected scope") + ".", "Unselected findings retain their recorded history; this pass does not freshly verify them.", "");
   }
   let bytes = options.new_findings?.length ? appendBytes(config, snap, lines.join("\n"), options.new_findings, rendering !== "current") : lines.join("\n");
-  if (options.section_notes?.length) bytes = addSectionNotes(config,snap,bytes,options.section_notes,{at:options.at,run_id:options.run_id,ids:[...snap.selected_ids,...(options.new_findings??[]).map(row=>row.id)],earlier:rendering!=="current"});
+  if (options.section_notes?.length) bytes = addSectionNotes(config,snap,bytes,options.section_notes,{at:options.at,run_id:options.run_id,ids:[...snap.selected_ids,...(options.new_findings??[]).map(row=>row.id)],original,added:(options.new_findings??[]).map(row=>row.id),earlier:rendering!=="current"});
   // Place the current marker before any section updates at the same heading.
   if (statusMarkers.size) {
     const updatedLines = bytes.split("\n");
