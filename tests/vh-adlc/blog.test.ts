@@ -778,3 +778,36 @@ describe("article discoverability (content-discoverability AC-01)", () => {
     expect(skill).toMatch(/Article discoverability in `references\/blog\.md`/);
   });
 });
+
+describe("several drafts from one article (content-discoverability AC-02)", () => {
+  const PROMOTE = "## Promote mode";
+
+  test("the writer honours the count and channels with distinct, article-backed drafts", () => {
+    const promote = partOf(REF, PROMOTE);
+    expect(promote).toMatch(/several drafts[^.]*follow the requested count and channels/i);
+    for (const part of ["a distinct point traceable to a passage in the article", "a direct opening", "a useful takeaway"]) expect(promote).toContain(part);
+    expect(promote).toMatch(/same idea in different words is one point/);
+  });
+
+  test("a shortage is reported without padding", () => {
+    const promote = partOf(REF, PROMOTE);
+    expect(promote).toMatch(/supports fewer distinct points than requested, deliver one draft per supported point/);
+    expect(promote).toMatch(/handoff states the requested and delivered counts/);
+  });
+
+  test("the destination, campaign and availability checks still apply to every draft", () => {
+    const promote = partOf(REF, PROMOTE);
+    expect(promote).toMatch(/destination, campaign and availability checks below apply to every draft/);
+    expect(promote).toContain("keep the affected copy pending until it is resolved");
+  });
+
+  test("the editor compares the whole set with the article", () => {
+    const dispatch = partOf(REF, "## Independent edit");
+    expect(dispatch).toMatch(/several drafts[^.]*whole set, the requested count and the article/);
+    const editor = fold(raw(EDITOR));
+    expect(editor).toMatch(/compare the whole set with the article/);
+    expect(editor).toMatch(/repeats another draft's point/);
+    expect(editor).toMatch(/Never ask for a draft the article cannot support/);
+    expect(fold(raw(SKILL))).toMatch(/several drafts from one article/);
+  });
+});

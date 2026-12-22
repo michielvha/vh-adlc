@@ -260,6 +260,15 @@ unless requested. Preserve protected exact wording through the editor pass.
 For named channels, verify current limits and adapt only as authorized; otherwise
 provide channel-neutral copy and make no claim that it fits every platform.
 
+When the request asks for several drafts from one article, follow the requested count and channels.
+List the article's distinct supported points first, then give each draft a distinct
+point traceable to a passage in the article, a direct opening and a useful takeaway.
+The same idea in different words is one point. When the article supports fewer
+distinct points than requested, deliver one draft per supported point. The handoff
+states the requested and delivered counts, names the passage behind each draft and
+explains any gap. The destination, campaign and availability checks below apply to
+every draft.
+
 Resolve public URLs from published source, site routing or canonical metadata.
 Check that they serve the intended content. When a destination is missing,
 unpublished or outdated, keep the affected copy pending until it is resolved.
@@ -306,7 +315,8 @@ inventory, edit reasons, source evidence, voice references, protected spans and
 the Presentation inputs. When a discoverability review was requested, add the
 discoverability opt-in and the reader questions. For task guides, also supply the actual screenshots,
 their provenance and placements, and observed rehearsal results. For a new article, supply the brief and notes instead of
-an original. Include social copy in a promotion run. Reuse a site-specific critic
+an original. Include social copy in a promotion run; for several drafts, supply the
+whole set, the requested count and the article. Reuse a site-specific critic
 if the adopter explicitly requires it, but run one editorial procedure rather than
 two competing rewrites. Keep the shared editor as the default when the adopter has
 no additional critic contract.

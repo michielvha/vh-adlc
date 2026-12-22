@@ -90,7 +90,11 @@ publication dependencies against supplied evidence. Launch wording explicitly
 requested for a future release is draft copy, not proof the release exists.
 Private previews cannot become the public call to action. Check social copy
 against the article as well as the notes. Flag unsupported novelty and popularity
-claims rather than supplying a stronger sales pitch.
+claims rather than supplying a stronger sales pitch. When the writer supplies several
+drafts from one article, compare the whole set with the article: under `Copy repairs`
+flag a draft that repeats another draft's point in other words, and under `Exceptions`
+a point the article does not support or a requested count the delivered set misses
+without an explanation. Never ask for a draft the article cannot support.
 
 Do not return a full replacement article. Return this brief review as plain text,
 each line starting with its label and a colon, with no Markdown emphasis, and
