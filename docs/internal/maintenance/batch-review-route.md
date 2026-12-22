@@ -29,7 +29,7 @@ The batch review must cover these fixes, because no stored review does:
 
 - Both plugin manifests conflicted on the version in every merge. They keep main's content with version 0.57.16.
 - `codexSession` in `review-route.ts` was changed by #405, #398 and the macOS branch. The merged function returns `read` on every path (#405), takes the model from the parsed records (#398), and keeps the refusal of a failed log search, the single-log rule and `thread` on success (macOS).
-- `runReviewRoute` checked the served model after parsing the reply. That check now comes first. The process cleanup and `protectedLinkCheck` merged without a conflict and equal the macOS branch.
+- `runReviewRoute` checked the served model after parsing the reply. That check now comes first. The process cleanup and `protectedLinkCheck` merged without a conflict and equalled the macOS branch at that merge. `df3e09da` changed the cleanup afterwards.
 - `review-protocol.md` had one sentence changed by both #405 and the macOS branch; both statements are kept.
 - The session that wrote the macOS branch read the merged `codexSession` and `runReviewRoute` and asked for no change. That is a check by an author, not an independent review.
 
