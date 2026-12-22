@@ -12,9 +12,9 @@
 - Preserved contract: each change keeps the outcome, limits and exclusions in its own record. The batch adds these rules, and each one only makes the route stricter or steadier:
   - `runReviewRoute` judges cleanup and the worktree comparison first, then opens the session log. It checks the served model, then whether the reviewer read anything, then the reply.
   - On macOS, cleanup stops only the client's own process group. Any other process that may belong to the run is named and never stopped, and the review stays pending: one that shows the run's marker, a detached one that started during the run in the same coalition, and one the kernel does not describe. This replaces the rule in the macOS record that cleanup stops processes by their marker.
-  - A failed process scan is final. Confirmation needs the group gone and one complete scan that names nothing.
-  - A process group that macOS briefly refuses to probe is probed again within the reap window, and only "no such process" confirms. Linux behaves as before.
-  - An approval helper's record the route does not know, anything else that holds the session log's name, and Git metadata that can't be read each leave the review pending.
+  - A failed process scan is final, and so is a suspect still there when the reap window ends. Confirmation needs the group gone and one complete scan that names nothing.
+  - A process group that macOS briefly refuses to probe is probed again within the reap window, and only "no such process" confirms. Every platform other than macOS keeps main's cleanup.
+  - An approval helper's record the route does not know, anything else that holds the session log's name, and Git metadata that can't be read when the review starts each leave the review pending.
 - Affected paths: the files the four changes touch, `plugins/vh-adlc/scripts/loop/cli.ts`, `tests/vh-adlc/loop/cli.test.ts` and this record with its retained check output. The plugin version is 0.59.1 in both manifests.
 - Verification inputs: the affected paths and the tests that read them. `vh-adlc.lock.json` and the version lines in the two manifests are not review inputs, because no code this batch changes reads them. `check` and `loop/plugin-version` do read them, so those two test files run again after any change to the lock or the version.
 - Required checks: every line each change adds or removes is carried over except the edits under Conflicts; the focused tests pass on macOS outside any sandbox; PR CI passes; one independent review of the batch has no open findings at the final source.
@@ -31,6 +31,8 @@ The batch review must cover these fixes, because no stored review does:
 - `c4181b30`: the report-only cleanup on macOS. It answers F-01 to F-04 of R-2, and replaces `df3e09da`, the first answer to F-01 of R-1.
 - `1013568b`: an unknown approval helper, an ambiguous session log and missing Git metadata. It answers F-02 to F-04 of R-3.
 - `ad694360`: the marker is read inside the scan round, and only macOS retries a refused group probe. It answers F-01 and F-05 of R-3.
+- `484c6ca2`: an approval record whose helper field is malformed is refused. It answers F-04 of R-4.
+- `34d07ce4`: main's cleanup outside macOS, no confirmation from a scan after the reap window, and two process listings on macOS. It answers F-02, F-03 and F-06 of R-4.
 - The merged `codexSession` and `runReviewRoute`, described next.
 
 ## Conflicts
@@ -55,14 +57,18 @@ The batch review must cover these fixes, because no stored review does:
 - One Codex start through the merged route at `54bdc4e50284b30c5dbb57ec9f20ca511e3a8f0d`, with Codex 0.179.0. Codex refused at its usage limit and exited, and the route returned pending for that exit. A cleanup failure is returned before the exit code, so cleanup had confirmed: starting Codex left no helper behind. Codex ran no command in it.
 - R-3, failing first: 8 tests for F-02 to F-04 failed on the code before `1013568b`; two of the four helper cases in them were refused there already, with another message. The macOS session's test for F-01 fails when the two reads are swapped. Its Linux test for F-05 failed before the change on macOS with the platform reported as Linux; Linux CI runs it for real.
 - Measured by the macOS session for `ad694360`: a quiet scan has a median of 3.7 to 6.4 ms, 0 of 700 scans did not settle, and 1 of 920 quiet runs ended unconfirmed. That run named `/bin/bash` as detached during the run. Which program had detached it was not established.
-- The final run: at `ad694360e8cf389e814177e7c47cbe075f872871`, clean tree, 388 pass, 5 skip, 0 fail; the repeats gave 570 pass, 0 fail ([command and output](batch-review-route/checks-ad694360.txt)). Only this record and that output change after that commit.
+- R-4, failing first: the four malformed helper fields were accepted before `484c6ca2`. The macOS session's three tests each fail before `34d07ce4`, the one for the two listings only because the function is new. That session also ran both `owned-process` test files in a Linux container without network: 23 pass, 10 skip, 0 fail.
+- Measured by the macOS session for `34d07ce4`: 0 of 420 quiet runs ended unconfirmed. At about 5,200 short processes a second, 1 of 200 scans did not settle; such a run ends pending.
+- The final run: at `34d07ce452732eeae04ae152252b62cdded2b177`, clean tree, 394 pass, 5 skip, 0 fail; the repeats gave 630 pass, 0 fail ([command and output](batch-review-route/checks-34d07ce4.txt)). Only this record and that output change after that commit.
 
 ## Known limits
 
 - On macOS a leftover process keeps running until the user stops it. The pending reason gives its program and process ID.
-- A process that another program in the same terminal or app detaches during a review leaves that review pending. In the last measurement that was 1 of 920 quiet runs.
-- No complete Codex review has gone through this cleanup, because the Codex allowance was used up; only the start described above has. The first real review is the full test. If Codex leaves a helper behind that shows the marker, the review will stay pending and name it. Before, such a helper was stopped without a message.
-- On Linux, a process ID reused between the scan and the signal could reach another process, as before.
+- A process that another program in the same terminal or app detaches during a review leaves that review pending. In the macOS session's last two measurements that was 1 of 920 and 0 of 420 quiet runs.
+- No complete Codex review has gone through this cleanup, because the Codex allowance was used up; only the start described above has. The first real review is the full test. If Codex leaves a helper behind that shows the marker, the review will stay pending and name it. Main does not notice such a helper at all.
+- The client's process group number could be reused by another program in the instant before cleanup signals it. Main has the same race on every platform. Outside macOS the same holds for a process ID found by the marker scan, as on main.
+- On macOS a leftover can still be missed if it is absent from both process listings of a scan. The kernel can cut a listing short when more than about 20 processes start while it is taken. Main never sees such a leftover on macOS at all.
+- Git metadata that disappears during a review gives an error instead of pending. No review is accepted then ([#431](https://github.com/michielvha/vh-adlc/issues/431)).
 
 ## Reviews
 
@@ -212,7 +218,67 @@ PROPOSAL: Run the required focused macOS suite outside the sandbox at the correc
 
 - F-01 and F-05: fixed in `ad694360`.
 - F-02, F-03 and F-04: fixed in `1013568b`.
-- F-06: the final run above is bound to the last commit that changes code, and its output is kept.
+- F-06: the final run is bound to the last commit that changes code, and its output is kept.
+
+This reviewer has not seen the fixes.
+
+### R-4
+
+Target: `980193b7a6a4621be5c44531e8b5d18d408d9746`, run by the workstream orchestrator.
+Model: `gpt-6.2-sol` through the Copilot CLI, named in all 19 final model call records of its event log, as reported by the orchestrator. As with R-2, this is not a run through this repository's Codex route.
+Isolation: procedural. A private clone in Copilot's own sandbox, left unchanged. 38 of 40 tool calls returned substantial output. No tool record in its event log holds the text of an earlier finding.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: plugins/vh-adlc/scripts/triage/owned-process.ts:201-215,281-284; plugins/vh-adlc/references/loop-settings.md:184-186
+EVIDENCE: macOS cleanup signals a numeric process group after the client exits and again after the grace period. If the original group disappears and its ID is reused before either signal, the signal can reach an unrelated group. The `groupAbsent` flag only helps if a previous call observed ESRCH. The base commit has the same group-signalling race.
+PROPOSAL: Keep the group identity anchored through cleanup. If ownership cannot be established, leave cleanup unconfirmed without sending a signal.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: plugins/vh-adlc/scripts/triage/macos-processes.ts:33-36,73-85; docs/internal/maintenance/batch-review-route.md:14-15
+EVIDENCE: Apple's XNU `bsd/kern/proc_info.c:379-480` caps the internal PID buffer at the process count plus 20 before taking the process-list lock. If the list grows beyond that capacity before enumeration, the call can return a truncated list successfully. The batch checks only its own 100,000-entry capacity, and `collectProcesses` cannot detect a PID the kernel omitted. Cleanup can therefore confirm while a leftover is still running. The base uses macOS `ps`, which enumerates through `KERN_PROC` and retries buffer exhaustion, so it does not have this specific truncation race. Its marker scan can miss leftovers independently.
+PROPOSAL: Use an enumeration API that reports truncation, and treat an incomplete listing as a failed scan. Add a check where the kernel's listing capacity is smaller than the caller's buffer.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/triage/owned-process.ts:136-143,289-307
+EVIDENCE: `settledSuspects` checks the deadline before sleeping but not before the next scan. An independent check with one suspect, a 10 ms budget and an empty second observation returned `scans:2, pastDeadline:true, result:[]`. That empty result can confirm cleanup after the reap window has expired with a suspect still outstanding at the last in-window observation.
+PROPOSAL: Recheck the deadline after waking and retain the last nonempty result if the window expired. Cover this case in the existing settle test.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:382-395; tests/vh-adlc/loop/review-route.test.ts:397-407
+EVIDENCE: The unknown-approval check tests whether `payload.guardian` is truthy. A malformed record with a present but falsy guardian field is ignored and can leave the reviewer's model attested. Codex 0.179.0 omits `guardian` for ordinary responses, so absence and a present malformed value are distinguishable. The current tests cover only truthy guardian objects.
+PROPOSAL: Check for the field's presence and refuse it unless the record matches the documented helper shape. Add a malformed-field case to the existing parser tests.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:492-495,537,556; plugins/vh-adlc/scripts/loop/cli.ts:221-224,249-252; docs/internal/maintenance/batch-review-route.md:17
+EVIDENCE: The new guard covers a `HEAD` already missing at entry. If Git metadata becomes unreadable after that guard, the commit lookup or either snapshot can throw. The CLI then emits `status: "error"` instead of the promised retryable `pending` outcome.
+PROPOSAL: Return a retryable pending result when the route cannot read Git metadata during verification. Cover metadata loss after the initial guard, not just before it.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/triage/owned-process.ts:117-134; docs/internal/maintenance/batch-review-route.md:16
+EVIDENCE: The Linux group probe still matches the base, but cleanup does not when `/proc/self/environ` is unavailable. The base falls back to `ps`; this batch skips marker discovery and makes the suspect scan unavailable, so cleanup cannot confirm even when the group is gone.
+PROPOSAL: Preserve the base fallback on Linux without allowing macOS to signal scan results. Add a Linux check for the no-proc path.
+```
+
+- F-01: no change. Main has the same race; it is under Known limits.
+- F-02: narrowed in `34d07ce4` with a second listing; the rest is under Known limits.
+- F-03 and F-06: fixed in `34d07ce4`.
+- F-04: fixed in `484c6ca2`.
+- F-05: moved to [#431](https://github.com/michielvha/vh-adlc/issues/431), because nothing is accepted wrongly. The Definition now promises pending only for metadata that is unreadable at the start.
+
+The orchestrator set the end point before this round: a wrong confirmation that needs a race inside one scan and is no worse than main becomes a known limit for the owner to weigh.
 
 This reviewer has not seen the fixes.
 
