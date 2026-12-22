@@ -1,0 +1,5 @@
+interface:
+  display_name: "Visual deep dive"
+  short_description: "Explore a technical topic with source-backed diagrams and examples"
+policy:
+  allow_implicit_invocation: false

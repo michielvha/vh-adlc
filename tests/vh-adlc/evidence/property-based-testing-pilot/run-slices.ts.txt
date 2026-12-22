@@ -1,0 +1,88 @@
+import { expect, test } from 'bun:test';
+import fc from 'fast-check';
+import { buildRunModel } from './adapter';
+import { mergeSlices } from './slices';
+import type { AnsibleJobEvent } from '@/api/ansible';
+import type { RunStatus } from './model';
+
+const statuses = ['ok', 'changed', 'failed', 'unreachable', 'skipped'] as const;
+const sliceGenerator = fc.record({
+  hostCount: fc.integer({ min: 1, max: 4 }),
+  start: fc.integer({ min: 1, max: 40 }),
+  results: fc.array(fc.constantFrom(...statuses), { minLength: 1, maxLength: 16 }),
+});
+
+type Slice = { hostCount: number; start: number; results: RunStatus[] };
+type Task = { name: string; path: string };
+function makeSlice(slice: Slice, index: number, tasks: Task[], recapOnly = false) {
+  const jobId = `job-${index}`;
+  const events: AnsibleJobEvent[] = [];
+  const expected: { host: string; task: Task; status: RunStatus }[] = [];
+  const hosts = Array.from({ length: slice.hostCount }, (_, h) => `host-${index}-${h}`);
+  const at = (offset: number) => new Date(Date.UTC(2026, 0, 1) + (slice.start + offset) * 1000).toISOString();
+  const push = (event: string, data: Record<string, unknown>, offset: number) => {
+    const counter = events.length + 1;
+    events.push({ id: `${jobId}-${counter}`, job_id: jobId, counter, event_type: event,
+      created_at: at(offset), event_data: { ...data, _event: event, _timestamp: at(offset) } });
+  };
+  push('v2_playbook_on_play_start', { play: { name: 'Pilot' } }, 0);
+  for (const [t, task] of tasks.entries()) {
+    const details = { ...task, id: `${jobId}-task-${t}`, duration: { start: at(t * 3) } };
+    push('v2_playbook_on_task_start', { task: details }, t * 3);
+    for (const [h, host] of hosts.entries()) {
+      const status = slice.results[(t * hosts.length + h) % slice.results.length];
+      expected.push({ host, task, status });
+      const event = status === 'changed' || status === 'ok' ? 'v2_runner_on_ok' : `v2_runner_on_${status}`;
+      push(event, { task: details, hosts: { [host]: status === 'ok' ? {} : { [status]: true } } }, t * 3 + 1);
+    }
+  }
+  if (recapOnly) {
+    const host = `recap-only-${index}`;
+    hosts.push(host);
+    push('v2_playbook_on_stats', { stats: { [host]: { ok: 0, changed: 0, failures: 0, unreachable: 0, skipped: 0 } } }, tasks.length * 3 + 1);
+  }
+  return { source: { sliceNumber: index + 1, jobId, model: buildRunModel(events) }, hosts, expected };
+}
+
+test('generated sliced jobs conserve their task identities, results, jobs, totals and streams', () => {
+  const scenario = fc.tuple(fc.array(fc.integer({ min: 0, max: 2 }), { minLength: 1, maxLength: 6 }),
+    fc.array(sliceGenerator, { minLength: 1, maxLength: 6 }));
+  fc.assert(fc.property(scenario, ([names, slices]) => {
+    const tasks = names.map((name, i) => ({ name: `Task ${name}`, path: `/runner/project/tasks.yml:${i + 1}` }));
+    const prepared = slices.map((slice, i) => makeSlice(slice, i, tasks));
+    const sources = prepared.map((item) => item.source);
+    const { model, slices: breakdown } = mergeSlices([...sources].reverse());
+    expect(model.hosts.slice().sort()).toEqual(prepared.flatMap((item) => item.hosts).sort());
+    expect(model.tasks).toHaveLength(tasks.length);
+    expect(breakdown.map((s) => s.sliceNumber)).toEqual(sources.map((s) => s.sliceNumber));
+    const totals = { ok: 0, changed: 0, failed: 0, unreachable: 0, skipped: 0 };
+    for (const item of prepared) {
+      const expectedWorst = ['failed', 'unreachable', 'changed', 'ok', 'skipped'].find((s) => item.expected.some((r) => r.status === s));
+      expect(breakdown.find((s) => s.jobId === item.source.jobId)?.worst).toBe(expectedWorst);
+      for (const result of item.expected) {
+        const task = model.tasks.find((t) => t.name === result.task.name && t.path.endsWith(result.task.path.replace('/runner/project/', '')));
+        expect(task).toBeDefined();
+        const actual = model.results.get(result.host)?.get(task!.id);
+        expect(actual?.status).toBe(result.status);
+        expect(actual?.jobId).toBe(item.source.jobId);
+        totals[result.status]++;
+        if (result.status === 'changed') totals.ok++;
+      }
+    }
+    expect(model.totals).toEqual(totals);
+    expect(model.streamLines.length).toBe(sources.reduce((sum, s) => sum + s.model.streamLines.length, 0));
+    expect(model.startMs).toBe(Math.min(...sources.map((s) => s.model.startMs)));
+    expect(model.endMs).toBe(Math.max(...sources.map((s) => s.model.endMs)));
+    expect(model.streamLines.every((line, i) => i === 0 || line.atMs >= model.streamLines[i - 1].atMs)).toBe(true);
+    expect(mergeSlices(sources)).toEqual(mergeSlices([...sources].reverse()));
+  }), { seed: 20261218, numRuns: Number(process.env.PILOT_CASES ?? 300) });
+});
+
+test('generated recap-only hosts remain visible when slices are merged', () => {
+  fc.assert(fc.property(fc.array(sliceGenerator, { minLength: 1, maxLength: 3 }), (slices) => {
+    const prepared = slices.map((slice, i) => makeSlice(slice, i, [{ name: 'Task', path: '/runner/project/tasks.yml:1' }], true));
+    for (const item of prepared) expect(item.source.model.hosts.slice().sort()).toEqual(item.hosts.slice().sort());
+    const merged = mergeSlices(prepared.map((item) => item.source));
+    expect(merged.model.hosts.slice().sort()).toEqual(prepared.flatMap((item) => item.hosts).sort());
+  }), { seed: 20261218, numRuns: 100 });
+});

@@ -1,0 +1,15 @@
+import { expect, test } from 'bun:test';
+import fc from 'fast-check';
+const binary = process.env.PILOT_VH_ADLC_BIN!;
+const text = fc.constantFrom('', 'hello', ' padded text ', 'Éire', 'line one\nline two', '007', 'true');
+const scalar = fc.oneof(fc.integer({ min: -100000, max: 100000 }), text, fc.boolean(), fc.constant(null));
+const vectors = fc.record({ name: text, entries: fc.array(scalar, { maxLength: 12 }), nested: fc.record({ enabled: fc.boolean(), count: fc.integer({ min: 0, max: 100000 }) }) });
+test('Go settings CLI matches independent JS JSON semantics on generated vectors', () => {
+  fc.assert(fc.property(vectors, (value) => {
+    const input = JSON.stringify(value);
+    const expected = JSON.parse(input);
+    const result = Bun.spawnSync([binary, 'settings', 'read', '--stdin'], { stdin: Buffer.from(input), stdout: 'pipe', stderr: 'pipe' });
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout.toString()).data.value).toEqual(expected);
+  }), { seed: 20261218, numRuns: 128 });
+});

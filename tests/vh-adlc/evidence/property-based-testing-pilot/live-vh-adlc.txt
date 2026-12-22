@@ -1,0 +1,36 @@
+Permanent vh-adlc test adoption, source base 6bbfd9921d49acfc86eb7e8ffa85d2f2c2ad2539
+Go 1.27.4, darwin/arm64. Targeted settings and document tests passed.
+Mutation overlays on the actual source:
+settings-list-length
+ok  	github.com/michielvha/vh-adlc/internal/settings	0.281s
+--- FAIL: TestSettingsJSONRoundTrip (0.02s)
+        properties_test.go:70: seed 0: JSON settings round-trip differs: got map[items:[<nil> <nil> <nil>] message: padded text  settings:<nil>], want map[items:[<nil> <nil> <nil> 1505] message: padded text  settings:<nil>]
+FAIL
+FAIL	github.com/michielvha/vh-adlc/internal/settings	0.200s
+FAIL
+settings-whitespace
+ok  	github.com/michielvha/vh-adlc/internal/settings	0.296s
+--- FAIL: TestSettingsJSONRoundTrip (0.02s)
+        properties_test.go:70: seed 0: JSON settings round-trip differs: got map[items:[<nil> <nil> <nil> 1505] message:padded text settings:<nil>], want map[items:[<nil> <nil> <nil> 1505] message: padded text  settings:<nil>]
+FAIL
+FAIL	github.com/michielvha/vh-adlc/internal/settings	0.202s
+FAIL
+doc-display-order
+ok  	github.com/michielvha/vh-adlc/internal/doc	0.677s
+--- FAIL: TestGeneratedTestPlanIDs (0.00s)
+    properties_test.go:45: seed 0: IDs = [AC-01 AC-02 AC-03 AC-04], want [AC-02 AC-03 AC-04 AC-01]
+FAIL
+FAIL	github.com/michielvha/vh-adlc/internal/doc	0.186s
+FAIL
+Active fuzz run:
+=== RUN   FuzzSettingsJSONRoundTrip
+fuzz: elapsed: 0s, gathering baseline coverage: 0/6 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 6/6 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 90282 (30074/sec), new interesting: 82 (total: 88)
+fuzz: elapsed: 6s, execs: 194004 (34574/sec), new interesting: 93 (total: 99)
+fuzz: elapsed: 9s, execs: 297903 (34639/sec), new interesting: 93 (total: 99)
+fuzz: elapsed: 10s, execs: 332330 (32615/sec), new interesting: 93 (total: 99)
+--- PASS: FuzzSettingsJSONRoundTrip (10.06s)
+=== NAME
+PASS
+ok  	github.com/michielvha/vh-adlc/internal/settings	10.321s

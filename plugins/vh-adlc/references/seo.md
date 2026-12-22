@@ -39,6 +39,9 @@ are prose:
 
 Optional adapter keys (not required for existing adapters): brand and entity names, target unbranded category queries, and owner-approved prompt suites for citation observations.
 
+For campaign attribution, the adapter may also name the approved site analytics
+and short-link measurement sources, campaign records and dated export paths.
+
 Owned origins, prior research and the output location are never guessed. A
 request naming site origins assesses only those, with the exports that cover them
 or `all`, and the adapter's markets and journeys; a request naming none assesses
@@ -170,6 +173,25 @@ limited conclusion.
 
 When the adapter lists Google Search Console, Bing Webmaster Tools or Bing AI Performance exports, record source, property or host, engine or surface, period, country, language, device, filters and export path. Mark unavailable dimensions as `null` in JSON with an explicit reason; never report missing data as zero or assign a country from an English answer. Keep clicks, impressions, index verdicts, referrals, provider estimates and AI citation counts separate.
 
+### Campaign attribution
+
+Read the adopter's campaign records and dated exports, if available. Match the
+canonical landing page, `utm_source`, `utm_medium`, `utm_campaign` and
+`utm_content` to the [blog promotion handoff](blog.md#campaign-links).
+Report each campaign and placement with its date range and measurement source.
+Keep short-link redirect counts, landing-page visits or sessions, and organic
+search clicks distinct. Record conversions only when the export defines and
+measures them. Note known automated previews, bots, test requests, repeated
+clicks and other limits of the source.
+
+Record a measurement coverage gap where analytics, the short-link mapping or
+the export is unavailable. Use the clean article URL for crawl checks and
+canonical comparisons. Inspect campaign URLs and mappings from supplied records
+without requesting tagged or shortened links during this assessment, in keeping
+with the site request rules. Give the owner any missing measurement setup or
+landing-page verification in the handoff. Never provision a service or call a
+paid API as part of assessment.
+
 ### Citation observations
 
 Accept owner-supplied answer exports or an explicitly authorized provider interface under current owner approval. Record exact prompt, branded or unbranded classification, provider, exposed model or product label (or `unknown`), timestamp, search or browsing mode, language, exposed locale (or `unknown`), cited URLs, whether the brand or product was mentioned, and completed versus failed counts. Never infer a fixed prompt suite from a domain; the owner supplies or approves the suite.
@@ -228,6 +250,8 @@ Improvement mode activates only on an explicit `vh-adlc-seo improve <repository 
 
 - [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html): robots.txt groups, matching, status codes and redirects.
 - [Google Search Console](https://support.google.com/webmasters/answer/9128668): verification and first-party search tooling.
+- [Google Analytics campaign URLs](https://support.google.com/analytics/answer/10917952): UTM campaign dimensions and attribution.
+- [Bitly click count differences](https://support.bitly.com/hc/en-us/articles/360059892572-Why-doesn-t-the-number-of-clicks-in-Bitly-match-the-clicks-in-my-other-accounts): short-link counts compared with destination analytics.
 - [Bing Search performance](https://www.bing.com/webmasters/help/search-performance-c680da36): engine-specific metrics and exports.
 - [Ahrefs free access](https://help.ahrefs.com/en/articles/13002606-what-can-i-use-for-free-in-ahrefs): verified-site reports and allowances.
 - [OpenAI crawlers](https://developers.openai.com/api/docs/bots): `OAI-SearchBot`, `GPTBot`, `ChatGPT-User` and `utm_source=chatgpt.com` referrals (checked 2026-12-09).
