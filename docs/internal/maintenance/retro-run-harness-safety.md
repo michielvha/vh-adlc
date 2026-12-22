@@ -281,7 +281,18 @@ Isolation: procedural, run as R-1 in a new private clone, with the dispatch nami
 NO FINDINGS
 ```
 
+### R-9
+
+Target: `9ce92b57e0bbe540d35fe75be6a811ba390e47da`
+Model: gpt-6.2-sol, attested by the Codex session log; the reply said `MODEL: unknown` (thread `01a29c2f-163b-75d1-a069-42e98e88737d`).
+Isolation: procedural, run as R-8 in a new private clone. The scope was the change since `122ce71e`, with the Definition unchanged.
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-Review pending. R-8 of `122ce71e` had no findings, but the fix for the CodeQL alert changed the source after it. The workstream
-orchestrator approved one more review, of that change.
+Locally complete. The required local checks were observed, and R-9 of `9ce92b57` has no findings. The source and the Definition
+have not changed since that commit; only R-9 and this section were added. PR CI runs the full plugin checker and CodeQL, and the
+workstream orchestrator merges.
