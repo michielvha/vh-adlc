@@ -20,7 +20,7 @@ const SCHEDULE: Record<number, string[]> = {
   7: ["ship", "triage", "maintenance", "audit", "projects"],
 };
 const ALL_OPERATIONS = Object.values(SCHEDULE).flat();
-const CONTENT_OPERATIONS = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff", "seo"];
+const CONTENT_OPERATIONS = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff", "seo", "deep-dive"];
 // Host operations call the vh-adlc binary on PATH, unverified and without
 // knowledge, as references/loop.md's exception allows.
 const HOST_OPERATIONS = ["clean"];
@@ -252,6 +252,21 @@ describe("skills", () => {
       expect(fm?.name).toBe(`vh-adlc-${op}`);
       expect(fm).not.toHaveProperty("model");
     }
+  });
+
+  test("deep dive is an explicitly selected content operation with native invocation controls", () => {
+    const instructions = read(skillPath("deep-dive"));
+    const metadata = frontmatter(instructions);
+    expect(metadata?.["disable-model-invocation"]).toBe(true);
+    const codexMetadata = Bun.YAML.parse(read(join(PKG, "skills", "vh-adlc-deep-dive", "agents", "openai.yaml")));
+    expect(codexMetadata).toMatchObject({ policy: { allow_implicit_invocation: false } });
+    expect(instructions).toContain("vendor/archify/README.md");
+    expect(instructions).toContain("references/authority.md");
+    const intake = read(join(PKG, "references", "lifecycle.md"));
+    expect(intake).toMatch(/\| Explicit(?:ly requested)? visual (?:learning )?deep dive[^\n]*skills\/vh-adlc-deep-dive\/SKILL.md/);
+    expect(intake).toContain("| Answer or advice |");
+    expect(intake).toContain("| Diagnosis or findings |");
+    expect(read(join(PKG, "references", "authority.md"))).toContain("`vh-adlc-deep-dive`");
   });
 
   for (const op of SCHEDULED) {

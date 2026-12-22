@@ -1,0 +1,11 @@
+=== RUN   FuzzPilotSettingsRoundTrip
+fuzz: elapsed: 0s, gathering baseline coverage: 0/6 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 6/6 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 97658 (32548/sec), new interesting: 90 (total: 96)
+fuzz: elapsed: 6s, execs: 196715 (33007/sec), new interesting: 94 (total: 100)
+fuzz: elapsed: 9s, execs: 296585 (33284/sec), new interesting: 103 (total: 109)
+fuzz: elapsed: 10s, execs: 330235 (30782/sec), new interesting: 103 (total: 109)
+--- PASS: FuzzPilotSettingsRoundTrip (10.10s)
+=== NAME
+PASS
+ok  	github.com/michielvha/vh-adlc/internal/settings	10.365s
