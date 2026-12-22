@@ -28,11 +28,11 @@ claude plugin install paseo-hosts@vhco-tools
 
 In Codex desktop, add `michielvha/vh-adlc` as a marketplace and select `paseo-hosts`. Start a new session so the skill is found.
 
-`scripts/paseo-hosts.sh` builds the CLI on first use into `builds/` under `PASEO_HOSTS_CACHE` and runs it. The first build downloads two Go modules through the module proxy and checks them against `go.sum`.
+`scripts/paseo-hosts.sh` builds the CLI on first use into `builds/` under `PASEO_HOSTS_CACHE` and runs it. The first build downloads two Go modules through the module proxy and checks them against `go.sum`. Since 0.2.0 it needs Go 1.27.5 or newer, because that release fixes vulnerabilities in the standard library. Upgrade Go before you update the plugin.
 
 ## Requirements
 
-- Operator host: the Go version in `go.mod`, Node and npm, and `ssh` with a working alias for every server and client. The CLI installs the pinned `@getpaseo/cli` into `runtime/<version>/` under `PASEO_HOSTS_CACHE` the first time a command needs it, and uses it to hash passwords and verify servers.
+- Operator host: Go 1.27.5 or newer, the version in `go.mod`, Node and npm, and `ssh` with a working alias for every server and client. The CLI installs the pinned `@getpaseo/cli` into `runtime/<version>/` under `PASEO_HOSTS_CACHE` the first time a command needs it, and uses it to hash passwords and verify servers.
 - Server: Linux with OpenSSH 7.8 or later, Node, npm, Git, user lingering for systemd user units and the agent CLIs on `PATH`. Tailscale is needed only for `--publish`.
 - Client: macOS, or Windows with OpenSSH Server. For the app step, the Paseo desktop app installed and, on Windows, the user signed in to a desktop session.
 

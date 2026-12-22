@@ -154,7 +154,7 @@ Privacy and clearing rules:
 
 ## Existing host tools
 
-The runtime supports Linux amd64 and the Go version declared in `go.mod`. The Bash helper builds the complete installed module in a private source-keyed cache with `GOTOOLCHAIN=local`, module downloads disabled and VCS stamping disabled. It works outside a Git checkout. If PATH selects an older Go launcher, set `REMOTE_GUI_GO` to the existing matching executable. Nothing is downloaded.
+The runtime supports Linux amd64 and needs Go 1.27.5 or newer, the version declared in `go.mod`. Since 0.6.0 an older Go is refused, because 1.27.5 fixes vulnerabilities in the standard library that the proxy uses. Upgrade Go before you update the plugin. The Bash helper builds the complete installed module in a private source-keyed cache with `GOTOOLCHAIN=local`, module downloads disabled and VCS stamping disabled. It works outside a Git checkout. If PATH selects an older Go launcher, set `REMOTE_GUI_GO` to the existing matching executable. Nothing is downloaded.
 
 Service sharing needs no GUI tools. Tailscale mode needs an existing signed-in installation, tailnet HTTPS, conditional LocalAPI ETag/If-Match updates and authorization to manage Unix-backed Serve targets. `doctor` reads capabilities and the selected owner; it cannot prove write permission without a mutation. A missing owner or unsupported peer/Unix capability blocks startup. The tool never switches to an identity-trusting TCP backend.
 
