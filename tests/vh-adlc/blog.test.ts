@@ -865,3 +865,10 @@ describe("edits made during the run (blog-image-gaps-and-owner-edits AC-02)", ()
     expect(rule()).toContain("The handoff names each file that changed, lists the repairs left open and says which of the changed passages and assets were not in the version the editor reviewed.");
   });
 });
+
+test("the user guide states both behaviors and the two unprotected cases (blog-image-gaps-and-owner-edits AC-03)", () => {
+  const guide = partOf(GUIDE, "## Articles and promotion");
+  expect(guide).toMatch(/handoff says when an image was not viewed or has no caption/);
+  expect(guide).toMatch(/save your own edits[^.]*while the writer works[^.]*keeps them[^.]*names the changed files/);
+  expect(guide).toMatch(/not protected[^.]*same moment as the writer's own save[^.]*not saved yet/);
+});
