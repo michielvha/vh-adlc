@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner at 549ec7bb after advisory review R-1; ready for task planning."
+status: in-progress
+status_description: "Being implemented on feat/follow-up-verdicts."
 issue: https://github.com/michielvha/vh-adlc/issues/198
+branch: feat/follow-up-verdicts
 goal: "Once the owner has decided a merged feature's Deferred entries, resume and ship do not ask about them again while the PR that records them is open, and one answer is enough to record them, also when no issue is filed."
 covers:
   - plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md
