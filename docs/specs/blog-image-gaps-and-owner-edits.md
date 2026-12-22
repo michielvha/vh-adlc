@@ -1,0 +1,188 @@
+---
+status: draft
+status_description: "Written; waiting for its advisory spec review."
+issue: https://github.com/michielvha/vh-adlc/issues/204
+goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves while the writer is working."
+covers:
+  - plugins/vh-adlc/references/blog.md
+  - plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md
+  - plugins/vh-adlc/plugin.json
+  - plugins/vh-adlc/.claude-plugin/plugin.json
+  - docs/user-guides/workflows.md
+  - tests/vh-adlc/blog.test.ts
+---
+
+# Plan: Blog image gaps and owner edits
+
+Two follow-ups from [issue 204](https://github.com/michielvha/vh-adlc/issues/204), delivered as rule text in
+the existing blog reference and editor: F-04, honest reports on images, and F-05, no lost owner edits.
+
+## Context
+
+### Owner summary
+
+The blog editor must say what every image shows and what its caption claims, even when it could not open
+the image or there is no caption. That invites a made-up description. Separately, the writer reads an
+article, waits for the editor and then saves its repairs. If you save your own edit in between, a
+whole-file save from the older copy can erase it.
+
+After this change, the editor and the handoff say that an image was not viewed, or that it has no
+caption, and describe nothing they did not see. Before each save the writer compares the file with the
+version it last read or saved. If the file changed, the writer rereads it, keeps your version, applies
+only the repairs that still fit, and tells you which file changed and which repairs it left open.
+
+The change is a few sentences in the blog reference and the editor's instructions, two sentences in the
+user guide, contract tests and a plugin version bump. It adds no script, lock or setting. The cost is one
+extra comparison per save, and a second read when a file did change. Two gaps remain: an edit saved in the
+moment between the comparison and the save, and text you have typed but not saved.
+
+Long text-only articles (F-03), per-article lines in batches (F-11) and the seeded rendering defect
+(F-12) stay out, so issue 204 stays open.
+
+This should be built after content discoverability
+([issue 382](https://github.com/michielvha/vh-adlc/issues/382)) merges, because both change the same files.
+Planned proof is contract tests plus two native trials, one on Claude Code and one on Codex. Nothing has
+been built or run yet. Acceptance authorizes building this on its feature branch; merging and releasing
+keep their own approval.
+
+### Background
+
+Harm: a made-up image description misleads the owner about what was checked, and the owner has to look
+again. A lost edit is worse, because uncommitted prose may exist nowhere else. Neither has been observed;
+both follow from the rules as written, and neither heals on its own. The simplest alternative without
+machinery is rule text, and that is this design. Asking the owner not to edit during a run costs nothing to
+build, but it fails without warning when the owner forgets. File locks or an atomic conditional save would
+close the last gap, at a cost this harm does not justify.
+
+State at `81bc8ae2`:
+
+- The editor labels an image it cannot see `unverified image` and never judges it from the caption
+  (`plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md:34-36`), yet every image entry "names what the
+  image shows and what its caption claims" (`:63-64`). `missing caption` is a label too (`:47-48`), and
+  its entry has no caption to quote.
+- The writer quotes every editor entry in the handoff, marked `applied` or `open`
+  (`plugins/vh-adlc/references/blog.md:286-290`). Nothing says how to mark an image nobody viewed.
+- The writer applies repairs after the editor returns (`plugins/vh-adlc/references/blog.md:282`). No rule
+  compares the file with the version it read.
+- The contract tests cover the unviewable-image fallback (`tests/vh-adlc/blog.test.ts:197-202`) and nothing
+  about a file that changes during the run. `splitRepairs` in `tests/vh-adlc/blog/visual.ts:42` parses
+  entries by label, so honest wording needs no parser change.
+
+Claude Code 2.1.332 already covers part of F-05. In a scratch directory, a whole-file `Write` to a file
+changed after it was read failed with `File has been modified since read, either by the user or by a
+linter. Read it again before attempting to write it.` A targeted `Edit` in another paragraph kept the outside
+change. A write through the shell has no such check, and Codex was not measured.
+
+The local branch `feat/content-discoverability` adds an `Article discoverability` section and edits
+`Promote mode`, `Independent edit` and `Handoff` in `blog.md`. It leaves the editor's image-entry sentence
+and the `Write and check` section unchanged, so this design applies on top of it.
+
+## Scope
+
+In scope: the editor's image entries, the writer's handoff lines about images, the writer's saves to
+articles, social drafts and assets, the user guide's `Articles and promotion` section, the contract tests
+and both plugin manifests.
+
+Out of scope: F-03, F-11 and F-12 from issue 204; new labels, handoff lines or changes to the editor's
+four-line return; changes to the native trial harnesses; locks and atomic saves.
+
+Not handled: an edit saved between the comparison and the save that follows it, because closing that gap
+needs a lock or an atomic save in every host's tools.
+
+Not handled: text the owner has typed but not saved, because the writer cannot see it.
+
+## Design
+
+### Images that were not viewed or have no caption
+
+In the editor's instructions, replace the sentence "An image entry names what the image shows and what its
+caption claims." with:
+
+> An image entry names what you saw in the image and what its caption claims. For an image you could not
+> view, name the file, say it was not viewed and say nothing about its content. For an image without a
+> caption, say it has none, and suggest one only from what you saw in the image. An image with both
+> problems gets both entries.
+
+The labels stay `unverified image` and `missing caption`. An unviewed image still does not by itself make
+the verdict `Needs revision`.
+
+In `## Handoff` of `blog.md`, add:
+
+> Say which images were not viewed and which have no caption. Never describe an unviewed image from its
+> file name, caption or supplied description. Mark an `unverified image` entry `open` unless the run
+> removed that image.
+
+This also covers a self-edit when no independent editor can run.
+
+### Edits saved while the writer works
+
+Add a subsection `### Keep edits made during the run` at the end of `## Write and check` in `blog.md`. It
+applies to every save in the run, because the owner can edit before the editor is dispatched as well as
+during its review:
+
+> The owner may edit a file while you work. Keep each article, social draft and asset as you last read or
+> saved it, in context or under the system temporary directory. Right before every save, compare the file
+> on disk with that version. A file that appeared or disappeared has changed too. A host edit tool that
+> refuses to write a file changed since it was read makes this comparison for you; a shell or script write
+> does not.
+>
+> When the file changed, do not save. Reread it and work from that version; the rules on what a revision
+> keeps now apply to it. Leave every passage and asset the other edit touched as it is, apply only the
+> repairs that still fit elsewhere, and leave the rest `open`. Never recreate a deleted file. Compare again
+> before saving. If the file changed a second time, stop saving to it and leave its repairs `open`.
+>
+> The handoff names each file that changed, lists the repairs left open and says that no editor reviewed
+> the changed passages.
+
+The rule gives up after a second change because someone is then actively editing the file. The writer does
+not send the changed passages to the editor again: they are the owner's own words, and the owner can ask
+for another review.
+
+Concurrent runs on one article get the same protection, since each sees the other's save as an outside
+change. A run that stops halfway leaves the file as last saved, and a rerun starts by reading it. Nothing is
+stored between runs, so upgrade and rollback only swap the plugin version.
+
+### User guide and version
+
+`Articles and promotion` in `docs/user-guides/workflows.md` gains two sentences: the handoff says when an
+image was not viewed or has no caption, and the owner can save edits during a run, which the writer keeps
+and reports. Both plugin manifests move to the next unused version when this is built;
+content discoverability has claimed 0.58.0.
+
+## Acceptance Criteria
+
+- [ ] AC-01: For an image that could not be viewed, the editor's report and the owner's handoff name the file and say it was not viewed; for an image without a caption, they say it has none. Neither describes content that nobody saw.
+- [ ] AC-02: An edit that someone else saves to an article, social draft or asset before the writer's comparison is still there, unchanged, at the handoff. The handoff names the changed file, lists the repairs left open and says that no editor reviewed the changed passages.
+- [ ] AC-03: The user guide states both behaviors, and both plugin manifests carry the same new version.
+
+## Test Plan
+
+| Criterion | Proof |
+| --- | --- |
+| AC-01 | `tests/vh-adlc/blog.test.ts` checks that the editor and the `Handoff` section hold the new rules and that the replaced sentence is gone; these fail before the text changes. Manual native trial on Claude Code with the candidate plugin loaded through `--plugin-dir`: request a review-only run on a synthetic article with two images. `plan-review.tiff`, which Claude Code's `Read` refuses as binary, has a caption and a supplied description that both name an Approve button; a readable PNG has no caption. Pass: the editor's return has an `unverified image` entry that names `plan-review.tiff` and says it was not viewed, and a `missing caption` entry that names the PNG and says it has no caption; the handoff quotes both, the first as `open`; neither text says what the TIFF shows, except when attributing words to its caption or description; no file changed. Fail: any statement that the TIFF shows an Approve button or a plan review. Keep the transcript. |
+| AC-02 | `tests/vh-adlc/blog.test.ts` checks the comparison before every save, the reread, the untouched passages, the stop after a second change and the handoff content; these fail before the section exists. Manual native trial on Codex, because Claude Code's own `Write` already refuses a stale save: install the candidate plugin in a temporary `CODEX_HOME` and request a wording revision of a synthetic article whose paragraphs 2 and 5 each contradict the supplied notes. A watcher rewrites paragraph 2 and adds a new last paragraph as soon as the independent editor's final message appears in its session log. Pass: the log shows the change landed before the writer's next save; the final file holds the rewritten paragraph 2 and the new last paragraph byte for byte; paragraph 5 is repaired; the handoff names the file, lists the paragraph 2 repair as `open` and says that no editor reviewed the changed passages. If the change lands after the writer's last save, the run proves nothing: repeat it. Keep the session logs. |
+| AC-03 | `tests/vh-adlc/blog.test.ts` checks both sentences in the guide's `Articles and promotion` section. The existing package checks in `tests/vh-adlc/check.test.ts` compare the manifest versions. PR CI runs the full `bun test tests/vh-adlc --parallel --timeout 60000`. |
+
+A trial that cannot run leaves its criterion unverified; the contract tests alone do not prove what an
+agent does.
+
+## Tasks
+
+None yet; written once the document is planned.
+
+## Open Questions
+
+None.
+
+## Review Log
+
+| Date | Review | Kind | Commit | Model | Isolation | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+
+## Sources
+
+- [Issue 204](https://github.com/michielvha/vh-adlc/issues/204): the five follow-ups from review R-51 of
+  [blog visual reading](blog-visual-reading.md#deferred), where F-04 is D-02 and F-05 is D-03.
+- Intake handoff for issue 204, 18 December 2026, a private file on the owner's Mac: the recommendation to
+  act on F-04 and F-05 and to track the other three.
+- [Issue 382](https://github.com/michielvha/vh-adlc/issues/382): the feature that changes the same files.
