@@ -1,0 +1,190 @@
+---
+status: draft
+status_description: "Written; waiting for its one advisory spec review."
+issue: https://github.com/michielvha/vh-adlc/issues/205
+goal: "A repository can route the independent review of bounded maintenance to its configured reviewer CLI, and one that does not keeps today's behavior."
+covers:
+  - plugins/vh-adlc/scripts/loop/settings.ts
+  - plugins/vh-adlc/scripts/loop/cli.ts
+  - plugins/vh-adlc/scripts/loop/review-route.ts
+  - plugins/vh-adlc/references/maintenance-review.md
+  - plugins/vh-adlc/references/lifecycle.md
+  - plugins/vh-adlc/references/loop-settings.md
+  - plugins/vh-adlc/references/review-protocol.md
+  - docs/reference/agents-and-roles.md
+  - docs/user-guides/configuring-a-repository.md
+  - tests/vh-adlc/loop/
+  - tests/vh-adlc/evidence/maintenance-review-route/
+---
+
+# Plan: Maintenance reviewer role
+
+An optional `maintenance_reviewer` role in `.vh-adlc/loop.yaml` sends the independent review of a small repair
+to the reviewer CLI the repository configured, with the checks feature reviews already get.
+
+## Context
+
+### Owner summary
+
+Small repairs go through bounded maintenance: a short record instead of a feature document, and one independent
+review. The configured Codex route only reviews feature documents, so sessions have had to assemble a `codex exec`
+command by hand for each repair review.
+
+After this change, a repository can add a `maintenance_reviewer` entry to its loop settings. The reviewer then
+gets the existing maintenance review instructions, the record, the commit and the outcome you authorized. It runs
+in a private clone with the same write protection, limited environment and model check as an implementation
+review.
+
+Without the entry nothing changes: the host's own reviewer does the work, even in a repository that already sends
+feature reviews to Codex. The cost is one more role name, one more review kind and one settings entry
+per repository.
+
+Older plugin versions refuse a settings file with the new role. Every machine that works on a repository
+therefore needs the new plugin before that repository adds the entry. For that reason this feature does not add
+the entry to vh-adlc's own settings; that is a separate small change once the release is installed.
+
+Left out: repairs whose record lives in a different repository or commit than the source, and audit repairs. Both
+keep their current review procedure.
+
+Nothing is implemented yet. The Test Plan lists planned checks, including one real Codex review on macOS and one
+on Linux. Acceptance authorizes implementation on a feature branch and those two Codex runs. The merge and the
+settings entry need separate approval.
+
+### Background
+
+**Harm.** Every bounded repair in a repository that wants Codex reviews is affected, and it does not heal. Seven
+maintenance records in this repository describe a Codex review an operator ran by hand, for example
+`docs/internal/maintenance/review-records-trailing-space.md:136` and
+`docs/internal/maintenance/test-value-phase2.md:170`. Each run repeated the clone, the environment allowlist and
+the lookup of the served model in the session log. Nothing checks that a hand-built run did all of that.
+
+**Simplest alternative without machinery.** Keep the handoff in `references/maintenance-review.md:50`, where an
+operator runs the review. It works, but it repeats that manual work for every repair and leaves the isolation to
+the operator's care. The route already does all of it for implementation reviews, so one role, one kind and one
+prompt reuse it without a second transport.
+
+Current state:
+
+- `route --operation "maintenance review"` answers `unknown operation maintenance review`, and
+  `review --kind maintenance` answers `--kind must be spec or implementation` (both run on 2026-12-22 at
+  `81bc8ae2`; `plugins/vh-adlc/scripts/loop/cli.ts:216`).
+- The roles are a fixed list, and settings with any other role are refused
+  (`plugins/vh-adlc/scripts/loop/settings.ts:13`, `:256`). The same list guards the per-user override file
+  (`settings.ts:232`).
+- The prompt is always the feature reviewer's instructions (`plugins/vh-adlc/scripts/loop/cli.ts:56`).
+- `runReviewRoute` exports the commit for a spec review and prepares a private clone for any other kind
+  (`plugins/vh-adlc/scripts/loop/review-route.ts:447`).
+- A reply may hold criterion records whatever the kind (`review-route.ts:253`). A maintenance review returns only
+  findings or `NO FINDINGS` (`plugins/vh-adlc/references/maintenance-review.md:21`).
+- Bounded maintenance dispatches an independent context and never reads a route
+  (`plugins/vh-adlc/references/lifecycle.md:188`).
+
+## Scope
+
+In scope:
+
+- The optional role `maintenance_reviewer`, the operation `maintenance review` and the review kind `maintenance`.
+- The bounded maintenance procedure reading that route before it dispatches a review.
+- The reference and user documentation of the role.
+
+Out of scope, by name:
+
+- Adding the role to this repository's `.vh-adlc/loop.yaml`. It follows as its own change once every machine that
+  works here runs the release.
+- Audit repairs, which are reviewed under `references/audit-review.md`.
+- Any change to how feature reviews run.
+
+Not handled: a paired task, whose record and source are separate targets, on a command route. The route binds one
+commit, so that review stays pending with the existing handoff.
+
+## Design
+
+**Role and route.** `maintenance_reviewer` joins `LOOP_ROLES` and `REVIEWER_ROLES` in `settings.ts`, and the
+operation `maintenance review` maps to it. Validation, the per-user executable override and the host fallback
+without a process boundary then apply as for the other reviewer roles. An absent entry means `host` with no model,
+as for every role. It never inherits from `implementation_reviewer`, so an upgrade changes nobody's reviewer.
+
+**Command.** `cli.ts review --kind maintenance` takes the record path in `--document` and one new flag,
+`--outcome`, holding the authorized outcome. The caller passes the outcome so that the reviewer can compare the
+record with what was authorized. On a command route, a call without `--outcome` is refused before the
+reviewer starts. The record
+path reuses `--document` because `--record` already carries rung results in this command line. On a host route the
+command prints the route and runs nothing, like the other kinds.
+
+**Prompt.** For this kind the prompt is `references/maintenance-review.md` followed by a dispatch section: the
+repository directory, record path, exact commit, authorized outcome, docs revision and its cache directory, the
+absolute path of the plugin's `references/` directory for the shared procedure, and any repository instruction
+files. It asks for the `TARGET:` line and states the existing rule for a page missing from the cache
+(`PAGE NOT CACHED: <page>`). It carries no feature reviewer instructions, criteria or review scope, and no lenses,
+which are checks for specs.
+
+**Run and reply.** The run takes the implementation path unchanged: a private clone, the process boundary, the
+environment allowlist, the before and after comparison, and model attestation. The one new check is that a
+maintenance reply with a criterion record is `pending`. On `ready`, the caller stores the returned records in the
+maintenance record with the outcome's target, model and isolation. A `ready` reply alone does not complete the
+task; the freshness and open-finding rules in `lifecycle.md` still decide.
+
+**Procedure.** Step 5 of bounded maintenance in `lifecycle.md` first reads
+`route --operation "maintenance review"`. A `host` route keeps the current dispatch and passes a model the route
+names as a requested model. A `command` route runs the `review` command. A `pending` outcome, a paired task, or an
+owner who named a different model than the route's leaves `review pending` with the handoff. In
+`maintenance-review.md`, the rule against launching another CLI automatically gains one exception: a command route
+the repository configured.
+
+**Network.** The route's process boundary does not restrict network access on either platform: the Linux command
+only adds user and PID namespaces, and the macOS profile only denies file access
+(`plugins/vh-adlc/scripts/triage/owned-process.ts:81`, `:184`). `loop-settings.md` says so for all three reviewer
+roles and leaves network limits to the CLI's own arguments.
+
+**Upgrade and rollback.** Existing settings files stay valid. A plugin older than this release refuses a
+`loop.yaml` or `loop.local.yaml` that names the role, and stops every loop operation that reads it.
+`loop-settings.md` gives the minimum version and the order: update every machine, then add the entry; remove the
+entry before going back.
+
+## Acceptance Criteria
+
+- [ ] AC-01: In a repository whose settings do not name `maintenance_reviewer`, a maintenance review runs on the
+      host with no requested model, even when `implementation_reviewer` has a command route, and every other
+      operation keeps its route.
+- [ ] AC-02: A `maintenance_reviewer` entry decides the route of a maintenance review, and is validated and
+      overridden per user like the other reviewer roles.
+- [ ] AC-03: The configured CLI receives the maintenance review instructions with the record, commit, authorized
+      outcome and docs revision, and none of the feature reviewer's instructions. Without an authorized outcome it
+      is not started.
+- [ ] AC-04: A maintenance review on a command route runs in a private clone, and its findings or `NO FINDINGS`
+      come back ready to store. A reply with a criterion record, or from a model other than the configured one,
+      leaves the review pending.
+- [ ] AC-05: The bounded maintenance procedure uses the configured route and keeps paired tasks pending on a
+      command route. The documentation defines the role, its default, the minimum plugin version, the upgrade order
+      and the network limit.
+- [ ] AC-06: On macOS and on Linux, a real Codex review through the route finds a change that a repair made
+      outside its record's affected paths, and reports the configured model as attested.
+
+## Test Plan
+
+| Criterion | Proof |
+| --- | --- |
+| AC-01 | `tests/vh-adlc/loop/settings.test.ts`: with no settings, and with settings that route both existing reviewer roles to a command, `maintenance review` resolves to `maintenance_reviewer` on `host` without a model; the existing operation table still passes. `tests/vh-adlc/loop/cli.test.ts`: `review --kind maintenance` prints that host route and starts nothing |
+| AC-02 | `tests/vh-adlc/loop/settings.test.ts`: a host entry with a model and a command entry resolve as declared, a command entry without a model is refused, and a `loop.local.yaml` entry replaces only the executable |
+| AC-03 | `tests/vh-adlc/loop/cli.test.ts` with a stub CLI that saves its prompt: the prompt holds the text of `maintenance-review.md` and each dispatch value, and not the heading `# vh-adlc reviewer`; without `--outcome` the command fails and the stub leaves no file |
+| AC-04 | `tests/vh-adlc/loop/review-route.test.ts` with stub CLIs for kind `maintenance`: the working directory is a clone at the commit and not the owning worktree; a finding and `NO FINDINGS` each return `ready` with their bytes kept; a criterion record alone, a criterion record after a finding, and another model each return `pending` |
+| AC-05 | Manual procedure: the implementation reviewer reads `lifecycle.md` step 5, `maintenance-review.md`, `review-protocol.md`, `loop-settings.md`, `agents-and-roles.md` and `configuring-a-repository.md`, and confirms each statement the criterion lists, with the role in the Terms table of `loop-settings.md`, and that no sentence in them contradicts it. `bun test tests/vh-adlc/maintenance/discovery.test.ts` passes |
+| AC-06 | Manual procedure, once per platform: in a scratch repository with a committed maintenance record and a repair that also edits a file outside `Affected paths`, configure the role with the Codex arguments the user guide gives for that platform and run `cli.ts review --kind maintenance`. Pass: `status` is `ready`, `model` equals the configured model with `codex-session` attestation, and a finding names the extra file. Keep the script and both outcomes in `tests/vh-adlc/evidence/maintenance-review-route/` |
+
+## Tasks
+
+None yet; written once the document is planned.
+
+## Open Questions
+
+None.
+
+## Review Log
+
+| Date | Review | Kind | Commit | Model | Isolation | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+
+## Sources
+
+- [Issue #205](https://github.com/michielvha/vh-adlc/issues/205): the gap, the proposed kind, the request to test on
+  both platforms, and the note that network access was on in a hand-run review.
