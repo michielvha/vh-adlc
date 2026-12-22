@@ -69,9 +69,104 @@ With only `Revoke` disabled, a repeated request is still refused, because the pr
 pinned daemon is alive. Access that survives in that case is a response already in progress, which is why
 the test holds one.
 
+The first version of the test looked only at the read error on the held response, so data that came back
+together with an error passed (R-1's F-02). In a control where `Revoke` returns at once and the app sends
+`after` without a newline and then drops the response, that version passed 3 of 3 and the corrected test
+failed 3 of 3. The table and the output below are from the corrected test.
+
 The new test passed 10 of 10. The whole session package, run as a normal user, passed in 117 s. As root,
 `TestFailedHolderClearKeepsProfileSessionPending` fails, with main's test file too.
 `go vet` and golangci-lint v2.15.0 found nothing in the package.
+
+Raw output, without the passing tests' `the proxy listener answered 410` lines. `old` is main's test, `new`
+the corrected one, `norevoke` and `openpeer` the two broken products.
+
+```text
+aarch64
+go version go1.27.2 linux/arm64
+### old-product
+exit 0
+--- PASS: TestDaemonReplacementRevokesTheSession (1.68s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.47s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.46s)
+PASS
+ok  	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/session	5.627s
+### old-norevoke
+exit 0
+--- PASS: TestDaemonReplacementRevokesTheSession (1.53s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.41s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.42s)
+PASS
+ok  	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/session	5.383s
+### old-openpeer
+exit 0
+--- PASS: TestDaemonReplacementRevokesTheSession (1.53s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.41s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.44s)
+PASS
+ok  	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/session	5.388s
+### new-product
+exit 0
+--- PASS: TestDaemonReplacementRevokesTheSession (1.55s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.44s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.44s)
+PASS
+ok  	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/session	5.448s
+### new-norevoke
+exit 1
+    identity_test.go:396: replaced daemon retained application access: the held response continued with "after\n"
+--- FAIL: TestDaemonReplacementRevokesTheSession (1.51s)
+    identity_test.go:396: replaced daemon retained application access: the held response continued with "after\n"
+--- FAIL: TestDaemonReplacementRevokesTheSession (1.37s)
+    identity_test.go:396: replaced daemon retained application access: the held response continued with "after\n"
+--- FAIL: TestDaemonReplacementRevokesTheSession (1.36s)
+FAIL
+FAIL	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/session	4.248s
+FAIL
+### new-openpeer
+exit 1
+    identity_test.go:413: the supervisor answered the owner's request from another process with 200 instead of a denial
+--- FAIL: TestDaemonReplacementRevokesTheSession (1.47s)
+    identity_test.go:413: the supervisor answered the owner's request from another process with 200 instead of a denial
+--- FAIL: TestDaemonReplacementRevokesTheSession (1.35s)
+    identity_test.go:413: the supervisor answered the owner's request from another process with 200 instead of a denial
+--- FAIL: TestDaemonReplacementRevokesTheSession (1.36s)
+FAIL
+FAIL	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/session	4.194s
+FAIL
+### partial data, assertion as reviewed in R-1
+exit 0
+--- PASS: TestDaemonReplacementRevokesTheSession (1.56s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.56s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.50s)
+PASS
+ok  	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/session	5.638s
+### partial data, corrected assertion
+exit 1
+    identity_test.go:398: replaced daemon retained application access: the held response continued with "after"
+--- FAIL: TestDaemonReplacementRevokesTheSession (1.44s)
+    identity_test.go:398: replaced daemon retained application access: the held response continued with "after"
+--- FAIL: TestDaemonReplacementRevokesTheSession (1.40s)
+    identity_test.go:398: replaced daemon retained application access: the held response continued with "after"
+--- FAIL: TestDaemonReplacementRevokesTheSession (1.39s)
+FAIL
+FAIL	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/session	4.248s
+FAIL
+### new-product, ten runs
+exit 0
+--- PASS: TestDaemonReplacementRevokesTheSession (1.62s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.42s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.48s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.48s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.45s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.40s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.41s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.42s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.44s)
+--- PASS: TestDaemonReplacementRevokesTheSession (1.59s)
+PASS
+ok  	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/session	15.732s
+```
 
 ### #244, diagnosis only
 
@@ -112,17 +207,41 @@ sessions would take about 650 s, which no 10 minute limit allows. The 15 minute 
 above that. The longest other test is `TestRealReusableProfileAcrossSessions` at 91.5 s.
 
 `internal/browser` and `internal/xclip` have 60 top-level tests in the source, and the two runs report 60 results.
-One is a skip, `TestNativeViewportProbe`, which needs a live session's ID and was skipped in this step before too.
+One is a skip, `TestNativeViewportProbe`, which runs only with a live session's home and ID, and CI sets neither.
 
 ### Required checks
 
 The same job passed `go build`, `go test -race ./...` (`internal/session` in 115.2 s), `go vet`, golangci-lint
 (0 issues), `go mod tidy -diff`, `bun test tests/remote-gui` (11 pass, 47 skip, 0 fail), the phone test and
-the four browser suites (13 pass). This is the amd64 result for the changed daemon test.
+the four browser suites (13 pass). It ran the daemon test as first written, before R-1's F-02.
 
 ## Reviews
 
-None yet.
+### R-1
+
+Target: `761ceebd5d0ddc8c2579fe8d3aaa399d9ea89bc9`. Operator run in a private clone on the owner's Mac, `codex
+exec -m gpt-6.2-sol -s workspace-write` (Codex CLI 0.179.0), which left the clone clean at that commit.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Maintenance record, Required checks and #241 Evidence
+EVIDENCE: `remote-gui-daemon-access.md:49,62-74` reports the required control failures and ten successful runs. The supplied scratch copies and runner scripts establish the intended experiment, but the control execution logs and exit statuses are absent. I independently passed Linux-targeted `go vet ./internal/session`, the formatting check and `git diff --check`. The supplied CI log confirms the module checks passed and all 60 browser and xclip tests were accounted for, with one recorded skip. Linux tests were assessed from the supplied evidence.
+PROPOSAL: Attach the original control execution output and ten-run confirmation, or repeat the controls and retain their results.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/remote-gui/internal/session/identity_test.go:395-399`
+EVIDENCE: The streaming assertion accepts a terminal read error even when the read returned application data. This leaves part of the revocation guarantee unchecked.
+PROPOSAL: Require zero application data after revocation and independently verify the assertion.
+```
+
+Disposition. F-01: the controls and the ten runs were repeated on the corrected test, and their raw output is in
+Evidence. F-02: fixed, with a control that the reviewed assertion passed and the corrected one fails.
 
 ## State
 
