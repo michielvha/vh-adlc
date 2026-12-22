@@ -265,9 +265,18 @@ PROPOSAL: Preserve Bash's quoting semantics when identifying executable names. E
 
 The finding was right and is fixed: inside double quotes only the characters Bash escapes lose their backslash.
 
+### R-8
+
+Target: `122ce71ed0d6e7d30e0fa3839c661424640b0f9c`
+Model: gpt-6.2-sol, attested by the Codex session log; the reply said `MODEL: unknown` (thread `01a29c1b-5031-77e0-b3a1-940f7ae7107a`).
+Isolation: procedural, run as R-1 in a new private clone, with the dispatch naming Codex as the reviewer as for R-7.
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-Review pending. R-7, the last completed review, had one finding. Its fix came after that review, so no independent review
-covers the current source. After R-7 the workstream orchestrator chose to keep the code and state the command check's limits in
-the Definition, because its findings had moved to ever rarer shell forms. One last review follows. No finding is known to be
-open.
+Locally complete. The required local checks were observed, and R-8 of `122ce71e` has no findings. The source and the Definition
+have not changed since that commit; only R-8 and this section were added. PR CI runs the full plugin checker, and the workstream
+orchestrator merges.
