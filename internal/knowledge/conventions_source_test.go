@@ -210,6 +210,66 @@ func TestConventionsSourceInvalid(t *testing.T) {
 	}
 }
 
+func TestConventionsSourceUnavailable(t *testing.T) {
+	const repository = "example-org/conventions"
+	page := standardPath(repository, repoPin)
+	named := repository + "@" + repoPin
+	tests := []struct {
+		name     string
+		standard string
+		arrange  func(s *sourceServer)
+		offline  bool
+		result   report.Result
+		code     string
+		want     []string
+	}{
+		{name: "404", result: report.MissingPage, code: report.CodeMissingPage, want: []string{StandardPage, named, "must be public"}},
+		{name: "500", arrange: func(s *sourceServer) { s.status[page] = http.StatusInternalServerError }, result: report.Unreachable, code: report.CodeUnreachable, want: []string{repository, "500"}},
+		{name: "closed server", arrange: func(s *sourceServer) { s.Close() }, result: report.Unreachable, code: report.CodeUnreachable, want: []string{repository}},
+		{name: "cold offline cache", offline: true, result: report.Unreachable, code: report.CodeUnreachable, want: []string{named, "--offline"}},
+		{name: "no rules block", standard: "# Feature documents\n", result: report.Malformed, code: report.CodeRulesBlockMissing, want: []string{named}},
+		{name: "unknown rules schema", standard: strings.Replace(testrepo.Standard(), "schema: 1\n", "schema: 2\n", 1), result: report.Malformed, code: report.CodeRulesSchemaUnknown, want: []string{named}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// The default source is usable at the same SHA, on the server and in the cache.
+			srv := newSourceServer(t, map[string]string{
+				standardPath("vhco-pro/docs", repoPin):   testrepo.Standard(),
+				standardPath("vhco-pro/docs", pluginPin): testrepo.Standard(),
+			})
+			cache := t.TempDir()
+			for _, sha := range []string{repoPin, pluginPin} {
+				if _, result, findings := resolve(t, testrepo.New(t), Options{CacheDir: cache, PluginPin: sha}); result != report.Answered {
+					t.Fatalf("filling the cache with the default source: %q, %+v", result, findings)
+				}
+			}
+			if tt.standard != "" {
+				srv.pages[page] = tt.standard
+			}
+			if tt.arrange != nil {
+				tt.arrange(srv)
+			}
+			before := len(srv.seen())
+			repo := testrepo.New(t)
+			repo.Write("AGENTS.md", declare(repository, repoPin))
+			got, result, findings := resolve(t, repo, Options{CacheDir: cache, Offline: tt.offline})
+			if got != nil || result != tt.result || !slices.Equal(codes(findings), []string{tt.code}) {
+				t.Fatalf("result = %q, findings %+v", result, findings)
+			}
+			for _, text := range tt.want {
+				if !strings.Contains(findings[0].Message, text) {
+					t.Errorf("message %q lacks %q", findings[0].Message, text)
+				}
+			}
+			for _, path := range srv.seen()[before:] {
+				if !strings.HasPrefix(path, "/"+repository+"/") {
+					t.Errorf("the run requested %s from another source", path)
+				}
+			}
+		})
+	}
+}
+
 // invalid resolves a repository with the files and returns the one invalid-pin
 // finding, after checking that no request was made.
 func invalid(t *testing.T, files map[string]string) report.Finding {

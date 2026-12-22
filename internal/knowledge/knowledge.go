@@ -125,7 +125,11 @@ func Resolve(ctx context.Context, o Options) (*Resolved, report.Result, []report
 		case found:
 			read[p] = body
 		case absent:
-			missing = append(missing, report.Finding{Code: report.CodeMissingPage, Message: fmt.Sprintf("%s does not exist at %s; bump the pin to a revision that has it", p, f.source), Path: p})
+			message := fmt.Sprintf("%s does not exist at %s; bump the pin to a revision that has it", p, f.source)
+			if f.repository != defaultRepository {
+				message = fmt.Sprintf("%s could not be found at %s; the repository must be public, and the commit in the Conventions source line must hold the page", p, f.source)
+			}
+			missing = append(missing, report.Finding{Code: report.CodeMissingPage, Message: message, Path: p})
 		default:
 			unreachable = append(unreachable, report.Finding{Code: report.CodeUnreachable, Message: msg, Path: p})
 		}
@@ -139,11 +143,15 @@ func Resolve(ctx context.Context, o Options) (*Resolved, report.Result, []report
 
 	r, err := rules.Parse(read[StandardPage])
 	if err != nil {
+		code, message := report.CodeRulesBlockMissing, err.Error()
 		var re *rules.Error
 		if errors.As(err, &re) {
-			return nil, report.Malformed, []report.Finding{{Code: re.Code, Message: re.Message, Path: StandardPage}}
+			code, message = re.Code, re.Message
 		}
-		return nil, report.Malformed, []report.Finding{{Code: report.CodeRulesBlockMissing, Message: err.Error(), Path: StandardPage}}
+		if f.repository != defaultRepository {
+			message = fmt.Sprintf("%s at %s: %s", StandardPage, f.source, message)
+		}
+		return nil, report.Malformed, []report.Finding{{Code: code, Message: message, Path: StandardPage}}
 	}
 	k.RulesSchema = r.Schema
 	k.FeatureRoot = r.FeatureRoot.Default
