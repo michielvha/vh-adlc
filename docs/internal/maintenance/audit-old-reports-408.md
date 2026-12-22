@@ -124,6 +124,23 @@ with the released renderers passed, and all 20 altered copies failed.
 Disposition: F-01 applied, because this branch introduced it. F-02 to F-04 already happen on main and move to
 [#412](https://github.com/michielvha/vh-adlc/issues/412).
 
+### R-4
+
+Target: `cfee4f7a4dc7ae743c9c6fbc827469a1ef209bdc`
+Model: `gpt-6.2-sol` (from Codex's session log; the reply reported `unknown`)
+Isolation: procedural (private clone without a remote)
+Scope: the repair of R-3's F-01, its test and the merge of main at `92779f3a`
+
+```text
+NO FINDINGS
+```
+
+The byte test failed with the repair undone and passed ten runs in a row at the target. The required command passed 209
+tests with 660 assertions (119.80 seconds). The reviewer confirmed that the merge kept both sides and that only the
+version line was resolved by hand.
+
 ## State
 
-review pending. R-3's repair of F-01 needs a review of the resulting commit.
+Locally complete. R-4 is current and has no findings. The later merge of main changed none of the affected
+paths: only the version lines conflicted, and both manifests keep the reviewed 0.57.15. PR CI is still to be observed on
+the final commit.
