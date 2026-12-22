@@ -185,11 +185,16 @@ The implementation review still goes stale for a covered file when:
 
 - a commit on the feature branch changes it, before or after the merge;
 - the merge commit itself edits it, or drops the default branch's change to it;
-- it conflicts in the merge, however you resolve the conflict;
+- merging the default branch into the reviewed commit conflicts in it, however you resolve the conflict;
 - its change comes from another branch that is not on the default branch.
 
-Every change to a covered file counts when the reviewed commit is already on the default branch, when Git is
-older than 2.38, or when Git cannot compute the merge.
+The comparison looks at the final content. If you edit a file after the review and then resolve a conflict by
+taking the default branch's version, nothing of your edit is left, so the file is inherited.
+
+Every change to a covered file counts when the reviewed commit is already on the default branch, when the two
+branches have more than one merge base, when the clone is shallow, when Git is older than 2.38, or when Git
+cannot compute the merge. In a partial clone, that includes a merge that needs a file version the clone does not
+have, because `fresh` never fetches.
 
 ### Version bumps
 
