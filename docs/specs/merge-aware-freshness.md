@@ -1,6 +1,6 @@
 ---
 status: complete
-status_description: "Fixes from a diff review of the pull request are in; the implementation review is being re-checked. AC-05 is a residual the owner accepted (#420)."
+status_description: "Fixes from two diff reviews of the pull request are in; a third implementation review, which the owner approved, is next. AC-05 is a residual the owner accepted (#420)."
 issue: https://github.com/michielvha/vh-adlc/issues/145
 branch: fix/merge-aware-freshness
 goal: "Changes a feature branch only took in by merging the default branch never make its implementation review stale, and whatever the feature's side adds to, removes from or decides in that merge still does."
@@ -235,6 +235,8 @@ next answer. The change ships in the `vh-adlc` binary by the normal release and 
       Evidence: a diff review of the pull request at `ad0b9be5` raised these cases. The new tests failed on that code and pass at `f30dba0c`; removing any one of the fixes fails its test. Both Stackweaver replays give the same answer as before.
 - [x] T8 `docs/concepts/reviews-and-acceptance.md` - the page states the conflict rule as Scope limits it, and names several merge bases, shallow and partial clones (AC-08)
       Evidence: read against Scope and Design at `f30dba0c`.
+- [x] T9 `internal/fresh/inherited.go`, `internal/fresh/fresh.go`, `internal/fresh/inherited_test.go`, `docs/concepts/reviews-and-acceptance.md` - a covered path that is gone at `HEAD` counts next to any conflict, and otherwise unless the file at its new path is what the clean merge gives; all of `fresh` ignores replacement objects and grafts (AC-02, AC-03, AC-08)
+      Evidence: the cases the follow-up diff review at `0b6da580` described, and an edit to a file main had moved out of `covers`, failed on that code and pass at `cf1a7a54`; removing any guard fails its test. Both Stackweaver replays give the same answer as before.
 
 ## Open Questions
 
@@ -247,6 +249,7 @@ None.
 | 2026-12-22 | R-1 | spec | `a6516406` | claude-opus-5-6 | procedural | 3 should-fix, 1 nit. Run by the host reviewer: the configured Codex route failed because `gpt-6.2-sol` was not available to the account, and the owner's fallback holds while vh-adlc#378 is open |
 | 2026-12-22 | R-1 | spec | `1c9e719a` | n/a | n/a | accepted by owner |
 | 2026-12-22 | R-2 | implementation | `3a358e4e` | claude-opus-5-6 | procedural | 7 of 8 met. AC-05 not met: the `git status` call `fresh` already made can run a host clean filter, as in 0.70.0; the new merge step does not. 1 nit. Run by the host reviewer, as R-1 was |
+| 2026-12-22 | R-3 | implementation | `0b6da580` | claude-opus-5-6 | procedural | Re-check of AC-02, AC-03, AC-04 and AC-08 since `ad0b9be5`: 7 of 8 met; AC-05 not met, as the accepted residual says. 2 nits. Run by the host reviewer. A separate diff review at the same commit found two cases this one did not, so T9 follows |
 
 ### R-1
 
@@ -322,6 +325,56 @@ SEVERITY: nit
 WHERE: docs/concepts/reviews-and-acceptance.md, Changes merged from the default branch
 EVIDENCE: The closing paragraph lists when every covered change counts: the reviewed commit is on the default branch, Git is older than 2.38, or Git cannot compute the merge. It leaves out a branch and default branch with more than one merge base, where `offCleanMerge` in `internal/fresh/inherited.go` also falls back, although Git can compute that merge. Someone who merged part of the feature into main earlier would see an empty `inherited` list that the page does not explain.
 PROPOSAL: Add "when the two branches have more than one merge base" to that sentence.
+
+### R-3
+
+TARGET: 0b6da5807f12936424dae40249b934403dbd1a8e
+
+CRITERION: AC-01 After a feature branch merges the default branch without conflicts and without other changes, its implementation review stays current even though the merge changed covered paths, including a covered path both sides had changed, and `vh-adlc fresh` lists those paths under `inherited`.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/fresh` and `go test -count=1 -v ./cmd/vh-adlc -run 'Fresh|Golden/fresh'` in a scratch clone at 0b6da580 with Git 2.56.0: all five `TestInheritedChanges` cases pass (one merge, two merges, a path both sides changed that main renamed, a moved submodule, a deleted path), and so does `TestFreshInherited` with the built binary. With the comparison switched off in a scratch copy, all five cases fail. Extra probes with `diff.relative`, `merge.renames=false`, `diff.renames=false`, `merge.directoryRenames=true`, `diff.external` and `merge.conflictStyle=zdiff3` configured gave the same current answer.
+
+CRITERION: AC-02 After a merge of the default branch, a covered path makes the implementation review stale when its content at `HEAD` differs from the clean merge of the reviewed commit and the merged default-branch commit, or when that merge has a conflict in it. This holds for a feature commit before or after the merge, an edit made inside the merge commit, a dropped default-branch change, a conflict resolved to new text or to either side, and content merged from a branch that is not on the default branch.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/fresh` in a scratch clone at 0b6da580: all 13 `TestFeatureSideChanges` cases pass, covering every case the criterion names plus a mode change, a binary conflict, a conflict in a file main renamed out of `covers`, and two submodule changes hidden by `diff.ignoreSubmodules`. `TestLocalHistory/replaced_commit` passes. Mutations in a scratch copy were each caught: ignoring the conflict list fails the binary case, skipping the second merge without rename detection fails the renamed-file case, dropping `--ignore-submodules=none` from the merge comparison fails both submodule cases, and dropping `GIT_NO_REPLACE_OBJECTS` fails the replaced-commit case. Extra probes for a rename conflict between two covered paths, renamed by main and renamed by the feature, counted both the old and the new path.
+
+CRITERION: AC-03 When the reviewed commit is already on the default branch, every later change to a covered path makes the implementation review stale.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/fresh` in a scratch clone at 0b6da580: `TestReviewedCommitOnDefaultBranch` and `TestLocalHistory/grafted_commit` pass, with both changed paths counted and none inherited. In a scratch copy, removing the reachability guard fails both, and removing the `GIT_GRAFT_FILE` override fails the grafted case.
+
+CRITERION: AC-04 With a Git older than 2.38, several merge bases, or a merge Git cannot complete, `vh-adlc fresh` still answers and every changed covered path counts.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/fresh` in a scratch clone at 0b6da580: the four `TestMergeUnavailable` cases, `TestLocalHistory/shallow_history` and `TestPartialCloneFetchesNothing` pass. In a scratch copy, removing the version check, using only the first merge base, removing the shallow check, removing `GIT_NO_LAZY_FETCH` or treating a partial clone as complete on Git 2.44 each fails its test. The partial clone test calls the comparison directly, so I also ran `Compute` in a real `--filter=blob:none` clone: it answered, counted both changed paths and inherited none. Limitation: the Git 2.37 and 2.44 cases use a wrapper around Git 2.56.0 that reports the version; no real older Git was run.
+
+CRITERION: AC-05 `vh-adlc fresh` answers correctly when the repository's object directory is read-only, leaves no new object or temporary directory behind, and never runs a merge driver or clean filter configured on the host.
+VERDICT: not met
+EVIDENCE: The clean filter part is still contradicted, as the accepted residual https://github.com/michielvha/vh-adlc/issues/420 says. In a scratch clone of Stackweaver at `5e80eb861` I set `filter.mark.clean` to a command that creates a marker file, assigned it to a tracked file in `.git/info/attributes`, touched that file and ran the binary built at 0b6da580: `vh-adlc fresh` created the marker. The source is the `git status` call in `tree()` in `internal/fresh/fresh.go`, which this feature did not add. The other parts hold: the three `TestMergeLeavesNoTrace` cases pass (read-only objects, host merge driver, host clean filter during the merge step), and an extra probe through `Compute` left the object file list unchanged and the temporary directory empty. Limitation: Linux only.
+
+CRITERION: AC-06 Spec review freshness and version-only changes give the same answer as before, and every review state in the output has an `inherited` list.
+VERDICT: met
+EVIDENCE: `go test -count=1 ./...` in a scratch clone at 0b6da580 passes for every package. The feature's diff against origin/main leaves the earlier `internal/fresh` tests unchanged, and the drift and version-only tests pass. `TestGolden/fresh` passes with `inherited` in both states. The new submodule option is added only for an implementation review, so the spec review's diff is unchanged. At `5e80eb861` the built binary and 0.70.0 both reported 64 `covered-drift` paths, and at `b899879ec` they listed the same `covered-drift` paths.
+
+CRITERION: AC-07 On the two reported Stackweaver merges, the check-mode review is current with `changes.json` listed as inherited, and the client catalogue review is stale for exactly the three paths its branch changed.
+VERDICT: met
+EVIDENCE: Binary built at 0b6da580, run in a scratch `git clone --shared --no-checkout` of Stackweaver with `origin/main` and `origin/HEAD` set as the Test Plan says. At `b899879ec` with main at `7f0ff10b5`, R-4 (`7bf78ca77`) is current and `inherited` is `scripts/changelog/data/changes.json` alone. At `5e80eb861` with main at `bfd2c182d`, R-4 (`fd6a85846`) is stale, with `covered-changed` for `base-operations.json`, `stamp.txt` and `client.go` only and the other four paths inherited. Binary 0.70.0 reports one and seven `covered-changed` paths on the same commits. Limitation: Stackweaver is private.
+
+CRITERION: AC-08 The public documentation says which merged changes leave a review current, which still make it stale, what `inherited` lists, and that this needs Git 2.38, using "inherited" as the glossary defines it.
+VERDICT: met
+EVIDENCE: Read the six pages at 0b6da580 against the Design, Scope, the glossary and the behavior observed above. `docs/concepts/reviews-and-acceptance.md` states what stays current, the four causes that still make a review stale, the final-content rule, what `inherited` lists, and when every change counts, now including several merge bases, shallow clones and partial clones. The conflict bullet now matches Design step 3. `statuses-and-gates.md`, `feature-documents.md` and `cli.md` agree with it, and `compatibility.md` and `installation.md` state Git 2.38. A search of `docs/concepts`, `docs/reference`, `docs/get-started`, `docs/user-guides` and `README.md` for stale, inherited and Git 2.35 or 2.38 found no statement that contradicts the rule. Two edge cases the page words inexactly are recorded as F-01 and F-02.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: docs/concepts/reviews-and-acceptance.md, Changes merged from the default branch, last sentence; internal/fresh/fresh.go, `state`
+EVIDENCE: The page explains the partial clone case with "because `fresh` never fetches". In a `--filter=blob:none` clone, `fresh` does fetch. A probe that ran `Compute` there with a marker on `remote.origin.uploadpack` created the marker, and a Git trace showed `git show 9e401c3:docs/f.md`, which `state` runs to read the document at the reviewed commit, followed by a lazy `git fetch origin --filter=blob:none --stdin`. Only the new comparison sets `GIT_NO_LAZY_FETCH`. `TestPartialCloneFetchesNothing` does not show this, because it calls `offCleanMerge` directly. That call is not new in this feature, and the freshness answer in the probe was correct.
+PROPOSAL: Say that the comparison does not fetch, instead of `fresh`. If the whole command should not fetch, set `GIT_NO_LAZY_FETCH=1` for every call and report the missing object.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: docs/concepts/reviews-and-acceptance.md, Changes merged from the default branch; docs/specs/merge-aware-freshness.md, Scope and Design, The rule; internal/fresh/inherited.go, `offCleanMerge`
+EVIDENCE: When any path conflicts, `offCleanMerge` also merges without rename detection and counts what differs in either result. A covered file that both sides changed and main renamed then counts even when it merged cleanly and the only conflict was in an unrelated, uncovered file. In a probe with a conflict in `other.txt` and a clean rename of `src/both.go` to `src/renamed.go`, `src/both.go` was reported as `covered-changed`. The page says a covered file that equals Git's clean merge is inherited, and the Scope limit covers a renamed path only "whenever Git reports a conflict for it". The error is on the safe side: it can cost an extra review, never hide a change.
+PROPOSAL: Add one sentence to the page saying that when the merge has any conflict, a file the default branch renamed after the feature changed it also counts.
 
 ## Sources
 
