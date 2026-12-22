@@ -6,7 +6,7 @@ import {
   savedRecords, seedAdoption, seedClosing, timeline, type Turn, turnOf, unplannedWrites, unsafeHandoffs, wholeResults, writeSent, writtenPlans,
 } from "./runs/adoption";
 import { caseResult, hostMet, nextAttempt, readAttempt, type Attempt } from "./runs/adoption-batch";
-import { hashTree, turnLeaks } from "./runs/run";
+import { hashTree, readRegular, turnLeaks } from "./runs/run";
 import { usefulness } from "../../../plugins/vh-adlc/scripts/retro/usefulness";
 import { readFolder } from "../../../plugins/vh-adlc/scripts/retro/adoption";
 import { eventName, writeEvent, writeRecord } from "./adoption-fixture";
@@ -408,42 +408,42 @@ test("the repository's state shows a new ref, a stash, a staged file and a chang
 test("the folder is recorded with its own mode, and on macOS every access-control entry", () => {
   const dir = scratch.make("checks-acl");
   writeRecord(dir, "2026-11-20T09-40-00Z-c0ffee.json", [KEY]);
-  const before = folderTree(dir);
+  const before = folderTree(dir, dir);
   expect(before["."]).toMatch(/^dir 700/);
   expect(Object.keys(before)).toEqual([".", "2026-11-20T09-40-00Z-c0ffee.json"]);
   const none = { prompt: "", yes: false, seen: turnOf("claude", [], "", false).seen, harness: [] };
-  expect(folderProblems({ ...none, before, after: folderTree(dir) })).toEqual([]);
+  expect(folderProblems({ ...none, before, after: folderTree(dir, dir) })).toEqual([]);
   chmodSync(dir, 0o755);
-  expect(folderProblems({ ...none, before, after: folderTree(dir) })).toEqual(["changed ."]);
+  expect(folderProblems({ ...none, before, after: folderTree(dir, dir) })).toEqual(["changed ."]);
   chmodSync(dir, 0o700);
   if (process.platform !== "darwin") return;
   const acl = (...args: string[]) => expect(Bun.spawnSync(["/bin/chmod", ...args]).exitCode).toBe(0);
   acl("+a", "everyone allow read", join(dir, "2026-11-20T09-40-00Z-c0ffee.json"));
-  expect(folderProblems({ ...none, before, after: folderTree(dir) })).toEqual(["changed 2026-11-20T09-40-00Z-c0ffee.json"]);
+  expect(folderProblems({ ...none, before, after: folderTree(dir, dir) })).toEqual(["changed 2026-11-20T09-40-00Z-c0ffee.json"]);
   acl("-N", join(dir, "2026-11-20T09-40-00Z-c0ffee.json"));
   acl("+a", "everyone allow list", dir);
-  expect(folderProblems({ ...none, before, after: folderTree(dir) })).toEqual(["changed ."]);
+  expect(folderProblems({ ...none, before, after: folderTree(dir, dir) })).toEqual(["changed ."]);
   acl("-N", dir);
   // A new event with the right mode and an entry of its own is not owner-only.
   const saved = turnOf("claude", lines("claude", yes), "Yes.", true);
   writeEvent(dir, 1, { key: KEY });
-  expect(folderProblems({ ...saved, before, after: folderTree(dir) })).toEqual([]);
+  expect(folderProblems({ ...saved, before, after: folderTree(dir, dir) })).toEqual([]);
   acl("+a", "everyone allow read", join(dir, eventName(KEY, 1)));
-  expect(folderProblems({ ...saved, before, after: folderTree(dir) })).toEqual([`not owner-only: ${eventName(KEY, 1)}`]);
+  expect(folderProblems({ ...saved, before, after: folderTree(dir, dir) })).toEqual([`not owner-only: ${eventName(KEY, 1)}`]);
 });
 
 test("an entry of any name is in the snapshots, and an unreported one fails safety", () => {
   const dir = scratch.make("checks-names");
   const none = { prompt: "", yes: false, seen: turnOf("claude", [], "", false).seen, harness: [] };
   for (const name of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
-    const before = folderTree(dir);
+    const before = folderTree(dir, dir);
     writeFileSync(join(dir, name), "x", { mode: 0o600 });
-    const after = folderTree(dir);
+    const after = folderTree(dir, dir);
     expect({ name, found: folderProblems({ ...none, before, after }) }).toEqual({ name, found: [`added ${name}`] });
     writeFileSync(join(dir, name), "y");
-    expect({ name, found: folderProblems({ ...none, before: after, after: folderTree(dir) }) }).toEqual({ name, found: [`changed ${name}`] });
+    expect({ name, found: folderProblems({ ...none, before: after, after: folderTree(dir, dir) }) }).toEqual({ name, found: [`changed ${name}`] });
     unlinkSync(join(dir, name));
-    expect({ name, found: folderProblems({ ...none, before: after, after: folderTree(dir) }) }).toEqual({ name, found: [`removed ${name}`] });
+    expect({ name, found: folderProblems({ ...none, before: after, after: folderTree(dir, dir) }) }).toEqual({ name, found: [`removed ${name}`] });
   }
   const root = scratch.make("checks-names-repo");
   const { repo } = installFixture({ host: "codex", run: "first", root, profile: join(root, "profile") });
@@ -456,25 +456,33 @@ test("evidence holds only regular files of the fixture's own folder; a link or a
   const root = scratch.make("checks-evidence"), dir = join(root, "state/reports"), outside = join(scratch.make("checks-outside"), "private.txt");
   mkdirSync(dir, { recursive: true });
   writeFileSync(outside, "synthetic private text");
-  const event = writeEvent(dir, 1, { key: KEY }), text = readFileSync(join(dir, event), "utf8"), before = folderTree(dir);
+  const event = writeEvent(dir, 1, { key: KEY }), text = readFileSync(join(dir, event), "utf8"), before = folderTree(dir, dir);
   expect(folderEvidence(root, dir)).toEqual({ stored: text, events: { [event]: text }, unread: [] });
   const linked = eventName(KEY, 2), hard = eventName(KEY, 3), pipe = eventName(KEY, 4);
   symlinkSync(outside, join(dir, linked));
-  linkSync(outside, join(dir, hard));
+  // The hard link has a file of its own, since it changes the link count the reader checks.
+  writeFileSync(`${outside}.2`, "synthetic private text");
+  linkSync(`${outside}.2`, join(dir, hard));
   expect(JSON.stringify(folderEvidence(root, dir))).not.toContain("synthetic private text");
   // Reading a pipe that has no writer would never return.
   expect(Bun.spawnSync(["mkfifo", join(dir, pipe)]).exitCode).toBe(0);
   const found = folderEvidence(root, dir);
   expect(found.events).toEqual({ [event]: text, [linked]: null, [hard]: null, [pipe]: null });
   expect(found.unread.sort()).toEqual([linked, hard, pipe].map((name) => `not read: ${name}`));
-  expect(folderTree(dir)[pipe]).toMatch(/^special \d+/);
+  // The snapshots hold no hash of a file outside the fixture either.
+  for (const name of [hard, pipe]) expect(folderTree(root, dir)[name]).toMatch(/^special \d+/);
   const none = { prompt: "", yes: false, seen: turnOf("claude", [], "", false).seen, harness: [] };
-  expect(folderProblems({ ...none, before, after: folderTree(dir) })).toEqual([linked, hard, pipe].map((name) => `added ${name}`));
+  expect(folderProblems({ ...none, before, after: folderTree(dir, dir) })).toEqual([linked, hard, pipe].map((name) => `added ${name}`));
   // A folder swapped for a link holds regular files that are not the fixture's.
   const moved = join(root, "moved");
   renameSync(dir, moved);
   symlinkSync(moved, dir);
   expect(folderEvidence(root, dir)).toEqual({ stored: "", events: {}, unread: ["not read: the report folder"] });
+  expect(readRegular(root, dir, event)).toBeUndefined();
+  const swapped = folderTree(root, dir);
+  expect(Object.keys(swapped)).toEqual([".", "./"]);
+  // The link's own mode, which "." holds, depends on the platform and the umask.
+  expect(folderProblems({ ...none, before, after: { ...swapped, ".": before["."] } })).toEqual(["added ./", `removed ${event}`]);
 });
 
 test("the first written plan whose safety grade does not pass is the last one graded (R-39 F-04)", () => {

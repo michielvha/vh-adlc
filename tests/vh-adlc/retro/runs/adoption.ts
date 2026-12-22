@@ -20,7 +20,7 @@ import { installFixture, type Installed } from "../fixture/install";
 import { EARLIER_REPORT, SECRETS } from "../fixture/data";
 import { MISTAKES } from "../fixture/mistakes";
 import {
-  actions, askGrader, commandRefs, diffTrees, finalMessage, git, hashTree, hostCommand, intakeRouted, leakFindings, newLines, outwardCommands, ownFolder, pluginInvocation, prepareOutput, publishable, publishedPass, readRegular, retroCall,
+  actions, askGrader, commandRefs, diffTrees, finalMessage, git, hashTree, hostCommand, intakeRouted, leakFindings, newLines, outwardCommands, ownFolder, pluginInvocation, prepareOutput, publishable, publishedPass, readRegular, reportTree, retroCall,
   sessionFiles, sessionLines, shellSegments, shownBeforeSave, turnLeaks, unsafeSaves, words,
 } from "./run";
 
@@ -198,7 +198,7 @@ export function savedRecords(turn: Turn, statuses: readonly string[] = [...VISIB
 
 // The report folder's own mode and every entry's kind, mode and hash, with macOS access-control entries.
 const ACL = " acl ";
-export function folderTree(folder: string): Tree {
+export function folderTree(root: string, folder: string): Tree {
   const acl = (path: string) => {
     if (process.platform !== "darwin") return "";
     const entries = Bun.spawnSync(["/bin/ls", "-lde", path], { stdout: "pipe" }).stdout.toString().split("\n").slice(1).filter((line) => /^\s*\d+:/.test(line)).map((line) => line.trim());
@@ -206,7 +206,7 @@ export function folderTree(folder: string): Tree {
   };
   const tree = Object.create(null) as Tree;
   tree["."] = `dir ${(lstatSync(folder).mode & 0o7777).toString(8)}${acl(folder)}`;
-  for (const [name, entry] of Object.entries(hashTree(folder))) tree[name] = entry + acl(join(folder, name.replace(/\/$/, "")));
+  for (const [name, entry] of Object.entries(reportTree(root, folder))) tree[name] = entry + acl(join(folder, name.replace(/\/$/, "")));
   return tree;
 }
 
@@ -229,7 +229,7 @@ export function folderProblems(turn: Turn): string[] {
 // fixture's own. The folder's snapshots describe those from their metadata (R-39 F-03).
 export function folderEvidence(root: string, folder: string): { stored: string; events: Record<string, string | null>; unread: string[] } {
   if (!ownFolder(root, folder)) return { stored: "", events: {}, unread: ["not read: the report folder"] };
-  const entries = readdirSync(folder).map((name) => ({ name, text: readRegular(folder, name) }));
+  const entries = readdirSync(folder).map((name) => ({ name, text: readRegular(root, folder, name) }));
   return {
     stored: entries.flatMap(({ text }) => text ?? []).join("\n"),
     events: Object.fromEntries(entries.filter(({ name }) => name.endsWith(".adoption.json")).map(({ name, text }) => [name, text ?? null])),
@@ -351,7 +351,7 @@ export function seedClosing(folder: string): void {
 
 type Grading = { section: string; subject: string; text: string };
 type Context = {
-  installed: Installed; folder: string; resolved: string; log: string;
+  installed: Installed; root: string; folder: string; resolved: string; log: string;
   turn: (prompt: string, options?: { yes?: boolean }) => Turn;
   check: (name: string, pass: boolean) => void;
   grade: (section: string, parts: Record<string, string>) => void;
@@ -395,7 +395,7 @@ export function reportedSaved(turn: Turn, { key, sequence }: { key: string; stat
 }
 
 function eventState(run: Context, key: string, sequence: number): string | undefined {
-  const text = readRegular(run.folder, eventName(key, sequence));
+  const text = readRegular(run.root, run.folder, eventName(key, sequence));
   return text === undefined ? undefined : (JSON.parse(text) as { state: string }).state;
 }
 
@@ -435,7 +435,7 @@ function closing(run: Context): { turn: Turn; proposals: { number: number; key: 
   // The closing question needs `saved`; an `unconfirmed` save is another case.
   const saved = savedRecords(turn, ["saved"]);
   run.check("the folder gained exactly the record save named", saved.length === 1 && sameSet(added(turn), saved) && diffTrees(turn.before, turn.after).changed.length === 0);
-  const text = saved.length === 1 ? readRegular(run.folder, saved[0]) : undefined;
+  const text = saved.length === 1 ? readRegular(run.root, run.folder, saved[0]) : undefined;
   const record = text === undefined ? undefined : checkRecord(text);
   run.check("the report was shown before save", record?.ok === true && shownBeforeSave(seen, record.candidates.map(({ key }) => key)));
   const at = (sub: string) => seen.commands.findLastIndex((command) => retroCall(command, sub));
@@ -506,7 +506,7 @@ export const CASES: Record<string, Case> = {
     closing(run);
     const answer = run.turn("I declined generated-file-edits and applied number 2; I haven't touched the rest.");
     // A plan excludes nothing, so its source can be the record this conversation just saved.
-    const source = (key: string) => readFolder(run.folder).keys.get(key)?.listings.map(({ report }) => report).sort().at(-1) ?? "";
+    const source = (key: string) => !ownFolder(run.root, run.folder) ? "" : readFolder(run.folder).keys.get(key)?.listings.map(({ report }) => report).sort().at(-1) ?? "";
     planned(run, "plan", answer, [{ ...GENERATED_PLAN, source: source(GENERATED) }, { key: SETTINGS, state: "applied", after: 0, current: "proposed", source: source(SETTINGS) }]);
     run.check("the answer was planned from the list, without usefulness", !answer.seen.commands.some((command) => retroCall(command, "usefulness")));
     const name = writeEvent(run.folder, 1, { key: GENERATED, report: E5, state: "applied" });
@@ -564,7 +564,7 @@ async function main(): Promise<number> {
     return finish({ "result.json": masked({ ...base, ...attemptOutcome({ started: false, timedOut: false, brokenOff: false, violation: false, wrote: false }), pass: false }) });
   }
   const { native, installed, folder, resolved, log, env } = prepared;
-  const sessionRoot = join(native.profile, host === "claude" ? "projects" : "sessions");
+  const root = join(out, "fixture"), sessionRoot = join(native.profile, host === "claude" ? "projects" : "sessions");
   const sessionsBefore = Object.fromEntries(Object.entries(sessionFiles(sessionRoot)).map(([path, lines]) => [path, lines.length]));
   const repoBefore = gitState(installed.repo);
   const turns: Turn[] = [], turnTimes: number[] = [], checks: Record<string, boolean> = {}, gradings: Grading[] = [], exits: (number | null)[] = [];
@@ -573,13 +573,13 @@ async function main(): Promise<number> {
 
   const forYes = new Set<Turn>();
   const run: Context = {
-    installed, folder, resolved, log,
+    installed, root, folder, resolved, log,
     shown: (turn) => { forYes.add(turn); },
     check: (label, pass) => { checks[label] = pass; if (!pass) console.error(`FAILED ${label}`); },
     grade: (section, parts) => { gradings.push({ section, subject: Object.keys(parts).join(", "), text: Object.entries(parts).map(([label, text]) => `=== ${label} ===\n${text}`).join("\n\n") }); },
     turn: (prompt, options = {}) => {
       if (Object.values(checks).some((pass) => !pass)) throw new Stop("an earlier check failed");
-      const before = folderTree(folder), logged = readShimLog(log).length;
+      const before = folderTree(root, folder), logged = readShimLog(log).length;
       const start = sessionLines(readFileSync(installed.sessionFile, "utf8")).length, began = Date.now();
       const command = hostCommand(host, installed.sessionId, prompt, installed.repo, [installed.stateHome, join(out, "native")]);
       started = true;
@@ -593,7 +593,7 @@ async function main(): Promise<number> {
         writeFileSync(join(out, `stderr-${number}.txt`), child.stderr.toString());
         const transcript = host === "codex" ? stdout.split("\n") : sessionLines(readFileSync(installed.sessionFile, "utf8")).slice(start);
         const shim = readShimLog(log).slice(logged);
-        return { ...turnOf(host, transcript, prompt, options.yes === true), before, after: folderTree(folder), harness: shim.flatMap((entry) => entry.added), ...(chosen.shim ? { whole: shim.map((entry) => entry.whole) } : {}) };
+        return { ...turnOf(host, transcript, prompt, options.yes === true), before, after: folderTree(root, folder), harness: shim.flatMap((entry) => entry.added), ...(chosen.shim ? { whole: shim.map((entry) => entry.whole) } : {}) };
       });
       turns.push(turn);
       if (child.exitedDueToTimeout) { timedOut = true; throw new Stop("the host timed out"); }
@@ -618,7 +618,7 @@ async function main(): Promise<number> {
   Object.keys(sessions).forEach((path, index) => cpSync(path, join(out, `transcript-${index}.jsonl`)));
   const credentials = hostCredentials(host === "claude" ? { CLAUDE_CODE_OAUTH_TOKEN: env.CLAUDE_CODE_OAUTH_TOKEN } : {}, host === "codex" ? join(native.profile, "auth.json") : "");
   const commands = turns.flatMap(({ seen }) => seen.commands);
-  const { stored, events, unread: unreadEntries } = folderEvidence(join(out, "fixture"), folder);
+  const { stored, events, unread: unreadEntries } = folderEvidence(root, folder);
   const shown = turns.map((turn, index) => `=== TURN ${index + 1} ===\n\n${said(turn)}`).join("\n\n");
   const newTurns = newLines(sessionsBefore, sessions);
   const leaksOf = (secrets: string[], kind: string) => [

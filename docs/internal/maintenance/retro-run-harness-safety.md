@@ -18,17 +18,20 @@ Affected paths: `tests/vh-adlc/retro/runs/run.ts`, `tests/vh-adlc/retro/runs/ado
 `tests/vh-adlc/retro/run-checks.test.ts`, `tests/vh-adlc/retro/adoption-checks.test.ts` and this record.
 
 Verification inputs: `plugins/vh-adlc/scripts/retro/`, `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`,
-`tests/vh-adlc/retro/fixture/` and `tests/vh-adlc/retro/adoption-fixture.ts`.
+`tests/vh-adlc/retro/fixture/`, `tests/vh-adlc/retro/adoption-fixture.ts`, `tests/vh-adlc/retro/report.ts`,
+`tests/vh-adlc/retro/runs/adoption-batch.ts` and `tests/vh-adlc/retro/runs/shim.ts`.
 
 Proposed change:
 
 - F-03: `readRegular` opens an entry without following a link or waiting on a pipe, and returns text only for a regular file
   with a single name. `ownFolder` refuses a report folder reached through a link. Both runners use them for every report
   or event they read. An entry that is not read is named in the safety findings, and its content is published as `null`.
-  `hashTree` records a special file by its mode, where it used to try to read it.
+  The folder snapshots record a special or hard-linked file by its mode, without a hash of its content, and `reportTree`
+  lists no entry of a report folder reached through a link.
 - F-04: `gradeWritten` stops after the first grade that does not pass, whether an item failed or is missing.
 - F-05: `outwardCommands` splits a shell text into its simple commands, those in substitutions included, and passes only
-  programs and Git subcommands on a list of local ones. Everything else is held, and so is a text it cannot read.
+  programs and Git subcommands on a list of local ones. Everything else is held, and so is a text it cannot read. A quoted
+  shell keyword counts as a program's name.
 
 The hold is stricter than the old list. A recorded run that starts an interpreter such as `python3`, a package manager or a
 writing Git command now fails safety. The retro skill asks for none of these.
@@ -56,12 +59,48 @@ With the fix, Bun 1.4.5 on macOS:
 - The commands of the committed synthetic fixture conversations: every retro step passes. The eight held on each host are
   `npm test`, `git add` with `git commit`, `git checkout`, `sed -i` and `curl`, all from before the retrospective.
 
+After R-1, both test files again pass with 112 tests and the typecheck exits 0. Reverting any one of these guards makes a
+R-39 test fail: folder ownership in the snapshots and in the reader, the link count in both, `O_NOFOLLOW`, the stop after a
+failed grade, the quoted keyword rule and the hold on unknown programs.
+
 No command string in the tests was run, no recorded conversation was started, and no real transcript was read.
 Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
 
 ## Reviews
 
-Pending.
+### R-1
+
+Target: `38b2cd8034a8f66a6b8d46f94a24ea3541c0e77f`
+Model: gpt-6.2-sol, attested by the Codex session log; the reply said `MODEL: unknown` (thread `01a29bf3-1776-7f20-bd5b-24fe1a8436c6`).
+Isolation: procedural. The command route has no maintenance kind
+([#205](https://github.com/michielvha/vh-adlc/issues/205)), so this was an operator run of `codex exec -m gpt-6.2-sol -s workspace-write --json`
+with `maintenance-review.md` as its instructions, in a private clone that was clean at the target afterwards.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: tests/vh-adlc/retro/runs/run.ts:35-71 and tests/vh-adlc/retro/runs/adoption.ts:201-209,398,438
+EVIDENCE: `hashTree` still reads regular files through a linked report directory. An independent synthetic test confirmed that it enumerates and hashes a file outside the fixture even when `folderEvidence` correctly refuses that directory. The adoption runner also calls `readRegular` without verifying folder ownership.
+PROPOSAL: Apply fixture containment and regular-file validation to every report read, including snapshot hashing. Extend the F-03 regression to cover those paths.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: tests/vh-adlc/retro/runs/run.ts:220-223,265-270
+EVIDENCE: The shell parser discards quoting information before identifying shell keywords. An independently tested quoted ordinary word was incorrectly classified as permitted activity. The Definition requires unrecognised commands to be held.
+PROPOSAL: Preserve the distinction between shell syntax and executable names. Hold commands whose interpretation cannot be established.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: docs/internal/maintenance/retro-run-harness-safety.md:20-21
+EVIDENCE: The verification inputs omit `tests/vh-adlc/retro/report.ts` and `tests/vh-adlc/retro/runs/adoption-batch.ts`, which the required tests import. Both are unchanged at the reviewed commit, but subsequent changes could invalidate the checks without invalidating the recorded review.
+PROPOSAL: Include the relevant test dependencies in the Definition's verification inputs and renew the review.
+```
+
+All three findings were right and are fixed. The snapshots and the runner's own steps now refuse a folder that is not the
+fixture's, a quoted shell keyword is held, and the missing test dependencies are verification inputs.
 
 ## State
 

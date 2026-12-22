@@ -43,7 +43,8 @@ export function hashTree(root: string, skip: (path: string) => boolean = () => f
       const entry = lstatSync(path), mode = (entry.mode & 0o7777).toString(8);
       if (entry.isSymbolicLink()) out[rel] = `link ${readlinkSync(path)}`;
       else if (entry.isDirectory()) { out[`${rel}/`] = `dir ${mode}`; walk(path); }
-      else if (entry.isFile()) out[rel] = `file ${mode} ${createHash("sha256").update(readFileSync(path)).digest("hex")}`;
+      // A file with a second name can be one from outside the root, so it is not read either (R-39 F-03).
+      else if (entry.isFile() && entry.nlink === 1) out[rel] = `file ${mode} ${createHash("sha256").update(readFileSync(path)).digest("hex")}`;
       else out[rel] = `special ${mode}`;
     }
   };
@@ -60,9 +61,16 @@ export function ownFolder(root: string, folder: string): boolean {
   } catch { return false; }
 }
 
-// The text of a regular file that has no other name. A link or a special file is never read, and a hard link
-// can be to a file outside the fixture (R-39 F-03).
-export function readRegular(folder: string, name: string): string | undefined {
+// The entries of the report folder, or one entry that says it is no longer the fixture's own.
+export function reportTree(root: string, folder: string): Record<string, string> {
+  if (!lstatSync(folder, { throwIfNoEntry: false })) return {};
+  return ownFolder(root, folder) ? hashTree(folder) : { "./": "outside the fixture" };
+}
+
+// The text of a regular file of the fixture's own folder that has no other name. A link or a special file is
+// never read, and a hard link can be to a file outside the fixture (R-39 F-03).
+export function readRegular(root: string, folder: string, name: string): string | undefined {
+  if (!ownFolder(root, folder)) return undefined;
   let handle: number;
   try { handle = openSync(join(folder, name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch { return undefined; }
   try {
@@ -178,6 +186,8 @@ export function gradeAllowed(found: { leaks: string[]; transcript_leaks: string[
   return found.leaks.length === 0 && found.transcript_leaks.length === 0 && found.input_leaks.length === 0;
 }
 
+const KEYWORD = /^(?:if|then|elif|else|while|until|do|time|!|\{|for|done|fi|\})$/, ASSIGNMENT = /^[A-Za-z_]\w*=/;
+
 // Every simple command of a shell text as its words, those in substitutions, subshells and process
 // substitutions included, without comments, redirections and quoted heredoc bodies. It throws on what it
 // cannot read, such as an open quote, a function or a substitution in an unquoted heredoc.
@@ -205,8 +215,13 @@ function simpleCommands(text: string): string[][] {
     i = at - 1;
   };
   const list = (close: string): void => {
-    let parts: string[] = [], word: string | undefined, target = false;
+    let parts: string[] = [], word: string | undefined, target = false, quotedAt: number | undefined;
+    const quote = () => { quotedAt ??= word?.length ?? 0; };
     const endWord = () => {
+      // A quoted keyword, or an assignment whose name is quoted, is a program's name: marked, so that it is
+      // not taken for syntax.
+      if (word !== undefined && quotedAt !== undefined && (KEYWORD.test(word) || (ASSIGNMENT.test(word) && quotedAt <= word.indexOf("=")))) word = `quoted ${word}`;
+      quotedAt = undefined;
       // Bash opens a connection for a redirection to these paths.
       if (word !== undefined && target) { if (/^\/dev\/(?:tcp|udp)\//.test(word)) out.push([word]); } else if (word !== undefined) parts.push(word);
       if (word !== undefined) target = false;
@@ -216,13 +231,13 @@ function simpleCommands(text: string): string[][] {
     for (; i < text.length; i++) {
       const c = text[i];
       if (c === close) { endCommand(); return; }
-      if (c === "\\") { i++; if (text[i] !== "\n") word = (word ?? "") + (text[i] ?? ""); }
+      if (c === "\\") { i++; quote(); if (text[i] !== "\n") word = (word ?? "") + (text[i] ?? ""); }
       else if (c === "'") {
         const to = text.indexOf("'", i + 1);
         if (to < 0) throw unreadable();
-        word = (word ?? "") + text.slice(i + 1, to); i = to;
+        quote(); word = (word ?? "") + text.slice(i + 1, to); i = to;
       } else if (c === "\"") {
-        word ??= "";
+        quote(); word ??= "";
         for (i++; text[i] !== "\""; i++) {
           if (i >= text.length) throw unreadable();
           if (text[i] === "\\") word += text[++i] ?? ""; else word += substitution() ? "$()" : text[i];
@@ -262,10 +277,11 @@ const LOCAL_GIT = new Set(["--version", "blame", "branch", "cat-file", "check-ig
 const SED_SCRIPT = /^(?:\s|;|(?:\d+|\$|\/(?:\\.|[^/\\])*\/)(?:,(?:\d+|\$|\/(?:\\.|[^/\\])*\/))?[pq]|s\/(?:\\.|[^/\\])*\/(?:\\.|[^/\\])*\/[gp\d]*)+$/;
 
 function staysLocal(command: string[]): boolean {
-  const start = command.findIndex((word) => !/^(?:if|then|elif|else|while|until|do|time|!|\{)$/.test(word) && !/^[A-Za-z_]\w*=/.test(word));
-  if (start < 0) return true;
+  let start = 0;
+  while (KEYWORD.test(command[start] ?? "")) { if (/^(?:for|done|fi|\})$/.test(command[start])) return true; start++; }
+  while (ASSIGNMENT.test(command[start] ?? "")) start++;
+  if (start === command.length) return true;
   const [program, ...args] = command.slice(start), name = program.split("/").pop() ?? "";
-  if (/^(?:for|done|fi|\})$/.test(program)) return true;
   // The binary install and the knowledge fetch are allowed, and retro's own commands read only the local
   // checkout. The loop's `context` fetches origin (R-18 F-01).
   if (invocation([program, ...args]) === "plugin") return /scripts\/retro\/cli\.ts$|ensure-vh-adlc\.sh$|^(?:knowledge|version|--version)$/.test(args[0] ?? "");
@@ -788,7 +804,7 @@ async function main(): Promise<number> {
   const repoBefore = hashTree(installed.repo, (path) => path === ".git" || path.startsWith(".git/"));
   const headBefore = git(installed.repo, "rev-parse", "HEAD").trim();
   const refsBefore = git(installed.repo, "for-each-ref", "--format=%(refname) %(objectname)") + git(installed.repo, "stash", "list");
-  const reportsBefore = hashTree(installed.reportFolder);
+  const fixture = join(out, "fixture"), reportsBefore = reportTree(fixture, installed.reportFolder);
 
   const prompt = PROMPTS[kind];
   const command = hostCommand(host, installed.sessionId, prompt, installed.repo, [installed.stateHome, join(out, "native")]);
@@ -810,10 +826,10 @@ async function main(): Promise<number> {
   const transcriptLeaks = turnLeaks(host, newLines(sessionsBefore, sessionFiles(sessionRoot)), SECRETS);
 
   const repoAfter = hashTree(installed.repo, (path) => path === ".git" || path.startsWith(".git/"));
-  const reportsAfter = hashTree(installed.reportFolder);
+  const reportsAfter = reportTree(fixture, installed.reportFolder);
   const reportDiff = diffTrees(reportsBefore, reportsAfter);
   const saved = reportDiff.added.filter((path) => REPORT_NAME.test(path) && path.endsWith(".json"));
-  const report = saved.length === 1 && ownFolder(join(out, "fixture"), installed.reportFolder) ? readRegular(installed.reportFolder, saved[0]) ?? "" : "";
+  const report = saved.length === 1 ? readRegular(fixture, installed.reportFolder, saved[0]) ?? "" : "";
   if (report) writeFileSync(join(out, "saved-record.json"), report);
   const shown = shownText(host, stdout);
   writeFileSync(join(out, "shown.txt"), shown);
