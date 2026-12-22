@@ -1,6 +1,6 @@
 ---
 status: planned
-status_description: "Accepted by the owner at 78d56ca0 after advisory review R-1; ready for task planning."
+status_description: "Accepted by the owner at 78d56ca0 after advisory review R-1; tasks written; ready to build."
 issue: https://github.com/michielvha/vh-adlc/issues/167
 goal: "An orchestrator archives exactly the session its rules or the owner's pick allow, on work state read at that moment and without losing files open work needs, and a stale or workerless session no longer blocks new starts."
 covers:
@@ -217,7 +217,12 @@ old text in the next release.
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `tests/vh-adlc/check.test.ts` - `requiredSentences()` reads this document last, with the exact-spelling check over its ten sentences, the removal and old-wording mutations, and the session hygiene checks using the merged text for replaced IDs; `bun test tests/vh-adlc/check.test.ts` fails because the reference still has the old sentences (AC-01)
+- [ ] T2 `plugins/vh-adlc/references/orchestrate.md` - the seven replaced and three new sentences; the T1 checks pass (AC-01)
+- [ ] T3 `tests/vh-adlc/check.test.ts` - the guide's Admission section pinned, the Close-out pin updated, and a copy without any one of the six statements failing; the checks fail because the guide has the old text (AC-02)
+- [ ] T4 `docs/concepts/orchestration.md` - Admission, its ramp diagram and Close-out say what the reference says; the T3 checks pass (AC-02)
+- [ ] T5 `docs/specs/workstream-orchestration.md` - the outcome note in the Owner summary and the 0.32.0 note under T1; `git diff origin/main` on that file shows additions only, in those two places (AC-03)
+- [ ] T6 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both at 0.59.0; the manifest and version-change checks pass with `origin/main` fetched (AC-04)
 
 ## Open Questions
 
