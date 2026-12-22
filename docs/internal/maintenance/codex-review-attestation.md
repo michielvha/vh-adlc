@@ -124,8 +124,11 @@ PROPOSAL: Compare the two type fields independently before excluding the guardia
 ```
 
 F-01 is applied: the two type fields are compared separately. The new test, a record with both names in one type
-field, failed first.
+field, failed first. At
+`94963b63c7f134300f178596f1b80f4625613351`, clean tree, outside any sandbox: the required checks, 256 pass, 0
+fail across 4 files; the attestation tests repeated ten times, 210 pass, 0 fail. The two real logs still attest
+`gpt-6.2-sol`. Only this record changes after that commit.
 
 ## State
 
-Review pending: the commit that applies R-1 F-01 has not been reviewed yet.
+Review pending: the commit that applies R-2 F-01 has not been reviewed yet.
