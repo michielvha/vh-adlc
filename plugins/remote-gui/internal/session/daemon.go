@@ -246,7 +246,6 @@ func finishProfile(home, id string, controller bool, held *profile.Held) error {
 		r.ProxyAddress = ""
 		r.ProxySocket = nil
 		r.CleanupDiagnostic = ""
-		r.SizingDiagnostic = ""
 		r.CDPAddress = ""
 		r.Marker = ""
 		r.MarkerURL = ""

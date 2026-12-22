@@ -24,14 +24,14 @@ type geometryHelper interface {
 }
 
 // The sizing loop tries at most sizingAttempts times to correct browser windows
-// that don't hold the viewer's size, doubling the pause each time. Then it leaves
-// them alone: Chromium or the person using it wants another size. A size that held
-// for sizingSettled, a new browser window or a viewer request starts a new count.
+// that don't hold the viewer's size, doubling the pause after each try. Then it
+// leaves them alone: Chromium or the person using it wants another size. Windows
+// that fit for sizingSettled, a new normal window or a viewer request that
+// succeeds starts a new count.
 const (
 	sizingAttempts = 5
 	sizingPause    = 300 * time.Millisecond
 	sizingSettled  = 10 * time.Second
-	sizingMismatch = "browser-size-mismatch"
 )
 
 type geometryController struct {
@@ -42,8 +42,8 @@ type geometryController struct {
 	windows, observed []xclip.Window
 	attempts          int
 	retryAt           time.Time
-	confirmedAt       time.Time
-	reported          string
+	fitSince          time.Time
+	transientFailures int
 	owns              func() bool
 	setClip           func(context.Context, viewport.Size) error
 	readClip          func(context.Context) (viewport.Size, error)
@@ -92,7 +92,6 @@ func (c *geometryController) apply(ctx context.Context, size viewport.Size) (boo
 	}
 	if err == nil && c.eligible(ctx) && exported == size && slices.Equal(current, desired) {
 		c.size, c.confirmed, c.windows, c.observed = size, true, current, current
-		c.confirmedAt = time.Now()
 		return false, nil
 	}
 	// Cancellation/stop prevents further mutation. Other failures get a bounded restore.
@@ -113,7 +112,11 @@ func (c *geometryController) apply(ctx context.Context, size viewport.Size) (boo
 			c.windows = back
 		}
 	}
-	c.observed, _ = c.helper.Windows(ctx, c.pid)
+	// A timeout ends this query too. Keep the last list then: an empty one would
+	// look like a new set of windows and start a new count.
+	if current, err = c.helper.Windows(ctx, c.pid); err == nil {
+		c.observed = current
+	}
 	return false, errViewportUnavailable
 }
 
@@ -124,11 +127,12 @@ func normalWindows(windows []xclip.Window) []xclip.Window {
 }
 
 // reconcile compares the browser's windows with the confirmed size and corrects
-// them. Menus and other transient windows come and go while the normal windows fit;
-// those changes are applied at once and don't count as attempts.
+// them. Only normal windows and the exported area use up attempts. A menu or other
+// transient window is moved into view once per change, without a retry.
 func (c *geometryController) reconcile(ctx context.Context, windows []xclip.Window) {
 	normal := normalWindows(windows)
-	changed := !slices.Equal(windows, c.observed)
+	normalFit := slices.Equal(normal, xclip.FitWindows(normal, c.size))
+	wasConfirmed, changed := c.confirmed, !slices.Equal(windows, c.observed)
 	if changed {
 		if !slices.EqualFunc(normal, normalWindows(c.observed), func(a, b xclip.Window) bool { return a.ID == b.ID }) {
 			c.restartAttempts()
@@ -137,31 +141,33 @@ func (c *geometryController) reconcile(ctx context.Context, windows []xclip.Wind
 		c.observed = windows
 	}
 	now := time.Now()
+	if !normalFit {
+		c.fitSince = time.Time{}
+	} else if c.fitSince.IsZero() {
+		c.fitSince = now
+	}
 	if c.confirmed {
-		if now.Sub(c.confirmedAt) >= sizingSettled {
+		c.transientFailures = 0
+		if now.Sub(c.fitSince) >= sizingSettled {
 			c.restartAttempts()
 		}
 		return
 	}
-	if len(windows) == 0 {
-		return
-	}
-	if !changed || !slices.Equal(normal, xclip.FitWindows(normal, c.size)) {
-		if c.attempts >= sizingAttempts || now.Before(c.retryAt) {
-			return
+	switch {
+	case len(windows) == 0:
+	case normalFit && !slices.Equal(windows, xclip.FitWindows(windows, c.size)):
+		if changed && c.transientFailures < sizingAttempts {
+			if _, err := c.apply(ctx, c.size); err != nil {
+				c.transientFailures++
+			}
 		}
-		c.retryAt = now.Add(sizingPause << c.attempts)
+	case normalFit && changed && wasConfirmed:
+		_, _ = c.apply(ctx, c.size)
+	case c.attempts < sizingAttempts && !now.Before(c.retryAt):
+		_, _ = c.apply(ctx, c.size)
+		c.retryAt = time.Now().Add(sizingPause << c.attempts)
 		c.attempts++
 	}
-	_, _ = c.apply(ctx, c.size)
-}
-
-// mismatch is the status code for windows the loop has stopped correcting.
-func (c *geometryController) mismatch() string {
-	if !c.confirmed && c.attempts >= sizingAttempts {
-		return sizingMismatch
-	}
-	return ""
 }
 
 func (r *runtime) viewportOwned() bool {
@@ -233,14 +239,17 @@ func (r *runtime) resize(ctx context.Context, size viewport.Size) (bool, error) 
 		r.geometry.confirmed = false
 		r.geometry.windows = nil
 	}
-	r.geometry.restartAttempts()
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	if r.geometryCtx != nil {
 		stop := context.AfterFunc(r.geometryCtx, cancel)
 		defer stop()
 	}
-	return r.geometry.apply(ctx, size)
+	unchanged, err := r.geometry.apply(ctx, size)
+	if err == nil {
+		r.geometry.restartAttempts()
+	}
+	return unchanged, err
 }
 
 func (r *runtime) startGeometry() {
@@ -266,7 +275,6 @@ func (r *runtime) startGeometry() {
 					r.mobileQuery.Unlock()
 					continue
 				}
-				var report, reported string
 				if !r.stopped && r.modeReady && r.chrome != nil {
 					g := r.geometry
 					g.pid = r.chrome.identity.PID
@@ -277,16 +285,9 @@ func (r *runtime) startGeometry() {
 						r.restoreGeometryFocus(ctx, windows)
 					}
 					cancel()
-					report, reported = g.mismatch(), g.reported
 				}
 				r.mu.Unlock()
 				r.mobileQuery.Unlock()
-				// Saved without the runtime lock, which a stop waits for.
-				if report != reported && r.geometryCtx.Err() == nil && r.save(func(record *state.Record) { record.SizingDiagnostic = report }) == nil {
-					r.mu.Lock()
-					r.geometry.reported = report
-					r.mu.Unlock()
-				}
 			}
 		}
 	}()

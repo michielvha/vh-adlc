@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
-	"github.com/michielvha/vh-adlc/plugins/remote-gui/internal/session"
 	"github.com/michielvha/vh-adlc/plugins/remote-gui/internal/state"
 	"github.com/michielvha/vh-adlc/plugins/remote-gui/internal/viewport"
 	"github.com/michielvha/vh-adlc/plugins/remote-gui/internal/xclip"
@@ -202,23 +202,35 @@ func TestViewportFocusRejectsStaleRuntimeOwnership(t *testing.T) {
 	}
 }
 
-// sizingBrowser is a browser on the session display. hold decides which width its
-// normal window takes when the sizing loop asks for one.
+// sizingBrowser is a browser on the session display. Like the real helpers, every
+// call fails once its context has ended. hold decides which width the normal window
+// takes when the loop asks for the wanted one, and place where a menu ends up.
 type sizingBrowser struct {
 	clipboardHelper
 	mu      sync.Mutex
 	windows []xclip.Window
 	asked   []time.Time
 	hold    func(asked, width int) int
+	place   func(want xclip.Window) xclip.Window
+	clip    viewport.Size
+	setClip func(ctx context.Context) error
 }
 
-func (f *sizingBrowser) Windows(context.Context, int) ([]xclip.Window, error) {
+func (f *sizingBrowser) Windows(ctx context.Context, _ int) ([]xclip.Window, error) {
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.windows), nil
 }
 
-func (f *sizingBrowser) Configure(_ context.Context, _ int, windows []xclip.Window) error {
+func (f *sizingBrowser) Workarea(ctx context.Context, _ viewport.Size) error { return ctx.Err() }
+
+func (f *sizingBrowser) Configure(ctx context.Context, _ int, windows []xclip.Window) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	next := slices.Clone(windows)
@@ -226,10 +238,14 @@ func (f *sizingBrowser) Configure(_ context.Context, _ int, windows []xclip.Wind
 		f.asked = append(f.asked, time.Now())
 		next[0].Width = f.hold(len(f.asked), next[0].Width)
 	}
+	for i, w := range next {
+		if !w.Normal && f.place != nil {
+			next[i] = f.place(w)
+		}
+	}
 	f.windows = next
 	return nil
 }
-func (f *sizingBrowser) Workarea(context.Context, viewport.Size) error { return nil }
 
 func (f *sizingBrowser) set(windows ...xclip.Window) {
 	f.mu.Lock()
@@ -249,30 +265,33 @@ func normalWindow(width int) xclip.Window {
 	return xclip.Window{ID: 7, Width: width, Height: 812, Normal: true}
 }
 
+func holds(_, width int) int { return width }
+
 // sizingLoop runs the real loop, in fake time, against a window 500 pixels wide.
-func sizingLoop(t *testing.T, hold func(asked, width int) int, check func(t *testing.T, r *runtime, f *sizingBrowser, diagnostic func() string)) {
+func sizingLoop(t *testing.T, hold func(asked, width int) int, check func(t *testing.T, r *runtime, f *sizingBrowser)) {
 	t.Helper()
-	config, id := setup(t)
 	synctest.Test(t, func(t *testing.T) {
-		f := &sizingBrowser{windows: []xclip.Window{normalWindow(500)}, hold: hold}
-		r := &runtime{home: config.Home, id: id, clip: f, chrome: &child{identity: state.Identity{PID: 99}}, modeReady: true}
+		f := &sizingBrowser{windows: []xclip.Window{normalWindow(500)}, hold: hold, clip: sizingWanted, setClip: func(ctx context.Context) error { return ctx.Err() }}
+		r := &runtime{clip: f, chrome: &child{identity: state.Identity{PID: 99}}, modeReady: true}
 		r.geometryCtx, r.geometryCancel = context.WithCancel(t.Context())
 		defer r.geometryCancel()
 		r.mu.Lock()
 		r.startGeometry()
-		clip := sizingWanted
 		r.geometry.size = sizingWanted
 		r.geometry.owns = func() bool { return true }
-		r.geometry.setClip = func(_ context.Context, size viewport.Size) error { clip = size; return nil }
-		r.geometry.readClip = func(context.Context) (viewport.Size, error) { return clip, nil }
-		r.mu.Unlock()
-		check(t, r, f, func() string {
-			view, err := session.Read(config.Home, id)
-			if err != nil {
-				t.Fatal(err)
+		r.geometry.setClip = func(ctx context.Context, size viewport.Size) error {
+			f.mu.Lock()
+			set := f.setClip
+			f.mu.Unlock()
+			if err := set(ctx); err != nil {
+				return err
 			}
-			return view.SizingDiagnostic
-		})
+			f.clip = size
+			return nil
+		}
+		r.geometry.readClip = func(ctx context.Context) (viewport.Size, error) { return f.clip, ctx.Err() }
+		r.mu.Unlock()
+		check(t, r, f)
 	})
 }
 
@@ -284,43 +303,59 @@ func TestSizingLoop_RetriesASizeTheBrowserDidNotHold(t *testing.T) {
 					return 500
 				}
 				return width
-			}, func(t *testing.T, _ *runtime, f *sizingBrowser, diagnostic func() string) {
+			}, func(t *testing.T, _ *runtime, f *sizingBrowser) {
 				time.Sleep(8 * time.Second)
-				if width, asked := f.state(); width != 390 || asked != undone+1 || diagnostic() != "" {
-					t.Fatalf("width %d after %d attempts, diagnostic %q", width, asked, diagnostic())
+				if width, asked := f.state(); width != 390 || asked != undone+1 {
+					t.Fatalf("width %d after %d attempts", width, asked)
 				}
 			})
 		})
 	}
 }
 
-func TestSizingLoop_StopsAndReportsASizeThatNeverHolds(t *testing.T) {
-	sizingLoop(t, func(int, int) int { return 500 }, func(t *testing.T, r *runtime, f *sizingBrowser, diagnostic func() string) {
+func TestSizingLoop_StopsAfterASizeThatNeverHolds(t *testing.T) {
+	sizingLoop(t, func(int, int) int { return 500 }, func(t *testing.T, r *runtime, f *sizingBrowser) {
 		time.Sleep(time.Hour)
-		width, asked := f.state()
-		if width != 500 || asked != sizingAttempts || diagnostic() != sizingMismatch {
-			t.Fatalf("width %d after %d attempts, diagnostic %q", width, asked, diagnostic())
-		}
-		for i := 1; i < len(f.asked)-1; i++ {
-			if before, after := f.asked[i].Sub(f.asked[i-1]), f.asked[i+1].Sub(f.asked[i]); after <= before {
-				t.Fatalf("pause %v was followed by %v", before, after)
-			}
+		if width, asked := f.state(); width != 500 || asked != sizingAttempts {
+			t.Fatalf("width %d after %d attempts", width, asked)
 		}
 		f.mu.Lock()
-		f.hold = func(_, width int) int { return width }
+		f.hold = holds
 		f.mu.Unlock()
 		if _, err := r.resize(t.Context(), sizingWanted); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(time.Second)
-		if width, _ = f.state(); width != 390 || diagnostic() != "" {
-			t.Fatalf("a viewer request left width %d, diagnostic %q", width, diagnostic())
+		if width, _ := f.state(); width != 390 {
+			t.Fatalf("a viewer request left width %d", width)
+		}
+	})
+}
+
+// A hanging x11vnc ends the whole attempt's context, so the query that follows it
+// fails as well.
+func TestSizingLoop_StopsAndPausesWhenEveryAttemptTimesOut(t *testing.T) {
+	sizingLoop(t, holds, func(t *testing.T, _ *runtime, f *sizingBrowser) {
+		f.mu.Lock()
+		f.setClip = func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }
+		f.mu.Unlock()
+		time.Sleep(time.Hour)
+		f.mu.Lock()
+		asked := slices.Clone(f.asked)
+		f.mu.Unlock()
+		if len(asked) != sizingAttempts {
+			t.Fatalf("%d attempts", len(asked))
+		}
+		for i := 1; i < len(asked); i++ {
+			// The loop gives each attempt two seconds. The pause comes after them.
+			if gap, least := asked[i].Sub(asked[i-1]), 2*time.Second+sizingPause<<(i-1); gap < least {
+				t.Fatalf("attempt %d followed after %v instead of at least %v", i+1, gap, least)
+			}
 		}
 	})
 }
 
 func TestSizingLoop_LeavesAWindowThePersonKeepsResizing(t *testing.T) {
-	sizingLoop(t, func(_, width int) int { return width }, func(t *testing.T, _ *runtime, f *sizingBrowser, diagnostic func() string) {
+	sizingLoop(t, holds, func(t *testing.T, _ *runtime, f *sizingBrowser) {
 		time.Sleep(time.Minute)
 		_, before := f.state()
 		// Every time the loop takes the window back, the person resizes it again.
@@ -332,27 +367,43 @@ func TestSizingLoop_LeavesAWindowThePersonKeepsResizing(t *testing.T) {
 			}
 			time.Sleep(200 * time.Millisecond)
 		}
-		current, asked := f.state()
-		if current != width || asked-before != sizingAttempts || diagnostic() != sizingMismatch {
-			t.Fatalf("the window is %d wide instead of the person's %d after %d corrections, diagnostic %q", current, width, asked-before, diagnostic())
+		if current, asked := f.state(); current != width || asked-before != sizingAttempts {
+			t.Fatalf("the window is %d wide instead of the person's %d after %d corrections", current, width, asked-before)
 		}
 		// Opening a menu doesn't start another round.
 		f.set(normalWindow(width), xclip.Window{ID: 8, X: 10, Y: 10, Width: 100, Height: 100})
 		time.Sleep(time.Minute)
-		if current, asked = f.state(); current != width || asked-before != sizingAttempts {
+		if current, asked := f.state(); current != width || asked-before != sizingAttempts {
 			t.Fatalf("a menu made the loop resize the window to %d", current)
 		}
 		// A new browser window takes the viewer's size again.
 		f.set(xclip.Window{ID: 9, Width: 500, Height: 812, Normal: true})
 		time.Sleep(time.Second)
-		if current, _ = f.state(); current != 390 || diagnostic() != "" {
-			t.Fatalf("a new window stayed %d wide, diagnostic %q", current, diagnostic())
+		if current, _ := f.state(); current != 390 {
+			t.Fatalf("a new window stayed %d wide", current)
 		}
 	})
 }
 
-func TestSizingLoop_MenusDoNotUseUpTheAttempts(t *testing.T) {
-	sizingLoop(t, func(_, width int) int { return width }, func(t *testing.T, _ *runtime, f *sizingBrowser, diagnostic func() string) {
+func TestSizingLoop_AFailedViewerRequestDoesNotStartNewRetries(t *testing.T) {
+	sizingLoop(t, func(int, int) int { return 500 }, func(t *testing.T, r *runtime, f *sizingBrowser) {
+		time.Sleep(time.Minute)
+		f.mu.Lock()
+		f.setClip = func(context.Context) error { return errors.New("clip unavailable") }
+		f.mu.Unlock()
+		if _, err := r.resize(t.Context(), viewport.Size{Width: 800, Height: 600}); err == nil {
+			t.Fatal("the request succeeded without a clip")
+		}
+		_, before := f.state()
+		time.Sleep(time.Minute)
+		if _, asked := f.state(); asked != before {
+			t.Fatalf("the failed request led to %d more attempts at the old size", asked-before)
+		}
+	})
+}
+
+func TestSizingLoop_MovesMenusIntoViewWithoutUsingAttempts(t *testing.T) {
+	sizingLoop(t, holds, func(t *testing.T, _ *runtime, f *sizingBrowser) {
 		time.Sleep(time.Second)
 		for i := range 40 {
 			f.set(normalWindow(390), xclip.Window{ID: uint32(20 + i), X: 380, Y: 10, Width: 100, Height: 50 + i})
@@ -363,8 +414,71 @@ func TestSizingLoop_MenusDoNotUseUpTheAttempts(t *testing.T) {
 		}
 		f.set(normalWindow(500))
 		time.Sleep(time.Second)
-		if width, _ := f.state(); width != 390 || diagnostic() != "" {
-			t.Fatalf("width %d, diagnostic %q", width, diagnostic())
+		if width, _ := f.state(); width != 390 {
+			t.Fatalf("width %d", width)
+		}
+	})
+}
+
+func TestSizingLoop_AMenuThatStaysOutOfViewIsLeftAlone(t *testing.T) {
+	for _, recreated := range []bool{false, true} {
+		t.Run(map[bool]string{false: "same menu", true: "recreated on every check"}[recreated], func(t *testing.T) {
+			sizingLoop(t, holds, func(t *testing.T, _ *runtime, f *sizingBrowser) {
+				time.Sleep(time.Minute)
+				var id atomic.Uint32
+				id.Store(20)
+				outside := func(xclip.Window) xclip.Window {
+					if recreated {
+						id.Add(1)
+					}
+					return xclip.Window{ID: id.Load(), X: 380, Y: 10, Width: 100, Height: 50}
+				}
+				f.mu.Lock()
+				f.place = outside
+				f.mu.Unlock()
+				_, before := f.state()
+				for range 400 {
+					f.set(normalWindow(390), outside(xclip.Window{}))
+					time.Sleep(150 * time.Millisecond)
+				}
+				// An attempt asks for the wanted width twice: once to apply it, once to restore it.
+				if _, asked := f.state(); asked-before > 2*sizingAttempts {
+					t.Fatalf("the menu caused %d corrections", (asked-before)/2)
+				}
+				// It didn't use up the normal window's attempts.
+				f.set(normalWindow(500))
+				time.Sleep(time.Second)
+				if width, _ := f.state(); width != 390 {
+					t.Fatalf("width %d", width)
+				}
+			})
+		})
+	}
+}
+
+func TestSizingLoop_MenusDoNotDelayANewCount(t *testing.T) {
+	sizingLoop(t, func(asked, width int) int {
+		if asked < sizingAttempts {
+			return 500
+		}
+		return width
+	}, func(t *testing.T, _ *runtime, f *sizingBrowser) {
+		time.Sleep(8 * time.Second)
+		if width, asked := f.state(); width != 390 || asked != sizingAttempts {
+			t.Fatalf("width %d after %d attempts", width, asked)
+		}
+		for i := range 12 {
+			menu := []xclip.Window{normalWindow(390)}
+			if i%2 == 0 {
+				menu = append(menu, xclip.Window{ID: 8, X: 10, Y: 10, Width: 100, Height: 100})
+			}
+			f.set(menu...)
+			time.Sleep(5 * time.Second)
+		}
+		f.set(normalWindow(500))
+		time.Sleep(time.Second)
+		if width, _ := f.state(); width != 390 {
+			t.Fatalf("width %d", width)
 		}
 	})
 }
