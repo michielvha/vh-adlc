@@ -195,6 +195,19 @@ darwin("a process that only names the marker in its arguments is not the client'
   try { expect(markedProcesses(marker)).toEqual([children[1]!.pid]); } finally { for (const child of children) child.kill("SIGKILL"); }
 });
 
+darwin("an unrelated process that names the run's marker in its arguments survives the cleanup", async () => {
+  const root = mkdtempSync("/tmp/triage-owned-bystander-"), marker = `bystander-${crypto.randomUUID()}`;
+  const bystander = Bun.spawn([...idle, `VH_ADLC_OWNED_PROCESS=${marker}`], { env: { PATH: "/usr/bin:/bin" } });
+  try {
+    const result = await runOwnedClient(["/usr/bin/true"], { cwd: root, env: {}, stdout: join(root, "stdout"), stderr: join(root, "stderr"), marker },
+      { timeout_ms: 4000, grace_ms: 50, reap_ms: 500 });
+    expect(result).toMatchObject({ exit_code: 0, survivors: [], confirmed: true });
+    // A signalled child is reaped by now, so its exit would show here.
+    await Bun.sleep(100);
+    expect([bystander.exitCode, bystander.signalCode]).toEqual([null, null]);
+  } finally { bystander.kill("SIGKILL"); rmSync(root, { recursive: true, force: true }); }
+});
+
 test("a process that exits during the scan leads to another listing, so its child is seen", async () => {
   const { collectProcesses } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
   const known = new Map([[10, { pid: 10, ppid: 5, unique: 100n, coalition: 7n }], [21, { pid: 21, ppid: 1, unique: 202n, coalition: 7n }]]);
