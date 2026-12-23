@@ -249,6 +249,16 @@ func (r *Rules) checkConditions() error {
 	return nil
 }
 
+// Names reports whether a gate or a next rule uses the condition.
+func (r *Rules) Names(cond string) bool {
+	for _, conds := range r.Gates {
+		if slices.Contains(conds, cond) {
+			return true
+		}
+	}
+	return slices.ContainsFunc(r.Next, func(n NextRule) bool { c, _ := n.Condition(); return c == cond })
+}
+
 func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {

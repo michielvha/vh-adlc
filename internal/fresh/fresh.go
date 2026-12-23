@@ -174,11 +174,20 @@ func ResolveCommit(ctx context.Context, g gitcmd.Git, id string) (sha, why strin
 		return "", "is also the name of a branch or tag, which can move; use the full commit ID", nil
 	}
 	sha, err = g.Output(ctx, "rev-parse", "--verify", "-q", "--end-of-options", id+"^{commit}")
-	if err == nil {
+	if err == nil && strings.HasPrefix(sha, id) {
 		return sha, "", nil
+	}
+	if err == nil {
+		// Git followed an annotated tag, whose own ID the cell names.
+		return "", "is not a commit but a tag", nil
 	}
 	if gitcmd.ExitCode(err) < 0 {
 		return "", "", fmt.Errorf("resolving %s: %w", id, err)
+	}
+	if kind, err := g.Output(ctx, "cat-file", "-t", id); err == nil {
+		return "", "is not a commit but a " + kind, nil
+	} else if gitcmd.ExitCode(err) < 0 {
+		return "", "", fmt.Errorf("looking up %s: %w", id, err)
 	}
 	matches, err := g.Output(ctx, "rev-parse", "--disambiguate="+id)
 	if err != nil {
@@ -210,6 +219,10 @@ func (c *computer) state(kind, base string) (State, error) {
 		return s, nil
 	}
 	s.Review, s.Commit = rv.ID, rv.Commit
+	if !c.d.Rules().Re.ReviewID.MatchString(rv.ID) {
+		stale(report.CodeReviewRowMalformed, "the last row has the ID %q, which has no review number", rv.ID)
+		return s, nil
+	}
 	if rv.Dirty {
 		stale(report.CodeDirtyTarget, "it reviewed uncommitted work (%s), which never counts as current", rv.RawCommit)
 		return s, nil

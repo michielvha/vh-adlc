@@ -380,8 +380,17 @@ func TestResolveCommitNamesTheProblem(t *testing.T) {
 	if short == "" {
 		t.Fatal("no two commits share four digits")
 	}
+	r.Git("symbolic-ref", "HEAD", "refs/heads/files")
+	r.Write("a.txt", "a file\n")
+	r.Commit("a file")
+	r.Git("tag", "-a", "-m", "a tag", "v1")
+	tag := r.Git("rev-parse", "v1")
+	blob, tree := r.Git("rev-parse", "HEAD:a.txt"), r.Git("rev-parse", "HEAD^{tree}")
+	r.Git("symbolic-ref", "HEAD", "refs/heads/main")
 	g := gitcmd.Git{Dir: r.Dir, Env: testrepo.Env(r.Home)}
 	for id, want := range map[string]string{
+		tag: "is not a commit but a tag", tag[:12]: "is not a commit but a tag",
+		blob: "is not a commit but a blob", blob[:12]: "is not a commit but a blob", tree: "is not a commit but a tree",
 		sha: "", sha[:12]: "", "HEAD": "is not a commit ID", "": "is not a commit ID",
 		short: "is short for more than one object", "0000000": "does not exist",
 	} {
@@ -394,5 +403,21 @@ func TestResolveCommitNamesTheProblem(t *testing.T) {
 	cancel()
 	if _, why, err := ResolveCommit(ctx, g, sha); err == nil {
 		t.Errorf("a cancelled lookup answered %q, want an error", why)
+	}
+}
+
+// TestUnreadableReviewIDIsStale covers a last row without a readable number.
+// The gate refuses it, so fresh does not call it current either.
+func TestUnreadableReviewIDIsStale(t *testing.T) {
+	f := newFixture(t, true)
+	x := f.reviewed()
+	f.review("R-bad", rules.KindSpec, x[:7])
+	f.review("R-bad", rules.KindImplementation, x[:7])
+	f.repo.Commit("record an unreadable ID")
+	res, findings := f.compute()
+	want(t, res.SpecReview, true, report.CodeReviewRowMalformed)
+	want(t, res.ImplementationReview, true, report.CodeReviewRowMalformed)
+	if len(findings) != 2 || !strings.Contains(findings[0].Message, `"R-bad"`) {
+		t.Fatalf("findings = %+v", findings)
 	}
 }

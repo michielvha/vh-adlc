@@ -598,3 +598,380 @@ func TestReviewTableAboveTheLogIsNotRead(t *testing.T) {
 		})
 	}
 }
+
+// TestReviewHeadingOutsideTheLog covers the same heading above the tasks under
+// the strict rules: the open task below it still stops the gate.
+func TestReviewHeadingOutsideTheLog(t *testing.T) {
+	f := ticked(t)
+	f.Edit("## Tasks\n", "## Tasks\n\n### R-999\n")
+	expect(t, f, "complete")
+	f.Edit("- [x] T1 ", "- [ ] T1 ")
+	expect(t, f, "complete", "tasks_done")
+}
+
+// strict makes the fixture use the page that names the strict gate rules.
+func strict(f *fixture) *fixture {
+	f.t.Helper()
+	r, err := rules.Parse([]byte(testrepo.StandardStrict()))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.r = r
+	return f
+}
+
+// holds evaluates one condition on its own.
+func (f *fixture) holds(cond string) (bool, string) {
+	f.t.Helper()
+	d := doc.Parse(testrepo.FeaturePath, []byte(f.Text), f.r)
+	e := NewEvaluator(f.t.Context(), gitcmd.Git{Dir: f.Dir, Env: testrepo.Env(f.Home)}, d)
+	ok, err := e.Holds(cond)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return ok, e.Reason(cond)
+}
+
+const (
+	textB = "The second end state, revised once."
+	textC = "The second end state, revised twice."
+)
+
+// revise changes the normative text and commits it.
+func (f *fixture) revise(from, to string) string {
+	f.t.Helper()
+	f.Edit("- [ ] AC-02: "+from, "- [ ] AC-02: "+to)
+	return f.Commit("revise")[:7]
+}
+
+func (f *fixture) reviewed(id, commit string) {
+	f.t.Helper()
+	f.Row(id, rules.KindSpec, commit, "fable", "procedural", "Review.", "NO FINDINGS")
+}
+
+func (f *fixture) accept(id, commit string) {
+	f.t.Helper()
+	f.Row(id, rules.KindSpec, commit, "n/a", "n/a", "accepted by owner", "")
+}
+
+// renamed makes the accepted commit one that has the document at another path,
+// and returns that commit.
+func (f *fixture) renamed() string {
+	f.t.Helper()
+	old := f.acceptedWithout(func() { f.Git("mv", testrepo.FeaturePath, "docs/old.md") })
+	f.Git("rm", "-q", "docs/old.md")
+	f.Commit("rename")
+	return old
+}
+
+// unfound makes the accepted commit one that has nothing like the document.
+func (f *fixture) unfound() {
+	f.t.Helper()
+	f.acceptedWithout(func() { f.Git("rm", "-q", testrepo.FeaturePath) })
+}
+
+func (f *fixture) acceptedWithout(change func()) string {
+	f.t.Helper()
+	change()
+	old := f.Commit("without the document")[:7]
+	f.Edit("`"+f.X+"` | n/a", "`"+old+"` | n/a")
+	f.Commit("the document")
+	return old
+}
+
+func TestRevisionReviewed(t *testing.T) {
+	const cond = "revision_reviewed"
+	const gone = "deadbee"
+	fails := map[string]struct {
+		mutate func(f *fixture)
+		why    string
+	}{
+		"a changed text accepted on the same review": {func(f *fixture) {
+			f.accept("R-1", f.revise(testrepo.AC2, textB))
+		}, "no newer spec review"},
+		"a changed text without any acceptance": {func(f *fixture) {
+			f.revise(testrepo.AC2, textB)
+		}, "no newer spec review"},
+		"a newer review that read only the accepted text": {func(f *fixture) {
+			f.reviewed("R-2", f.X)
+			f.accept("R-2", f.revise(testrepo.AC2, textB))
+		}, "read only that accepted text"},
+		"an accepted commit that is gone": {func(f *fixture) {
+			f.Edit("`"+f.X+"` | n/a", "`"+gone+"` | n/a")
+			f.accept("R-1", f.X)
+		}, "accepted on R-1 cannot be read, because the commit " + gone},
+		"a newer review of uncommitted work": {func(f *fixture) {
+			b := f.revise(testrepo.AC2, textB)
+			f.reviewed("R-2", f.X+"+dirty")
+			f.accept("R-2", b)
+		}, "uncommitted work"},
+		"a newer review of HEAD": {func(f *fixture) {
+			b := f.revise(testrepo.AC2, textB)
+			f.reviewed("R-2", "HEAD")
+			f.accept("R-2", b)
+		}, "is not a commit ID"},
+		"a newer review stored above the older one": {func(f *fixture) {
+			f.reviewed("R-10", f.X)
+			f.reviewed("R-2", f.revise(testrepo.AC2, textB))
+		}, "R-10 read only"},
+		"a newer review of a blob": {func(f *fixture) {
+			f.reviewed("R-2", f.Git("rev-parse", "HEAD:src/a.go")[:12])
+			f.accept("R-2", f.revise(testrepo.AC2, textB))
+		}, "is not a commit"},
+		"a renamed document whose newer review read only the old text": {func(f *fixture) {
+			f.renamed()
+			f.reviewed("R-2", f.X)
+			f.accept("R-2", f.revise(testrepo.AC2, textB))
+		}, "read only that accepted text"},
+		// Git pairs the changed document with the other one, which held that text.
+		"two documents that moved at once": {func(f *fixture) {
+			old := f.acceptedWithout(func() {
+				f.Write("docs/other.md", strings.Replace(f.Text, testrepo.AC2, textB, 1))
+				f.Git("mv", testrepo.FeaturePath, "docs/old.md")
+			})
+			f.Edit("`"+f.X+"` | fable", "`"+old+"` | fable")
+			f.Git("rm", "-q", "docs/old.md", "docs/other.md")
+			f.Write("docs/moved.md", f.Text[:len(f.Text)/4])
+			f.accept("R-1", f.revise(testrepo.AC2, textB))
+		}, "no certain earlier name"},
+		"a review before the rename that read only the accepted text": {func(f *fixture) {
+			old := f.renamed()
+			f.reviewed("R-2", old)
+			f.accept("R-2", f.revise(testrepo.AC2, textB))
+		}, "read only that accepted text"},
+		"a renamed document that changed without a newer review": {func(f *fixture) {
+			f.renamed()
+			f.accept("R-1", f.revise(testrepo.AC2, textB))
+		}, "no newer spec review"},
+		"no old name found, and the newer review read another text": {func(f *fixture) {
+			f.unfound()
+			f.reviewed("R-2", f.X)
+			f.accept("R-2", f.revise(testrepo.AC2, textB))
+		}, "no certain earlier name"},
+		"no old name found, and the newer review is gone": {func(f *fixture) {
+			f.unfound()
+			f.reviewed("R-2", gone)
+			f.accept("R-2", f.X)
+		}, "no certain earlier name"},
+		"an earlier accepted text that returns": {func(f *fixture) {
+			b := f.revise(testrepo.AC2, textB)
+			f.reviewed("R-2", b)
+			f.accept("R-2", b)
+			f.accept("R-2", f.revise(textB, testrepo.AC2))
+		}, "accepted on R-2"},
+	}
+	for name, tt := range fails {
+		t.Run(name, func(t *testing.T) {
+			f := strict(planned(t))
+			tt.mutate(f)
+			if ok, why := f.holds(cond); ok || !strings.Contains(why, tt.why) {
+				t.Fatalf("holds = %v, %q; want a failure with %q", ok, why, tt.why)
+			}
+			for _, target := range []string{"planned", "in-progress", "complete"} {
+				if data, _, _ := f.gate(target); !slices.Contains(data.Failing, cond) {
+					t.Errorf("gate %s fails on %q, want %s among them", target, data.Failing, cond)
+				}
+			}
+		})
+	}
+	passes := map[string]func(f *fixture){
+		"no change": func(*fixture) {},
+		"a first acceptance after applied findings": func(f *fixture) {
+			f.Edit("| 2026-01-01 | R-1 | spec | `"+f.X+"` | n/a | n/a | accepted by owner |\n", "")
+			f.accept("R-1", f.revise(testrepo.AC2, textB))
+		},
+		"a newer review of the change": func(f *fixture) {
+			b := f.revise(testrepo.AC2, textB)
+			f.reviewed("R-2", b)
+			f.accept("R-2", b)
+		},
+		// The gate cannot tell applied findings from an unrelated edit, so any
+		// text can be accepted on a newer review. That is the stated limit.
+		"applied findings of a newer review, or an unrelated text (stated limit)": func(f *fixture) {
+			f.reviewed("R-2", f.revise(testrepo.AC2, textB))
+			f.accept("R-2", f.revise(textB, textC))
+		},
+		"a newer review whose commit is gone": func(f *fixture) {
+			f.reviewed("R-2", gone)
+			f.accept("R-2", f.revise(testrepo.AC2, textB))
+		},
+		"a renamed document with the same text": func(f *fixture) {
+			f.renamed()
+			f.accept("R-1", f.X)
+		},
+		"a rename while the findings are applied": func(f *fixture) {
+			f.Git("mv", testrepo.FeaturePath, "docs/old.md")
+			old := f.Commit("the old name")[:7]
+			f.Write("docs/old.md", strings.Replace(f.Text, testrepo.AC2, textB, 1))
+			reviewed := f.Commit("revise under the old name")[:7]
+			f.Git("rm", "-q", "docs/old.md")
+			f.Edit("`"+f.X+"` | n/a", "`"+old+"` | n/a")
+			c := f.revise(testrepo.AC2, textC)
+			f.reviewed("R-2", reviewed)
+			f.accept("R-2", c)
+		},
+		"a rename beside another document that was deleted, no feature document": func(f *fixture) {
+			f.Write("docs/note.md", "# A note\n")
+			f.renamed()
+			f.Git("rm", "-q", "docs/note.md")
+			f.Commit("remove the note")
+			f.accept("R-1", f.X)
+		},
+		"applied findings of a review after a rename": func(f *fixture) {
+			f.renamed()
+			f.reviewed("R-2", f.revise(testrepo.AC2, textB))
+			f.accept("R-2", f.revise(textB, textC))
+		},
+		"no old name found, and the newer review read the current text": func(f *fixture) {
+			f.unfound()
+			b := f.revise(testrepo.AC2, textB)
+			f.reviewed("R-2", b)
+			f.accept("R-2", b)
+		},
+		"an old accepted commit that is gone, after a newer review": func(f *fixture) {
+			f.Edit("`"+f.X+"` | n/a", "`"+gone+"` | n/a")
+			f.reviewed("R-2", f.X)
+			f.accept("R-2", f.X)
+		},
+	}
+	for name, mutate := range passes {
+		t.Run(name, func(t *testing.T) {
+			f := strict(planned(t))
+			mutate(f)
+			expect(t, f, "planned")
+		})
+	}
+	t.Run("a missing acceptance names the review and its commit", func(t *testing.T) {
+		f := strict(planned(t))
+		b := f.revise(testrepo.AC2, textB)
+		f.reviewed("R-2", b)
+		expect(t, f, "planned", "accepted")
+		if why := f.reason("planned", "accepted"); !strings.Contains(why, "R-2, read `"+b+"`") {
+			t.Fatalf("reason = %q", why)
+		}
+	})
+}
+
+// ticked is a complete feature under the strict rules with both tasks ticked.
+func ticked(t *testing.T) *fixture {
+	t.Helper()
+	f := strict(complete(t))
+	f.Edit("- [ ] T1 ", "- [x] T1 ")
+	f.Edit("- [ ] T2 ", "- [x] T2 ")
+	return f
+}
+
+func TestTasksDone(t *testing.T) {
+	f := ticked(t)
+	expect(t, f, "complete")
+	const open = "- [ ] T3 `src/b.go` - more (AC-01)\n"
+	f.Edit("      AC-02)\n", "      AC-02)\n"+open)
+	expect(t, f, "complete", "tasks_done")
+	if why := f.reason("complete", "tasks_done"); why != "unticked: T3" {
+		t.Fatalf("reason = %q", why)
+	}
+	f.Edit(open, strings.Replace(open, "[ ]", "[x]", 1))
+	expect(t, f, "complete")
+	f.Edit(strings.Replace(open, "[ ]", "[x]", 1), "")
+	expect(t, f, "complete")
+}
+
+// TestCriterionMet checks the condition itself as well as the gate: other
+// conditions fail in some of these states too.
+func TestCriterionMet(t *testing.T) {
+	const (
+		first    = "- [x] AC-01: "
+		second   = "- [x] AC-02: The second end state.\n      Evidence: manual, abc1234, passed, none\n"
+		residual = "- [ ] AC-02: The second end state.\n      Residual: #43\n"
+	)
+	unmeet := func(f *fixture, id, text, verdict string) {
+		f.Edit(rec(id, text, "met"), rec(id, text, verdict))
+	}
+	firstResidual := func(f *fixture) {
+		f.Edit(first, "- [ ] AC-01: ")
+		f.Edit("      Evidence: go test, abc1234, passed, none\n", "      Residual: #42\n")
+	}
+	for name, tt := range map[string]struct {
+		mutate  func(f *fixture)
+		want    bool
+		failing []string
+	}{
+		"every criterion ticked and met": {func(*fixture) {}, true, nil},
+		"every criterion a residual": {func(f *fixture) {
+			firstResidual(f)
+			f.Edit(second, residual)
+			unmeet(f, "AC-01", testrepo.AC1, "not met")
+			unmeet(f, "AC-02", testrepo.AC2, "untested")
+		}, false, []string{"criterion_met"}},
+		"the ticked one is not verified": {func(f *fixture) {
+			f.Edit(second, residual)
+			unmeet(f, "AC-01", testrepo.AC1, "not verified")
+			unmeet(f, "AC-02", testrepo.AC2, "untested")
+		}, false, []string{"criterion_met", "impl_review_clean"}},
+		"ticked and met are different criteria": {func(f *fixture) {
+			f.Edit(second, residual)
+			unmeet(f, "AC-01", testrepo.AC1, "not met")
+		}, false, []string{"criterion_met", "impl_review_clean"}},
+		"one ticked and met beside a residual": {func(f *fixture) {
+			f.Edit(second, residual)
+			unmeet(f, "AC-02", testrepo.AC2, "not met")
+		}, true, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := ticked(t)
+			tt.mutate(f)
+			if ok, why := f.holds("criterion_met"); ok != tt.want {
+				t.Fatalf("holds = %v, %q", ok, why)
+			}
+			expect(t, f, "complete", tt.failing...)
+		})
+	}
+}
+
+// TestLinesKnownGate checks that a gate names the condition once and gives a
+// finding for each refused line.
+func TestLinesKnownGate(t *testing.T) {
+	f := strict(planned(t))
+	f.Edit("## Open Questions\n\nNone.\n", "## Open Questions\n\nNone.\n\n- One?\n- Two?\n")
+	expect(t, f, "planned", "lines_known")
+	_, findings, _ := f.gate("planned")
+	if len(findings) != 2 || findings[0].Line == 0 || findings[1].Line != findings[0].Line+1 {
+		t.Fatalf("findings = %+v", findings)
+	}
+}
+
+// TestAcceptedReviewOfABlob covers a Commit cell with the ID of a file. Such an
+// object exists, so it is no commit that has disappeared, whatever the page.
+func TestAcceptedReviewOfABlob(t *testing.T) {
+	for page, build := range map[string]func(*testing.T) *fixture{
+		"current": planned, "strict": func(t *testing.T) *fixture { return strict(planned(t)) },
+	} {
+		t.Run(page, func(t *testing.T) {
+			f := build(t)
+			blob := f.Git("rev-parse", "HEAD:src/a.go")[:12]
+			f.Edit("`"+f.X+"` | fable", "`"+blob+"` | fable")
+			if ok, why := f.holds("accepted"); ok || !strings.Contains(why, "is not a commit") {
+				t.Fatalf("holds = %v, %q", ok, why)
+			}
+		})
+	}
+}
+
+// TestAcceptanceReasonFollowsThePage keeps the output for an older page as it
+// was: only the page with revision_reviewed adds the review to compare with.
+func TestAcceptanceReasonFollowsThePage(t *testing.T) {
+	const missing = "there is no acceptance row"
+	f := planned(t)
+	f.Edit("| 2026-01-01 | R-1 | spec | `"+f.X+"` | n/a | n/a | accepted by owner |\n", "")
+	if got := f.reason("planned", "accepted"); got != missing {
+		t.Errorf("reason on the current page = %q", got)
+	}
+	if got := strict(f).reason("planned", "accepted"); got != missing+"; the latest spec review, R-1, read `"+f.X+"`" {
+		t.Errorf("reason on the strict page = %q", got)
+	}
+	g := planned(t)
+	g.revise(testrepo.AC2, textB)
+	if got := g.reason("planned", "accepted"); got != "the normative baseline changed since the accepted commit "+g.X {
+		t.Errorf("reason for a changed text = %q", got)
+	}
+}

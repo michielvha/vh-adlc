@@ -24,6 +24,15 @@ func standardRules(t *testing.T) *rules.Rules {
 	return r
 }
 
+func strictRules(t *testing.T) *rules.Rules {
+	t.Helper()
+	r, err := rules.Parse([]byte(testrepo.StandardStrict()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
 func conforming() string { return testrepo.File("docs/conforming.md") }
 
 func edit(t *testing.T, s, from, to string) string {
@@ -377,5 +386,42 @@ func TestReviewLogQuotedInARecord(t *testing.T) {
 	c = c[:strings.LastIndex(c, logHeader)] + "### R-1\n\n" + logHeader + "| 2026-01-01 | R-1 | spec | `0123abc` | fable | procedural | Review. |\n"
 	if d := Parse("docs/f.md", []byte(c), r); !slices.Contains(codes(d.Shape), report.CodeReviewLogHeader) {
 		t.Fatalf("shape = %+v, want %s", d.Shape, report.CodeReviewLogHeader)
+	}
+}
+
+// TestLatestReviewHasTheHighestNumber covers review rows in any order: the
+// number decides, whatever its length. A last row without a readable number
+// stays the latest one, so it fails the gate instead of being skipped.
+func TestLatestReviewHasTheHighestNumber(t *testing.T) {
+	big := "R-1" + strings.Repeat("0", 30)
+	for name, tt := range map[string]struct {
+		ids  []string
+		want string
+	}{
+		"newest last":          {[]string{"R-1", "R-2", "R-10"}, "R-10"},
+		"newest first":         {[]string{"R-10", "R-9", "R-1"}, "R-10"},
+		"beyond 64 bits":       {[]string{big, "R-9", "R-99999999999999999999"}, big},
+		"one number twice":     {[]string{"R-2", "R-02", "R-1"}, "R-02"},
+		"unreadable last":      {[]string{"R-2", "R3"}, "R3"},
+		"empty last":           {[]string{"R-2", ""}, ""},
+		"unreadable not last":  {[]string{"R-x", "R-2", "R-1"}, "R-2"},
+		"another kind highest": {[]string{"R-1", "R-3", "implementation R-4"}, "R-3"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var rows strings.Builder
+			for _, id := range tt.ids {
+				kind := "spec"
+				if rest, ok := strings.CutPrefix(id, "implementation "); ok {
+					kind, id = "implementation", rest
+				}
+				rows.WriteString("| 2026-01-01 | " + id + " | " + kind + " | `0123abc` | fable | procedural | Review. |\n")
+			}
+			for page, r := range map[string]*rules.Rules{"current": standardRules(t), "strict": strictRules(t)} {
+				d := Parse("docs/f.md", []byte(withReviews(t, conforming(), rows.String(), "")), r)
+				if got := d.LatestReview("spec"); got == nil || got.ID != tt.want {
+					t.Fatalf("%s page: latest = %+v, want %q", page, got, tt.want)
+				}
+			}
+		})
 	}
 }
