@@ -43,8 +43,8 @@ Before dispatching, read the reviewer role's route:
 
 For a spec review, both routes take its scope from one computation:
 `bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <X>` prints the previous spec
-review, the document diff since it without the Review Log, and whether the pass is full and why. A host
-dispatch passes that JSON to the reviewer. The `review` command computes it itself and puts it in the
+review, the document diff since it without the Review Log, and in `reason` any covered or pin file that
+changed since. A document with no previous spec review gets a full pass. A host dispatch passes that JSON to the reviewer. The `review` command computes it itself and puts it in the
 command route's prompt, because that route's export has no Git history.
 
 ## Independence
@@ -59,8 +59,8 @@ If that canonical file cannot be read, leave the review pending rather than inve
 Both routes receive the repository directory, document path, exact commit, review kind, resolved docs
 revision, verified binary path and plugin pin, and a spec review also receives its scope. A dispatch never
 tells the reviewer to skip a check, except the scope `review-scope` computes, which the reviewer applies
-only when the resolved convention defines scoped re-review and is not the advisory convention described
-under Records; nor does it tell the reviewer to judge from
+when the resolved convention defines scoped re-review, the advisory convention described under Records
+included; nor does it tell the reviewer to judge from
 stored results instead of running it. Neither route creates or switches a worktree. If the
 host has neither independent route, or dispatch fails, write a self-contained
 handoff the owner runs elsewhere and leave the review visibly pending: whenever no review is stored, the
@@ -157,8 +157,8 @@ did not return as `met` and add an evidence line naming the review and its verdi
 When the resolved `conventions/feature-documents.md` contains `A spec review is one advisory pass.`, a spec
 review is advisory: the reviewer rates its findings `should-fix` or `nit`, a reply with a `SEVERITY: blocking`
 spec record is a reviewer error that is stored nowhere, and each draft gets at most one spec review before the
-owner accepts it. There the reviewer reviews the whole document whatever scope the dispatch carries, and the
-computed scope only names the diff since the previous spec review. An implementation review that re-checks criteria after a fix runs the `review` command with
+owner accepts it, unless the owner asks for one more. The first review covers the whole document. A later one
+checks the earlier fixes and the diff since the previous spec review, as the reviewer's own instructions say. An implementation review that re-checks criteria after a fix runs the `review` command with
 `--recheck <AC-NN,...>` and `--since <commit>`, or passes those two values in a host dispatch.
 
 Under a convention without that sentence, spec reviews keep the older loop. Only a new independent pass clears

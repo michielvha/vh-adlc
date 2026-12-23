@@ -69,12 +69,13 @@ describe("companion convention (AC-01, AC-02, AC-03, AC-14)", () => {
   });
 
   test("defines blocking, should-fix and nit by consequence", () => {
-    expect(reviewLog).toContain("- blocking: a stated fact is false and that changes what is built");
-    expect(reviewLog).toContain("a concrete failure that a user, tenant or operator of the profiled product would plausibly hit, with serious harm; or an always-blocking defect");
-    expect(reviewLog).toContain("- should-fix: a concrete failure that the profiled product's users would plausibly hit, with limited harm");
+    // The bounded spec review (vhco-pro/docs#151) keeps blocking for two cases and moves the rest to should-fix.
+    expect(reviewLog).toContain("- blocking: an always-blocking defect, a criterion that a correct implementation cannot meet, or a proof that a correct implementation fails or that cannot be executed. - should-fix:");
+    expect(reviewLog).toContain("- should-fix: a stated fact is false and that changes what is built or what a proof checks");
+    expect(reviewLog).toContain("a concrete failure that the profiled product's users would plausibly hit, on a path the limits above cover");
     expect(reviewLog).toContain("two careful implementers would build things whose difference a user or operator would notice");
     expect(reviewLog).toContain("a proof could pass on a wrong implementation");
-    expect(reviewLog).toContain("an undefined path that nobody using the profiled product would plausibly hit");
+    expect(reviewLog).toContain("an undefined path outside the limits above, or one that nobody using the profiled product would plausibly hit");
     expect(reviewLog).not.toContain("- should-fix: two careful implementers would build different things");
   });
 
@@ -94,10 +95,9 @@ describe("companion convention (AC-01, AC-02, AC-03, AC-14)", () => {
 
   test("defines scoped re-review and when a pass is full", () => {
     expect(reviewLog).toContain("A spec review after the first is a scoped re-review");
-    expect(reviewLog).toContain("every section that states a rule, ID or term the diff changes");
-    // The advisory convention (docs/specs/criterion-verdict-review.md) rewords the scope limit without blocking spec findings.
-    expect(reviewLog).toContain("outside that scope it reports only findings the definitions above call blocking");
-    expect(reviewLog).toContain("The pass is full when there is no previous spec review, or when a `covers` path outside the document or a docs pin bridge file changed");
+    expect(reviewLog).toContain("It checks that the fix for each finding of the previous spec review holds, and that what changed since then introduced no false statement and no contradiction with the rest of the document");
+    expect(reviewLog).toContain("On text and behavior that did not change, it raises only an always-blocking defect");
+    expect(reviewLog).toContain("The pass is full only when there is no previous spec review.");
   });
 
   test("allows owner-list triage of unapplied nits with the full list in the same reply", () => {
@@ -142,27 +142,26 @@ describe("reviewer (AC-03, AC-04, AC-05, AC-08, AC-14)", () => {
 
   test("gates the new rules on the resolved convention and keeps the old check on an older revision", () => {
     expect(reviewer).toContain(gate);
-    expect(reviewer).toContain("On a revision that does not, a path the document leaves undefined is a finding");
+    expect(reviewer).toContain("on an older revision, skip it");
+    expect(reviewer).toContain("There, a path the document leaves undefined is a finding");
   });
 
   test("reads the product profile at the reviewed commit and has a production default", () => {
     expect(reviewer).toContain("Read the `## Product profile` section of `AGENTS.md` at the reviewed commit");
     expect(reviewer).toContain("Without a profile, judge as for production software with users whose data matters.");
-    expect(reviewer).toContain("rate each gap by whether a user, tenant or operator of that product would plausibly hit it and how much harm it does");
   });
 
-  test("checks every finding against the always-blocking classes and never drops an uncertain failure path", () => {
+  test("checks every finding against the always-blocking classes and raises an uncertain failure path", () => {
     expect(reviewer).toContain("Before you settle any finding's severity, check it against the always-blocking classes");
     expect(reviewer).toContain("is blocking whichever section or path it came from and however unlikely the path looks");
-    expect(reviewer).toContain("When you are unsure whether people using the product would hit a failure path, rate it should-fix rather than nit or dropping it");
+    expect(reviewer).toContain("When the source leaves you unsure whether it does, raise it as `should-fix`.");
   });
 
-  test("keeps the old-revision check after the profile gate and both checks in the profile-only paragraph", () => {
-    expect(reviewer).toContain("a path nobody using the product would plausibly hit is a nit. On a revision that does not, a path the document leaves undefined is a finding");
+  test("keeps the old-revision check after the profile gate and the severity check in the profile-only paragraph", () => {
+    expect(reviewer).toContain("the Failure paths rule above decides which paths to ask about. On a revision that does not, where the design changes state");
     const profileOnly = reviewer.indexOf("This paragraph applies only under a convention that names the product profile");
     expect(profileOnly).toBeGreaterThan(-1);
     expect(reviewer.indexOf("Before you settle any finding's severity")).toBeGreaterThan(profileOnly);
-    expect(reviewer.indexOf("When you are unsure whether people using the product would hit a failure path")).toBeGreaterThan(profileOnly);
   });
 
   test("honours stated limits and Deferred entries", () => {
@@ -172,7 +171,7 @@ describe("reviewer (AC-03, AC-04, AC-05, AC-08, AC-14)", () => {
 
   test("scopes a re-review to the dispatched scope", () => {
     expect(reviewer).toContain("Return every finding you can establish within this pass's scope");
-    expect(reviewer).toContain("Outside the scope, report only blocking findings");
+    expect(reviewer).toContain("On text and behavior that did not change, raise only an always-blocking defect.");
     expect(reviewer).toContain("the scope `review-scope` computed");
   });
 });

@@ -1,6 +1,6 @@
 // The owned-process runner stops everything a client left behind, including helpers that left its group.
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { markedProcesses, pidNamespaceAvailable, runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
@@ -92,6 +92,28 @@ describe("the PID namespace boundary", () => {
     expect(result).toMatchObject({ timed_out: true, confirmed: true, boundary: "pid-namespace" });
     await Bun.sleep(1_300);
     expect(existsSync(late)).toBe(false);
+  });
+
+  // Codex's own Linux sandbox is bubblewrap, which looks its child up in /proc by the namespace's process number.
+  namespaced("the client sees its own namespace's /proc, so a bubblewrap sandbox can start inside it", async () => {
+    const dir = scratch();
+    const script = `read -r pid rest </proc/self/stat; echo "$$ $pid"; bwrap --ro-bind / / --unshare-user --unshare-pid --proc /proc -- /usr/bin/true && echo nested`;
+    const result = await runOwnedClient(["bash", "-c", script], { cwd: dir, env: env(), stdout: join(dir, "o"), stderr: join(dir, "e"), pidNamespace: true }, limits);
+    expect(result).toMatchObject({ exit_code: 0, confirmed: true, boundary: "pid-namespace" });
+    const [own, nested] = readFileSync(join(dir, "o"), "utf8").trim().split("\n");
+    expect(own!.split(" ")[1]).toBe(own!.split(" ")[0]!);
+    expect(nested).toBe("nested");
+  });
+
+  // The stub refuses the mount the way a container does, and would run the client without it.
+  test("a host that refuses the namespace its own /proc has no PID namespace boundary, so a review stays pending", () => {
+    const dir = scratch(), bin = join(dir, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "unshare"), `#!/bin/sh\nfor a; do [ "$a" = --mount-proc ] && { echo "unshare: mount /proc failed: Operation not permitted" >&2; exit 1; }; done\nexit 0\n`, { mode: 0o700 });
+    const module = join(import.meta.dir, "../../../plugins/vh-adlc/scripts/triage/owned-process.ts");
+    const run = Bun.spawnSync([process.execPath, "-e", `console.log((await import(${JSON.stringify(module)})).pidNamespaceAvailable())`],
+      { cwd: dir, env: { ...env(), PATH: `${bin}:${process.env.PATH}` }, stdout: "pipe", stderr: "pipe" });
+    expect([run.exitCode, run.stdout.toString().trim()]).toEqual([0, "false"]);
   });
 
   // A fresh subprocess, because the probe caches its answer per process and this file may have probed already.
