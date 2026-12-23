@@ -2,17 +2,18 @@ schema_version: 1
 # Claude writes the specs and the code; Codex reviews them (#187). The shell script picks Codex's sandbox by host (#424).
 # On macOS the route's own sandbox-exec boundary limits writes, and Codex's sandbox cannot start inside it. On every
 # other system Codex's sandbox does: read-only for a spec review, whose export is read-only already, and workspace-write
-# for an implementation review. The -c values keep a user's Codex configuration from widening it.
-# references/loop-settings.md says what each host does not limit. The developer_instructions argument keeps Codex from
-# ending its turn on a first message before it has read anything (#378).
+# for an implementation review. There Codex reads neither the user's configuration and rules nor the reviewed commit's
+# .codex directory, so they cannot widen it. A Linux host needs plugin 0.60.1 or later; with an older one the review ends
+# pending. references/loop-settings.md says what each host does not limit. The developer_instructions argument keeps
+# Codex from ending its turn on a first message before it has read anything (#378).
 roles:
   spec_reviewer:
     route: command
     model: gpt-6.2-sol
     model_attestation: codex-session
-    argv: [sh, -c, 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s read-only -c approval_policy=never ;; esac; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -c, 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."', -m, "{model}", --skip-git-repo-check, --json]
+    argv: [sh, -c, 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s read-only --ignore-user-config --ignore-rules -c "projects={\"$(pwd -P)\"={trust_level=\"untrusted\"}}" -c approval_policy=never ;; esac; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -c, 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."', -m, "{model}", --skip-git-repo-check, --json]
   implementation_reviewer:
     route: command
     model: gpt-6.2-sol
     model_attestation: codex-session
-    argv: [sh, -c, 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -c, 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."', -m, "{model}", --skip-git-repo-check, --json]
+    argv: [sh, -c, 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write --ignore-user-config --ignore-rules -c "projects={\"$(pwd -P)\"={trust_level=\"untrusted\"}}" -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -c, 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."', -m, "{model}", --skip-git-repo-check, --json]

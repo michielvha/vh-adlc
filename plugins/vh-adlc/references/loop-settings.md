@@ -222,27 +222,30 @@ read-only and Codex cannot clean up in it. Update the plugin to 0.60.1 or later 
 host before a repository relies on Codex's sandbox: an older route keeps the host's `/proc`, where Codex's
 commands hang and the review ends pending.
 
-Codex's configuration can widen its sandbox, so a route that relies on it sets these values too. The first
-keeps Codex from running a command outside the sandbox after an approval; the other two apply to `workspace-write`:
+Configuration can widen Codex's sandbox or run commands outside it: the user's `config.toml`, profiles, `allow` rules
+and MCP servers, and a `.codex` directory in the reviewed commit. A route that relies on the sandbox closes each:
 
-```text
--c approval_policy=never
--c sandbox_workspace_write.network_access=false
--c sandbox_workspace_write.writable_roots=[]
-```
+| Argument | What it does |
+| --- | --- |
+| `--ignore-user-config` | Codex does not read the user's `config.toml`, so no setting, profile, MCP server or plugin there applies. Sign-in still works. A model provider or reasoning effort set there no longer applies either; pass it with `-c`. |
+| `--ignore-rules` | Codex reads no command rules, the user's or the commit's. |
+| `-c 'projects={"<directory>"={trust_level="untrusted"}}'` | Codex does not load the reviewed commit's `.codex` directory. The directory is the one the review runs in. |
+| `-c approval_policy=never` | Codex runs no command outside the sandbox after an approval. |
+| `-c sandbox_workspace_write.network_access=false`, `-c sandbox_workspace_write.writable_roots=[]` | For `workspace-write`: no network, and no other writable directory. |
 
-The sandbox covers the commands Codex runs. Codex itself, its web search and the MCP servers in the user's Codex
-configuration run outside it on both hosts. A check that needs the network, a local server or a cache under the
-home directory fails in the Linux sandbox; for Go, set `GOCACHE` to a directory under `/tmp`.
+These were checked with Codex 0.167.2 and 0.179.0. The sandbox covers the commands Codex runs; Codex itself and its web
+search run outside it. Configuration an administrator installs for the whole system was not checked. A check that needs
+the network, a local server or a cache under the home directory fails in the Linux sandbox; for Go, set `GOCACHE` to a
+directory under `/tmp`.
 
 One settings file can serve both hosts by choosing in the route's shell script, as an implementation reviewer's
 `argv` does here:
 
 ```yaml
-argv: [sh, -c, 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -m, "{model}", --skip-git-repo-check, --json]
+argv: [sh, -c, 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write --ignore-user-config --ignore-rules -c "projects={\"$(pwd -P)\"={trust_level=\"untrusted\"}}" -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -m, "{model}", --skip-git-repo-check, --json]
 ```
 
-For a spec reviewer, the second case is `set -- "$@" -s read-only -c approval_policy=never`.
+A spec reviewer's script has `-s read-only` instead, and leaves out the two `sandbox_workspace_write` values.
 
 Seatbelt profiles do not nest, so a reviewer inside the macOS profile cannot run tests that start their
 own `sandbox-exec`, such as the route's own boundary tests; those tests need a run outside any sandbox, and
@@ -324,7 +327,7 @@ roles:
 The file serves every repository on the machine, so an entry for a role that this repository routes
 to the host is ignored. One naming a model or arguments is refused.
 The model, the arguments and the role mapping always come from the committed file. When
-`fallback_to_host_without_boundary` is `true` and the host has neither a Linux PID namespace nor a
+`fallback_to_host_without_boundary` is `true` and the host has neither a Linux PID namespace with its own `/proc` nor a
 macOS `sandbox-exec` write boundary, `cli.ts route` and `cli.ts review` return `route: host` with
 `fallback: no-process-boundary` instead of leaving the command-route review pending; on hosts that
 have a boundary, or when the flag is absent or `false`, the committed command route stays unchanged.

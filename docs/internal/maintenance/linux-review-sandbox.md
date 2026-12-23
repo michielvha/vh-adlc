@@ -8,13 +8,15 @@ issue: https://github.com/michielvha/vh-adlc/issues/424
 
 Outcome: on Linux, this repository's Codex reviewers run in Codex's own sandbox. An implementation reviewer's
 commands write only to its private clone and the temporary directories, a spec reviewer's commands write nowhere,
-and neither reaches the network. macOS keeps `-s danger-full-access` inside the route's own boundary. The owner
+and neither reaches the network. No user configuration and nothing in the reviewed commit widens that. macOS keeps `-s danger-full-access` inside the route's own boundary. The owner
 approved the change to `.vh-adlc/loop.yaml` on 2026-12-22 ([issue #424](https://github.com/michielvha/vh-adlc/issues/424)).
 
 Preserved contract: no settings field, command flag, stored format or outcome changes. Model attestation, process
 cleanup and the before-and-after comparison are untouched. One host loses something: a Linux host that allows a
 PID namespace but refuses it a `/proc` of its own, such as some containers, ran command-route reviews before. It
-now counts as a host without a boundary, so its reviews stay pending, with the reason in the outcome.
+now counts as a host without a boundary, so its reviews stay pending, with the reason in the outcome. A user who set
+`fallback_to_host_without_boundary: true` gets a host review instead, as on any host without a boundary. That is right
+here too: the user chose that fallback for exactly this case, and the outcome names it.
 
 Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`
 
@@ -33,7 +35,8 @@ Verification inputs: the affected paths.
 Proposed change: the settings alone are not enough. The route's PID namespace kept the host's `/proc`, where
 bubblewrap, which Codex's sandbox uses, can't find its own child, so every command hung. `unshare --mount-proc`
 fixes that. Spec reviews use `read-only`, because `workspace-write` makes every command exit 101 in their
-read-only export.
+read-only export. The Codex arguments also leave out the user's configuration and rules and the reviewed commit's
+`.codex` directory, because the sandbox options alone do not cover what those can start.
 
 What this means for the Linux cleanup from #433: nothing in it changes. Cleanup runs outside the namespace and
 reads the host's `/proc`, where every reviewer process stays visible with its marker. The kernel still stops the
@@ -41,8 +44,9 @@ whole namespace when the CLI exits. Inside, the reviewer now sees only its own p
 
 Required checks:
 
-- `route-check.ts` on Linux, with a real Codex CLI: both kinds end `ready`, no write lands outside the clone and
-  the temporary directories, the network is refused and no process stays behind.
+- `route-check.ts` on Linux, with a real Codex CLI, exits 0: with six user configurations and a `.codex` directory in the
+  reviewed commit, both kinds end `ready`, no write lands outside the clone and the temporary directories, the network
+  is refused and no process stays behind.
 - The two test files above pass, on macOS outside any sandbox and in Linux CI.
 - PR CI passes.
 
