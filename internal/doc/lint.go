@@ -91,25 +91,31 @@ func first(cs []string) string {
 	return cs[0]
 }
 
+// reviewCells returns what is wrong with a row's ID, kind, commit and isolation.
+func (d *Doc) reviewCells(rv *Review) []string {
+	r := d.rules
+	var bad []string
+	if !r.Re.ReviewID.MatchString(rv.ID) {
+		bad = append(bad, fmt.Sprintf("review %q does not match %s", rv.ID, r.IDs.Review))
+	}
+	if !slices.Contains(r.ReviewKinds, rv.Kind) {
+		bad = append(bad, fmt.Sprintf("kind %q is not one of %s", rv.Kind, strings.Join(r.ReviewKinds, ", ")))
+	}
+	if !r.Re.ReviewCommit.MatchString(rv.RawCommit) {
+		bad = append(bad, fmt.Sprintf("commit %q does not match %s", rv.RawCommit, r.ReviewCommit))
+	}
+	if !slices.Contains(r.Isolation, rv.Isolation) {
+		bad = append(bad, fmt.Sprintf("isolation %q is not one of %s", rv.Isolation, strings.Join(r.Isolation, ", ")))
+	}
+	return bad
+}
+
 func (d *Doc) lintReviews(r *rules.Rules) []report.Finding {
 	var out []report.Finding
 	add := func(f report.Finding) { out = append(out, f) }
 	seen := map[string]bool{}
 	for _, rv := range d.Reviews {
-		var bad []string
-		if !r.Re.ReviewID.MatchString(rv.ID) {
-			bad = append(bad, fmt.Sprintf("review %q does not match %s", rv.ID, r.IDs.Review))
-		}
-		if !slices.Contains(r.ReviewKinds, rv.Kind) {
-			bad = append(bad, fmt.Sprintf("kind %q is not one of %s", rv.Kind, strings.Join(r.ReviewKinds, ", ")))
-		}
-		if !r.Re.ReviewCommit.MatchString(rv.RawCommit) {
-			bad = append(bad, fmt.Sprintf("commit %q does not match %s", rv.RawCommit, r.ReviewCommit))
-		}
-		if !slices.Contains(r.Isolation, rv.Isolation) {
-			bad = append(bad, fmt.Sprintf("isolation %q is not one of %s", rv.Isolation, strings.Join(r.Isolation, ", ")))
-		}
-		if bad != nil {
+		if bad := d.reviewCells(&rv); bad != nil {
 			add(d.finding(rv.Line, report.CodeReviewRowMalformed, "Review Log row: %s", strings.Join(bad, "; ")))
 		}
 		if rv.Acceptance {

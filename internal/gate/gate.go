@@ -85,6 +85,12 @@ func (e *Evaluator) freshness() (*fresh.Result, error) {
 func (e *Evaluator) eval(cond string) (bool, string, error) {
 	d := e.d
 	switch cond {
+	case report.ConditionLinesKnown:
+		unknown := d.UnknownLines()
+		if len(unknown) == 0 {
+			return true, "", nil
+		}
+		return false, fmt.Sprintf("%d line(s) have no allowed form; line %d: %s", len(unknown), unknown[0].Line, unknown[0].Message), nil
 	case "no_open_questions":
 		return len(d.OpenQuestions) == 0, fmt.Sprintf("Open Questions holds %d unanswered question(s)", len(d.OpenQuestions)), nil
 	case "test_plan_complete":
@@ -280,6 +286,10 @@ func Evaluate(ctx context.Context, g gitcmd.Git, d *doc.Doc, target, revision st
 		}
 		if !ok {
 			data.Failing = append(data.Failing, cond)
+			if cond == report.ConditionLinesKnown {
+				findings = append(findings, d.UnknownLines()...)
+				continue
+			}
 			findings = append(findings, report.Finding{Code: cond, Message: e.Reason(cond), Path: d.Path})
 		}
 	}

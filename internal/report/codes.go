@@ -74,10 +74,14 @@ const (
 	CodeError = "error"
 )
 
+// ConditionLinesKnown is the condition whose findings name single lines, in
+// gate and in lint.
+const ConditionLinesKnown = "lines_known"
+
 // Conditions is the binary's condition vocabulary. The rules block composes
 // these names; a gate reports each failing one as a finding with that code.
 var Conditions = []string{
-	"lines_known",
+	ConditionLinesKnown,
 	"no_open_questions",
 	"test_plan_complete",
 	"spec_review_fresh",
