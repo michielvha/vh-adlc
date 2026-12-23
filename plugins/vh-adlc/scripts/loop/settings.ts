@@ -10,19 +10,19 @@ import { resolveInside } from "../triage/settings";
 import { RUNG_STAGES, type Rung, type RungStage } from "./rungs";
 import type { ContractVerifiedMerge } from "./merge";
 
-export const LOOP_ROLES = ["author", "implementer", "spec_reviewer", "implementation_reviewer"] as const;
+export const LOOP_ROLES = ["author", "implementer", "spec_reviewer", "implementation_reviewer", "maintenance_reviewer"] as const;
 export type LoopRole = typeof LOOP_ROLES[number];
-const REVIEWER_ROLES: readonly LoopRole[] = ["spec_reviewer", "implementation_reviewer"];
+const REVIEWER_ROLES: readonly LoopRole[] = ["spec_reviewer", "implementation_reviewer", "maintenance_reviewer"];
 
 export type HostRoute = { route: "host"; model?: string };
 export type CommandRoute = { route: "command"; model: string; argv: string[]; model_attestation?: "codex-session" };
 export type Route = HostRoute | CommandRoute;
 export type RoleRoute = { route: "host" | "command"; model?: string; argv?: string[]; model_attestation?: "codex-session"; fallback?: "no-process-boundary" };
 
-export type LoopOperation = "spec" | "spec review" | "tasks" | "implement" | "review" | "ship" | "investigate" | "resume";
+export type LoopOperation = "spec" | "spec review" | "tasks" | "implement" | "review" | "maintenance review" | "ship" | "investigate" | "resume";
 const OPERATION_ROLE: Record<Exclude<LoopOperation, "resume">, LoopRole> = {
   spec: "author", tasks: "author", investigate: "author", "spec review": "spec_reviewer",
-  implement: "implementer", ship: "implementer", review: "implementation_reviewer",
+  implement: "implementer", ship: "implementer", review: "implementation_reviewer", "maintenance review": "maintenance_reviewer",
 };
 
 export type LoopSettings = {
