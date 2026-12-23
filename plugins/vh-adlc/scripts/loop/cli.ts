@@ -22,7 +22,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } from "./settings";
-import { reviewBoundaryAvailable, runReviewRoute } from "./review-route";
+import { reviewBoundaryAvailable, runReviewRoute, unreadableRepository } from "./review-route";
 import { contextReport, loopContext, type LoopContext } from "./procedure";
 import { cacheReviewPages, docsCache } from "./pages";
 import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, type RungStage } from "./rungs";
@@ -218,6 +218,8 @@ export async function main(argv: string[]): Promise<number> {
   if (command === "review") {
     const kind = need(options, "kind");
     if (kind !== "spec" && kind !== "implementation") throw Error("--kind must be spec or implementation");
+    const unreadable = unreadableRepository(repo);
+    if (unreadable) { console.log(JSON.stringify({ status: "pending", reason: unreadable })); return 3; }
     // The review policy is the one committed at the reviewed commit, never the working tree's.
     const policy = loadLoopSettingsAt(repo, need(options, "commit"));
     const boundaryAvailable = policy.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;

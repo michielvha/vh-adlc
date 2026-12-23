@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner at 0e7ecfce after advisory review R-1; ready for task planning."
+status: in-progress
+status_description: "Being implemented on feat/blog-image-gaps-and-owner-edits."
 issue: https://github.com/michielvha/vh-adlc/issues/204
+branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
 covers:
   - plugins/vh-adlc/references/blog.md
@@ -178,7 +179,15 @@ agent does.
 
 ## Tasks
 
-None yet; written once the document is planned.
+Each task writes its test first and watches it fail before the change it names.
+
+- [ ] T1 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `plugins/vh-adlc/references/blog.md` - the image-entry rule for the editor and the handoff; the new contract tests fail before the text changes, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-01)
+- [ ] T2 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/references/blog.md` - the `Keep edits made during the run` subsection; the new contract tests fail because it does not exist, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-02)
+- [ ] T3 `tests/vh-adlc/blog.test.ts`, `docs/user-guides/workflows.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both behaviors and both unprotected cases in the user guide, and version 0.61.0 in both manifests; the guide test and the version check fail first, then `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/check.test.ts --timeout 60000` passes (AC-03)
+- [ ] T4 `tests/vh-adlc/blog-gaps/` - a script that runs the two trial procedures on Claude Code, with their fixtures, the watcher and the checks; tests of the checks fail before the checks exist and reject the failures the Test Plan names, then `bun test tests/vh-adlc/blog-gaps` passes (AC-01, AC-02)
+- [ ] T5 `docs/specs/blog-image-gaps-and-owner-edits.md` - the image trial on Claude Code; `bun tests/vh-adlc/blog-gaps/run.ts images` passes every check and its transcript is kept (AC-01)
+- [ ] T6 `tests/vh-adlc/blog-gaps/`, `docs/specs/blog-image-gaps-and-owner-edits.md` - the owner-edit trial on Codex, which the script gains here; the run passes every check and its session logs are kept (AC-02)
+- [ ] T7 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI; `bun test tests/vh-adlc --parallel --timeout 60000` passes at the pushed commit (AC-03)
 
 ## Open Questions
 

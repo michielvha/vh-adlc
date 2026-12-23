@@ -118,11 +118,22 @@ F-01 asks for evidence only and is answered on the reviewed commit itself. At
 fail, 0 skipped, across 8 files in 124 s. The missing-page and review-page test groups, repeated ten times with
 `--rerun-each 10`: 120 pass, 0 fail.
 
+### R-3
+
+Target: `ae745dec06ddffc5fb33fedef560210b666adce0`, through this repository's Codex command route. A short re-check of
+R-2 F-01.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-Locally complete: R-2's only finding asked for the evidence above. Only this record changes after the reviewed
-commit. The full plugin checker runs in CI on the pushed commit.
+Complete: R-3 returned no findings at `ae745dec06ddffc5fb33fedef560210b666adce0`, which
+[#395](https://github.com/michielvha/vh-adlc/pull/395) merged. Only this record changes after that commit.
 
-Issue #378 stays open for one question: whether the new prompt lowers the rate of premature stops. In the five
+Issue #378 stays open for one question: whether the new prompt lowers the rate of premature stops. In the six
 review attempts for this task no reviewer claimed a missing page, but the first stopped without a tool call. A
 rejected claim still leaves the review pending until someone runs it again.

@@ -64,8 +64,12 @@ Before starting any work, the orchestrator checks, in this order:
 For each admitted work item the orchestrator uses an independent host worker session. It uses owner-visible sessions where supported and groups the workers by workstream where the host supports and permits grouping. The ledger records the actual session identity and owned worktree, and the worker verifies its checkout before it can change assigned work. A Goal continues the orchestrator's coordination. If visibility or grouping is unavailable the orchestrator reports that limitation; if independent workers are unavailable the work stays queued.
 
 Batches ramp up. The next batch starts only when every session in the current one has reported its first
-step or been recorded as pending or failed, at least 10 minutes after the last start, and after a fresh capacity check. The wait exists because
+step or been recorded as pending or failed, or as stale before its first step, at least 10 minutes after
+the last start, and after a fresh capacity check. The wait exists because
 the check reads the one-minute load average, which lags sessions that have not started building yet.
+
+A session is recorded as stale before its first step once the ledger holds its state report and the release
+it waits for. It then no longer holds up the next batch, but its own batch does not count toward the ramp.
 
 With a project batch limit of nine, the ramp looks like this:
 
@@ -73,7 +77,7 @@ With a project batch limit of nine, the ramp looks like this:
 flowchart LR
   b1[Batch of 3] -->|all reported, 10 min,<br/>check passed first time| b2[Batch of up to 6]
   b2 -->|counted toward the ramp| b3[Batch of up to 9]
-  b2 -->|a member pending or failed,<br/>or check failed first| back[Next batch back to 3]
+  b2 -->|a member pending or failed,<br/>or stale before its first step,<br/>or check failed first| back[Next batch back to 3]
 ```
 
 A session that stays pending without a worker is a capacity signal. The orchestrator records it, starts
@@ -200,6 +204,9 @@ A sub-session ends in one of three ways:
   cleanup has finished.
 - **Taken over.** Another session carries the feature on. It may be archived early, but only once its
   handoff is in the ledger and only in a way that keeps its worktree, branch and uncommitted changes.
+  When you approved recreating a pending or failed session and the host shows its worker never started, the
+  orchestrator's own record that it found no worktree, branch or uncommitted changes replaces the handoff.
+  It checks again right before the archive.
 - **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. It may
   be archived before the work is finished, but only once its handoff, naming its worktree, is in the
   ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that
@@ -207,6 +214,19 @@ A sub-session ends in one of three ways:
 
 On every route, an archive that might remove a worktree, branch or uncommitted changes the session kept,
 or whose effect the orchestrator cannot tell, waits: the session stays open and the orchestrator asks you.
+
+If open work needs a git-ignored file whose only copy is in a host-managed worktree, the worker copies that
+one file to a private local directory you approved. Until the copy matches the file as it is now, or you say
+the file is no longer needed, the session stays open and the orchestrator asks you. This never permits
+copying a credential, or committing, pushing or uploading an ignored file.
+
+When you ask for a general clean-up, the orchestrator first lists every candidate with its host, exact
+session ID, work item link and work state, read from the forge in that turn. A closed PR that was not merged
+and a state it could not read are shown as such. Your pick covers only the host and session ID in that list.
+It does not say the work is abandoned, so for open work the orchestrator asks you that separately.
+
+Right before any archive, the orchestrator reads that exact session again, and the forge too when the
+archive rests on it. If the session is gone or a read fails, it archives nothing.
 
 Before any archive, the orchestrator reads the session's latest events. While you have an unsettled
 exchange there, the session stays open and the status pass lists it; a read that fails leaves it open

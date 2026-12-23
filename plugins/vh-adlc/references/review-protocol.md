@@ -23,8 +23,9 @@ Before dispatching, read the reviewer role's route:
   inside the process boundary [loop-settings.md](loop-settings.md) describes: a PID namespace on Linux, a
   `sandbox-exec` write profile on macOS; without one the review stays pending. A route with `model_attestation: codex-session` takes the served model from
   Codex's own session log, so a `MODEL: unknown` self-report is accepted only when that attested model
-  matches the request. On that route a reply from a reviewer none of whose commands returned output is
-  `pending` whatever it says, `NO FINDINGS` included, because the reviewer read nothing. Its JSON `status` is `ready` or `pending`. On `ready`, store its `records`
+  matches the request; a `ready` outcome then names that session as `thread_id`. On that route a reply from a
+  reviewer none of whose commands returned output is `pending` whatever it says, `NO FINDINGS` included, because
+  the reviewer read nothing. Its JSON `status` is `ready` or `pending`. On `ready`, store its `records`
   under `### R-<n>` with a Review Log row naming its `model` and isolation `procedural`, then run
   `review check` against the same text. On `pending`, store nothing and report a line that starts with
   `review pending`, followed by its `reason`, with the raw `reply` in the handoff. A reviewer that cannot
@@ -70,6 +71,12 @@ The target is an exact commit. A completion-eligible implementation review runs 
 the feature's owning worktree with `feature_tree_clean` true. An uncommitted diagnostic review is recorded
 with a `+dirty` commit and never counts as current. The reviewer uses the host's existing worktree; it does
 not create one.
+
+When the host has no independent route for a maintenance or audit review, leave `review pending` with a
+self-contained handoff. It names the requested model, source/record repositories, exact targets, record
+path/Definition, task base, scope, checks, engineering revision and the reviewer's instructions,
+`maintenance-review.md` or `audit-review.md`. Do not self-review or launch another CLI automatically. A
+separate operator can return a real independent artifact; resume by checking its identity/targets and storing its raw records before any permitted publication.
 
 ## Models
 

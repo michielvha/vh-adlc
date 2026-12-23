@@ -67,7 +67,10 @@ For example, replace the placeholders with the pin and paths for your checkout:
 ```
 
 Before `fresh` or `gate`, fetch the repository's default branch yourself. The
-binary never fetches. A gate checks the current document; it does not change its
+binary never fetches. `fresh` lists under `inherited` the covered files that changed only because the feature
+branch merged the default branch, which leave the
+[implementation review current](../concepts/reviews-and-acceptance.md#changes-merged-from-the-default-branch).
+A gate checks the current document; it does not change its
 status. Apply a status change only after a passing result and follow the
 [feature loop](../../plugins/vh-adlc/references/loop.md).
 

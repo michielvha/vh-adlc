@@ -240,6 +240,14 @@ no treatment and only reports presentation gaps; adding visuals to an existing a
 request. Private preview links stay in the owner handoff. When no independent editor can run, the
 handoff says the edit was a self-edit.
 
+To check that an article answers what its readers ask, request a discoverability review and give the
+reader questions, for example `vh-adlc-blog review the discoverability of <article> for "<question>"`.
+The writer and the editor report, per question, whether the article already answers it, the smallest
+repair, or the evidence that is missing. Protected wording stays as it is, and ordinary requests skip
+this review. A `promote` request can also ask for several drafts from one article. Each draft makes its
+own point from the article; when the article supports fewer distinct points than you asked for, you get
+fewer drafts and the reason.
+
 Keep personal samples and site-specific frontmatter in the site repository. Publication, commits and
 posting stay outside the operation. The full procedure is in the
 [article reference](../../plugins/vh-adlc/references/blog.md).
@@ -267,6 +275,12 @@ loading or unavailable. Response headers are not checked, and a redirected robot
 a coverage gap.
 
 Assessment runs also check AI-search provider crawler rules, bounded diagnostic homepage probes (detecting WAF blocks such as HTTP 403 while respecting `robots.txt` disallows), entity and JSON-LD alignment, answer-first positioning, optional `llms.txt` and IndexNow readiness, and a provider registration checklist in `## Owner handoff`. Use `vh-adlc-seo improve <repository and scope>` (or an equivalent explicit repair request) to route reproduced repository fixes through bounded maintenance or an accepted consumer feature; defects caused outside the repository (such as Cloudflare WAF, CDN or DNS settings) remain in `## Owner handoff` unless managed as code in the repository.
+
+When your request or adapter lists reader questions or unbranded category queries, the report maps each
+one to the pages the run read: answered, partial, absent in inspected pages, or unknown when a page that
+might answer it was blocked or not read. It also proposes internal links and article briefs you can hand
+to the blog workflow. The mapping adds no requests, and without questions the assessment runs as usual
+and says that coverage was not assessed.
 
 See the [SEO procedure](../../plugins/vh-adlc/references/seo.md), and the
 [compatibility record](../reference/compatibility.md#seo-assessment) for what has been observed.

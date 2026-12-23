@@ -58,8 +58,10 @@ covers:
 ---
 ```
 
-`covers` lists every path whose change can affect the feature. A covered change on the feature branch
-makes the implementation review stale. `issue: null` marks local-only work.
+`covers` lists every path whose change can affect the feature. A covered change made on the feature branch
+makes the implementation review stale; one
+[inherited from the default branch](reviews-and-acceptance.md#changes-merged-from-the-default-branch) by a
+clean merge does not. `issue: null` marks local-only work.
 
 ## Acceptance criteria and evidence
 

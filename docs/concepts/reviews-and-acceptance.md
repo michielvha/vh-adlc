@@ -187,10 +187,45 @@ flowchart LR
 ## Freshness
 
 A review only counts while it is current. `vh-adlc fresh <doc>` reports whether each review is stale. A
-review goes stale when the normative baseline changes after it, when a covered file changes after an
-implementation review, when it targeted uncommitted work (a `+dirty` commit) or when its commit is no
+review goes stale when the normative baseline changes after it, when a covered file changes on the
+feature's side after an implementation review, when it targeted uncommitted work (a `+dirty` commit) or when its commit is no
 longer reachable. Default-branch work is brought into a feature branch by merge, never by rebase, so
 every reviewed commit stays reachable.
+
+### Changes merged from the default branch
+
+After you merge the default branch into a feature branch, `fresh` compares the branch with the merge Git
+itself would produce from the reviewed commit. A covered file that equals that clean merge is an inherited
+change: it came from the default branch, and it leaves the implementation review current. `fresh` lists these
+files under `inherited`. This includes a file both sides changed, when Git merges it without a conflict, so
+run your checks on the merged commit before you ship.
+
+The implementation review still goes stale for a covered file when:
+
+- a commit on the feature branch changes it, before or after the merge;
+- the merge commit itself edits it, or drops the default branch's change to it;
+- merging the default branch into the reviewed commit conflicts in it, however you resolve the conflict;
+- its change comes from another branch that is not on the default branch;
+- the default branch deleted or moved it, and any other file differs from the clean merge, even one `covers` does
+  not name. The feature document itself does not count.
+
+When that merge has a conflict in any file, a covered file that the default branch deleted or moved also counts,
+because Git does not always say which old file a conflict belongs to. These two rules can ask for a review that
+turns out unnecessary; they never skip one.
+
+The comparison looks at the final content. If you edit a file after the review and then resolve a conflict by
+taking the default branch's version, nothing of your edit is left, so the file is inherited.
+
+`covers` works by path. If the default branch moves a covered file and puts a different file at its old path,
+`fresh` sees only the new file there and misses your later edits to the moved one. Add the new path to `covers`
+when that happens.
+
+Every change to a covered file counts when the reviewed commit is already on the default branch, when the two
+branches have more than one merge base, when the clone is shallow, when Git is older than 2.38, or when Git
+cannot compute the merge. In a partial clone, that includes a merge that needs a file version the clone does not
+have, because the comparison never fetches.
+
+### Version bumps
 
 A release's version bump does not make a review stale when the repository declares the file in
 `.vh-adlc/fresh.yaml` and nothing else in it changed: the version string changed, and the file is
