@@ -19,6 +19,9 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
+// sectionReviewLog is the schema-1 section below which reviews are stored.
+const sectionReviewLog = "Review Log"
+
 // sectionOpenQuestions is the schema-1 section the no_open_questions
 // condition reads.
 const sectionOpenQuestions = "Open Questions"
@@ -493,12 +496,17 @@ func (d *Doc) reviewHeading(i int) string {
 	return ""
 }
 
-// parseSubsections finds the ### R-<n> subsections. One ends only at the next
-// one, at a level-two heading or at the end of the document, because a stored
-// record may hold any other line that starts with #.
+// parseSubsections finds the ### R-<n> subsections below the Review Log
+// heading; above it, such a heading is ordinary text that hides nothing. One
+// ends only at the next one, at a level-two heading or at the end of the
+// document, because a stored record may hold any other line that starts with #.
 func (d *Doc) parseSubsections() {
 	d.record = make([]bool, len(d.lines))
-	for i := d.body; i < len(d.lines); i++ {
+	log := d.body
+	for log < len(d.lines) && (!d.open(log) || strings.TrimSpace(strings.TrimPrefix(d.lines[log], "## ")) != sectionReviewLog || !strings.HasPrefix(d.lines[log], "## ")) {
+		log++
+	}
+	for i := log; i < len(d.lines); i++ {
 		id := d.reviewHeading(i)
 		if id == "" {
 			continue
