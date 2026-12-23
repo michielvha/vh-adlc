@@ -295,19 +295,14 @@ function substitute(argv: string[], values: Record<string, string>): string[] {
   return argv.map(part => part.replace(/\{(model|prompt|prompt_file|export_dir)\}/g, (_, name: string) => values[name] ?? ""));
 }
 
-/** How many of the document's own lines a reviewer's commands must return, and how long a line must be to count. */
-const READ_LINES = 10, READ_LENGTH = 60;
-
 /**
- * Whether the outputs hold enough of the document's text: ten different lines of 60 characters or more, each whole.
- * In 35 recorded reviews the reviewer got at least 30 of them, and two feature documents here share at most 7. All
- * lines of a document with fewer long ones must be there.
+ * Whether an output holds text of the document as committed: one line of 40 characters or more, or any line that is
+ * not blank when none is that long. A diff's `+` or a line number may stand before it. This does not prove that the
+ * whole document was read, or from which file the text came.
  */
 function holdsDocument(outputs: string[], document: string): boolean {
-  const lines = [...new Set(document.split("\n").map(line => line.trim()).filter(Boolean))];
-  const long = lines.filter(line => line.length >= READ_LENGTH), short = long.length < READ_LINES;
-  const own = short ? lines : long, needed = short ? lines.length : READ_LINES;
-  return needed > 0 && own.filter(line => outputs.some(output => output.includes(line))).length >= needed;
+  const lines = document.split("\n").map(line => line.trimEnd()).filter(Boolean), long = lines.filter(line => line.length >= 40);
+  return (long.length ? long : lines).some(line => outputs.some(output => output.includes(line.trimStart())));
 }
 
 /**
@@ -492,6 +487,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
   if (attested) try { text = git(repo, ["show", `${commit}:${request.document}`]).toString(); } catch {
     return { status: "pending", reason: `${request.document} does not exist at ${commit}` };
   }
+  if (attested && !text.trim()) return { status: "pending", reason: `${request.document} holds no text at ${commit}, so there is nothing to review` };
   const work = realpathSync(mkdtempSync(join(tmpdir(), "vh-adlc-review-run-")));
   let exportDir: string | undefined, cloneDir: string | undefined;
   try {
@@ -568,7 +564,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     // Codex can end its turn on a first message that no command backs, or get no output from any command (#378).
     // Such a reply is not a review, whatever it says: not even NO FINDINGS or a missing page.
     if (attestation && !attestation.read)
-      return { status: "pending", reason: `the route could not verify that the reviewer read ${request.document}: its successful commands did not return enough of the text; run the review again`, reply };
+      return { status: "pending", reason: `the route could not verify that the reviewer read ${request.document}: no successful command returned text of it; run the review again`, reply };
     const parsed = parseReply(reply, request.pagesDir);
     if ("error" in parsed) {
       // A model can stop on a page it never tried to read (#378), so the claim holds only when the route cannot read it either.

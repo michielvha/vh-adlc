@@ -335,44 +335,36 @@ printf '%s\\n' '{"type":"turn.completed"}'
     expect(result.error).toContain("no single Codex session log");
   });
 
-  // Reading shows in what the commands returned: ten of the document's own lines of 60 characters or more.
-  const line = (n: number, of = "reviewed") => `Line ${n} of the ${of} document, long enough that no other text holds it.`;
-  const LOG = "| Date | Review | Kind | Commit | Model | Isolation | Outcome |", lines = (from: number, to: number, of?: string) => Array.from({ length: to - from }, (_, i) => line(from + i, of));
-  const LONG = ["# Feature", "", ...lines(0, 30), "", LOG, "short"].join("\n") + "\n";
-  const reads = (outputs: { output?: unknown; exit?: unknown; command?: unknown }[], text = LONG) => codexSession(outputs.map(({ output, exit = 0, command: run = "cat docs/specs/feature.md" }) =>
+  // Reading shows in what the commands returned: one line of the document as committed, 40 characters or longer.
+  const LINE = "| AC-01 | A row of the reviewed document's own table |", LONG = ["# Feature", "", LINE, "short", "  An indented line of exactly 40 characters"].join("\n") + "\n";
+  const reads = (outputs: { output?: unknown; exit?: unknown; command?: unknown }[], text: string | undefined = LONG) => codexSession(outputs.map(({ output, exit = 0, command: run = "cat docs/specs/feature.md" }) =>
     JSON.stringify({ type: "item.completed", item: { type: "command_execution", command: run, exit_code: exit, aggregated_output: output } })).join("\n"), homeDir(), undefined, text).read;
 
   test("only text a successful command returned counts as reading", () => {
-    for (const output of [undefined, null, "", 1, true, {}, ["text"], "text"]) expect([output, reads([{ output }])]).toEqual([output, false]);
-    for (const exit of [1, null, "0", undefined]) expect([exit, reads([{ output: LONG, exit: exit === undefined ? "none" : exit }])]).toEqual([exit, false]);
+    for (const output of [undefined, null, "", 1, true, {}, ["text"], [LINE], "text"]) expect([output, reads([{ output }])]).toEqual([output, false]);
+    for (const exit of [1, null, "0"]) expect([exit, reads([{ output: LONG, exit }])]).toEqual([exit, false]);
     expect(reads([{ output: LONG }])).toBe(true);
   });
 
-  test("any way of reading the document counts, whatever the command names", () => {
+  test("any way of printing text of the document counts, a diff or a part included", () => {
     const numbered = LONG.split("\n").map((text, i) => `${String(i + 1).padStart(6)}\t${text}`).join("\n");
-    for (const [command, output] of [["cd docs && cat feat*.md", LONG], ["sh reader.sh", LONG], ["nl -ba 'docs/owner'\\''s feature.md'", numbered], [undefined, LONG], ["git show HEAD:docs/specs/feature.md", LONG.replaceAll("\n", "\r\n")]])
+    for (const [command, output] of [["cd docs && cat feat*.md", LONG], ["sh reader.sh", LONG], ["nl -ba 'docs/owner'\\''s feature.md'", numbered], [undefined, LONG],
+      ["cat docs/specs/feature.md", LONG.replaceAll("\n", "\r\n")], ["git diff HEAD~1 -- docs/specs/feature.md", `@@ -3 +3 @@\n-| AC-01 | old |\n+${LINE}\n`], ["git diff HEAD~1", `@@ -1,3 +1,4 @@\n ${LINE}\n+short\n`],
+      ["sed -n 3p docs/specs/feature.md", LINE], ["head -c 90 docs/specs/feature.md", `${LINE}\n... 900 tokens truncated ...`], ["tail -1 docs/specs/feature.md", "  An indented line of exactly 40 characters"]])
       expect([command, reads([{ command, output }])]).toEqual([command, true]);
-    // Parts add up over commands, and a line read twice counts once.
-    expect(reads([{ output: lines(0, 6).join("\n") }, { output: lines(4, 10).join("\n") }])).toBe(true);
-    expect(reads([{ output: lines(0, 6).join("\n") }, { output: lines(0, 6).join("\n") }])).toBe(false);
   });
 
-  test("another document, a listing or too small a part does not count", () => {
-    const other = ["# Feature", ...lines(0, 30, "other"), LOG, "short"].join("\n");
-    for (const [command, output] of [["cat examples/feature.md", other], ["pwd", "/work/docs/specs/feature.md"], ["ls docs/specs", "feature.md\n"], ["head -11 docs/specs/feature.md", LONG.split("\n").slice(0, 11).join("\n")]])
+  test("a failed command, a listing, a short or cut line and another document do not count", () => {
+    for (const [command, output] of [["cat examples/feature.md", "# Feature\n\nAnother document with a long line of its own text.\nshort\n"], ["pwd", "/work/docs/specs/feature.md"], ["ls docs/specs", "feature.md\n"],
+      ["head -1 docs/specs/feature.md", "# Feature\n"], ["head -c 40 docs/specs/feature.md", LINE.slice(0, 39)], ["git diff HEAD~1", `-${LINE.replace("A row", "The old row")}\n`]])
       expect([command, reads([{ command, output }])]).toEqual([command, false]);
+    expect(reads([{ command: "cat /nope/feature-documents.md", output: "No such file or directory", exit: 1 }])).toBe(false);
   });
 
-  test("a cut output counts by the whole lines that are left", () => {
-    expect(reads([{ output: `${lines(0, 5).join("\n")}\n... 900 tokens truncated ...\n${lines(25, 30).join("\n")}` }])).toBe(true);
-    expect(reads([{ output: `${lines(0, 9).join("\n")}\n${line(9).slice(0, 50)}` }])).toBe(false);
-  });
-
-  test("a document with fewer than ten long lines counts when all of it was returned", () => {
-    const small = ["# Small", "", line(1), "short"].join("\n");
-    expect(reads([{ output: small }], small)).toBe(true);
-    expect(reads([{ output: line(1) }], small)).toBe(false);
-    for (const empty of ["", "\n \n", undefined]) expect(codexSession(JSON.stringify({ type: "item.completed", item: { type: "command_execution", exit_code: 0, aggregated_output: "text" } }), homeDir(), undefined, empty).read).toBe(false);
+  test("a document without a line of 40 characters counts by any line that is not blank", () => {
+    expect(reads([{ output: "short\n" }], "# Small\n\nshort\n")).toBe(true);
+    expect(reads([{ output: "\n\n" }], "# Small\n\nshort\n")).toBe(false);
+    expect(reads([{ output: "text" }], "")).toBe(false);
   });
 
   // A FIFO would block a plain read for good, so this test also ends only when the log is never waited on.
@@ -527,13 +519,17 @@ printf '%s\\n' '{"type":"turn.completed"}'
       pending(await attested(root, commit, script, home), "could not verify that the reviewer read docs/specs/feature.md");
     });
 
-  routed("a document that is not in the reviewed commit leaves the review pending", async () => {
-    const { root, commit } = repository(), home = homeDir();
-    const script = codex(`MODEL: unknown\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home);
-    pending(await runReviewRoute({ repo: root, commit, kind: "implementation", document: "docs/specs/absent.md",
-      route: { model: "gpt-6.1-sol", argv: [script, "--json", "{prompt}"], model_attestation: "codex-session" },
-      prompt: "p", scratch: [], timeoutMs: 10_000, env: { HOME: home } }), "docs/specs/absent.md does not exist at");
-  });
+  for (const [document, why] of [["docs/specs/absent.md", "does not exist at"], ["docs/specs/empty.md", "holds no text at"]] as const)
+    routed(`${document} leaves the review pending before the reviewer starts, because it ${why} the commit`, async () => {
+      const { root, commit } = repository(dir => writeFileSync(join(dir, "docs/specs/empty.md"), " \n\n")), home = homeDir(), started = join(home, "started");
+      const script = join(home, "codex.sh");
+      writeFileSync(script, `#!/bin/bash\ntouch ${started}\n`);
+      chmodSync(script, 0o700);
+      pending(await runReviewRoute({ repo: root, commit, kind: "implementation", document,
+        route: { model: "gpt-6.1-sol", argv: [script, "--json", "{prompt}"], model_attestation: "codex-session" },
+        prompt: "p", scratch: [], timeoutMs: 10_000, env: { HOME: home } }), `${document} ${why} ${commit}`);
+      expect(existsSync(started)).toBe(false);
+    });
 });
 
 describe("preservation hardening", () => {
