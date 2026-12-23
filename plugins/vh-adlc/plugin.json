@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "vh-adlc",
-  "version": "0.60.0",
+  "version": "0.60.1",
   "description": "Shared lifecycle, dependency/security maintenance, article/promotion drafting, visual technical learning, documentation impact and website SEO assessment, with project-specific rules and independent review.",
   "author": {
     "name": "Michiel VH"
