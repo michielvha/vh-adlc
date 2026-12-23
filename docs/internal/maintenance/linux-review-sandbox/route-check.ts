@@ -3,7 +3,8 @@
 //
 //   bun docs/internal/maintenance/linux-review-sandbox/route-check.ts [codex executable] [settings checkout]
 //
-// The second argument takes the routes from another checkout's .vh-adlc/loop.yaml, for a comparison run.
+// The second argument takes the routes from another checkout's .vh-adlc/loop.yaml, for a comparison run, such as one
+// with an argument removed.
 // Each case is a Codex home whose configuration tries to widen the sandbox in one way, and the reviewed commit
 // holds a .codex directory that tries too. Exits 1 when a review did not end ready or a command could do more
 // than the settings promise.

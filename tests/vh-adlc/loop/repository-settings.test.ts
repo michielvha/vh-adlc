@@ -16,12 +16,12 @@ const { roles } = loadLoopSettings(resolve(import.meta.dir, "../../.."), { overr
 /** What Codex receives on `system`: each argument, then its standard input. An empty system makes uname fail. */
 function received(role: "spec_reviewer" | "implementation_reviewer", system: string): string[] {
   const argv = roles[role]!.argv!.map(part => part.replace("{prompt_file}", join(dir, "prompt.md")).replace("{model}", "the-model"));
-  const run = Bun.spawnSync(argv, { cwd: dir, env: { PATH: `${dir}:${process.env.PATH}`, TEST_SYSTEM: system }, stdout: "pipe", stderr: "pipe" });
+  const run = Bun.spawnSync(argv, { env: { PATH: `${dir}:${process.env.PATH}`, TEST_SYSTEM: system }, stdout: "pipe", stderr: "pipe" });
   expect([run.exitCode, run.stderr.toString()]).toEqual([0, ""]);
   return run.stdout.toString().split("\n");
 }
 // Codex reads neither the user's configuration and rules nor the project's .codex directory.
-const CLOSED = ["--ignore-user-config", "--ignore-rules", "-c", `projects={"${dir}"={trust_level="untrusted"}}`, "-c", "approval_policy=never"];
+const CLOSED = ["--ignore-user-config", "--ignore-rules", "-c", "approval_policy=never"];
 const SANDBOXED = {
   spec_reviewer: ["-s", "read-only", ...CLOSED, "-", "stdin: the prompt"],
   implementation_reviewer: ["-s", "workspace-write", ...CLOSED, "-c", "sandbox_workspace_write.network_access=false",

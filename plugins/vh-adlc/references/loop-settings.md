@@ -223,15 +223,15 @@ host before a repository relies on Codex's sandbox: an older route keeps the hos
 commands hang and the review ends pending.
 
 Configuration can widen Codex's sandbox or run commands outside it: the user's `config.toml`, profiles, `allow` rules
-and MCP servers, and a `.codex` directory in the reviewed commit. A route that relies on the sandbox closes each:
+and MCP servers, and a `.codex` directory in the reviewed commit. A route that relies on the sandbox leaves both out:
 
 | Argument | What it does |
 | --- | --- |
-| `--ignore-user-config` | Codex does not read the user's `config.toml`, so no setting, profile, MCP server or plugin there applies. Sign-in still works. A model provider or reasoning effort set there no longer applies either; pass it with `-c`. |
+| `--ignore-user-config` | Codex does not read the user's `config.toml`, so no setting, profile, MCP server or plugin there applies. The user's trust in a directory is kept there too, and without it Codex does not load the reviewed commit's `.codex` directory. Sign-in still works. A model provider or reasoning effort set there no longer applies either; pass it with `-c`. |
 | `--ignore-rules` | Codex reads no command rules, the user's or the commit's. |
-| `-c 'projects={"<directory>"={trust_level="untrusted"}}'` | Codex does not load the reviewed commit's `.codex` directory. The directory is the one the review runs in. |
-| `-c approval_policy=never` | Codex runs no command outside the sandbox after an approval. |
-| `-c sandbox_workspace_write.network_access=false`, `-c sandbox_workspace_write.writable_roots=[]` | For `workspace-write`: no network, and no other writable directory. |
+
+The three `-c` values in the example below, for approvals, network and writable directories, repeat Codex's own defaults
+once the user's configuration is ignored. They state what the route relies on; they do not replace the two arguments above.
 
 These were checked with Codex 0.167.2 and 0.179.0. The sandbox covers the commands Codex runs; Codex itself and its web
 search run outside it. Configuration an administrator installs for the whole system was not checked. A check that needs
@@ -242,7 +242,7 @@ One settings file can serve both hosts by choosing in the route's shell script, 
 `argv` does here:
 
 ```yaml
-argv: [sh, -c, 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write --ignore-user-config --ignore-rules -c "projects={\"$(pwd -P)\"={trust_level=\"untrusted\"}}" -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -m, "{model}", --skip-git-repo-check, --json]
+argv: [sh, -c, 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write --ignore-user-config --ignore-rules -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -m, "{model}", --skip-git-repo-check, --json]
 ```
 
 A spec reviewer's script has `-s read-only` instead, and leaves out the two `sandbox_workspace_write` values.
