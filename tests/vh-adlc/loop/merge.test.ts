@@ -109,9 +109,28 @@ describe("which paths a class covers", () => {
     const wide = { ...policy, classes: [{ ...policy.classes[0]!, paths: ["**"] }] };
     const gates = [".github/copilot-instructions.md", ".github/instructions/go.instructions.md", "GEMINI.md", "sub/AGENTS.override.md", ".mcp.json",
       ".claude/commands/x.md", "sub/.claude/settings.json", ".claude", ".codex/config.toml", ".cursor/rules/a.mdc", ".gemini/settings.json", ".agents/skills/x/SKILL.md",
-      ".githooks/pre-commit", ".husky/pre-push", "CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".vh-adlc"];
+      ".githooks/pre-commit", ".husky/pre-push", "CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".vh-adlc",
+      ".github/agents/a.agent.md", ".github/prompts/x.prompt.md", ".github/skills/x/SKILL.md", ".github/hooks/x.json", ".gitattributes", "sub/.gitattributes", ".gitmodules"];
     expect(classifyPaths(settings, wide, "provider-acceptance", gates).gate).toEqual(gates);
     expect(classifyPaths(settings, wide, "provider-acceptance", ["docs/claude/x.md", "src/agents/x.ts", "docs/AGENTS-guide.md", ".github/ISSUE_TEMPLATE/bug.md"]).blocking).toEqual([]);
+  });
+  const configured = () => loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": `${settingsText}project_procedure: ./guides/team/procedure.md\ninstruction_files: ["CONTRIBUTING.md", "notes/[a].md"]\n`,
+    "guides/team/procedure.md": "p\n", "CONTRIBUTING.md": "c\n", "notes/[a].md": "n\n" }), { overridePath: null });
+  const every = { owner_gated_paths: ["Deploy/live/**", "ops/*/keys/*.txt"], classes: [{ ...policy.classes[0]!, paths: ["**"] }] };
+  test("a gate or owner-gated path is one in any letter case", () => {
+    const gates = ["agents.md", "internal/Claude.md", "internal/.CLAUDE/settings.json", ".GitHub/Workflows/ci.yml", "AGENT\u017f.md", "contributing.md", "Guides/Team/Procedure.md"];
+    expect(classifyPaths(configured(), every, "provider-acceptance", gates).gate).toEqual(gates);
+    expect(classifyPaths(configured(), every, "provider-acceptance", ["deploy/LIVE/a.yaml", "ops/eu/keys/A.TXT"]).ownerGated).toEqual(["deploy/LIVE/a.yaml", "ops/eu/keys/A.TXT"]);
+  });
+  test("the directories that hold a gate or owner-gated path are gated themselves, and ordinary files in them are not", () => {
+    const parents = [".github", "docs", "guides", "guides/team", "notes", "Docs"];
+    expect(classifyPaths(configured(), every, "provider-acceptance", parents).gate).toEqual(parents);
+    expect(classifyPaths(configured(), every, "provider-acceptance", ["deploy", "Deploy/live", "ops", "ops/eu/keys"]).ownerGated).toEqual(["deploy", "Deploy/live", "ops", "ops/eu/keys"]);
+    expect(classifyPaths(configured(), every, "provider-acceptance", [".github/ISSUE_TEMPLATE/bug.md", "docs/guide.md", "guides/other.md", "guides/team/x.md", "notes/a.md", "Deploy/test/a.yaml", "ops/eu/readme.txt", "sub", "ops/eu"]).blocking).toEqual([]);
+  });
+  test("an owner-gated pattern that excludes paths keeps matching what it matched", () => {
+    const excluding = { ...every, owner_gated_paths: ["!Docs/**"] };
+    expect(classifyPaths(settings, excluding, "provider-acceptance", ["docs/a.md", "Docs/a.md"]).ownerGated).toEqual(["docs/a.md"]);
   });
   test("the project procedure and instruction files are gates too", () => {
     const withProcedure = loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": `${settingsText}project_procedure: docs/procedure.md\ninstruction_files: [CONTRIBUTING.md]\n`, "docs/procedure.md": "p\n", "CONTRIBUTING.md": "c\n" }), { overridePath: null });

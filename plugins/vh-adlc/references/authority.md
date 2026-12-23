@@ -107,7 +107,7 @@ infrastructure whose own checks pass.
 These stay with the owner whatever a repository declares: an open-ended new feature or any change that
 decides scope, product behavior, UX or design direction; spec acceptance; tags, releases and
 deployments; a change whose correctness turns on security judgment; a change to the gates themselves,
-meaning the loop settings, the project procedure, instruction files, verification rung commands, CI
+meaning the [gate paths](loop-settings.md#contract-verified-merge), verification rung commands, CI
 workflows and branch protection (a repository whose CI lives elsewhere lists those files under
 `owner_gated_paths`); and destructive Git or data operations. A failed, skipped or
 not-run check, a pending decision, or doubt about any condition sends the merge back to the owner with

@@ -112,11 +112,16 @@ every merge keeps needing separate owner approval.
 
 Gate paths need the owner whatever the settings say:
 
-- `.vh-adlc/**`, `.github/workflows/**`, the project procedure and every declared instruction file;
-- agent instructions: every `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md` and `GEMINI.md`, plus
-  `.github/copilot-instructions.md` and `.github/instructions/**`;
+- `.vh-adlc/**`, the project procedure and every declared instruction file;
+- agent instructions: every `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md` and `GEMINI.md`, and
+  `.github/copilot-instructions.md`;
+- `workflows`, `instructions`, `agents`, `prompts`, `skills` and `hooks` under `.github`;
 - agent configuration in any directory: `.claude`, `.codex`, `.cursor`, `.gemini` and `.agents`, and `.mcp.json`;
-- Git hooks in any `.githooks` or `.husky` directory, and `CODEOWNERS` in the root, `.github` or `docs`.
+- Git hooks in any `.githooks` or `.husky` directory, every `.gitattributes`, and `.gitmodules`;
+- `CODEOWNERS` in the root, `.github` or `docs`.
+
+These and `owner_gated_paths` match in any letter case. The directories a gate path goes through, such as `.github`,
+count as well when the change replaces the directory itself; other files in them do not.
 
 `scripts/loop/gate-paths.ts` holds the list. Declare anything else that needs the owner in `owner_gated_paths`.
 

@@ -8,7 +8,8 @@
 import { loadLoopSettingsAt, type LoopSettings } from "./settings";
 import { runRungs, type RungResult } from "./rungs";
 import { diffPaths, statusEntries } from "./git-paths";
-import { GATE_PATHS } from "./gate-paths";
+import { GATE_PATHS, foldCase, gated } from "./gate-paths";
+import { posix } from "node:path";
 
 export type MergeClass = { name: string; contract: string; paths: string[]; rungs: string[] };
 export type ContractVerifiedMerge = { classes: MergeClass[]; owner_gated_paths: string[] };
@@ -43,9 +44,12 @@ function matches(patterns: string[], path: string): boolean {
   return patterns.some(pattern => new Bun.Glob(pattern).match(path));
 }
 
-/** The paths that are gates under `settings`: the built-in list, the project procedure and every instruction file. */
-export function gatePatterns(settings: LoopSettings): string[] {
-  return [...GATE_PATHS, ...(settings.project_procedure ? [settings.project_procedure] : []), ...settings.instruction_files];
+/** Whether `path` is a gate under `settings`: the built-in list, the project procedure, an instruction file or a directory holding one. */
+function isGate(settings: LoopSettings, path: string): boolean {
+  // The settings name these files literally, so a `[` in a name is no wildcard and `./a` is `a`.
+  const named = [...(settings.project_procedure ? [settings.project_procedure] : []), ...settings.instruction_files].map(file => foldCase(posix.normalize(file)));
+  const folded = foldCase(path);
+  return gated(GATE_PATHS, path) || named.some(file => file === folded || file.startsWith(`${folded}/`));
 }
 
 /**
@@ -55,9 +59,8 @@ export function gatePatterns(settings: LoopSettings): string[] {
 export function classifyPaths(settings: LoopSettings, policy: ContractVerifiedMerge, className: string, paths: string[]) {
   const selected = policy.classes.find(item => item.name === className);
   if (!selected) return { selected: undefined, gate: [], ownerGated: [], outside: [], blocking: [`no class named ${className}`] };
-  const gates = gatePatterns(settings);
-  const gate = paths.filter(path => matches(gates, path));
-  const ownerGated = paths.filter(path => matches(policy.owner_gated_paths, path));
+  const gate = paths.filter(path => isGate(settings, path));
+  const ownerGated = paths.filter(path => gated(policy.owner_gated_paths, path));
   const outside = paths.filter(path => !matches(selected.paths, path));
   const blocking = [
     ...(paths.length === 0 ? ["the change has no paths"] : []),
