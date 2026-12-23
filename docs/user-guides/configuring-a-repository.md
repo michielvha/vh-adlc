@@ -147,7 +147,7 @@ post_merge_watch:
 
 ## Route a reviewer to another CLI
 
-To have Claude Code write and Codex review, route both reviewer roles to the Codex CLI:
+To have Claude Code write and Codex review features, route both feature reviewers to the Codex CLI:
 
 ```yaml
 roles:
@@ -163,6 +163,9 @@ roles:
     argv: [sh, -c, 'f=$1; shift; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -m, "{model}", --skip-git-repo-check, --json]
 ```
 
+- To send the reviews of bounded maintenance there too, add a `maintenance_reviewer` entry with the implementation
+  reviewer's fields. Without it they stay on the host. Update the plugin to 0.61.0 on every machine that works on the
+  repository before you add it, because an older plugin refuses the whole file. Remove it before going back.
 - `argv` must contain `{prompt}` or `{prompt_file}`; prefer `{prompt_file}`, since a large re-review
   prompt can pass Linux's 128 KiB argument limit.
 - `model_attestation: codex-session` reads the served model from Codex's session log and needs `--json`.

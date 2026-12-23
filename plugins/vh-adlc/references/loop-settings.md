@@ -9,7 +9,7 @@ no settings file, every loop role keeps the host default and no binary is needed
 
 | Term | Meaning |
 | --- | --- |
-| Loop role | One of `author`, `implementer`, `spec_reviewer` and `implementation_reviewer`; each has a route. |
+| Loop role | One of `author`, `implementer`, `spec_reviewer`, `implementation_reviewer` and `maintenance_reviewer`; each has a route. |
 | Route | How a role runs: `host` (in the current harness, optionally with a named model) or `command` (an external CLI, reviewer roles only). |
 | Enrolled spec | A spec whose Review Log uses the shared header; a consumer's adapted commands send it to the vh-adlc operations. |
 | Verification rung | A declared check with a path condition or `always` and the stages it runs at: each task's verification, and push, completion and delivery. |
@@ -28,8 +28,19 @@ no settings file, every loop role keeps the host default and no binary is needed
 | `implementer` | implement, ship |
 | `spec_reviewer` | spec review |
 | `implementation_reviewer` | implementation review |
+| `maintenance_reviewer` | maintenance review: the independent review of a bounded maintenance task |
 
 Resume takes the route of the operation it continues.
+
+`maintenance_reviewer` is optional and takes nothing from the other roles: without an entry, maintenance reviews run on
+the host with no requested model, even when `implementation_reviewer` has a command route. On a command route the
+reviewer gets `maintenance-review.md`, the maintenance record, the commit and the authorized outcome, and runs in a
+private clone like an implementation reviewer. Its reply is stored only when it is complete finding records or
+`NO FINDINGS`. Audit repairs are not reviewed through this role.
+
+The role needs plugin 0.61.0. An older plugin refuses a `loop.yaml` or `loop.local.yaml` that names it, and every loop
+operation that reads the file stops. So update every machine that works on the repository first, then add the entry.
+Before going back to an older plugin, remove the entry.
 
 | Field | Value |
 | --- | --- |
@@ -172,7 +183,7 @@ says so and `plugin.path_binary` is `unverified`, and operations run only the bi
 `scripts/ensure-vh-adlc.sh` prints. Neither the context command nor the installer ever runs an unverified
 PATH entry.
 
-Only `spec_reviewer` and `implementation_reviewer` accept a `command` route; settings that give one to
+Only `spec_reviewer`, `implementation_reviewer` and `maintenance_reviewer` accept a `command` route; settings that give one to
 `author` or `implementer` are refused, naming the role. Agent and skill files never name a model.
 
 A command route keeps every process its CLI starts, even one that left its group and cleared its
@@ -207,12 +218,13 @@ In the `argv` it also covers a prompt written by hand and run with the same argu
 `model_attestation: codex-session`, the route leaves a review pending when no command the reviewer ran
 returned output.
 
-The route's boundary limits different things on each host, so the sandbox Codex needs differs too:
+The route's boundary limits different things on each host, and the network on neither, whichever of the three reviewer
+roles it runs. Network limits come from the CLI's own arguments. The sandbox Codex needs therefore differs per host:
 
 | | macOS | Linux |
 | --- | --- | --- |
 | The route itself | Refuses writes to the protected paths, and any access to the credential stores listed below. Does not limit other files or the network. | Stops leftover processes. Does not limit files or the network. |
-| Codex argument | `-s danger-full-access`: Codex's own sandbox cannot start inside the route's profile. | `-s workspace-write` for an implementation review, `-s read-only` for a spec review. |
+| Codex argument | `-s danger-full-access`: Codex's own sandbox cannot start inside the route's profile. | `-s workspace-write` for an implementation or maintenance review, `-s read-only` for a spec review. |
 | Commands Codex runs can write | Everywhere else, such as the home directory. | `workspace-write`: `/tmp`, `$TMPDIR` and the private clone, but not its `.git`. A checkout kept under `/tmp` is writable too. `read-only`: nowhere. |
 | Commands Codex runs can reach the network | Yes. | No, not even a server on the same machine. |
 | Commands Codex runs can read | Everything except those stores. | Everything the user can, those stores included. |
