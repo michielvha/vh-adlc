@@ -31,8 +31,8 @@ Before dispatching, read the reviewer role's route:
   line that is not blank when it has none that long. A diff or a part of the document counts. This does not prove that
   the whole was read, or from which file the text came. It is checked before a `PAGE NOT CACHED` claim. A document that
   is empty or missing at X leaves the review pending before the reviewer starts. Its JSON `status` is `ready` or `pending`. On `ready`, store its `records`
-  under `### R-<n>` with a Review Log row naming its `model` and isolation `procedural`, then run
-  `review check` against the same text. On `pending`, store nothing and report a line that starts with
+  under `### R-<n>` with a Review Log row naming its `model` and isolation `procedural`, then check them as
+  [Records](#records) describes. On `pending`, store nothing and report a line that starts with
   `review pending`, followed by its `reason`, with the raw `reply` in the handoff. A reviewer that cannot
   read a page from the cache, after its own `knowledge` call for that revision where it can make one,
   replies `PAGE NOT CACHED: <page>` instead of records and never reads it from a local clone. The
@@ -152,7 +152,20 @@ The reviewer returns records in the formats the feature-document standard define
 section, at the resolved revision, after its `MODEL:` line: complete finding records or the single
 `NO FINDINGS` for a spec review, and one criterion record per current criterion for an implementation
 review. Store what it returned after that line, byte for byte, under `### R-<n>` before acting on any of
-it, then confirm with `review check` against the same text. Review IDs continue from the highest one in
+it. Then check that they were stored unchanged with
+`vh-adlc review check <doc> --review R-<n> --returned <file>`:
+
+- After a `command` route, `<file>` is the outcome's `records_file`, which the command wrote from the reviewer's
+  reply. Never write to it. Remove its directory when the check has passed.
+- After a `host` route, or when the outcome has `records_file_error` instead, save the returned text to a scratch
+  file outside the repository before you store it, and use that file.
+
+The check finds a slip in storing, and nothing in it stops someone who replaces the file: the file is only
+write-protected, and `review check` does not compare it with the outcome's `records_sha256`. A run that dies leaves
+the `vh-adlc-review-records-*` directory in the temporary directory; `vh-adlc clean` removes it only where the
+repository's `.vh-adlc/cleanup.yaml` declares that glob.
+
+Review IDs continue from the highest one in
 the document.
 
 After a spec review, follow the [spec skill's review mode](../skills/vh-adlc-spec/SKILL.md#review-mode)

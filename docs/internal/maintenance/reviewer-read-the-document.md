@@ -17,8 +17,8 @@ Affected paths: `plugins/vh-adlc/scripts/loop/review-route.ts`, `plugins/vh-adlc
 `tests/vh-adlc/loop/review-route.test.ts`, `tests/vh-adlc/loop/cli.test.ts`, the version in both plugin manifests and
 this record.
 
-Verification inputs: `tests/vh-adlc/loop/lenses.test.ts` and `tests/vh-adlc/loop/review-scope.test.ts`. The version lines and the lock are not review inputs. The manifests hold the
-placeholder `0.999.0` until this branch is next to land; `check` runs again after that.
+Verification inputs: `tests/vh-adlc/loop/lenses.test.ts` and `tests/vh-adlc/loop/review-scope.test.ts`. The version lines and the lock are not review inputs.
+The plugin version is 0.60.7.
 
 Proposed change: A command counts when it ended with exit 0 and returned at least one line of the document as committed, of
 40 characters or more. When the document has no line that long, any line that is not blank counts. A document that is
@@ -50,7 +50,14 @@ Conventions: `vhco-pro/docs@6be2e0614b4d69c778986319dc45a211855e3800`; prose edi
 - `bun test --timeout 60000` in `tests/vh-adlc/`: `loop/review-route`, `loop/cli`, `loop/lenses`, `loop/review-scope`,
   `loop/review-export`, `loop/model-free`, `check`, `seo`, `bounded-spec-review`, `criterion-verdict-review` and
   `proportional-review` give 476 pass, 0 fail.
-- The CI run for the commit that holds this record is on its pull request, because a commit cannot name its own run.
+- CI at `18c7833b32c09beb5dbb635568e5c16cdfbf103e`
+  ([run](https://github.com/michielvha/vh-adlc/actions/runs/51356579505)): on the first attempt every job passed except
+  `checker`, with 5452 tests passed and one failed, "child marker unavailable". That is a race in the setup of another
+  test, repaired in [#466](https://github.com/michielvha/vh-adlc/pull/466). Only that job ran again, and it passed.
+- Main is merged in at `193ed0fb` with plugin version 0.60.7. No reviewed line of this repair changed. In
+  `review-protocol.md` one paragraph held changes of both sides; it keeps the rule above and the sentence of
+  [#465](https://github.com/michielvha/vh-adlc/pull/465) on checking the stored records. The CI run for that commit is on
+  the pull request.
 
 ## Reviews
 
@@ -66,4 +73,5 @@ document, and promises no more than it checks.
 
 ## State
 
-The answer to the second review is compared by the orchestrating session; no third review runs.
+Locally complete. The orchestrating session compared the answer to the second review; no third review runs. Waiting for
+CI on the merged head.

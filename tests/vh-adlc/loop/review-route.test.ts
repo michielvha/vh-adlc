@@ -585,6 +585,7 @@ describe("review policy comes from the reviewed commit", () => {
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def"], { stdout: "pipe", stderr: "pipe", timeout: 60_000,
       env: { ...process.env, XDG_CONFIG_HOME: join(stubDir, "no-override"), ...pages.env } });
     const outcome = JSON.parse(run.stdout.toString() || "{}");
+    if (outcome.records_file) made.push(dirname(outcome.records_file));
     expect(outcome).toMatchObject({ status: "ready", records: "NO FINDINGS\n" });
   });
 });

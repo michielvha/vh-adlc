@@ -62,7 +62,13 @@ Resume takes the route of the operation it continues.
 
 Before merge the feature delta is the branch against its merge base with the default branch, plus every
 uncommitted change; after merge it is the merge commit against its first parent. Every applicable rung
-must pass at the commit being pushed or delivered; a result recorded at another commit does not count. The
+must pass at the commit being pushed or delivered; a result recorded at another commit does not count. At
+the completion stage, a staged, unstaged or untracked file that Git does not ignore leaves every rung not run,
+recorded procedures included, and no allowance applies. A command that leaves such a file behind or moves
+`HEAD` blocks too, and the rungs after it do not run. Commit or undo only what the feature or its checks changed;
+when any of it is other work, leave it alone and run the stage in a clean worktree at the same commit. Send a
+report that a check generates outside the checkout or to an ignored path, or every run is stopped by it. The task stage still runs
+and lists such files under `uncommitted`; the task's commit must hold them. The
 one exemption is ship's completion commit: ship runs the completion stage just before its Gate step, and
 pushes the completion commit that follows without a second run when that commit changes only the feature
 document and the push happens in the same ship run. A retried or resumed push runs the completion stage
@@ -159,7 +165,13 @@ it), or reject.
 `bun scripts/loop/cli.ts claim` claims a planned feature from any worktree at the freshly fetched
 default-branch tip with no tracked change, whether `HEAD` is detached, on the default branch or on a
 branch this session created or was handed (`--owned`). It refuses an unrelated branch, a stale tip or a
-stray change before writing anything; the fetch may move only remote-tracking refs. It pushes the claim
+stray change before writing anything; the fetch may move only remote-tracking refs. Before
+it reserves or writes anything, it refuses a branch name that is invalid or that exists on `origin` or locally,
+also as a parent or child of another branch and in other letter case. It refuses a document that is not `planned`
+or names another branch. It sets `status`, `status_description` and `branch`, and only where each stands at most
+once, on one line, as a plain or quoted value without a comment; for any other form it names the line. It does not
+judge the rest of the document: run `vh-adlc gate in-progress <doc>` first. A document that changes during the
+claim is left alone and the claim is refused. It pushes the claim
 with `git push origin HEAD:<default branch>` and then creates the feature branch in that worktree. A
 rejected push keeps the local claim commit, creates no feature branch and reports the claim pending.
 `bun scripts/loop/cli.ts isolation --host-worktree-tool true|false` says whether to continue, to ask the
