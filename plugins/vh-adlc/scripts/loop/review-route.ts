@@ -1,7 +1,6 @@
 // The external command route for the two reviewer roles (references/loop-settings.md,
 // references/review-protocol.md). It runs a reviewer CLI on one exact commit and decides whether its
-// reply may be stored. A read-only spec review reads a read-only `git archive` export of the commit
-// and is launched from it; an implementation review runs in the owning worktree, which must be
+// reply may be stored. A read-only spec review reads a read-only export of the commit and is launched from it; an implementation review runs in the owning worktree, which must be
 // unchanged afterwards outside the declared scratch directories. Every outcome that is not `ready`
 // is `pending`: nothing is stored.
 import { createHash } from "node:crypto";
@@ -9,7 +8,8 @@ import { chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdi
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pidNamespaceAvailable, resolvedPath, runOwnedClient, seatbeltAvailable } from "../triage/owned-process";
-import { nulRecords, statusEntries } from "./git-paths";
+import { byteRecords, nulRecords, statusEntries } from "./git-paths";
+import { linkTargets, treeEntries, TreeIndex, writeEntries } from "./tree-export";
 import { readablePage } from "./pages";
 import { gitEnvironment, gitReadArguments, readGitWithEnvironment } from "../git-read";
 
@@ -95,15 +95,6 @@ function logicalEnvironment() {
     GIT_CONFIG_NOSYSTEM: process.env.GIT_CONFIG_NOSYSTEM };
 }
 function logicalGit(root: string, args: string[]): Buffer { return readGitWithEnvironment(root, args, logicalEnvironment()); }
-function byteRecords(bytes: Buffer): Buffer[] {
-  const records: Buffer[] = [];
-  for (let start = 0; start < bytes.length;) {
-    const end = bytes.indexOf(0, start);
-    if (end < 0) throw Error("Incomplete logical Git snapshot records");
-    records.push(bytes.subarray(start, end)); start = end + 1;
-  }
-  return records;
-}
 
 /** Hash resolved repository/worktree-local values in memory, preserving each key's multi-value order. */
 export function repositoryConfigurationDigest(root: string): string {
@@ -221,35 +212,18 @@ export function snapshot(root: string, scratch: string[], scope: "full" | "ownin
   };
 }
 
-/** Exports `commit` read-only. Fails when a committed symlink points outside the export. */
+/** Exports `commit` read-only, exactly as its tree has it. Fails when it can't, or when a committed symlink points outside the export. */
 export function exportCommit(repo: string, commit: string): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-adlc-review-export-")));
-  const archive = git(repo, ["archive", "--format=tar", commit]);
-  const tar = Bun.spawnSync(["tar", "-x", "-C", dir], { stdin: archive, stdout: "ignore", stderr: "pipe" });
-  if (tar.exitCode !== 0) throw Error("extracting the export failed");
-  const escaping: string[] = [];
-  const walk = (path: string) => {
-    for (const name of readdirSync(join(dir, path))) {
-      const child = path ? `${path}/${name}` : name, full = join(dir, child), info = lstatSync(full);
-      if (info.isSymbolicLink()) {
-        // Follow every intermediate link: a lexical check misses chains such as d/back -> .. with
-        // leak -> d/back/../outside.txt. A link whose destination cannot be resolved cannot be shown
-        // to stay inside, so it counts as escaping too.
-        let real: string | undefined;
-        try { real = realpathSync(full); } catch { real = undefined; }
-        const rel = real === undefined ? ".." : relative(dir, real);
-        if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) escaping.push(child);
-      } else if (info.isDirectory()) walk(child);
-    }
-  };
-  walk("");
-  writeFileSync(join(dir, ".vh-adlc-export"), `${commit}\n`);
-  Bun.spawnSync(["chmod", "-R", "a-w", dir]);
-  if (escaping.length) {
-    removeExport(dir);
-    throw Error(`the export holds a committed symlink that escapes it: ${escaping.join(", ")}`);
-  }
-  return dir;
+  try {
+    const entries = treeEntries(repo, commit), index = new TreeIndex(entries), targets = linkTargets(repo, entries);
+    // A link that leads nowhere can't be shown to stay inside, so it counts as escaping too.
+    const escaping = entries.filter(entry => entry.mode === "120000" && ["outside", "absent"].includes(index.follow(entry.path, targets).end));
+    if (escaping.length) throw Error(`the export holds a committed symlink that escapes it: ${escaping.map(entry => entry.path).join(", ")}`);
+    writeEntries(repo, entries, dir);
+    if (Bun.spawnSync(["chmod", "-R", "a-w", dir]).exitCode !== 0) throw Error("the export could not be made read-only");
+    return dir;
+  } catch (error) { removeExport(dir); throw error; }
 }
 export function removeExport(dir: string) {
   Bun.spawnSync(["chmod", "-R", "u+w", dir]);

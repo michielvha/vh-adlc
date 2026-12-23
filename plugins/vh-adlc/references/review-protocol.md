@@ -18,7 +18,9 @@ Before dispatching, read the reviewer role's route:
   that page links, one level deep; a broken link there leaves every review at that revision pending.
   A page that cannot be cached and read leaves the review pending
   before the CLI starts, because a command-route reviewer often cannot fetch one itself. Then: a spec review reads a read-only export of X and is launched
-  from it; an implementation review runs in a private clone of X. Afterwards the clone, and the owning
+  from it. The export holds every path of X's tree and nothing else, each file with its committed bytes whatever
+  Git attributes say, and a submodule as an empty directory; a difference leaves the review
+  pending and names the path. An implementation review runs in a private clone of X. Afterwards the clone, and the owning
   worktree's files, index, HEAD and branch, must be unchanged outside `review_scratch`. The CLI runs
   inside the process boundary [loop-settings.md](loop-settings.md) describes: a PID namespace on Linux, a
   `sandbox-exec` write profile on macOS; without one the review stays pending. A route with `model_attestation: codex-session` takes the served model from
