@@ -744,6 +744,7 @@ func (*standInClipboard) Set(context.Context, string) error              { retur
 func (*standInClipboard) Get(context.Context) (string, error)            { return "", nil }
 func (*standInClipboard) Clear(context.Context) error                    { return nil }
 func (*standInClipboard) Menus(context.Context) (map[uint32]bool, error) { return nil, nil }
+func (*standInClipboard) AddLetters(context.Context) error               { return nil }
 func (h *standInClipboard) Close() error {
 	alive := state.Alive(h.chrome.identity)
 	_ = os.WriteFile(h.record, []byte(strconv.FormatBool(alive)+" "+strconv.FormatInt(time.Now().UnixNano(), 10)), 0o600)
@@ -1173,6 +1174,7 @@ type clipboardDouble struct {
 	clears    int
 	sets      []string
 	onClear   func()
+	letters   error
 }
 
 func (d *clipboardDouble) Set(_ context.Context, text string) error {
@@ -1184,6 +1186,7 @@ func (d *clipboardDouble) Set(_ context.Context, text string) error {
 
 func (d *clipboardDouble) Get(context.Context) (string, error)            { return "", nil }
 func (d *clipboardDouble) Close() error                                   { return nil }
+func (d *clipboardDouble) AddLetters(context.Context) error               { return d.letters }
 func (d *clipboardDouble) Menus(context.Context) (map[uint32]bool, error) { return nil, nil }
 
 func (d *clipboardDouble) Clear(context.Context) error {

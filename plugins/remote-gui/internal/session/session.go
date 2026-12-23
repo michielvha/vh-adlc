@@ -28,6 +28,7 @@ type View struct {
 	BrowserMode       string     `json:"browser_mode,omitempty"`
 	MarkerURL         string     `json:"marker_url,omitempty"`
 	CleanupDiagnostic string     `json:"cleanup_diagnostic,omitempty"`
+	TypingDiagnostic  string     `json:"typing_diagnostic,omitempty"`
 	AuthMode          string     `json:"auth_mode"`
 	OwnerLogin        string     `json:"owner_login,omitempty"`
 	SchemaVersion     int        `json:"schema_version"`
@@ -75,7 +76,7 @@ type Clipboard interface {
 var BrowserLauncher func(context.Context, config.Config, string) (BrowserHandle, error)
 
 func view(r state.Record, revealURL bool) View {
-	v := View{SchemaVersion: 1, ID: r.ID, Kind: r.Kind, State: r.State, Result: r.State, LocalTarget: redactedTarget(r.Config.Target), Expires: r.Expires, Diagnostic: r.Diagnostic, CleanupDiagnostic: r.CleanupDiagnostic, CDPAddress: r.CDPAddress, Marker: r.Marker}
+	v := View{SchemaVersion: 1, ID: r.ID, Kind: r.Kind, State: r.State, Result: r.State, LocalTarget: redactedTarget(r.Config.Target), Expires: r.Expires, Diagnostic: r.Diagnostic, CleanupDiagnostic: r.CleanupDiagnostic, TypingDiagnostic: r.TypingDiagnostic, CDPAddress: r.CDPAddress, Marker: r.Marker}
 	if r.Kind == "browser" {
 		v.Profile = r.Config.Profile
 		v.BrowserMode, v.MarkerURL = r.Config.Mode(), r.MarkerURL

@@ -12,6 +12,22 @@ If the prompt dims, wait for the viewer to verify the field again. If it disappe
 
 New browser sessions use this flow when the host has `dbus-daemon`, `at-spi2-registryd`, and Python 3 with the D-Bus and AT-SPI GI bindings. These are optional. Install them through the host’s package manager if they are missing. Stock Chromium registers with a private per-session accessibility bus. Desktop viewing and control stay available when the mobile helper is unavailable.
 
+## Accented letters and other scripts
+
+A browser session starts with these characters ready to type, from any keyboard layout or phone:
+
+- `à á â ã ä å æ ç è é ê ë ì í î ï ñ ò ó ô õ ö ø ù ú û ü œ` and their capitals
+- `ß € £ ’ ‘ “ ” ¿ ¡ « »` and the separate combining acute accent
+
+They cover everyday French, German, Dutch, Spanish, Portuguese, Italian, Danish, Norwegian and Swedish. They sit on media keys of the remote display that nothing uses.
+
+Every other character that isn't on a US keyboard, such as `ł`, `ř`, `ğ`, Greek, Cyrillic or an emoji, is added when you first type it. That has two limits:
+
+- It can occasionally get lost the first time. Type it again.
+- About 17 different ones fit in a session. Further new ones don't appear, and nothing tells you so. Characters that already worked keep working. For other text, use the [Clipboard panel](#clipboard-panel).
+
+If remote-gui can't prepare the letters, the session still starts and `status` shows a `typing_diagnostic`: `typing-letters-reduced` when some of the media keys had another use, or `typing-letters-unavailable` when no letter was prepared. The letters without a key then follow the two limits above.
+
 ## Viewer sizing
 
 New browser sessions adapt to the viewer's available space below its toolbar. Text uses normal CSS-pixel sizing, including on high-density screens. Resizing the viewer or rotating the device keeps the browser process, tabs and form state.
@@ -211,7 +227,7 @@ Service shares pin one unambiguous listener and its process birth identity. Each
 
 State defaults to `$XDG_STATE_HOME/remote-gui/sessions` or `~/.local/state/remote-gui/sessions`. `REMOTE_GUI_HOME` or `--home` selects a short absolute private directory. Directories use 0700 and files/sockets use 0600. `REMOTE_GUI_BUILD_CACHE` selects a private build cache. Stopping a browser deletes its disposable profile and downloads and keeps a reusable profile; stopping a service share preserves its app process, files and settings.
 
-Syntax errors exit 2; operation failures exit 1. Missing status/access fails. Repeated stops exit 0; an unknown ID returns `state: missing`. States are starting, ready, handoff, handoff-failed, stopping, stopped, failed and cleanup-pending. `diagnostic` preserves the primary failure; `cleanup_diagnostic` reports unresolved cleanup separately. Cleanup retains its record and denial listener when scoped removal fails. Changed mappings or socket paths remain untouched. Resolve the blocker and rerun cleanup.
+Syntax errors exit 2; operation failures exit 1. Missing status/access fails. Repeated stops exit 0; an unknown ID returns `state: missing`. States are starting, ready, handoff, handoff-failed, stopping, stopped, failed and cleanup-pending. `diagnostic` preserves the primary failure; `cleanup_diagnostic` reports unresolved cleanup separately, and `typing_diagnostic` reports [letters that could not be prepared](#accented-letters-and-other-scripts). Cleanup retains its record and denial listener when scoped removal fails. Changed mappings or socket paths remain untouched. Resolve the blocker and rerun cleanup.
 
 ## Viewer context and explicit SSH
 

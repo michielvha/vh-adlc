@@ -71,13 +71,14 @@ type runtime struct {
 	clipMode      string
 }
 
-// clipboardHelper is the session display's X client: its clipboard, and the
-// open menus the browser quit waits for. Tests substitute a double.
+// clipboardHelper is the session display's X client: its clipboard, its key
+// map, and the open menus the browser quit waits for. Tests substitute a double.
 type clipboardHelper interface {
 	Set(ctx context.Context, text string) error
 	Get(ctx context.Context) (string, error)
 	Clear(ctx context.Context) error
 	Menus(ctx context.Context) (map[uint32]bool, error)
+	AddLetters(ctx context.Context) error
 	Close() error
 }
 
@@ -524,6 +525,9 @@ func (r *runtime) start(ctx context.Context, c config.Config) (session.BrowserHa
 	if r.clip, err = openClipboard(ctx, xclip.Display{Number: number, Socket: socket, Authority: auth}); err != nil {
 		return empty, err
 	}
+	if err = r.addLetters(ctx); err != nil {
+		return empty, err
+	}
 	secret, err := randomBytes(6)
 	if err != nil {
 		return empty, err
@@ -587,6 +591,21 @@ func (r *runtime) start(ctx context.Context, c config.Config) (session.BrowserHa
 	r.clipMu.Unlock()
 	r.startGeometry()
 	return r.snapshot(), nil
+}
+
+// addLetters extends the key map before x11vnc and Chromium read it. Without
+// the letters the session still works, so only a map in an unknown state fails
+// the start; any other problem is recorded for status.
+func (r *runtime) addLetters(ctx context.Context) error {
+	err := r.clip.AddLetters(ctx)
+	if errors.Is(err, xclip.ErrKeysUnrestored) {
+		return err
+	}
+	diagnostic := ""
+	if err != nil {
+		diagnostic = err.Error()
+	}
+	return r.save(func(record *state.Record) { record.TypingDiagnostic = diagnostic })
 }
 
 // x11vnc leaves selections and cut buffers alone, so only the clipboard helper touches them.

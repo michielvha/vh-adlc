@@ -1,6 +1,6 @@
 // Package xclip is a minimal X11 client, written with the standard library only,
-// that sets, reads and clears the CLIPBOARD selection of one display, and lists
-// the display's open menus.
+// that sets, reads and clears the CLIPBOARD selection of one display, lists the
+// display's open menus and adds letters to its key map.
 //
 // It never logs clipboard text, and its errors carry fixed diagnostic codes only.
 package xclip

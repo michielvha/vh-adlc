@@ -80,6 +80,7 @@ An installed update affects new sessions. Keep an existing healthy supervisor ru
 In iPhone Safari, tap an editable field in the shared browser, then tap **Tap to type** over the field.
 The second tap opens the native keyboard. Typed keys follow the shared browser's current focus.
 During a brief focus verification failure, the viewer pauses typing and prompts the owner to re-enter any missed keys after it recovers.
+If the owner reports that an unusual character, such as an emoji or a Cyrillic letter, doesn't appear, have them type it once more. If it still doesn't appear, have them use the Clipboard panel: a session has room for about 17 characters outside the [prepared set](../../README.md#accented-letters-and-other-scripts), and the viewer doesn't show when it is full.
 Android Chrome verification is deferred.
 
 ## Clipboard panel
