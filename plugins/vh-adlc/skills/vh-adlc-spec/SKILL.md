@@ -107,8 +107,6 @@ exception rules. The stated goal and criteria still apply.
   Design what happens under concurrent requests, partial failure, retry or replay, and upgrade or rollback
   from the previous version. Put any of those choices you cannot settle into Open Questions, except
   a compatibility-only choice the 0.x rule in Start settles.
-- When you change a rule, limit or default, search the document for every other place that states it and
-  change them all in the same commit.
 - Put every judgement call into Open Questions in the standard's decision shape, and put each to the owner
   with the host's question tool. Never answer one yourself. Under
   [severity by consequence](#under-severity-by-consequence), this covers only the calls its
@@ -117,6 +115,24 @@ exception rules. The stated goal and criteria still apply.
   mode handles them under that rule.
 - Creating an issue needs explicit authority.
 - Run `vh-adlc lint` and fix what it reports before committing.
+
+## Before each review
+
+Do this before every spec review and before you ask for acceptance. The reviewer returns no findings on
+format, so this is where format gets checked.
+
+1. Sweep every rule you changed. For each rule, limit, default, ID or term that changed since the last
+   review, or while drafting when there has been none, search the whole document for every place that states it, the Owner summary, Tasks and Deferred
+   included, and make them agree in the same commit. In your report, name each changed rule and the sections
+   you corrected.
+2. Run `vh-adlc lint <doc>` and fix what it reports until its result is `pass`.
+3. Settle `covers`. Lint's `data.uncovered_paths` lists files the normative sections and Tasks name that
+   `covers` leaves out. Add each one whose change can affect the feature and leave out the ones the document
+   only mentions. Compare these yourself, because the list skips them: directories, patterns, files cited with a
+   line number, new files at the repository root or without a lowercase extension, and, outside Tasks, new files
+   under a new top-level directory. A lint result without that field comes from an older binary: compare every
+   path yourself.
+4. Read the frontmatter once against the document: `status_description`, `issue` and `goal` are current.
 
 ## Review mode
 
@@ -129,7 +145,8 @@ that sentence, follow [Review under an older convention](#review-under-an-older-
 Each draft gets at most one spec review before the owner accepts it. Its findings are advice: the reviewer never
 rates one blocking, and you never request a second review on your own.
 
-1. Commit the document first; a review targets an exact commit. Call it X. Changes on the default branch alone
+1. Do [Before each review](#before-each-review), then commit the document; a review targets an exact commit.
+   Call it X. Changes on the default branch alone
    need no new review.
 2. Dispatch `vh-adlc-reviewer` as `references/review-protocol.md` describes, with the document, X, kind
    `spec`, the docs revision, the binary path, the plugin pin and the JSON
@@ -144,8 +161,8 @@ rates one blocking, and you never request a second review on your own.
    You may answer a finding with a stated limit or a Deferred entry, as
    [Under severity by consequence](#under-severity-by-consequence) describes. A judgement finding the owner
    could plausibly decide differently becomes an Open Question first; fold the owner's answers into the
-   revision the owner accepts. Fix the nits in the sections the revision touches and list the rest. Do not
-   request another review.
+   revision the owner accepts. Fix the nits in the sections the revision touches and list the rest. Do
+   [Before each review](#before-each-review) again on the revision. Do not request another review.
 5. Present the owner-facing summary below. List every finding with its disposition: applied, stated limit,
    deferred, or declined with a one-line reason. Place the acceptance item after it, naming the commit to
    accept. In that item the revision you offer stands where the item below names X: link the document at
@@ -156,8 +173,8 @@ rates one blocking, and you never request a second review on your own.
 
 A normative revision of a `planned` or `in-progress` document, as
 [Revising a planned or in-progress document](#revising-a-planned-or-in-progress-document) describes, gets
-exactly one more advisory review before the owner accepts it again. It covers the whole document, and its
-dispatch names the diff `review-scope` computes. Never ask for renewed acceptance without it, and name that
+exactly one more advisory review before the owner accepts it again. It checks the earlier fixes and the diff
+`review-scope` computes, not the whole document again. Never ask for renewed acceptance without it, and name that
 review in the acceptance item. The binary does not enforce this.
 
 ### Review under an older convention
@@ -166,7 +183,8 @@ Under a convention without that sentence, follow these steps. If the work began 
 [drift re-review](#drift-re-reviews), continue from the recorded pass and keep the same revision limit, even if
 the spec is now in draft.
 
-1. Commit the document first; a review targets an exact commit. Call it X. When `vh-adlc fresh` shows the
+1. Do [Before each review](#before-each-review), then commit the document; a review targets an exact
+   commit. Call it X. When `vh-adlc fresh` shows the
    spec review stale from drift alone (covered changes on the default branch, an unchanged baseline),
    first bring that work in. With a `branch` field, run `git merge origin/<default branch>` on the feature
    branch in its owning worktree; without one, run `git merge --ff-only origin/<default branch>` on the
