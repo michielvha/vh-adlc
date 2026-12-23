@@ -407,7 +407,7 @@ export function modelMatches(requested: string, reported: string): boolean {
 }
 
 const NO_BOUNDARY = "no process boundary on this host keeps reviewer processes off the owning worktree after the review "
-  + "(a PID namespace through unshare on Linux, or a sandbox-exec write boundary on macOS, is required)";
+  + "(a PID namespace with its own /proc through unshare on Linux, or a sandbox-exec write boundary on macOS, is required)";
 
 /** Whether this host can enforce a Linux PID namespace or macOS sandbox-exec write boundary for command-route reviews. */
 export function reviewBoundaryAvailable(): boolean {

@@ -177,8 +177,9 @@ Only `spec_reviewer` and `implementation_reviewer` accept a `command` route; set
 
 A command route keeps every process its CLI starts, even one that left its group and cleared its
 environment, from changing the owning worktree or the private clone after the review has been judged.
-On Linux it runs the CLI in its own PID namespace (`unshare --user --pid`), so all of them stop when the
-CLI exits. On macOS it runs the CLI under a `sandbox-exec` profile that denies every process it starts
+On Linux it runs the CLI in its own PID namespace (`unshare --user --pid --mount-proc`), so all of them stop
+when the CLI exits. A host that refuses the namespace its own `/proc`, such as some containers, has no
+boundary. On macOS it runs the CLI under a `sandbox-exec` profile that denies every process it starts
 writes to the owning worktree, its Git directory and common Git directory, the private clone or export,
 and each of their parent directories, outside `review_scratch`. Everything else stays writable, such as
 the temporary directory, `~/.codex` and build caches. After the CLI exits, the route stops the CLI's own
@@ -206,12 +207,50 @@ In the `argv` it also covers a prompt written by hand and run with the same argu
 `model_attestation: codex-session`, the route leaves a review pending when no command the reviewer ran
 returned output.
 
-Seatbelt profiles do not nest, which has two consequences on macOS. A Codex route passes
-`-s danger-full-access`, because Codex's own sandbox cannot start inside the route's profile; its tool
-commands can then write outside the protected paths and reach the network. And a reviewer inside the
-profile cannot run tests that start their own `sandbox-exec`, such as the route's own boundary tests;
-those tests need a run outside any sandbox, and run inside one they report a single "unsandboxed run"
-failure.
+The route's boundary limits different things on each host, so the sandbox Codex needs differs too:
+
+| | macOS | Linux |
+| --- | --- | --- |
+| The route itself | Refuses writes to the protected paths, and any access to the credential stores listed below. Does not limit other files or the network. | Stops leftover processes. Does not limit files or the network. |
+| Codex argument | `-s danger-full-access`: Codex's own sandbox cannot start inside the route's profile. | `-s workspace-write` for an implementation review, `-s read-only` for a spec review. |
+| Commands Codex runs can write | Everywhere else, such as the home directory. | `workspace-write`: `/tmp`, `$TMPDIR` and the private clone, but not its `.git`. A checkout kept under `/tmp` is writable too. `read-only`: nowhere. |
+| Commands Codex runs can reach the network | Yes. | No, not even a server on the same machine. |
+| Commands Codex runs can read | Everything except those stores. | Everything the user can, those stores included. |
+
+On Linux, `workspace-write` in a spec review makes every command exit with an error, because the export is
+read-only and Codex cannot clean up in it. Update the plugin to 0.60.2 or later on every Linux
+host before a repository relies on Codex's sandbox; 0.60.1 is not enough. An older route keeps the host's `/proc`, where Codex's
+commands hang and the review ends pending.
+
+Configuration can widen Codex's sandbox or run commands outside it: the user's `config.toml`, profiles, `allow` rules
+and MCP servers, and a `.codex` directory in the reviewed commit. A route that relies on the sandbox leaves both out:
+
+| Argument | What it does |
+| --- | --- |
+| `--ignore-user-config` | Codex does not read the user's `config.toml`, so no setting, profile, MCP server or plugin there applies. The user's trust in a directory is kept there too, and without it Codex does not load the reviewed commit's `.codex` directory. OpenAI's documentation says that authentication still uses `CODEX_HOME`. Other settings there, such as the model provider, the reasoning effort and where credentials are stored, no longer apply either. One the whole repository needs goes into the committed `argv` with `-c`; `loop.local.yaml` takes no arguments, so a single user's own setting has no place on Linux. |
+| `--ignore-rules` | Codex reads no command rules, the user's or the commit's. |
+
+The three `-c` values in the example below, for approvals, network and writable directories, repeat Codex's own defaults
+once the user's configuration is ignored. They state what the route relies on; they do not replace the two arguments above.
+
+These were checked with Codex 0.167.2 and 0.179.0. The sandbox covers the commands Codex runs; Codex itself and its web
+search run outside it. Not checked: hooks, skills and `AGENTS.md` files in the user's Codex directory, configuration an administrator
+installs for the whole system, and signing in with a real model under these arguments. A check that needs
+the network, a local server or a cache under the home directory fails in the Linux sandbox; for Go, set `GOCACHE` to a
+directory under `/tmp`.
+
+One settings file can serve both hosts by choosing in the route's shell script, as an implementation reviewer's
+`argv` does here:
+
+```yaml
+argv: [sh, -c, 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write --ignore-user-config --ignore-rules -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -m, "{model}", --skip-git-repo-check, --json]
+```
+
+A spec reviewer's script has `-s read-only` instead, and leaves out the two `sandbox_workspace_write` values.
+
+Seatbelt profiles do not nest, so a reviewer inside the macOS profile cannot run tests that start their
+own `sandbox-exec`, such as the route's own boundary tests; those tests need a run outside any sandbox, and
+run inside one they report a single "unsandboxed run" failure.
 
 The reviewer CLI never inherits the controller's environment, which holds the session's credentials: it
 gets `PATH`, `HOME`, `TMPDIR`, `USER`, `LOGNAME`, `SHELL`, `LANG`, every `LC_*`, `TERM`, `CODEX_HOME` and
@@ -289,7 +328,7 @@ roles:
 The file serves every repository on the machine, so an entry for a role that this repository routes
 to the host is ignored. One naming a model or arguments is refused.
 The model, the arguments and the role mapping always come from the committed file. When
-`fallback_to_host_without_boundary` is `true` and the host has neither a Linux PID namespace nor a
+`fallback_to_host_without_boundary` is `true` and the host has neither a Linux PID namespace with its own `/proc` nor a
 macOS `sandbox-exec` write boundary, `cli.ts route` and `cli.ts review` return `route: host` with
 `fallback: no-process-boundary` instead of leaving the command-route review pending; on hosts that
 have a boundary, or when the flag is absent or `false`, the committed command route stays unchanged.
