@@ -58,6 +58,9 @@ cannot check that the text you accept is that version with the review's findings
 changed after the review, the gate does not notice; today's first review has the same gap. So the message that asks for
 your acceptance will name the commit the review read, and you or the agent can compare the two.
 
+A renamed document has one more limit. The gate asks Git for its old name. If the document changed so much that Git does
+not recognise it, the gate cannot read what you accepted, and it then asks for a review of exactly the current text.
+
 One more fix comes along: the newest review is the one with the highest number, wherever its row stands. Until now
 it was the last row.
 
@@ -75,7 +78,7 @@ review of the text you already accepted, and `unattended-workstream-dispatch` ca
 
 Some mistakes stay unseen, above all a criterion or question written as a plain paragraph. Limits lists them.
 
-Step 1, the binary part, is built on a feature branch and has had one implementation review, whose findings are
+Step 1, the binary part, is built on a feature branch and has had two implementation reviews, whose findings are
 answered there. The counts come from that binary with the drafted conventions page. The pins, skills and pages of step 3
 are still to do. Accepting this text allows building it on a feature branch. Merging,
 releasing, the change to the shared conventions page and each pin move need your approval separately.
@@ -404,6 +407,14 @@ fails the run. It prints the number of documents and commands, so a short run sh
       Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts`, this commit, the new case failed before the change and all 19 pass after, none
 - [x] T17 `tests/vh-adlc/gate-rules/compare.ts`, `tests/vh-adlc/gate-rules/compare.test.ts` - findings, reasons and all other data are compared, and a pair of errors is no comparison (R-2 F-01, AC-08)
       Evidence: `bun test tests/vh-adlc/gate-rules`, this commit, 20 pass; `compare.ts` with the current pin gives 0 differences over 78 documents and 468 commands against release 0.74.4 and against main at `56406d16`; against 0.74.1 six messages differ, which #452 changed, none
+- [x] T18 `internal/fresh/fresh.go`, `internal/fresh/fresh_test.go`, `internal/gate/gate.go`, `internal/gate/gate_test.go` - the ID of a tag object is no commit; after a rename the texts are compared under the old name Git finds, and only without one must the review have read the current text (R-3, AC-01, AC-02)
+      Evidence: `go test ./internal/fresh ./internal/gate`, this commit, the new cases failed before the change and pass after, none
+- [x] T19 `internal/doc/lines.go`, `internal/doc/lines_test.go`, `internal/testrepo/testdata/docs/feature-documents-strict.md` - an underlined text line is a heading, and a defined link in a heading is no checkbox (R-3, AC-05, AC-06)
+      Evidence: `go test ./internal/doc`, this commit, seven new cases failed before the change and pass after, none
+- [x] T20 `plugins/vh-adlc/scripts/loop/review-scope.ts`, `plugins/vh-adlc/references/review-protocol.md`, `tests/vh-adlc/loop/review-scope.test.ts` - one fence-aware reader finds the rows and the lines to leave out of the diff, doubt about the log gives a full pass, and one table of 18 fixtures holds the script to the built binary (R-3 F-02, AC-07)
+      Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts`, this commit, eight cases failed before the change and all 38 pass after; over the 78 documents here the script starts from the review `fresh` names wherever that commit is an ancestor, and none is in doubt, none
+- [x] T21 `tests/vh-adlc/gate-rules/compare.ts`, `tests/vh-adlc/gate-rules/compare.test.ts` - a rules page that does not load is no comparison (R-3 F-01, AC-08)
+      Evidence: `bun test tests/vh-adlc/gate-rules`, this commit, 22 pass; `compare.ts` gives 0 differences over 78 documents and 468 commands against release 0.74.4 and against main at `56406d16`, none
 
 ### Step 3: the pins, skills and pages
 
@@ -423,6 +434,7 @@ rules, and Design gives the reason for each.
 ## Deferred
 
 - D-01: A way for a gate to tell whether an accepted text is the reviewed one with its findings applied. From: R-1 F-01, stated limit. Verdict: pending.
+- D-02: Reading the accepted text of a renamed document whose old name Git does not find; until then it needs a review of exactly the current text. From: author cut. Verdict: pending.
 
 ## Review Log
 
@@ -431,6 +443,7 @@ rules, and Design gives the reason for each.
 | 2026-12-23 | R-1 | spec | `2e9279fc` | gpt-6.2-sol | procedural | Eleven should-fix findings: ten applied, F-01 answered with a stated limit; run on the owner's fallback route while Codex had no allowance |
 | 2026-12-23 | R-1 | spec | `a62dc08b2e6f7a58ab25d7b91d64ffb95321229a` | n/a | n/a | accepted by owner |
 | 2026-12-23 | R-2 | implementation | `419743cd4d7a17403cc31165712b5368f8513586` | gpt-6.2-sol | procedural | Step 1: AC-02 to AC-04 met, AC-01 and AC-05 to AC-08 not met, AC-09 to AC-11 not verified because step 3 is not built; two should-fix findings; run on the owner's fallback route while Codex had no allowance |
+| 2026-12-23 | R-3 | implementation | `0c0881c3c0b9690326e3c8e2d61f0c9ff0933e54` | gpt-6.2-sol | procedural | Step 1, second round: AC-03, AC-04 and AC-08 met, AC-01, AC-02 and AC-05 to AC-07 not met, AC-09 to AC-11 not verified because step 3 is not built; two should-fix findings; run on the owner's fallback route while Codex had no allowance |
 
 ### R-1
 
@@ -597,6 +610,76 @@ CHECKS RUN
 | Scratch fixtures using the built binary's `gate`, `lint`, `next` and `fresh`, and `bun -e` calling `reviewScope()` | Observed the line, rename, Git-object, review-order, task and residual results above. |
 
 Hosted CI, Linux-only CLI behavior, the isolated Bun command route, other repositories and the step-3 release checks were not verified.
+
+### R-3
+
+CRITERION: AC-01 When the normative text differs from an accepted one, `gate` for `planned`, `in-progress` and `complete` fails, and `next` names the spec review, until a spec review with a higher number has read a text that differs from the accepted one. When only the acceptance is missing, the reason in `gate` and `next` names that review and the commit it read.
+VERDICT: not met
+EVIDENCE: At TARGET, the built binary refused all three gates after a rename when R-2 had read only the old text, and `next` answered `spec review`. Once R-2 named the current text, both `gate` and `next` named R-2 and its commit while acceptance was missing; accepting that text passed `gate planned`. Blob and tree IDs were refused, and a missing reviewed commit was tolerated on an unrenamed document as specified. But substituting an annotated tag object's own ID for the reviewed commit passed `gate planned`, and `fresh` did not mark the spec review stale. `internal/fresh/fresh.go:176-184` peels the tag to a commit before checking the type of the object actually named.
+
+CRITERION: AC-02 The findings of a first review, and of a review after a revision, can be applied and the result accepted without another review.
+VERDICT: not met
+EVIDENCE: At TARGET, `TestRevisionReviewed` passed both ordinary findings-and-acceptance flows. In the built-binary rename fixture, R-1 accepted A under the old path, R-2 read the revised text B under the new path, and the owner accepted C after the author applied R-2's recorded finding. `gate planned` failed on `revision_reviewed` alone and `next` asked for another spec review. Accepting B unchanged passed. `internal/gate/gate.go:307-309` requires an exact match to the reviewed text on that first acceptance after a rename.
+
+CRITERION: AC-03 `gate complete` fails while a task is unticked and passes once the task is ticked or removed.
+VERDICT: met
+EVIDENCE: At TARGET, `TestTasksDone` passed all three cases. In an otherwise shippable built-binary fixture, open T1 was the sole reason `gate complete` failed; ticking or removing it made the gate pass.
+
+CRITERION: AC-04 `gate complete` fails when no single criterion is both ticked with evidence and `met` in the latest implementation review, and passes with one such criterion while the others have a residual. For an `in-progress` feature that is otherwise ready to ship, `next` then answers `owner decision`.
+VERDICT: met
+EVIDENCE: At TARGET, `TestCriterionMet` passed, including when the tick and `met` verdict belong to different criteria. On the built binary, an otherwise shippable feature with all residuals failed only `criterion_met` and gave `next: owner decision`. With one ticked, evidenced and `met` criterion alongside a residual, it passed `gate complete` and gave `next: ship`.
+
+CRITERION: AC-05 A line that is not allowed in Acceptance Criteria, Tasks, Open Questions or Review Log makes every gate that lists `lines_known`, and `lint`, fail with a finding that gives its line number. For a `draft`, `planned` or `in-progress` document `next` answers `spec`, whatever else fails.
+VERDICT: not met
+EVIDENCE: At TARGET, `TestRefusedLines` passed and the built binary now reports a bare `###` by line number; `next` answered `spec` in all three statuses even with an open question. But in an otherwise valid accepted document, a Setext heading written as `Setext heading` followed by `==============` in Acceptance Criteria passed `gate planned` and `lint` without findings, and `next` answered `implement`. `internal/doc/lines.go:19-21` recognizes ATX headings only.
+
+CRITERION: AC-06 Every allowed form passes `lines_known`: prose, indented lines, fenced examples, tables under a question, headings in Tasks and lines quoted in a stored review. A `### R-<n>` heading outside the Review Log hides no line from any gate.
+VERDICT: not met
+EVIDENCE: At TARGET, the built binary still found open T1 below `### R-999` in Tasks. It let an indented `[a]` shortcut link through while rejecting a neighboring malformed `- [x]` task. But with a valid `[x]: https://example.invalid/x` definition, `### [x] linked heading` in Tasks failed both `lint` and `gate planned` on `lines_known` at line 35. `internal/doc/lines.go:60-66` treats a shortcut link labeled `x` as a ticked box in a heading, where it is not a task checkbox.
+
+CRITERION: AC-07 The gates, `next`, `fresh` and the scope of a repeated spec review take the review with the highest number as the latest, whatever the order of the rows and whatever the pin.
+VERDICT: not met
+EVIDENCE: At TARGET, on both pins, `fresh` and `review-scope` chose R-12 over R-2 in either order and ignored a fenced R-999 row. With the valid Markdown heading `##  Review Log`, `fresh` still selected R-12 but `review-scope` returned a full pass with no predecessor. In a separate fixture with a header-like excerpt lacking a Markdown table separator before the real table, `fresh` selected R-12 but `review-scope` selected the excerpt's R-999 commit. `review-scope.ts:35-41` requires exact heading spacing but does not check the separator.
+
+CRITERION: AC-08 With a page that does not name the four conditions, the new binary gives every document in `docs/specs/` the same `gate`, `lint`, `next` and `fresh` result as the release before it, except where AC-07 picks another review.
+VERDICT: met
+EVIDENCE: At TARGET, I compared full JSON and exit status from locally built v0.74.4 and TARGET on the unchanged checkout at pin `6be2e0614b4d69c778986319dc45a211855e3800`. All 468 command pairs across 78 documents matched, including findings and `next` reasons. No pair returned an operational error or malformed report.
+
+CRITERION: AC-09 The plugin release that moves the pins works as installed: with its own lock and an empty cache, its binary answers with the new revision from the repository's pin and from the plugin's pin, and each document in `docs/specs/` fails exactly the new conditions that Background names for it.
+VERDICT: not verified
+EVIDENCE: At TARGET, the draft conventions patch applied to a scratch copy of the pinned page and enabled the four rules in the built-binary fixtures. The step-3 plugin release and its installed lock were not built, so I did not verify empty-cache pin resolution or the corpus against that installed release.
+
+CRITERION: AC-10 The spec and tasks skills and the documentation pages describe the four rules for a repository whose pinned page has them, and tell an operator to update the plugin before moving the pin and to move the pin back before the plugin.
+VERDICT: not verified
+EVIDENCE: The step-3 skill and documentation changes were not built at TARGET. The drafted conventions page does not verify what those skills and pages will tell operators.
+
+CRITERION: AC-11 The release notes name each breaking change of this feature. The compatibility page and the text of the pull request that moves the pins name each change with its operator action.
+VERDICT: not verified
+EVIDENCE: The step-3 release notes, compatibility-page update and pin-moving pull request text were not available at TARGET.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `tests/vh-adlc/gate-rules/compare.ts:19-49`
+EVIDENCE: The previous nonexistent-document case is fixed: the comparator exited 2 with all six pairs uncomparable. With both real binaries pointed at the same cached page containing an unknown condition, direct `lint` returned exit 3, `rules-condition-unknown` and `knowledge: null`. The comparator nevertheless exited 0 with `1 documents, 6 commands: 0 differ, 0 cannot be compared`. Neither binary reached the document.
+PROPOSAL: Treat rules-load failures as uncomparable even when both reports match. Distinguish them from malformed documents evaluated under a successfully loaded page.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/loop/review-scope.ts:60-67,124-129`
+EVIDENCE: With a fenced example containing `## Review Log` in Context, `review-scope` selected the correct R-12 predecessor but included the real `## Review Log`, R-12 row and R-12 record heading in its diff. `withoutReviewLog` removed the fenced example's heading and body instead of the real log.
+PROPOSAL: Use the same fence-aware section locator to find the Review Log for row selection and for diff exclusion.
+
+CHECKS RUN
+
+- `git status --short`, `git rev-parse HEAD refs/review/main`, and both requested `git diff` ranges: confirmed TARGET and base, inspected the second-round changes including the merge, and left the checkout clean. `git diff --check` passed for both ranges.
+- `go test -count=1 ./cmd/vh-adlc ./internal/{doc,fresh,gate,next,report,rules,testrepo}`: `doc`, `gate`, `next`, `rules` and `testrepo` passed; `report` has no tests. The CLI suite failed on Linux-only `clean` and `env` behavior on macOS. `fresh` failed when an `xcrun_db` file remained in a scratch directory. The focused reruns, `go test -count=1 -v -run '^TestRefusedLines$' ./cmd/vh-adlc` and `go test -count=1 -v -run '^(TestResolveCommitNamesTheProblem|TestUnreadableReviewIDIsStale)$' ./internal/fresh`, passed.
+- `go vet ./cmd/vh-adlc ./internal/{doc,fresh,gate,next,report,rules,testrepo}` and `golangci-lint config verify`: passed. `golangci-lint run --timeout=4m ./cmd/vh-adlc ./internal/{doc,fresh,gate,next,report,rules,testrepo}` exited 0 with zero issues; the sandbox denied writes to the linter cache.
+- `bun test tests/vh-adlc/gate-rules tests/vh-adlc/loop/review-scope.test.ts`: 38 passed, 1 failed. The command-route integration test returned `pending` because the sandbox could not supply the required process boundary. No other Bun suites ran.
+- `go build -o <scratch-binary> ./cmd/vh-adlc` at TARGET and from a scratch export of `v0.74.4`: both passed offline. Independent fixtures ran the built binary's `gate`, `lint`, `next` and `fresh`, plus `bun plugins/vh-adlc/scripts/loop/cli.ts review-scope`. The strict-pin lint fixture reported exactly one cut-off row under Sources and none for either quoted row.
+- Full corpus comparison: the first driver attempt timed out on a child process. The rerun with `--offline` and a longer bounded child timeout completed all 468 pairs with zero differences. `bun tests/vh-adlc/gate-rules/compare.ts` exited 2 for paired missing-document errors but exited 0 for paired rules-load failures.
+- Not checked: Linux-only behavior, command-route review execution across the required process boundary, and the unbuilt step-3 release, pin moves and documentation.
 
 ## Sources
 
