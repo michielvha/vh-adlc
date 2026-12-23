@@ -37,7 +37,8 @@ Proposed change:
   reports uncommitted files under `uncommitted`.
 - F-10: the claim edits `status`, `status_description` and `branch` only where each stands at most once, on one line,
   as a plain or quoted value without a comment. For any other form of them, a top-level line that is no
-  `field: value`, a control character or CRLF line ends, it refuses and names the line. It reads no YAML and does
+  `field: value`, a quoted value of any field that does not close on its line, a control character or CRLF line ends,
+  it refuses and names the line. It reads no YAML and does
   not judge the other fields. The document is read once, and it must still hold the same bytes just before the
   write. Before anything is reserved, the branch name must be valid and must not match a branch on `origin` or a
   local one, exactly or as a parent or child, whatever the letter case. A refusal ends in exit 3; a status other
@@ -51,6 +52,8 @@ Limits:
   its manifest now declares the glob. Adopters without that rule keep it.
 - The claim does not find a fault in another field, such as invalid YAML there. `vh-adlc lint` and the
   `in-progress` gate do, and the implement skill runs the gate first.
+- A quoted text of another field that starts on the line below its name, and holds a line such as `branch: x` at the
+  start of a line, is still taken for the field.
 - When the document changes during the claim, the reservation made just before stays with this session.
 - An edit saved in the instant between the last comparison and the write, or before the commit, is not seen.
 - A command that moves away from the commit and back within one rung is not seen.
@@ -76,7 +79,10 @@ record.
   anchored, dropped a comment on a second line and kept a line of a folded value as a comment. The function in
   this commit refuses all four and names the line. The test for an edit made during the claim uses a new test
   seam and was not run there.
-- With the change, 578 pass, 0 fail in `tests/vh-adlc/` on `loop/cli`, `loop/rungs`, `loop/claim`, `loop/merge`,
+- Fourth round, `loop/cli` of this commit on `bc72a6a915bc498a2c108e36eaaf80ef35cc0e26`: 66 pass, 9 fail. The nine
+  are a value below a comment for both fields, a branch named `null`, a quoted text with a field name at the start of a
+  line, and branch names that contain `refs/heads/`.
+- With the change, 589 pass, 0 fail in `tests/vh-adlc/` on `loop/cli`, `loop/rungs`, `loop/claim`, `loop/merge`,
   `loop/review-route`, `loop/review-scope`, `ownership/`, `check`, `direct-operation-compatibility`,
   `bounded-spec-review`, `proportional-review`, `criterion-verdict-review` and `seo`. `TestOwnManifest` in
   `internal/clean` passes.
@@ -85,13 +91,51 @@ record.
 
 ## Reviews
 
-Two independent reviews ran on earlier commits, and neither is a review of this one:
+Three independent reviews ran on earlier commits:
 
 - At `c343a29c51dbf223a8a214d185bfb552687840fd`: seven should-fix findings and one nit.
 - At `5ad42a55cea14847eae24a0d1002dce41fb9df17`: one blocking finding, six should-fix findings and one nit. The blocking
   one came from the `lint` step the first round had added to the claim, which could overwrite an edit made
-  meanwhile. This commit removes that step, makes the claim simpler and answers all eight.
+  meanwhile. That step is gone and the claim is simpler.
+- At `bc72a6a915bc498a2c108e36eaaf80ef35cc0e26`: one should-fix finding and two nits, stored under R-3. It counted the
+  eight findings of the second round as resolved. This commit answers all three, and refuses a quoted value that does
+  not close on its line, which that review also saw.
+
+There is no fourth round. The maintainer's session compares the difference from that commit with the three findings.
+
+### R-3
+
+Target: `bc72a6a915bc498a2c108e36eaaf80ef35cc0e26`
+Model: gemini-4-neon-high
+Isolation: procedural
+
+The list of checks that followed the records is left out, because it names paths on the reviewer's machine.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/loop/claim.ts:64-65`; `docs/internal/maintenance/gate-findings-loop.md:38-40`
+EVIDENCE: `lines.slice(index + 1).find(other => other.trim())` stops at the first non-blank line. When a column-0 comment sits between `status_description:` or `branch:` and its indented value or zero-indented sequence, `next` is the `#` line and does not match `/^(?:\s|- )/`, so `claimedDocument` edits the key line as an empty one-line value and leaves the old value orphaned below the comment. In scratch repositories tested end to end with `bun plugins/vh-adlc/scripts/loop/cli.ts claim --feature-branch feat/new`, both `status_description:\n# note\n  Accepted by owner.` and `branch:\n# note\n  feat/old` passed `vh-adlc lint` (0.74.1) before the claim (`pass`), then `claim` exited 0, pushed the commit to `origin/main`, and left documents that failed `vh-adlc lint` with `malformed` (`frontmatter-missing: the frontmatter is not a YAML mapping`). The `branch:` case also ignored the existing `feat/old` branch.
+PROPOSAL: Skip top-level `#` comment lines as well as blank lines when finding `next` at `claim.ts:64` (`lines.slice(index + 1).find(other => other.trim() && !other.startsWith("#"))`), so indented values and `- ` sequences below a comment are refused with the field's line number. Add regression tests for both `status_description` and `branch`.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: `plugins/vh-adlc/scripts/loop/claim.ts:68-70`
+EVIDENCE: `claimedDocument` strips quotes with `bare()` before checking `["", "null", "~", claim.featureBranch]`. `claim.ts:73` itself writes a branch named `null` as `branch: "null"`, which `tests/vh-adlc/loop/cli.test.ts:717` covers. In a scratch repository whose planned document held `branch: "null"`, `bun plugins/vh-adlc/scripts/loop/cli.ts claim --feature-branch feat/new` exited 0, advanced `origin/main`, and overwrote `branch: "null"` with `branch: feat/new` instead of refusing. The same happened for `branch: "~"`.
+PROPOSAL: Treat only unquoted `""`, `"null"` and `"~"` (or `''` / `""` if empty strings are meant to count as unset) as empty branch values, and compare `bare(branch.value)` only against `claim.featureBranch`.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: `plugins/vh-adlc/scripts/loop/claim.ts:95`
+EVIDENCE: `unusableBranch` normalizes ref lines with `line.replace(/^.*refs\/heads\//, "")`. Because `.*` is greedy, an existing branch whose name contains `refs/heads/` is truncated to the segment after the last `refs/heads/`. In a scratch repository with local branch `foo/refs/heads/bar`, `cli.ts claim --feature-branch foo/refs/heads/bar` passed `unusableBranch`, advanced `origin/main`, and exited 2 at `git switch` (`fatal: a branch named 'foo/refs/heads/bar' already exists`); claiming `foo/refs/heads/bar/baz` also advanced `origin/main` and failed at `git switch`; claiming `bar` was falsely refused with `bar already exists`.
+PROPOSAL: Strip only the leading ref prefix (`line.replace(/^(?:[0-9a-f]+\t)?refs\/heads\//, "")` or non-greedy `/^.*?refs\/heads\//`) so branch names containing `refs/heads/` stay intact.
+```
 
 ## State
 
-Review pending: the source is ready and no independent review has run.
+Locally complete. The third review's three findings are answered in this commit. No independent reviewer has read the
+final difference; the check of it is described under Reviews. Before it lands, main is merged in and the version
+placeholder is replaced.

@@ -231,6 +231,8 @@ describe("claiming an unusual frontmatter", () => {
     "a # inside the description": [`status: planned\nstatus_description: "x # not a comment"\nissue: null\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
     "a plain description": [`status: planned\nstatus_description: Accepted at a:b, built next.\nissue: null\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
     "an issue followed by a blank line": [`status: planned\nstatus_description: (waiting)\nissue: a\n\n  b\n${rest}`, `status: in-progress\n${said}branch: feat/new\nissue: a\n\n  b\n${rest}`],
+    "an empty quoted branch": [`status: planned\nstatus_description: "x"\nissue: null\nbranch: ""\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "other quoted fields with quotes and comments": [`status: planned\nstatus_description: "x"\nissue: null\nnote: "say \\"hi\\"" # why\nother: 'it''s' \n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\nnote: "say \\"hi\\"" # why\nother: 'it''s' \n${rest}`],
     "an empty branch field": [`status: planned\nstatus_description: "x"\nissue: null\nbranch:\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
     "the same branch already named": [`status: planned\nstatus_description: "x"\nissue: null\nbranch: feat/new\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
     "comments and folded values in other fields": [`status: planned\n# keep\nstatus_description: "x"\nissue: >\n  a # b\n\n  c\n${rest}`, `status: in-progress\n# keep\n${said}branch: feat/new\nissue: >\n  a # b\n\n  c\n${rest}`],
@@ -252,6 +254,10 @@ describe("claiming an unusual frontmatter", () => {
     "a plain description over two lines": [`status: planned\nstatus_description: first\n\n  second\nissue: null\n${rest}`, "line 3"],
     "a comment on the status": [`status: planned # accepted\nstatus_description: "x"\nissue: null\n${rest}`, "line 2"],
     "a comment under the description": [`status: planned\nstatus_description: "x"\n  # keep\nissue: null\n${rest}`, "line 3"],
+    "a description below a comment": [`status: planned\nstatus_description:\n# note\n  Accepted by owner.\nissue: null\n${rest}`, "line 3"],
+    "a branch below a comment": [`status: planned\nstatus_description: "x"\nbranch:\n# note\n  feat/old\n${rest}`, "line 4"],
+    "a branch named null": [`status: planned\nstatus_description: "x"\nbranch: "null"\n${rest}`, "line 4"],
+    "a quoted text that holds a field name at the start of a line": [`status: planned\nstatus_description: "x"\ngoal: "one\nbranch: feat/new\nend"\n${field.covers}`, "line 4"],
     "a field given twice": [`status: planned\nstatus_description: "x"\nbranch: feat/new\nbranch : feat/new\n${rest}`, "branch stands twice"],
     "a control character": [`status: planned\nstatus_description: "x"\nissue: null\ngoal: "a\x01b"\n${field.covers}`, "control character"],
     "CRLF line ends": [`status: planned\r\nstatus_description: "x"\r\n${rest}`, "CRLF"],
@@ -262,12 +268,14 @@ describe("claiming an unusual frontmatter", () => {
   for (const branch of ["feat/..bad", "feat bad", "feat/x.lock", "@{-1}"]) test(`the branch ${branch} is refused and nothing is pushed`, () =>
     refusedUntouched(attempt(simple, branch), "not a valid branch name"));
   test("the default branch is refused as a feature branch", () => refusedUntouched(attempt(simple, "main"), "already exists"));
-  for (const [existing, wanted] of [["feat", "feat/x"], ["feat/x/y", "feat/x"], ["feat", "FEAT/x"], ["feat/x", "Feat/X"], ["feat/x", "feat/x"]] as const) {
+  for (const [existing, wanted] of [["feat", "feat/x"], ["feat/x/y", "feat/x"], ["feat", "FEAT/x"], ["feat/x", "Feat/X"], ["feat/x", "feat/x"], ["foo/refs/heads/bar", "foo/refs/heads/bar"], ["foo/refs/heads/bar", "foo/refs/heads/bar/baz"]] as const) {
     test(`${wanted} is refused beside the local branch ${existing}`, () =>
       refusedUntouched(attempt(simple, wanted, root => { git(root, "branch", existing); }), existing));
     test(`${wanted} is refused beside ${existing}, which only origin has`, () =>
       refusedUntouched(attempt(simple, wanted, (root, remote) => { git(remote, "branch", existing); }), existing));
   }
+  test("a branch named like the end of an existing one is claimed", () =>
+    expect(attempt(simple, "bar", root => { git(root, "branch", "foo/refs/heads/bar"); }).run.json).toMatchObject({ status: "claimed", branch: "bar" }));
   for (const branch of ["true", "No", "null"]) test(`the branch ${branch} is written as text`, () => {
     const result = attempt(simple, branch);
     expect(result.run.json).toMatchObject({ status: "claimed", branch });

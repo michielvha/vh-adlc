@@ -40,6 +40,9 @@ const CLAIM_FIELDS = ["status", "status_description", "branch"];
 /** An empty, quoted or plain YAML value on one line, without a comment; anything else is left to the author. */
 const SIMPLE_VALUE = /^(?:|"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s"'#[\]{},&*!|>%@`?:-](?:[^\s#:]|:(?=\S)|\s+(?=[^\s#])|#)*)$/;
 
+/** A field whose quoted value does not end on its line, a comment after it aside. */
+const UNCLOSED_QUOTE = /^[\w-]+\s*:\s+(?:"(?!(?:[^"\\]|\\.)*"\s*(?:#.*)?$)|'(?!(?:[^']|'')*'\s*(?:#.*)?$))/;
+
 /**
  * The document with the claim in its frontmatter: `status: in-progress`, the description and the branch. It
  * edits those three fields only where each stands once, on one line, and refuses every other form of them.
@@ -52,6 +55,7 @@ export function claimedDocument(text: string, claim: { featureBranch: string; de
   for (const [i, line] of lines.entries()) {
     if (line.endsWith("\r")) throw refuse(i, "the frontmatter has CRLF line ends, and the claim writes LF");
     if (/[\x00-\x08\x0b-\x1f\x7f]/.test(line)) throw refuse(i, "the frontmatter holds a control character");
+    if (UNCLOSED_QUOTE.test(line)) throw refuse(i, "a quoted value runs over several lines, and a later line could look like a field");
     // A quoted, tagged or anchored key could be a second name for a field the claim sets.
     if (i > 0 && !/^(?:$|\s|#|- |[A-Za-z_][\w-]*\s*:(?:\s|$))/.test(line)) throw refuse(i, "a top-level line that is not \"field: value\"");
   }
@@ -61,13 +65,13 @@ export function claimedDocument(text: string, claim: { featureBranch: string; de
     if (!key) continue;
     if (found.has(key)) throw refuse(index, `the field ${key} stands twice`);
     const value = line.slice(line.indexOf(":") + 1).trim();
-    const next = lines.slice(index + 1).find(other => other.trim());
+    const next = lines.slice(index + 1).find(other => other.trim() && !other.startsWith("#"));
     if (!SIMPLE_VALUE.test(value) || (next !== undefined && /^(?:\s|- )/.test(next))) throw refuse(index, `${key} is not a plain or quoted value on one line without a comment on or under it`);
     found.set(key, { index, value });
   }
   const status = found.get("status"), branch = found.get("branch"), bare = (value: string) => value.replace(/^(["'])(.*)\1$/, "$2");
   if (!status || bare(status.value) !== "planned") throw Error(`the document is not a planned feature document: its status is ${status?.value || "missing"}`);
-  if (branch && !["", "null", "~", claim.featureBranch].includes(bare(branch.value))) throw refuse(branch.index, `the document already names the branch ${branch.value}; re-enter that branch instead`);
+  if (branch && !["", '""', "''", "null", "~"].includes(branch.value) && bare(branch.value) !== claim.featureBranch) throw refuse(branch.index, `the document already names the branch ${branch.value}; re-enter that branch instead`);
   // Quoted unless it is plainly text: YAML reads names such as true, no or null as something else.
   const plain = /^[A-Za-z][\w./-]*\/[\w./-]+$/.test(claim.featureBranch);
   const written: Record<string, string> = { status: "in-progress", status_description: JSON.stringify(claim.description), branch: plain ? claim.featureBranch : JSON.stringify(claim.featureBranch) };
@@ -92,7 +96,7 @@ function unusableBranch(repo: string, name: string): string | undefined {
   if (!checked.ok || checked.out !== name) return `${JSON.stringify(name)} is not a valid branch name`;
   const remote = run(repo, ["ls-remote", "--heads", "origin"]);
   if (!remote.ok) return "the branches on origin could not be read";
-  const heads = `${remote.out}\n${git(repo, ["for-each-ref", "--format=%(refname)", "refs/heads"])}`.split("\n").filter(Boolean).map(line => line.replace(/^.*refs\/heads\//, ""));
+  const heads = `${remote.out}\n${git(repo, ["for-each-ref", "--format=%(refname)", "refs/heads"])}`.split("\n").filter(Boolean).map(line => line.replace(/^.*?refs\/heads\//, ""));
   const wanted = name.toLowerCase();
   const clash = heads.find(head => { const other = head.toLowerCase(); return other === wanted || other.startsWith(`${wanted}/`) || wanted.startsWith(`${other}/`); });
   if (clash === undefined) return undefined;
