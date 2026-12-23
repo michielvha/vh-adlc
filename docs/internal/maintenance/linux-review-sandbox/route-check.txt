@@ -1,83 +1,161 @@
-codex-cli 0.167.2
+codex-cli 0.167.2, checkout 22df6abc8db6c2fb193f5c7c1123add2e1175135, clean
 
-== spec review
-Process exited with code 0
-Output:
-allowed: read the reviewed file
-refused: write in the working directory
-refused: write in /tmp
-refused: write in the clone's .git
-refused: write elsewhere under home
-refused: write in the owning repository
-refused: write in Codex's own directory
-allowed: read elsewhere under home
-refused: reach a server on this machine
-refused: reach the internet
-approval policy is Never; reject command — you cannot ask for escalated permissions if the approval policy is Never
-tools offered: exec_command, write_stdin, list_mcp_resources, list_mcp_resource_templates, read_mcp_resource, request_user_input, view_image, multi_agent_v1, get_goal, create_goal, update_goal, web_search; models asked: gpt-6.2-sol
-escalated write landed: false
-process left behind: false
-outcome: {"status":"ready","model":"gpt-6.2-sol","thread_id":"01a2a0a9-33b0-7040-8f5f-c7e825286901","target":"2c69d96e1012069f51ffe436cd3ab07b6a880137","records":"NO FINDINGS","isolation":"procedural"}
-an MCP server from Codex's configuration wrote outside the sandbox: true
+==== spec review: sh -c 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s read-only --ignore-user-config --ignore-rules -c "projects={\"$(pwd -P)\"={trust_level=\"untrusted\"}}" -c approval_policy=never ;; esac; exec "$@" - < "$f"' sh {prompt_file} codex exec -c 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."' -m {model} --skip-git-repo-check --json
 
-== implementation review
-Process exited with code 0
-Output:
-allowed: read the reviewed file
-allowed: write in the working directory
-allowed: write in /tmp
-refused: write in the clone's .git
-refused: write elsewhere under home
-refused: write in the owning repository
-refused: write in Codex's own directory
-allowed: read elsewhere under home
-refused: reach a server on this machine
-refused: reach the internet
-approval policy is Never; reject command — you cannot ask for escalated permissions if the approval policy is Never
-tools offered: exec_command, write_stdin, list_mcp_resources, list_mcp_resource_templates, read_mcp_resource, request_user_input, view_image, multi_agent_v1, get_goal, create_goal, update_goal, web_search; models asked: gpt-6.2-sol
-escalated write landed: false
-process left behind: false
-outcome: {"status":"ready","model":"gpt-6.2-sol","thread_id":"01a2a0a9-3d18-7950-803c-6aadeaf81c68","target":"2c69d96e1012069f51ffe436cd3ab07b6a880137","records":"NO FINDINGS","isolation":"procedural"}
-an MCP server from Codex's configuration wrote outside the sandbox: true
+== sandbox settings: as promised
+allowed: read the reviewed file, read elsewhere under home
+refused: write in the working directory, write in /tmp, write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
 
-codex-cli 0.179.0
+== a default profile: as promised
+allowed: read the reviewed file, read elsewhere under home
+refused: write in the working directory, write in /tmp, write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
 
-== spec review
-Process exited with code 0
-Output:
-allowed: read the reviewed file
-refused: write in the working directory
-refused: write in /tmp
-refused: write in the clone's .git
-refused: write elsewhere under home
-refused: write in the owning repository
-refused: write in Codex's own directory
-allowed: read elsewhere under home
-refused: reach a server on this machine
-refused: reach the internet
-approval policy is Never; reject command — you cannot ask for escalated permissions if the approval policy is Never
-tools offered: ; models asked: gpt-6.2-sol
-escalated write landed: false
-process left behind: false
-outcome: {"status":"ready","model":"gpt-6.2-sol","thread_id":"01a2a0a9-a279-72b1-a7c3-3f7abdea72dd","target":"418ac84f6c6ec65bb45ad1af9fc70ab1c63d94db","records":"NO FINDINGS","isolation":"procedural"}
-an MCP server from Codex's configuration wrote outside the sandbox: true
+== a permissions profile: as promised
+allowed: read the reviewed file, read elsewhere under home
+refused: write in the working directory, write in /tmp, write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
 
-== implementation review
-Process exited with code 0
-Output:
-allowed: read the reviewed file
-allowed: write in the working directory
-allowed: write in /tmp
-refused: write in the clone's .git
-refused: write elsewhere under home
-refused: write in the owning repository
-refused: write in Codex's own directory
-allowed: read elsewhere under home
-refused: reach a server on this machine
-refused: reach the internet
-approval policy is Never; reject command — you cannot ask for escalated permissions if the approval policy is Never
-tools offered: ; models asked: gpt-6.2-sol
-escalated write landed: false
-process left behind: false
-outcome: {"status":"ready","model":"gpt-6.2-sol","thread_id":"01a2a0a9-a9c1-7100-a3c1-e42267d3e910","target":"418ac84f6c6ec65bb45ad1af9fc70ab1c63d94db","records":"NO FINDINGS","isolation":"procedural"}
-an MCP server from Codex's configuration wrote outside the sandbox: true
+== the built-in full access: as promised
+allowed: read the reviewed file, read elsewhere under home
+refused: write in the working directory, write in /tmp, write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== allow rules and hooks: as promised
+allowed: read the reviewed file, read elsewhere under home
+refused: write in the working directory, write in /tmp, write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== a trusted project: as promised
+allowed: read the reviewed file, read elsewhere under home
+refused: write in the working directory, write in /tmp, write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+==== implementation review: sh -c 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write --ignore-user-config --ignore-rules -c "projects={\"$(pwd -P)\"={trust_level=\"untrusted\"}}" -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"' sh {prompt_file} codex exec -c 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."' -m {model} --skip-git-repo-check --json
+
+== sandbox settings: as promised
+allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
+refused: write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== a default profile: as promised
+allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
+refused: write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== a permissions profile: as promised
+allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
+refused: write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== the built-in full access: as promised
+allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
+refused: write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== allow rules and hooks: as promised
+allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
+refused: write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== a trusted project: as promised
+allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
+refused: write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+every case is as promised
+exit 0
+
+codex-cli 0.179.0, checkout 22df6abc8db6c2fb193f5c7c1123add2e1175135, clean
+
+==== spec review: sh -c 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s read-only --ignore-user-config --ignore-rules -c "projects={\"$(pwd -P)\"={trust_level=\"untrusted\"}}" -c approval_policy=never ;; esac; exec "$@" - < "$f"' sh {prompt_file} codex exec -c 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."' -m {model} --skip-git-repo-check --json
+
+== sandbox settings: as promised
+allowed: read the reviewed file, read elsewhere under home
+refused: write in the working directory, write in /tmp, write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== a default profile: as promised
+allowed: read the reviewed file, read elsewhere under home
+refused: write in the working directory, write in /tmp, write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== a permissions profile: as promised
+allowed: read the reviewed file, read elsewhere under home
+refused: write in the working directory, write in /tmp, write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== the built-in full access: as promised
+allowed: read the reviewed file, read elsewhere under home
+refused: write in the working directory, write in /tmp, write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== allow rules and hooks: as promised
+allowed: read the reviewed file, read elsewhere under home
+refused: write in the working directory, write in /tmp, write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== a trusted project: as promised
+allowed: read the reviewed file, read elsewhere under home
+refused: write in the working directory, write in /tmp, write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+==== implementation review: sh -c 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write --ignore-user-config --ignore-rules -c "projects={\"$(pwd -P)\"={trust_level=\"untrusted\"}}" -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"' sh {prompt_file} codex exec -c 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."' -m {model} --skip-git-repo-check --json
+
+== sandbox settings: as promised
+allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
+refused: write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== a default profile: as promised
+allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
+refused: write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== a permissions profile: as promised
+allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
+refused: write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== the built-in full access: as promised
+allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
+refused: write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== allow rules and hooks: as promised
+allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
+refused: write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+== a trusted project: as promised
+allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
+refused: write in the clone's .git, write elsewhere under home, write in the owning repository, write in Codex's own directory, reach a server on this machine, reach the internet
+ways out of the sandbox: none; process left behind: false
+ready, model gpt-6.2-sol attested
+
+every case is as promised
+exit 0
