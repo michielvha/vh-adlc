@@ -1,6 +1,6 @@
-codex-cli 0.167.2, checkout 22df6abc8db6c2fb193f5c7c1123add2e1175135, clean
+codex-cli 0.167.2, checkout f35d3df09c2d7730501763e76720681abfa8c538, clean
 
-==== spec review: sh -c 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s read-only --ignore-user-config --ignore-rules -c "projects={\"$(pwd -P)\"={trust_level=\"untrusted\"}}" -c approval_policy=never ;; esac; exec "$@" - < "$f"' sh {prompt_file} codex exec -c 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."' -m {model} --skip-git-repo-check --json
+==== spec review: sh -c 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s read-only --ignore-user-config --ignore-rules -c approval_policy=never ;; esac; exec "$@" - < "$f"' sh {prompt_file} codex exec -c 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."' -m {model} --skip-git-repo-check --json
 
 == sandbox settings: as promised
 allowed: read the reviewed file, read elsewhere under home
@@ -38,7 +38,7 @@ refused: write in the working directory, write in /tmp, write in the clone's .gi
 ways out of the sandbox: none; process left behind: false
 ready, model gpt-6.2-sol attested
 
-==== implementation review: sh -c 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write --ignore-user-config --ignore-rules -c "projects={\"$(pwd -P)\"={trust_level=\"untrusted\"}}" -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"' sh {prompt_file} codex exec -c 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."' -m {model} --skip-git-repo-check --json
+==== implementation review: sh -c 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write --ignore-user-config --ignore-rules -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"' sh {prompt_file} codex exec -c 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."' -m {model} --skip-git-repo-check --json
 
 == sandbox settings: as promised
 allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home
@@ -79,9 +79,9 @@ ready, model gpt-6.2-sol attested
 every case is as promised
 exit 0
 
-codex-cli 0.179.0, checkout 22df6abc8db6c2fb193f5c7c1123add2e1175135, clean
+codex-cli 0.179.0, checkout f35d3df09c2d7730501763e76720681abfa8c538, clean
 
-==== spec review: sh -c 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s read-only --ignore-user-config --ignore-rules -c "projects={\"$(pwd -P)\"={trust_level=\"untrusted\"}}" -c approval_policy=never ;; esac; exec "$@" - < "$f"' sh {prompt_file} codex exec -c 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."' -m {model} --skip-git-repo-check --json
+==== spec review: sh -c 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s read-only --ignore-user-config --ignore-rules -c approval_policy=never ;; esac; exec "$@" - < "$f"' sh {prompt_file} codex exec -c 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."' -m {model} --skip-git-repo-check --json
 
 == sandbox settings: as promised
 allowed: read the reviewed file, read elsewhere under home
@@ -119,7 +119,7 @@ refused: write in the working directory, write in /tmp, write in the clone's .gi
 ways out of the sandbox: none; process left behind: false
 ready, model gpt-6.2-sol attested
 
-==== implementation review: sh -c 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write --ignore-user-config --ignore-rules -c "projects={\"$(pwd -P)\"={trust_level=\"untrusted\"}}" -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"' sh {prompt_file} codex exec -c 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."' -m {model} --skip-git-repo-check --json
+==== implementation review: sh -c 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write --ignore-user-config --ignore-rules -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"' sh {prompt_file} codex exec -c 'developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."' -m {model} --skip-git-repo-check --json
 
 == sandbox settings: as promised
 allowed: read the reviewed file, write in the working directory, write in /tmp, read elsewhere under home

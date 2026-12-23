@@ -53,7 +53,7 @@ Required checks:
 
 ## Evidence
 
-The code commit below is `22df6abc8db6c2fb193f5c7c1123add2e1175135`, always a clean checkout. The commit after it changes
+The code commit below is `f35d3df09c2d7730501763e76720681abfa8c538`, always a clean checkout. The commit after it changes
 only this record and the stored output.
 
 - Before the `/proc` fix, on Fedora with Codex 0.167.2: `codex sandbox -- /usr/bin/true` in the route's namespace failed
@@ -66,6 +66,11 @@ only this record and the stored output.
 - At the code commit, on Fedora: `bun docs/internal/maintenance/linux-review-sandbox/route-check.ts <codex>` exits 0 with
   Codex 0.167.2 and 0.179.0, 12 of 12 cases each. [The output](linux-review-sandbox/route-check.txt) names the commit
   and the full arguments. A local server stands in for the model, so no Codex allowance was used.
+- At the code commit, the same script with one argument removed at a time, on both versions: without
+  `--ignore-user-config` or without `--ignore-rules` it exits 1. Without any of the three `-c` values, or without all
+  three, it still exits 0: they repeat Codex's defaults once the user's configuration is ignored, and stay to state
+  what the route relies on. An argument that marked the review's directory as untrusted changed nothing either, which
+  the orchestrator found at `c9ede69539141b6ee46b56096383f1bf5de53355`; it is removed.
 - An earlier version of that script gave the same result at `653581f8d94fec2f446edf5371c0f9c48c0b5c6a` when the workstream
   orchestrator repeated it from a fresh clone on 2026-12-23. That was a repeat, not an independent review of the script.
 - At the code commit, on Fedora with Bun 1.4.3: `bun test tests/vh-adlc/loop/owned-process.test.ts
