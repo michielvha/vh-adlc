@@ -21,15 +21,32 @@ function git(repo: string, ...args: string[]): { code: number; out: string } {
   return { code: run.exitCode ?? -1, out: run.stdout.toString() };
 }
 
+const LOG_HEADER = "Date|Review|Kind|Commit|Model|Isolation|Outcome";
+const cellsOf = (line: string) => line.split("|").slice(1).map((cell) => cell.trim());
+
+/** The rows of the Review Log table: the first table with its header below the section's heading. As in the vh-adlc binary, a fenced line or a stored review holds none. */
+function logRows(text: string): string[][] {
+  let fenced = false, log = false;
+  const lines = text.split("\n").map((line) => {
+    const fence = /^\s*(```|~~~)/.test(line), open = !fence && !fenced;
+    if (fence) fenced = !fenced;
+    return open ? line : "";
+  });
+  for (let i = 0; i < lines.length; i++) {
+    if (/^## Review Log\s*$/.test(lines[i])) log = true;
+    if (!log) continue;
+    if (/^### R-\d+\s*$/.test(lines[i])) return [];
+    if (!lines[i].startsWith("|") || cellsOf(lines[i]).slice(0, 7).join("|") !== LOG_HEADER) continue;
+    const end = lines.findIndex((line, at) => at > i && !line.startsWith("|"));
+    return lines.slice(i + 2, end < 0 ? undefined : end).map(cellsOf);
+  }
+  return [];
+}
+
 /** The commit cells of the spec reviews that are not acceptances, highest review number first; of equal numbers, the last row first. */
 function specRows(text: string): string[] {
-  const start = text.search(/^## Review Log\s*$/m);
-  if (start < 0) return [];
-  const rows = text.slice(start).split("\n").flatMap((line) => {
-    const cells = line.split("|").map((cell) => cell.trim());
-    if (cells.length < 8 || !/^R-\d+$/.test(cells[2]) || cells[3] !== "spec" || cells[7] === "accepted by owner") return [];
-    return [{ review: BigInt(cells[2].slice(2)), commit: cells[4].replace(/`/g, "") }];
-  });
+  const rows = logRows(text).filter((cells) => cells.length >= 7 && /^R-\d+$/.test(cells[1]) && cells[2] === "spec" && cells[6] !== "accepted by owner")
+    .map((cells) => ({ review: BigInt(cells[1].slice(2)), commit: cells[3].replace(/`/g, "") }));
   return rows.reverse().sort((a, b) => (a.review < b.review ? 1 : a.review > b.review ? -1 : 0)).map((row) => row.commit);
 }
 

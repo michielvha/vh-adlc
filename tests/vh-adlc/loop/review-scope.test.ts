@@ -104,6 +104,23 @@ describe("review-scope", () => {
     }
   });
 
+  test("reads only the table below the Review Log heading, not a row that text or a stored review quotes", () => {
+    const { root, first } = reviewed();
+    const second = commit(root, { [DOC]: doc("The command prints hello twice.", [row("R-1", first)], RECORD) }, "second");
+    const table = "| Date | Review | Kind | Commit | Model | Isolation | Outcome |\n| --- | --- | --- | --- | --- | --- | --- |\n";
+    const quoted = table + row("R-999", first), fence = (text: string) => "```markdown\n" + text + "\n```\n";
+    for (const [design, records] of [
+      ["Design.", RECORD + quoted + "\n"],
+      ["Design.", RECORD + "\n" + fence(quoted)],
+      ["Design.", "\nText between.\n\n" + row("R-999", first) + "\n" + RECORD],
+      ["Design.\n\n" + quoted, RECORD],
+      ["Design.\n\n" + fence("## Review Log\n\n" + quoted), RECORD],
+    ]) {
+      const x = commit(root, { [DOC]: doc(design, [row("R-1", first), row("R-2", second)], records) }, "revise");
+      expect(scope(root, x).previous).toBe(second);
+    }
+  });
+
   test("is a full pass with no previous spec review", () => {
     const { root, first } = reviewed();
     const s = scope(root, first);
