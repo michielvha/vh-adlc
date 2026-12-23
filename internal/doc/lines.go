@@ -17,13 +17,14 @@ const (
 
 var (
 	// structuredLine is a list item, a heading, a table row or a quotation.
-	structuredLine = regexp.MustCompile(`^\s*(?:(?:[-*+]|\d+[.)])(?:\s|$)|#{1,6}\s|[|>])`)
-	headingLine    = regexp.MustCompile(`^\s*#{1,6}\s`)
+	structuredLine = regexp.MustCompile(`^\s*(?:(?:[-*+]|\d+[.)]|#{1,6})(?:\s|$)|[|>])`)
+	headingLine    = regexp.MustCompile(`^\s*#{1,6}(?:\s|$)`)
 	// checkboxLine starts with a pair of brackets around at most one character,
-	// with or without a list or heading marker. A link is not a checkbox.
-	checkboxLine = regexp.MustCompile(`^\s*(?:(?:[-*+]|\d+[.)]|#{1,6})\s*)?\[\s*\S?\s*\](?:[^(\[:]|$)`)
+	// with or without a list or heading marker; see checkbox.
+	checkboxLine = regexp.MustCompile(`^\s*((?:(?:[-*+]|\d+[.)]|#{1,6})\s*)?)\[\s*(\S?)\s*\](?:[^(\[:]|$)`)
+	linkLine     = regexp.MustCompile(`^ {0,3}\[(\S)\]:`)
 	indentedLine = regexp.MustCompile(`^(?: {2}| ?\t)`)
-	taskHeading  = regexp.MustCompile(`^#{3,6}\s`)
+	taskHeading  = regexp.MustCompile(`^#{3,6}(?:\s|$)`)
 	noneLine     = regexp.MustCompile(`^None\b`)
 )
 
@@ -33,18 +34,36 @@ var (
 // what is left.
 func (d *Doc) UnknownLines() []report.Finding {
 	re := d.rules.Re
+	d.links = map[string]bool{}
+	for i, l := range d.lines {
+		if m := linkLine.FindStringSubmatch(l); m != nil && d.open(i) && !d.record[i] {
+			d.links[strings.ToLower(m[1])] = true
+		}
+	}
 	out := d.unknownIn(sectionCriteria, "a criterion matches "+d.rules.CriterionLine, func(l string) (bool, bool) {
 		ok := re.CriterionLine.MatchString(l)
 		return ok, ok
 	})
 	out = append(out, d.unknownIn(sectionTasks, "a task matches "+d.rules.TaskLine+", and a heading has level three or lower and no checkbox", func(l string) (bool, bool) {
 		ok := re.TaskLine.MatchString(l)
-		return ok || taskHeading.MatchString(l) && !checkboxLine.MatchString(l), ok
+		return ok || taskHeading.MatchString(l) && !d.checkbox(l), ok
 	})...)
 	out = append(out, d.unknownQuestions()...)
 	out = append(out, d.unknownReviews()...)
 	slices.SortStableFunc(out, func(a, b report.Finding) int { return a.Line - b.Line })
 	return out
+}
+
+// checkbox reports whether the line starts with a checkbox. A one-letter label
+// of a link the document defines is none, except x in a list or a heading,
+// which is a ticked box whatever the links are.
+func (d *Doc) checkbox(l string) bool {
+	m := checkboxLine.FindStringSubmatch(l)
+	if m == nil {
+		return false
+	}
+	label := strings.ToLower(m[2])
+	return label == "" || label == "x" && m[1] != "" || !d.links[label]
 }
 
 // unknownIn checks one section. allowed says whether a line has an allowed
@@ -61,7 +80,7 @@ func (d *Doc) unknownIn(section, forms string, allowed func(line string) (ok, it
 		if strings.TrimSpace(l) == "" || d.record[i] {
 			continue
 		}
-		indented, box := indentedLine.MatchString(l), checkboxLine.MatchString(l)
+		indented, box := indentedLine.MatchString(l), d.checkbox(l)
 		if !d.open(i) {
 			owned = owned && indented
 			continue
@@ -108,7 +127,7 @@ func (d *Doc) unknownQuestions() []report.Finding {
 	below := false
 	for _, f := range d.unknownIn(sectionOpenQuestions, "a question matches "+d.rules.OpenQuestion+", and only below one come lists without a checkbox, tables and quotations", func(l string) (bool, bool) {
 		below = below || question.MatchString(l)
-		return question.MatchString(l) || below && !headingLine.MatchString(l) && !checkboxLine.MatchString(l), false
+		return question.MatchString(l) || below && !headingLine.MatchString(l) && !d.checkbox(l), false
 	}) {
 		if f.Line != first+1 {
 			out = append(out, f)

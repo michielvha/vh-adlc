@@ -63,14 +63,19 @@ func Lint(ctx context.Context, g gitcmd.Git, d *Doc, r *rules.Rules) ([]report.F
 		}
 	}
 
-	// lines_known covers every form of the Review Log's rows and subsections, so
-	// where the rules name it, one wrong row gives one finding.
+	// lines_known covers every form of the rows and subsections in the Review Log
+	// section, so where the rules name it, one wrong row gives one finding. A row
+	// in another section is out of its reach.
 	lines := r.Names(report.ConditionLinesKnown)
 	out = append(out, d.lintReviews(r, !lines)...)
 	if lines {
 		out = append(out, d.UnknownLines()...)
-	} else {
-		out = append(out, d.strayReviewRows(r)...)
+	}
+	log := d.Section(sectionReviewLog)
+	for _, f := range d.strayReviewRows(r) {
+		if i := f.Line - 1; !lines || !d.record[i] && (log == nil || i < log.start || i >= log.end) {
+			add(f)
+		}
 	}
 	out = append(out, d.emptyFrontmatter(r)...)
 

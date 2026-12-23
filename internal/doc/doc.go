@@ -64,6 +64,7 @@ type Doc struct {
 	record []bool // lines stored under a ### R-<n> heading
 	body   int
 	rules  *rules.Rules
+	links  map[string]bool // one-letter link labels, for UnknownLines
 }
 
 // Section is a level-two heading and the lines up to the next one.

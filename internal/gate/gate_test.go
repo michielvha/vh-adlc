@@ -654,6 +654,16 @@ func (f *fixture) accept(id, commit string) {
 	f.Row(id, rules.KindSpec, commit, "n/a", "n/a", "accepted by owner", "")
 }
 
+// renamed makes the accepted commit one that has the document at another path.
+func (f *fixture) renamed() {
+	f.t.Helper()
+	f.Git("mv", testrepo.FeaturePath, "docs/old.md")
+	old := f.Commit("the old name")[:7]
+	f.Git("mv", "docs/old.md", testrepo.FeaturePath)
+	f.Edit("`"+f.X+"` | n/a", "`"+old+"` | n/a")
+	f.Commit("rename")
+}
+
 func TestRevisionReviewed(t *testing.T) {
 	const cond = "revision_reviewed"
 	const gone = "deadbee"
@@ -689,6 +699,20 @@ func TestRevisionReviewed(t *testing.T) {
 			f.reviewed("R-10", f.X)
 			f.reviewed("R-2", f.revise(testrepo.AC2, textB))
 		}, "R-10 read only"},
+		"a newer review of a blob": {func(f *fixture) {
+			f.reviewed("R-2", f.Git("rev-parse", "HEAD:src/a.go")[:12])
+			f.accept("R-2", f.revise(testrepo.AC2, textB))
+		}, "is not a commit"},
+		"a renamed document whose newer review read only the old text": {func(f *fixture) {
+			f.renamed()
+			f.reviewed("R-2", f.X)
+			f.accept("R-2", f.revise(testrepo.AC2, textB))
+		}, "the document was renamed since"},
+		"a renamed document whose newer review is gone": {func(f *fixture) {
+			f.renamed()
+			f.reviewed("R-2", gone)
+			f.accept("R-2", f.X)
+		}, "the document was renamed since"},
 		"an earlier accepted text that returns": {func(f *fixture) {
 			b := f.revise(testrepo.AC2, textB)
 			f.reviewed("R-2", b)
@@ -730,6 +754,19 @@ func TestRevisionReviewed(t *testing.T) {
 		"a newer review whose commit is gone": func(f *fixture) {
 			f.reviewed("R-2", gone)
 			f.accept("R-2", f.revise(testrepo.AC2, textB))
+		},
+		"a renamed document whose newer review read the current text": func(f *fixture) {
+			f.renamed()
+			b := f.revise(testrepo.AC2, textB)
+			f.reviewed("R-2", b)
+			f.accept("R-2", b)
+		},
+		"applied findings after a rename that was reviewed and accepted": func(f *fixture) {
+			f.renamed()
+			f.reviewed("R-2", f.X)
+			f.accept("R-2", f.X)
+			f.reviewed("R-3", f.revise(testrepo.AC2, textB))
+			f.accept("R-3", f.revise(textB, textC))
 		},
 		"an old accepted commit that is gone, after a newer review": func(f *fixture) {
 			f.Edit("`"+f.X+"` | n/a", "`"+gone+"` | n/a")
@@ -840,5 +877,41 @@ func TestLinesKnownGate(t *testing.T) {
 	_, findings, _ := f.gate("planned")
 	if len(findings) != 2 || findings[0].Line == 0 || findings[1].Line != findings[0].Line+1 {
 		t.Fatalf("findings = %+v", findings)
+	}
+}
+
+// TestAcceptedReviewOfABlob covers a Commit cell with the ID of a file. Such an
+// object exists, so it is no commit that has disappeared, whatever the page.
+func TestAcceptedReviewOfABlob(t *testing.T) {
+	for page, build := range map[string]func(*testing.T) *fixture{
+		"current": planned, "strict": func(t *testing.T) *fixture { return strict(planned(t)) },
+	} {
+		t.Run(page, func(t *testing.T) {
+			f := build(t)
+			blob := f.Git("rev-parse", "HEAD:src/a.go")[:12]
+			f.Edit("`"+f.X+"` | fable", "`"+blob+"` | fable")
+			if ok, why := f.holds("accepted"); ok || !strings.Contains(why, "is not a commit") {
+				t.Fatalf("holds = %v, %q", ok, why)
+			}
+		})
+	}
+}
+
+// TestAcceptanceReasonFollowsThePage keeps the output for an older page as it
+// was: only the page with revision_reviewed adds the review to compare with.
+func TestAcceptanceReasonFollowsThePage(t *testing.T) {
+	const missing = "there is no acceptance row"
+	f := planned(t)
+	f.Edit("| 2026-01-01 | R-1 | spec | `"+f.X+"` | n/a | n/a | accepted by owner |\n", "")
+	if got := f.reason("planned", "accepted"); got != missing {
+		t.Errorf("reason on the current page = %q", got)
+	}
+	if got := strict(f).reason("planned", "accepted"); got != missing+"; the latest spec review, R-1, read `"+f.X+"`" {
+		t.Errorf("reason on the strict page = %q", got)
+	}
+	g := planned(t)
+	g.revise(testrepo.AC2, textB)
+	if got := g.reason("planned", "accepted"); got != "the normative baseline changed since the accepted commit "+g.X {
+		t.Errorf("reason for a changed text = %q", got)
 	}
 }

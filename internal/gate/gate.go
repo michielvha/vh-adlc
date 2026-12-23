@@ -233,10 +233,11 @@ func (e *Evaluator) baselineAt(commit string) ([]byte, error) {
 }
 
 // reviewToAccept names the latest spec review and the commit it read, so the
-// owner can compare that text with the one offered for acceptance.
+// owner can compare that text with the one offered for acceptance. Only a page
+// with revision_reviewed gets it; on an older page the output stays as it was.
 func (e *Evaluator) reviewToAccept() string {
 	rv := e.d.LatestReview(rules.KindSpec)
-	if rv == nil {
+	if rv == nil || !e.r.Names("revision_reviewed") {
 		return ""
 	}
 	return fmt.Sprintf("; the latest spec review, %s, read %s", rv.ID, rv.RawCommit)
@@ -245,10 +246,13 @@ func (e *Evaluator) reviewToAccept() string {
 // revisionReviewed compares the document with the last acceptance of another
 // text. After such a change the latest spec review must be newer than the one
 // that acceptance names, and must have read a text other than the accepted one.
+// When the document had another path at the accepted commit, that text is not
+// looked up, and the review must have read exactly the current text.
 func (e *Evaluator) revisionReviewed() (bool, string, error) {
 	current := e.d.Baseline()
 	var last *doc.Review
 	var accepted []byte
+	var renamed bool
 	var changed string
 	for _, a := range e.d.Acceptances() {
 		commit, why, err := fresh.ResolveCommit(e.ctx, e.g, a.Commit)
@@ -261,13 +265,14 @@ func (e *Evaluator) revisionReviewed() (bool, string, error) {
 				return false, "", err
 			}
 		}
-		// A text that cannot be read, because its commit is gone, counts as
-		// another one.
+		// The text of a commit that is gone counts as another one.
 		if text == nil || !bytes.Equal(text, current) {
-			last, accepted = a, text
+			last, accepted, renamed = a, text, why == "" && text == nil
 			changed = fmt.Sprintf("the text differs from the one accepted on %s at %s", a.ID, a.RawCommit)
 			if why != "" {
 				changed = fmt.Sprintf("the text accepted on %s cannot be read, because the commit %s %s", a.ID, a.Commit, why)
+			} else if renamed {
+				changed = fmt.Sprintf("the document was renamed since the acceptance on %s: %s has no %s; it needs a new review of its current text", a.ID, a.RawCommit, e.d.Path)
 			}
 		}
 	}
@@ -286,7 +291,7 @@ func (e *Evaluator) revisionReviewed() (bool, string, error) {
 		return false, "", err
 	}
 	// The number of a review whose commit is gone is the only evidence left.
-	if why == fresh.CommitMissing {
+	if why == fresh.CommitMissing && !renamed {
 		return true, "", nil
 	}
 	if why != "" {
@@ -298,6 +303,9 @@ func (e *Evaluator) revisionReviewed() (bool, string, error) {
 	}
 	if read == nil {
 		return false, fmt.Sprintf("%s, and the document does not exist at %s, which %s names", changed, rv.RawCommit, rv.ID), nil
+	}
+	if renamed && !bytes.Equal(read, current) {
+		return false, fmt.Sprintf("%s, and %s read another one", changed, rv.ID), nil
 	}
 	if bytes.Equal(read, accepted) {
 		return false, fmt.Sprintf("%s, and %s read only that accepted text", changed, rv.ID), nil
