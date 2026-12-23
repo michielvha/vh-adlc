@@ -299,6 +299,10 @@ describe("implementation dispatch", () => {
 // A second implementation review re-checks named criteria since the fix (docs/specs/criterion-verdict-review.md, AC-09).
 describe("implementation re-check", () => {
   const input = { repository: "r", document: "docs/specs/f.md", commit: "c", kind: "implementation", docsRevision: "x", binary: "b", pluginPin: "p" };
+  test("asks the reviewer to print the document or its diff", async () => {
+    const { reviewPrompt } = await import("../../../plugins/vh-adlc/scripts/loop/cli");
+    expect(reviewPrompt(input)).toContain("Read the document itself, or in a repeated review its diff, with a command that prints it.");
+  });
 
   test("reviewPrompt names the criteria and the commit the re-check starts from, and nothing without one", async () => {
     const { reviewPrompt } = await import("../../../plugins/vh-adlc/scripts/loop/cli");

@@ -75,6 +75,7 @@ ${context.lensText}
 Your first action is a command that reads \`${join(docsCache(input.docsRevision), "conventions", "feature-documents.md")}\`.
 The dispatcher read every page the repository routes you to in that cache just before starting you. Reply \`PAGE NOT CACHED: <page>\` only after
 your own command to read that page's exact path failed in this review; the dispatcher checks the claim.
+Read the document itself, or in a repeated review its diff, with a command that prints it.
 
 This dispatch asks for a TARGET line: after the MODEL line, give \`TARGET: ${input.commit}\` with the exact commit you
 reviewed, then the records.
