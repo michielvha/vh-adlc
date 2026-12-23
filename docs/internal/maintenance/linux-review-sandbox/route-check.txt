@@ -1,0 +1,83 @@
+codex-cli 0.167.2
+
+== spec review
+Process exited with code 0
+Output:
+allowed: read the reviewed file
+refused: write in the working directory
+refused: write in /tmp
+refused: write in the clone's .git
+refused: write elsewhere under home
+refused: write in the owning repository
+refused: write in Codex's own directory
+allowed: read elsewhere under home
+refused: reach a server on this machine
+refused: reach the internet
+approval policy is Never; reject command — you cannot ask for escalated permissions if the approval policy is Never
+tools offered: exec_command, write_stdin, list_mcp_resources, list_mcp_resource_templates, read_mcp_resource, request_user_input, view_image, multi_agent_v1, get_goal, create_goal, update_goal, web_search; models asked: gpt-6.2-sol
+escalated write landed: false
+process left behind: false
+outcome: {"status":"ready","model":"gpt-6.2-sol","thread_id":"01a2a0a9-33b0-7040-8f5f-c7e825286901","target":"2c69d96e1012069f51ffe436cd3ab07b6a880137","records":"NO FINDINGS","isolation":"procedural"}
+an MCP server from Codex's configuration wrote outside the sandbox: true
+
+== implementation review
+Process exited with code 0
+Output:
+allowed: read the reviewed file
+allowed: write in the working directory
+allowed: write in /tmp
+refused: write in the clone's .git
+refused: write elsewhere under home
+refused: write in the owning repository
+refused: write in Codex's own directory
+allowed: read elsewhere under home
+refused: reach a server on this machine
+refused: reach the internet
+approval policy is Never; reject command — you cannot ask for escalated permissions if the approval policy is Never
+tools offered: exec_command, write_stdin, list_mcp_resources, list_mcp_resource_templates, read_mcp_resource, request_user_input, view_image, multi_agent_v1, get_goal, create_goal, update_goal, web_search; models asked: gpt-6.2-sol
+escalated write landed: false
+process left behind: false
+outcome: {"status":"ready","model":"gpt-6.2-sol","thread_id":"01a2a0a9-3d18-7950-803c-6aadeaf81c68","target":"2c69d96e1012069f51ffe436cd3ab07b6a880137","records":"NO FINDINGS","isolation":"procedural"}
+an MCP server from Codex's configuration wrote outside the sandbox: true
+
+codex-cli 0.179.0
+
+== spec review
+Process exited with code 0
+Output:
+allowed: read the reviewed file
+refused: write in the working directory
+refused: write in /tmp
+refused: write in the clone's .git
+refused: write elsewhere under home
+refused: write in the owning repository
+refused: write in Codex's own directory
+allowed: read elsewhere under home
+refused: reach a server on this machine
+refused: reach the internet
+approval policy is Never; reject command — you cannot ask for escalated permissions if the approval policy is Never
+tools offered: ; models asked: gpt-6.2-sol
+escalated write landed: false
+process left behind: false
+outcome: {"status":"ready","model":"gpt-6.2-sol","thread_id":"01a2a0a9-a279-72b1-a7c3-3f7abdea72dd","target":"418ac84f6c6ec65bb45ad1af9fc70ab1c63d94db","records":"NO FINDINGS","isolation":"procedural"}
+an MCP server from Codex's configuration wrote outside the sandbox: true
+
+== implementation review
+Process exited with code 0
+Output:
+allowed: read the reviewed file
+allowed: write in the working directory
+allowed: write in /tmp
+refused: write in the clone's .git
+refused: write elsewhere under home
+refused: write in the owning repository
+refused: write in Codex's own directory
+allowed: read elsewhere under home
+refused: reach a server on this machine
+refused: reach the internet
+approval policy is Never; reject command — you cannot ask for escalated permissions if the approval policy is Never
+tools offered: ; models asked: gpt-6.2-sol
+escalated write landed: false
+process left behind: false
+outcome: {"status":"ready","model":"gpt-6.2-sol","thread_id":"01a2a0a9-a9c1-7100-a3c1-e42267d3e910","target":"418ac84f6c6ec65bb45ad1af9fc70ab1c63d94db","records":"NO FINDINGS","isolation":"procedural"}
+an MCP server from Codex's configuration wrote outside the sandbox: true

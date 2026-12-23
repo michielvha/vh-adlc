@@ -167,8 +167,12 @@ roles:
   prompt can pass Linux's 128 KiB argument limit.
 - `model_attestation: codex-session` reads the served model from Codex's session log and needs `--json`.
 - On macOS, add `-s danger-full-access` to the Codex arguments: the route runs Codex inside its own
-  `sandbox-exec` profile, where Codex's sandbox cannot start.
-- On Linux the route needs unprivileged user namespaces. Ubuntu 23.10 and later restrict them through
+  `sandbox-exec` profile, where Codex's sandbox cannot start. On Linux the route limits no files and no
+  network, so choose Codex's sandbox there. The
+  [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#claiming-and-isolation) says what
+  each host limits and has an `argv` that serves both.
+- On Linux the route needs plugin 0.59.3 or later for Codex's sandbox, and unprivileged user namespaces that
+  may mount their own `/proc`. Ubuntu 23.10 and later restrict them through
   AppArmor; allow them, for example with
   `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 - `review_scratch` lists directories a reviewer may write to without leaving the review pending, such as

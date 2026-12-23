@@ -98,13 +98,18 @@ export function seatbeltPrefix(writeDeny: WriteDeny): string[] {
   return [SANDBOX_EXEC, ...parameters, "-p", profile];
 }
 
+/**
+ * Runs a client in an unprivileged PID namespace with a /proc of its own. Bubblewrap, which Codex's Linux sandbox
+ * uses, looks its child up in /proc by the namespace's process number, so with the host's /proc it cannot start (#424).
+ */
+const PID_NAMESPACE = ["unshare", "--user", "--map-current-user", "--pid", "--fork", "--kill-child", "--mount-proc", "--"];
 let namespaceProbe: boolean | undefined;
-/** Whether this host can run a client in an unprivileged PID namespace (Linux with user namespaces). */
+/** Whether this host can run a client in that namespace (Linux with user namespaces, where mounting /proc is allowed). */
 export function pidNamespaceAvailable(): boolean {
   if (namespaceProbe === undefined) {
     // A host without unshare at all, such as macOS, makes the spawn itself throw.
     try {
-      const probe = Bun.spawnSync(["unshare", "--user", "--map-current-user", "--pid", "--fork", "--kill-child", "true"], { stdout: "ignore", stderr: "ignore" });
+      const probe = Bun.spawnSync([...PID_NAMESPACE, "true"], { stdout: "ignore", stderr: "ignore" });
       namespaceProbe = probe.exitCode === 0;
     } catch { namespaceProbe = false; }
   }
@@ -204,7 +209,7 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
   // Otherwise a write profile keeps every descendant, even one that left the group, off the protected paths.
   const boundary = options.pidNamespace && pidNamespaceAvailable() ? "pid-namespace" as const
     : options.writeDeny && seatbeltAvailable() ? "seatbelt" as const : "marker" as const;
-  if (boundary === "pid-namespace") argv = ["unshare", "--user", "--map-current-user", "--pid", "--fork", "--kill-child", "--", ...argv];
+  if (boundary === "pid-namespace") argv = [...PID_NAMESPACE, ...argv];
   if (boundary === "seatbelt") argv = [...seatbeltPrefix(options.writeDeny!), ...argv];
   const suspectsNow = watchSuspects(marker);
   const child = Bun.spawn(argv, { cwd: options.cwd, env: { ...options.env, [OWNER_MARKER_VARIABLE]: marker },
