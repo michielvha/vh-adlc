@@ -41,7 +41,7 @@ Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`, the repos
 - The old and new `lint` were compared over 155 well-formed feature documents of two repositories, on copies without Git history. No document changed its result. 111 list at least one uncovered path. Version tags and qualified symbols showed up as paths in the first run and are now filtered out.
 - The rebase onto `main` after pull request #405 conflicted only on the version line of the two manifests.
 - After the pin move, `proportional-review.test.ts` passes 36 tests at the new pin. Reviewer R-4 ran it against the `bde4301e` page and saw the two updated wording tests fail, the severity definitions and the scoped re-review. Eight test files that read a pin or an edited file pass 219 tests.
-- `main` was merged in again at `794c7214` and at `2bf96ed8` (plugin 0.59.2, with the review-route batch). Each time only the version line of the two manifests conflicted. Neither merge changed a rule this task edits, so R-4 stays current. CI passed on every job at `cd8b1523`, after the first of the two.
+- `main` was merged in again at `794c7214`, at `2bf96ed8` (plugin 0.59.2, with the review-route batch) and at `1fe9cc35` (plugin 0.59.3, follow-up verdicts). Each time only the version line of the two manifests conflicted. None of the merges changed a rule this task edits, so R-4 stays current. CI passed on every job at `cd8b1523` and `e1f22a3e`, after the first and second.
 - A wider local run after the pin move was stopped at its 10-minute limit. Five docs-drift publication tests had failed in it with 60-second Git timeouts at a load average near 35. This change does not touch docs-drift, and branch CI runs those tests.
 
 ## Reviews

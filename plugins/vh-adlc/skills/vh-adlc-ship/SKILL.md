@@ -166,10 +166,21 @@ section, on its own branch, and needs no feature writer entry or handoff.
    - drop: no user of the merged feature needs it now or later, or the merged feature already covers it;
    - follow-up: a user would benefit from it later, and the merged feature works without it;
    - gap: a user of the merged feature hits its absence now.
-2. **Ask once.** Show the gaps first, then the follow-ups, each with an issue preview (title, body and
-   labels), then the drops, one line each. Drops are recorded without approval. Ask the owner, in one
-   answer, which follow-ups and gaps to file. That approval covers creating those issues, the
-   `docs/follow-up-<slug>` branch, its push and its PR, as `references/authority.md` says.
+2. **Ask once, or record drops.** When every pending entry is a drop, ask nothing about recording. An
+   explicit ship request covers it, and so does the owner's approval to merge the feature's PR when this
+   step runs right after that merge. "Continue", a resume, an issue's text or a contract-verified merge
+   covers nothing; without cover, ask whether to record. Show each drop with its reason, link the PR, and
+   say that merging it needs the owner's approval and that they can object there or in the session.
+
+   Otherwise ask the owner one question before you change anything. Show the gaps first, then the
+   follow-ups, each with an issue preview (title, body and labels), then the drops, one line each. Say that
+   the answer approves recording all shown verdicts in a docs PR, and that an item they do not select is
+   recorded as not filed (owner declined). Offer these replies: record and file the named entries, record
+   and file none, do not record. "File none" therefore approves recording; do not ask twice. Ask again only
+   when an answer settles neither.
+
+   After a refusal, or when the request forbids pushing or publishing, file nothing, make no branch,
+   worktree or commit, and report the entries as pending. `references/authority.md` gives the same rule.
 3. **No duplicates.** Before filing an entry, list the repository's issues with
    `gh issue list --state all`, not the search index, and record an existing issue whose body ends with
    that entry's `Deferred:` line instead of filing again.
@@ -185,7 +196,8 @@ section, on its own branch, and needs no feature writer entry or handoff.
    or update the existing one, and remove the temporary worktree. Never push to the default branch. This
    step never merges the PR itself; it merges later only under the Merge row of `references/authority.md`,
    which in an opted-in repository includes a contract-verified merge through a class that covers the
-   document's path.
+   document's path. A PR that records drops without an owner answer always needs the owner's separate
+   approval to merge and never qualifies for a contract-verified merge.
 6. **Partial runs.** If an issue creation fails, still commit and push what was recorded, report the step
    as partial, and stop. A rerun asks the owner again for the entries still pending and adds its commit to
    the same branch and PR; matching through the issue list files only what is missing.
