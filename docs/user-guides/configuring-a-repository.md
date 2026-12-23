@@ -171,7 +171,7 @@ roles:
   network, so choose Codex's sandbox there. The
   [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#claiming-and-isolation) says what
   each host limits and has an `argv` that serves both.
-- On Linux the route needs plugin 0.59.3 or later for Codex's sandbox, and unprivileged user namespaces that
+- On Linux the route needs plugin 0.60.1 or later for Codex's sandbox, and unprivileged user namespaces that
   may mount their own `/proc`. Ubuntu 23.10 and later restrict them through
   AppArmor; allow them, for example with
   `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.

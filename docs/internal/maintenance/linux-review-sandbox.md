@@ -24,7 +24,7 @@ Affected paths:
 - `plugins/vh-adlc/scripts/triage/owned-process.ts`: the PID namespace gets its own `/proc`
 - `plugins/vh-adlc/scripts/loop/review-route.ts`: the pending reason names that requirement
 - `plugins/vh-adlc/references/loop-settings.md` and `docs/user-guides/configuring-a-repository.md`
-- `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: to 0.59.3
+- `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: to 0.60.1
 - `tests/vh-adlc/loop/owned-process.test.ts` and `tests/vh-adlc/loop/repository-settings.test.ts`
 - this record and `docs/internal/maintenance/linux-review-sandbox/`
 
@@ -68,7 +68,7 @@ Required checks:
 
 ## Known limits
 
-- Every Linux host needs plugin 0.59.3 or later before it reviews a commit with these settings. With an older
+- Every Linux host needs plugin 0.60.1 or later before it reviews a commit with these settings. With an older
   plugin the review ends pending, because every command hangs.
 - Codex's sandbox does not limit what commands read, and does not cover Codex's web search or the MCP servers in the
   user's configuration. `loop-settings.md` says so.
