@@ -71,6 +71,27 @@ describe("declared routes", () => {
   });
 });
 
+describe("the maintenance reviewer", () => {
+  const entry = (body: string) => loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": `${full}  maintenance_reviewer:\n${body}` }), { overridePath: null });
+  test("runs on the host without a model when no entry names it, even when both other reviewers have a command route", () => {
+    for (const files of [{}, { ".vh-adlc/loop.yaml": full }] as Record<string, string>[])
+      expect(routeFor(loadLoopSettings(checkout(files), { overridePath: null }), "maintenance review")).toEqual({ role: "maintenance_reviewer", route: "host" });
+  });
+  test("takes the route its entry declares, and needs a model for a command route", () => {
+    expect(routeFor(entry("    route: host\n    model: opus\n"), "maintenance review")).toEqual({ role: "maintenance_reviewer", route: "host", model: "opus" });
+    expect(routeFor(entry(reviewer), "maintenance review")).toMatchObject({ role: "maintenance_reviewer", route: "command", model: "gpt-6.1-sol" });
+    expect(refusal(() => entry('    route: command\n    argv: [cli, "{prompt}"]\n'))).toContain("roles.maintenance_reviewer.model");
+  });
+  test("takes a per-user executable and nothing else, and falls back to the host without a boundary like the other reviewers", () => {
+    const override = join(checkout(), "loop.local.yaml");
+    writeFileSync(override, "schema_version: 1\nfallback_to_host_without_boundary: true\nroles:\n  maintenance_reviewer:\n    executable: /home/someone/bin/codex\n");
+    const settings = loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": `${full}  maintenance_reviewer:\n${reviewer}` }), { overridePath: override });
+    expect(settings.roles.maintenance_reviewer.argv).toEqual(["/home/someone/bin/codex", "--model", "{model}", "-p", "{prompt}"]);
+    expect(settings.roles.implementation_reviewer.argv?.[0]).toBe("/usr/bin/copilot");
+    expect(routeFor(settings, "maintenance review", { boundaryAvailable: false })).toEqual({ role: "maintenance_reviewer", route: "host", model: "gpt-6.1-sol", fallback: "no-process-boundary" });
+  });
+});
+
 describe("refused settings", () => {
   const cases: [string, string, string][] = [
     ["a command route for the author", "schema_version: 1\nroles:\n  author:\n" + reviewer, "roles.author: a command route is only for reviewer roles"],
