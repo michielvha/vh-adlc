@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { SECRET_CANARIES } from "./fixtures/build";
-import { addresses, personalData, redactAddresses, SYNTHETIC_ACCOUNT, SYNTHETIC_ORGANIZATION } from "./personal-data";
+import { addresses, personalData, redactAddresses, SYNTHETIC_ACCOUNT, SYNTHETIC_IDS, SYNTHETIC_ORGANIZATION } from "./personal-data";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const COLLECT = join(import.meta.dir, "evidence/review-convergence/trials/collect.py");
@@ -71,12 +71,19 @@ test.each(["accountUuid", "organizationUuid", "account_id", "organization_id", "
   expect(personalData("a", JSON.stringify([{ [field]: SYNTHETIC_ACCOUNT }, { [field]: SYNTHETIC_ORGANIZATION }]))).toEqual([]);
 });
 
+// A field whose name and value both hold a JSON escape, alone and quoted inside another transcript.
+const ESCAPED = JSON.stringify({ accountUuid: ACCOUNT }).replace("Uuid", "\\u0055uid").replace(ACCOUNT, `\\u0031${ACCOUNT.slice(1)}`);
+test.each([["direct", ESCAPED], ["quoted", JSON.stringify({ text: ESCAPED })]])("an identifier behind a JSON escape is found: %s", (_, line) => {
+  expect(personalData("a", line)).toEqual(["a:1: account or organization identifier"]);
+});
+
 test("a scenario summary loses a private address and keeps the allowed ones", () => {
   expect(redactAddresses(`by ${ADDRESS}, fixture@example.invalid`)).toBe("by owner@example.invalid, fixture@example.invalid");
 });
 
-// Runs collect.py on one trial with the given transcript text, result and further transcript fields.
-function collect(text: string, result: string, fields = {}) {
+// Runs collect.py on one trial with the given transcript text, result and further fields of the transcript and of the
+// trial's manifest entry.
+function collect(text: string, result: string, fields = {}, entry = {}) {
   const root = mkdtempSync(join(tmpdir(), "vh-adlc-collect-"));
   try {
     const run = join(root, "run");
@@ -84,7 +91,7 @@ function collect(text: string, result: string, fields = {}) {
     mkdirSync(join(trial, "transcript"), { recursive: true });
     writeFileSync(join(trial, "transcript", "s.jsonl"), `${JSON.stringify({ text, ...fields })}\n`);
     writeFileSync(join(trial, "result.txt"), result);
-    const manifest = { checkout: "c", plugin_dirty: false, reviewer_agent_blob: "a", spec_skill_blob: "b", date: "d", trials: [{ trial: "t1", transcripts: [{ file: "trials/t1/transcript/s.jsonl", sha256: "raw" }] }] };
+    const manifest = { checkout: "c", plugin_dirty: false, reviewer_agent_blob: "a", spec_skill_blob: "b", date: "d", trials: [{ trial: "t1", ...entry, transcripts: [{ file: "trials/t1/transcript/s.jsonl", sha256: "raw" }] }] };
     writeFileSync(join(run, "manifest.json"), JSON.stringify(manifest));
     const out = join(root, "out");
     const r = Bun.spawnSync(["python3", "-I", "-B", COLLECT, out, run], { stdout: "pipe", stderr: "pipe" });
@@ -120,6 +127,33 @@ test.each([
   expect(r.err).toContain("s.jsonl:1: an account or organization identifier remains");
   expect(r.err).not.toContain(Object.values(fields)[0]!);
   expect([r.transcript, r.result, r.manifest]).toEqual([null, null, null]);
+});
+
+test.each([
+  ["an account identifier", { account_id: ACCOUNT }, "an account or organization identifier remains"],
+  ["an address", { note: ADDRESS }, "an address outside the allowlist remains"],
+])("collect.py stops before it writes a trial whose manifest entry holds %s", (_, entry, message) => {
+  const r = collect("fine", "fine\n", {}, entry);
+  expect(r.code).not.toBe(0);
+  expect(r.err).toMatch(/manifest\.json:\d+: /);
+  expect(r.err).toContain(message);
+  expect(r.err).not.toContain(Object.values(entry)[0]!);
+  expect([r.transcript, r.result, r.manifest]).toEqual([null, null, null]);
+});
+
+test("collect.py stops at an identifier behind a JSON escape", () => {
+  const r = collect(ESCAPED, "fine\n");
+  expect(r.code).not.toBe(0);
+  expect(r.err).toContain("s.jsonl:1: an account or organization identifier remains");
+  expect([r.transcript, r.result, r.manifest]).toEqual([null, null, null]);
+});
+
+test.each(SYNTHETIC_IDS)("the scan and collect.py both accept the synthetic value %s", (id) => {
+  const fields = { creator_account_id: id };
+  expect(personalData("a", JSON.stringify(fields))).toEqual([]);
+  const r = collect("fine", "fine\n", fields);
+  expect([r.code, r.err]).toEqual([0, ""]);
+  expect(r.transcript).toBe(`${JSON.stringify({ text: "fine", ...fields })}\n`);
 });
 
 test.each([

@@ -38,7 +38,8 @@ SYNTHETIC = {
     "accountUuid": "00000000-0000-4000-8000-000000000001",
     "organizationUuid": "00000000-0000-4000-8000-000000000002",
 }
-# The same rule as ACCOUNT_ID in personal-data.ts.
+# The same list and rule as SYNTHETIC_IDS and ACCOUNT_ID in personal-data.ts.
+SYNTHETIC_IDS = [*SYNTHETIC.values(), "00000000-0000-4000-8000-000000000003", "user-synthetic"]
 ACCOUNT_ID = re.compile(r"(?:account|organi[sz]ation|org|user)_?(?:uu)?id\\*\"\s*:\s*\\*\"([^\"\\]+)", re.I)
 
 
@@ -58,7 +59,8 @@ def refuse_private(name, text):
         for address in ADDRESS.findall(re.sub(r"\\+[nrt]", " ", line)):
             if not ALLOWED.search(re.sub(r"%40|\\+u0040", "@", address).lower()):
                 sys.exit(f"{name}:{number}: an address outside the allowlist remains after redaction")
-        if any(value not in SYNTHETIC.values() for value in ACCOUNT_ID.findall(line)):
+        unescaped = re.sub(r"\\+u([0-9A-Fa-f]{4})", lambda m: chr(int(m[1], 16)), line)
+        if any(value not in SYNTHETIC_IDS for value in ACCOUNT_ID.findall(unescaped)):
             sys.exit(f"{name}:{number}: an account or organization identifier remains after redaction")
 
 
@@ -75,8 +77,10 @@ def main(evidence, runs):
     os.makedirs(evidence, exist_ok=True)
     merged = None
     for run in runs:
-        with open(os.path.join(run, "manifest.json")) as f:
-            m = json.load(f)
+        path = os.path.join(run, "manifest.json")
+        m = json.loads(read(path))
+        # Everything the merged manifest takes from this run, checked before any of its trials is written.
+        refuse_private(path, json.dumps(m, indent=2))
         if merged is None:
             merged = {k: v for k, v in m.items() if k != "trials"} | {"runs": [], "trials": []}
         merged["runs"].append({k: m[k] for k in ("checkout", "plugin_dirty", "reviewer_agent_blob", "spec_skill_blob", "date")})
@@ -108,10 +112,8 @@ def main(evidence, runs):
             merged["trials"].append(t | {"checkout": m["checkout"], "transcripts": files})
     merged.pop("checkout", None)
     merged.pop("date", None)
-    text = json.dumps(merged, indent=2) + "\n"
-    refuse_private("manifest.json", text)
     with open(os.path.join(evidence, "manifest.json"), "w") as f:
-        f.write(text)
+        f.write(json.dumps(merged, indent=2) + "\n")
 
 
 if __name__ == "__main__":

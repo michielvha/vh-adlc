@@ -2,7 +2,8 @@
 
 `transcript.jsonl.gz` is not the untouched original. On 2026-12-23 the Codex account and user identifiers on line 1, once
 each, were replaced with synthetic values: `creator_account_id` is now `00000000-0000-4000-8000-000000000003` and
-`creator_user_id` is `user-synthetic`. Nothing else in the transcript changed.
+`creator_user_id` is `user-synthetic`. Nothing else in the transcript changed. Recompressing the file also dropped
+the original file name and time from its gzip header.
 
 | | Before | After |
 | --- | --- | --- |
