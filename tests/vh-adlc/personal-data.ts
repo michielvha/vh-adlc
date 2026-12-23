@@ -1,7 +1,7 @@
 // Finds addresses and tokens that a recorded agent session can carry into committed evidence.
 
-// Reserved names (RFC 2606 and 6761), GitHub's noreply addresses and the user part of a GitHub SSH remote.
-const ALLOWED = [/[@.]example\.(?:com|net|org)$/, /\.(?:invalid|test|example)$/, /@users\.noreply\.github\.com$/, /^\S*git@github\.com$/];
+// Reserved names (RFC 2606 and 6761), GitHub's noreply addresses and the user part of a GitHub remote URL.
+const ALLOWED = [/[@.]example\.(?:com|net|org)$/, /\.(?:invalid|test|example)$/, /@users\.noreply\.github\.com$/, /@github\.com$/];
 
 const ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 
@@ -10,12 +10,18 @@ const TOKENS =
 
 const isPrivate = (address: string) => !ALLOWED.some((allowed) => allowed.test(address.toLowerCase()));
 
+export const addresses = (text: string): string[] => text.match(ADDRESS) ?? [];
+
 // personalData names the line and kind of each finding, never the value: CI logs are public too.
-export function personalData(file: string, text: string): string[] {
-  return text.split("\n").flatMap((line, i) => [
-    ...((line.match(ADDRESS) ?? []).some(isPrivate) ? [`${file}:${i + 1}: address outside the allowlist`] : []),
-    ...(TOKENS.test(line) ? [`${file}:${i + 1}: token or key`] : []),
-  ]);
+// `published` holds exact values the repository shows on purpose.
+export function personalData(file: string, text: string, published: string[] = []): string[] {
+  return text.split("\n").flatMap((original, i) => {
+    const line = published.reduce((rest, value) => rest.replaceAll(value, "[published]"), original);
+    return [
+      ...(addresses(line).some(isPrivate) ? [`${file}:${i + 1}: address outside the allowlist`] : []),
+      ...(TOKENS.test(line) ? [`${file}:${i + 1}: token or key`] : []),
+    ];
+  });
 }
 
 // redactAddresses is for plain text. In JSON it could take the letter of an escape such as \n with the address.
