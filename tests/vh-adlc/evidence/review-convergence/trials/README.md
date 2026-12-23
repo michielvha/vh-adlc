@@ -18,6 +18,7 @@ each session's results, its repository history and a redacted copy of each raw t
 replaces the account's claude.ai connector names, the account's address and the host home directory and
 changes nothing else. The address rule came later: on 2026-12-23 it was applied to the six committed
 transcripts that held an address, and their `sha256` values were updated. `raw_sha256` still names the raw file.
+`collect.py` stops with the file and line when any other address remains in a trial.
 `runs/manifest.json` records both sha256 values for every transcript.
 
 ## Final runs
