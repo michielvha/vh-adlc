@@ -39,6 +39,8 @@ export function syntheticTrialFixture(roots: string[], options: { legacy?: boole
   put(source, ".vh-adlc/docs-drift.yaml", canonicalJSON(settings).toString());
   const sourceCommit = commitAll(source);
   git(origin, "init", "--bare", "--template=", "-b", "main");
+  // A push starts maintenance in the repository that receives it, which reads only its own configuration.
+  git(origin, "config", "maintenance.auto", "false");
   git(source, "remote", "add", "origin", origin);
   git(source, "push", "origin", "main");
   if (options.seed?.objects.length) git(origin, "fetch", "--no-tags", "--no-write-fetch-head", source, ...options.seed.objects);
@@ -63,6 +65,7 @@ export function syntheticTrialFixture(roots: string[], options: { legacy?: boole
   git(seed, "init", "--template=", "-b", "state");
   const trackerCommit = commitAll(seed);
   git(tracker, "init", "--bare", "--template=", "-b", "state");
+  git(tracker, "config", "maintenance.auto", "false");
   git(seed, "push", tracker, "state");
   rmSync(seed, { recursive: true });
   const store = createOwnedObjectStore({ source_repo: source, source_commit: sourceCommit, parent: join(root, "objects"),
