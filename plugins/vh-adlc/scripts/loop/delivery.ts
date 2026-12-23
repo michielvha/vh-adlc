@@ -7,9 +7,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { LoopSettings } from "./settings";
 import { diffPaths } from "./git-paths";
+import { PIN_BRIDGES } from "./gate-paths";
 
 const SKIP = /\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|^skip-checks: *true/im;
-const ONBOARDING = ["AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md"];
 
 export type DeliveryVerdict = { delivered: true; reason: string } | { delivered: false; state: "failed" | "blocked" | "manual"; reason: string; output?: string };
 
@@ -48,7 +48,7 @@ export function conventionSupportsSkipPaths(docsRevision: string): boolean {
 function eligible(path: string, settings: LoopSettings, featureRoot: string, supportsSkipPaths: boolean): boolean {
   const root = featureRoot.replace(/\/*$/, "/");
   if (path.startsWith(root) && path.endsWith(".md")) return true;
-  if (ONBOARDING.includes(path)) return true;
+  if (PIN_BRIDGES.includes(path)) return true;
   return supportsSkipPaths && settings.skip_ci_paths.some(pattern => new Bun.Glob(pattern).match(path));
 }
 

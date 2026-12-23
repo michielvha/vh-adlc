@@ -85,9 +85,9 @@ A PR is a contract-verified change, and the agent may merge it, only when all of
    meets it, both for what must pass and for what must fail.
 3. **Mechanical eligibility.** `bun scripts/loop/cli.ts merge-eligibility --repo <checkout> --base origin/<default branch> --head <PR head sha> --class <name>`,
    run in a clean checkout of the PR head, exits 0. It reads the policy from the default branch, refuses
-   any changed path outside the class, any declared owner-gated path and any gate path (`.vh-adlc/**`,
-   `.github/workflows/**`, `AGENTS.md`, `CLAUDE.md`, the project procedure and every instruction
-   file), and runs every rung the
+   any changed path outside the class, any declared owner-gated path and any
+   [gate path](loop-settings.md#contract-verified-merge) (the loop settings, CI workflows, agent
+   instructions and configuration, Git hooks, code owners, the project procedure, symlinks and submodules), and runs every rung the
    class names at that exact head with no allowance. A written-procedure rung counts only through its
    `--record`, performed at that head.
 4. **Semantic checks.** The operator confirms each entry of the helper's `semantic_checks` and records
@@ -107,7 +107,7 @@ infrastructure whose own checks pass.
 These stay with the owner whatever a repository declares: an open-ended new feature or any change that
 decides scope, product behavior, UX or design direction; spec acceptance; tags, releases and
 deployments; a change whose correctness turns on security judgment; a change to the gates themselves,
-meaning the loop settings, the project procedure, instruction files, verification rung commands, CI
+meaning the [gate paths](loop-settings.md#contract-verified-merge), verification rung commands, CI
 workflows and branch protection (a repository whose CI lives elsewhere lists those files under
 `owner_gated_paths`); and destructive Git or data operations. A failed, skipped or
 not-run check, a pending decision, or doubt about any condition sends the merge back to the owner with

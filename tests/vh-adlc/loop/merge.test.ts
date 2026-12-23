@@ -1,11 +1,12 @@
 // Contract-verified merge: the repository's opt-in, read from the default branch, and the mechanical
 // eligibility check that lets a contract-verified PR head merge without a separate owner approval.
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { loadLoopSettings } from "../../../plugins/vh-adlc/scripts/loop/settings";
 import { classifyPaths, mergeEligibility } from "../../../plugins/vh-adlc/scripts/loop/merge";
+import { diffPaths, mergePaths } from "../../../plugins/vh-adlc/scripts/loop/git-paths";
 
 const made: string[] = [];
 afterAll(() => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
@@ -105,6 +106,41 @@ describe("which paths a class covers", () => {
     const gated = classifyPaths(settings, { ...policy, classes: [{ ...policy.classes[0]!, paths: ["**"] }] }, "provider-acceptance", [".vh-adlc/loop.yaml", "AGENTS.md", "sub/CLAUDE.md", ".github/workflows/ci.yml"]);
     expect(gated.gate).toEqual([".vh-adlc/loop.yaml", "AGENTS.md", "sub/CLAUDE.md", ".github/workflows/ci.yml"]);
   });
+  test("agent instructions, agent configuration, Git hooks and code owners are gates in a class that covers every path", () => {
+    const wide = { ...policy, classes: [{ ...policy.classes[0]!, paths: ["**"] }] };
+    const gates = [".github/copilot-instructions.md", ".github/instructions/go.instructions.md", "GEMINI.md", "sub/AGENTS.override.md", ".mcp.json",
+      ".claude/commands/x.md", "sub/.claude/settings.json", ".codex/config.toml", ".cursor/rules/a.mdc", ".gemini/settings.json", ".agents/skills/x/SKILL.md",
+      ".githooks/pre-commit", ".husky/pre-push", "CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS",
+      ".github/agents/a.agent.md", ".github/prompts/x.prompt.md", ".github/skills/x/SKILL.md", ".github/hooks/x.json", ".gitattributes", "sub/.gitattributes", ".gitmodules"];
+    expect(classifyPaths(settings, wide, "provider-acceptance", gates).gate).toEqual(gates);
+    expect(classifyPaths(settings, wide, "provider-acceptance", ["docs/claude/x.md", "src/agents/x.ts", "docs/AGENTS-guide.md", ".github/ISSUE_TEMPLATE/bug.md"]).blocking).toEqual([]);
+  });
+  const configured = () => loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": `${settingsText}project_procedure: ./guides/team/procedure.md\ninstruction_files: ["CONTRIBUTING.md", "notes/[a].md"]\n`,
+    "guides/team/procedure.md": "p\n", "CONTRIBUTING.md": "c\n", "notes/[a].md": "n\n" }), { overridePath: null });
+  const every = { owner_gated_paths: ["Deploy/live/**", "ops/*/keys/*.txt"], classes: [{ ...policy.classes[0]!, paths: ["**"] }] };
+  test("a gate or owner-gated path is one in any letter case", () => {
+    const gates = ["agents.md", "internal/Claude.md", "internal/.CLAUDE/settings.json", ".GitHub/Workflows/ci.yml", "AGENT\u017f.md", "contributing.md", "Guides/Team/Procedure.md"];
+    expect(classifyPaths(configured(), every, "provider-acceptance", gates).gate).toEqual(gates);
+    expect(classifyPaths(configured(), every, "provider-acceptance", ["deploy/LIVE/a.yaml", "ops/eu/keys/A.TXT"]).ownerGated).toEqual(["deploy/LIVE/a.yaml", "ops/eu/keys/A.TXT"]);
+  });
+  // Each pair is one file name on a case-insensitive APFS volume.
+  test.each([["acce\u1e9e", "access"], ["\u03aa\u0301", "\u0390"], ["\u1fd7", "\u0399\u0308\u0342"], ["\u212a", "k"], ["E\u0301", "\u00e9"]])("%s and %s are one name", (written, name) => {
+    const one = { ...every, owner_gated_paths: [`in/${name}/**`] };
+    expect(classifyPaths(settings, one, "provider-acceptance", [`in/${written}/a`]).ownerGated).toEqual([`in/${written}/a`]);
+  });
+  test("a new link or submodule needs the owner wherever it is", () => {
+    const { gate, blocking } = classifyPaths(settings, every, "provider-acceptance", ["src/a.ts", "src/lib"], ["src/lib"]);
+    expect([gate, blocking]).toEqual([["src/lib"], ["link or submodule src/lib"]]);
+  });
+  test.each(["./deploy/**", "/deploy/**", ".//deploy/**", "deploy/", "./deploy/"])("the owner-gated pattern %s protects what is under deploy", pattern => {
+    const written = { ...every, owner_gated_paths: [pattern] };
+    expect(classifyPaths(settings, written, "provider-acceptance", ["deploy/a/b.yaml"]).ownerGated).toEqual(["deploy/a/b.yaml"]);
+    expect(classifyPaths(settings, written, "provider-acceptance", ["src/deploy/a"]).blocking).toEqual([]);
+  });
+  test("an owner-gated pattern that excludes paths keeps matching what it matched", () => {
+    const excluding = { ...every, owner_gated_paths: ["!Docs/**"] };
+    expect(classifyPaths(settings, excluding, "provider-acceptance", ["docs/a.md", "Docs/a.md"]).ownerGated).toEqual(["docs/a.md"]);
+  });
   test("the project procedure and instruction files are gates too", () => {
     const withProcedure = loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": `${settingsText}project_procedure: docs/procedure.md\ninstruction_files: [CONTRIBUTING.md]\n`, "docs/procedure.md": "p\n", "CONTRIBUTING.md": "c\n" }), { overridePath: null });
     const wide = { ...policy, classes: [{ ...policy.classes[0]!, paths: ["**"] }] };
@@ -177,5 +213,107 @@ describe("merge eligibility at the exact head", () => {
     write(root, { "internal/b.go": "package p\n" });
     const result = await mergeEligibility(root, { base: "main", head, className: "provider-acceptance" });
     expect(result.blocking).toEqual(["uncommitted changes"]);
+  });
+});
+
+describe("links and submodules in a PR", () => {
+  const every = settingsText.replace('paths: ["internal/**", "docs/resources/**", "go.mod", "go.sum"]', 'paths: ["**"]');
+  /** Puts a submodule at `path`, checked out at a new commit of its own, so the working tree stays clean. */
+  function submodule(root: string, path = "vendor/x") {
+    const at = join(root, path);
+    mkdirSync(at, { recursive: true });
+    git(at, "init", "-q"); git(at, "commit", "-q", "--allow-empty", "-m", "s");
+    git(root, "update-index", "--add", "--cacheinfo", `160000,${git(at, "rev-parse", "HEAD")},${path}`);
+  }
+  /** A default branch that holds a link, a submodule, a gate file and some directories. */
+  function links() {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-merge-links-")));
+    made.push(root);
+    git(root, "init", "-q", "-b", "main");
+    write(root, { ".vh-adlc/loop.yaml": every, ".claude/settings.json": "{}\n", "docs/a.md": "a\n", "other/a.md": "o\n", "lib/x.ts": "x\n" });
+    symlinkSync("docs", join(root, "manual"));
+    submodule(root, "vendor/held");
+    commitAll(root, "base");
+    git(root, "switch", "-q", "-c", "feat/x");
+    return root;
+  }
+  async function decision(root: string) {
+    const { eligible, gate_paths, blocking } = await mergeEligibility(root, { base: "main", head: git(root, "rev-parse", "HEAD"), className: "provider-acceptance" });
+    return { eligible, gate_paths, blocking };
+  }
+  async function pr(change: (root: string) => void) { const root = links(); change(root); commitAll(root, "change"); return decision(root); }
+  const needs = (...paths: string[]) => ({ eligible: false, gate_paths: paths, blocking: paths.map(path => `link or submodule ${path}`) });
+  test("a new link needs the owner, and so does one that takes the place of a file or a directory", async () => {
+    expect(await pr(root => symlinkSync("docs", join(root, "guide")))).toEqual(needs("guide"));
+    expect(await pr(root => { rmSync(join(root, "lib/x.ts")); symlinkSync("../docs/a.md", join(root, "lib/x.ts")); })).toEqual(needs("lib/x.ts"));
+    expect(await pr(root => { rmSync(join(root, "docs"), { recursive: true }); symlinkSync("other", join(root, "docs")); })).toEqual(needs("docs"));
+  });
+  test("a link that is renamed, points elsewhere, is removed or becomes a file needs the owner", async () => {
+    expect(await pr(root => renameSync(join(root, "manual"), join(root, "handbook")))).toEqual(needs("handbook", "manual"));
+    expect(await pr(root => { rmSync(join(root, "manual")); symlinkSync("other", join(root, "manual")); })).toEqual(needs("manual"));
+    expect(await pr(root => rmSync(join(root, "manual")))).toEqual(needs("manual"));
+    expect(await pr(root => { rmSync(join(root, "manual")); write(root, { manual: "text\n" }); })).toEqual(needs("manual"));
+  });
+  test("a submodule that is new, moves to another commit, is removed or becomes a file needs the owner", async () => {
+    expect(await pr(root => submodule(root))).toEqual(needs("vendor/x"));
+    expect(await pr(root => { git(join(root, "vendor/held"), "commit", "-q", "--allow-empty", "-m", "next"); })).toEqual(needs("vendor/held"));
+    expect(await pr(root => rmSync(join(root, "vendor/held"), { recursive: true }))).toEqual(needs("vendor/held"));
+    expect(await pr(root => { rmSync(join(root, "vendor/held"), { recursive: true }); write(root, { "vendor/held": "text\n" }); })).toEqual(needs("vendor/held"));
+  });
+  test("a directory of gate files replaced by a plain file is caught through the files it loses", async () => {
+    expect(await pr(root => { rmSync(join(root, ".claude"), { recursive: true }); writeFileSync(join(root, ".claude"), "x"); })).toEqual({ eligible: false, gate_paths: [".claude/settings.json"], blocking: ["gate path .claude/settings.json"] });
+  });
+  test("ordinary changes stay ordinary beside a link and a submodule the PR leaves alone", async () => {
+    expect(await pr(root => write(root, { "docs/a.md": "b\n", "lib/y.ts": "y\n" }))).toEqual({ eligible: true, gate_paths: [], blocking: [] });
+  });
+  test("the decision is the same whatever Git settings the repository or its .gitmodules hold", async () => {
+    const ignoring = links();
+    submodule(ignoring); write(ignoring, { "docs/a.md": "b\n" }); commitAll(ignoring, "change");
+    git(ignoring, "config", "diff.ignoreSubmodules", "all");
+    expect(await decision(ignoring)).toEqual(needs("vendor/x"));
+
+    const declared = links();
+    git(declared, "switch", "-q", "main");
+    write(declared, { ".gitmodules": '[submodule "x"]\n\tpath = vendor/x\n\turl = ./x\n\tignore = all\n' }); commitAll(declared, "declare");
+    git(declared, "switch", "-q", "-C", "feat/x");
+    submodule(declared); write(declared, { "docs/a.md": "b\n" }); commitAll(declared, "change");
+    expect(await decision(declared)).toEqual(needs("vendor/x"));
+  });
+  test("every changed path is listed from the root, in a directory with diff.relative set too", () => {
+    const root = links(), lib = join(root, "lib");
+    symlinkSync("docs", join(root, "guide")); write(root, { "lib/x.ts": "y\n" }); commitAll(root, "change");
+    git(root, "config", "diff.relative", "true");
+    expect(mergePaths(lib, "main", "HEAD")).toEqual({ paths: ["guide", "lib/x.ts"], links: ["guide"] });
+    expect(diffPaths(lib, "main", "HEAD")).toEqual(["guide", "lib/x.ts"]);
+  });
+  test("a replacement object does not change the decision", async () => {
+    const root = links();
+    symlinkSync("docs", join(root, "guide")); write(root, { "docs/a.md": "b\n" }); commitAll(root, "change");
+    const tree = git(root, "rev-parse", "HEAD^{tree}");
+    git(root, "rm", "-q", "--cached", "guide");
+    const without = git(root, "write-tree");
+    git(root, "read-tree", tree);
+    git(root, "replace", tree, without);
+    // With the replacement in force Git compares the checkout with the other tree, so only the index can keep it clean.
+    writeFileSync(join(root, ".git/info/exclude"), "guide\n");
+    git(root, "read-tree", without);
+    expect(git(root, "status", "--porcelain")).toBe("");
+    expect(await decision(root)).toEqual(needs("guide"));
+  });
+  test("a change that shows against only one of several merge bases needs the owner", async () => {
+    const root = links();
+    symlinkSync("docs", join(root, "guide")); write(root, { "AGENTS.md": "a\n" });
+    const a = commitAll(root, "a");
+    git(root, "switch", "-q", "main"); write(root, { "GEMINI.md": "b\n" });
+    const b = commitAll(root, "b");
+    // Each side merges the other, and main takes all three out again. Against a only GEMINI.md shows, against b only the others.
+    git(root, "merge", "-q", "--no-edit", a);
+    for (const path of ["guide", "AGENTS.md", "GEMINI.md"]) rmSync(join(root, path));
+    commitAll(root, "undo");
+    git(root, "switch", "-q", "feat/x"); git(root, "merge", "-q", "--no-edit", b);
+    write(root, { "lib/x.ts": "z\n" }); commitAll(root, "change");
+    expect(git(root, "merge-base", "--all", "main", "HEAD").split("\n").sort()).toEqual([a, b].sort());
+    const { eligible, gate_paths } = await decision(root);
+    expect([eligible, gate_paths.sort()]).toEqual([false, ["AGENTS.md", "GEMINI.md", "guide"]]);
   });
 });

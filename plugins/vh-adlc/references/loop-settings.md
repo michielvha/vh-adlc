@@ -115,8 +115,27 @@ every merge keeps needing separate owner approval.
 | `contract_verified_merge.classes[].rungs` | At least one declared verification rung. Each must pass at the exact PR head, whatever its path condition says; no allowance applies. |
 | `contract_verified_merge.owner_gated_paths` | Optional globs that always need the owner, even inside a class: security-sensitive code, a CI system outside `.github/workflows/`, release configuration. |
 
-Gate paths need the owner whatever the settings say: `.vh-adlc/**`, `.github/workflows/**`, every
-`AGENTS.md` and `CLAUDE.md`, the project procedure and every instruction file.
+Gate paths need the owner whatever the settings say:
+
+- `.vh-adlc/**`, the project procedure and every declared instruction file;
+- agent instructions: every `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md` and `GEMINI.md`, and
+  `.github/copilot-instructions.md`;
+- `workflows`, `instructions`, `agents`, `prompts`, `skills` and `hooks` under `.github`;
+- agent configuration in any directory: `.claude`, `.codex`, `.cursor`, `.gemini` and `.agents`, and `.mcp.json`;
+- Git hooks in any `.githooks` or `.husky` directory, every `.gitattributes`, and `.gitmodules`;
+- `CODEOWNERS` in the root, `.github` or `docs`.
+
+These and `owner_gated_paths` match in any letter case. In `owner_gated_paths` a leading `./` or `/` is ignored, and a
+trailing `/` covers everything below; without it, `deploy` names only that path.
+
+Every symlink and submodule the PR adds, changes, moves or removes needs the owner, wherever it is and whatever takes its
+place, because it decides which files answer to the paths below it. So a submodule update waits for the owner, a bot's
+included, and so does a harmless link. The links and submodules a PR leaves alone cost nothing.
+
+One change is not seen: a PR that adds or changes files where an existing link points, or below it. Such a file counts
+under its own path only, so add that path to `owner_gated_paths` when the link leads there from a protected one.
+
+`scripts/loop/gate-paths.ts` holds the list. Declare anything else that needs the owner in `owner_gated_paths`.
 
 ```yaml
 contract_verified_merge:

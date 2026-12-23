@@ -207,9 +207,9 @@ contract_verified_merge:
       rungs: [unit, acceptance]
 ```
 
-Every rung a class names must be declared under `verification_rungs`. Paths under `.vh-adlc/`,
-`.github/workflows/`, every `AGENTS.md` and `CLAUDE.md`, the project procedure and instruction files
-always need you. [Authority](../concepts/authority.md#contract-verified-merge) explains the conditions.
+Every rung a class names must be declared under `verification_rungs`. Changes to the
+[gate paths](../../plugins/vh-adlc/references/loop-settings.md#contract-verified-merge), such as the loop
+settings, CI workflows and agent instructions, always need you. [Authority](../concepts/authority.md#contract-verified-merge) explains the conditions.
 
 ## Leave release version bumps out of freshness
 

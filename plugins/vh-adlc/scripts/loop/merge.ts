@@ -7,13 +7,12 @@
 // operator's to confirm; this check reports them and never decides them.
 import { loadLoopSettingsAt, type LoopSettings } from "./settings";
 import { runRungs, type RungResult } from "./rungs";
-import { diffPaths, statusEntries } from "./git-paths";
+import { mergePaths, statusEntries } from "./git-paths";
+import { GATE_PATHS, foldCase, gated } from "./gate-paths";
+import { posix } from "node:path";
 
 export type MergeClass = { name: string; contract: string; paths: string[]; rungs: string[] };
 export type ContractVerifiedMerge = { classes: MergeClass[]; owner_gated_paths: string[] };
-
-/** Paths that hold the gates themselves: a change to any of them always needs the owner. */
-export const GATE_PATHS = [".vh-adlc/**", ".github/workflows/**", "AGENTS.md", "CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.md"];
 
 /** What the operator confirms before relying on a mechanically eligible result. */
 export const SEMANTIC_CHECKS = [
@@ -45,25 +44,28 @@ function matches(patterns: string[], path: string): boolean {
   return patterns.some(pattern => new Bun.Glob(pattern).match(path));
 }
 
-/** The paths that are gates under `settings`: the built-in list, the project procedure and every instruction file. */
-export function gatePatterns(settings: LoopSettings): string[] {
-  return [...GATE_PATHS, ...(settings.project_procedure ? [settings.project_procedure] : []), ...settings.instruction_files];
+/** Whether `path` is a gate under `settings`: the built-in list, the project procedure or an instruction file. */
+function isGate(settings: LoopSettings, path: string): boolean {
+  // The settings name these files literally, so a `[` in a name is no wildcard and `./a` is `a`.
+  const named = [...(settings.project_procedure ? [settings.project_procedure] : []), ...settings.instruction_files];
+  return gated(GATE_PATHS, path) || named.some(file => foldCase(posix.normalize(file)) === foldCase(path));
 }
 
 /**
  * Classifies a delta's paths against one class. Pure, so the policy is testable without Git.
- * `blocking` names every reason the class does not cover the delta; empty means the paths qualify.
+ * `blocking` names every reason the class does not cover the delta; empty means the paths qualify. `links` are the
+ * paths the delta makes a link or a submodule, or where it points a link elsewhere: other files now answer to the paths
+ * below them, so each is a gate wherever it is.
  */
-export function classifyPaths(settings: LoopSettings, policy: ContractVerifiedMerge, className: string, paths: string[]) {
+export function classifyPaths(settings: LoopSettings, policy: ContractVerifiedMerge, className: string, paths: string[], links: string[] = []) {
   const selected = policy.classes.find(item => item.name === className);
   if (!selected) return { selected: undefined, gate: [], ownerGated: [], outside: [], blocking: [`no class named ${className}`] };
-  const gates = gatePatterns(settings);
-  const gate = paths.filter(path => matches(gates, path));
-  const ownerGated = paths.filter(path => matches(policy.owner_gated_paths, path));
+  const gate = paths.filter(path => links.includes(path) || isGate(settings, path));
+  const ownerGated = paths.filter(path => gated(policy.owner_gated_paths, path));
   const outside = paths.filter(path => !matches(selected.paths, path));
   const blocking = [
     ...(paths.length === 0 ? ["the change has no paths"] : []),
-    ...gate.map(path => `gate path ${path}`),
+    ...gate.map(path => `${links.includes(path) ? "link or submodule" : "gate path"} ${path}`),
     ...ownerGated.map(path => `owner-gated path ${path}`),
     ...outside.map(path => `outside class ${selected.name}: ${path}`),
   ];
@@ -93,8 +95,8 @@ export async function mergeEligibility(repo: string, options: { base: string; he
   if (expected !== head) return { ...empty, eligible: false, opted_in: true, blocking: ["head mismatch"], reason: `the checkout is at ${head}, not the PR head ${expected}` };
   const dirty = statusEntries(repo, ["--untracked-files=all"]).map(entry => entry.path);
   if (dirty.length) return { ...empty, eligible: false, opted_in: true, blocking: ["uncommitted changes"], reason: `uncommitted changes are not part of the PR head: ${dirty.join(", ")}` };
-  const delta = { paths: diffPaths(repo, git(repo, ["merge-base", policyRef, "HEAD"]).trim(), "HEAD") };
-  const classified = classifyPaths(settings, policy, options.className, delta.paths);
+  const delta = mergePaths(repo, policyRef, head);
+  const classified = classifyPaths(settings, policy, options.className, delta.paths, delta.links);
   const base = { head, policy_ref: policyRef, paths: delta.paths, gate_paths: classified.gate, owner_gated_paths: classified.ownerGated,
     outside_class: classified.outside, semantic_checks: SEMANTIC_CHECKS, opted_in: true };
   if (!classified.selected) return { ...base, eligible: false, results: [], blocking: classified.blocking, reason: classified.blocking[0]! };
