@@ -35,6 +35,9 @@ type State struct {
 	// VersionOnly lists the covered paths whose change was version-only
 	// under the repository's freshness declaration, and so left out.
 	VersionOnly []string `json:"version_only"`
+	// Inherited lists the covered paths whose change came only from merging
+	// the default branch, and so left out. It is empty for a spec review.
+	Inherited []string `json:"inherited"`
 }
 
 // Tree is the feature's part of the working tree.
@@ -60,6 +63,7 @@ type computer struct {
 	d        *doc.Doc
 	base     []byte
 	head     string
+	branch   string // the default branch's commit
 	findings []report.Finding
 	// declarations caches each commit's freshness declaration; nil means
 	// none applies, either absent or invalid.
@@ -70,6 +74,7 @@ type computer struct {
 // Compute answers the freshness of the document's reviews.
 func Compute(ctx context.Context, g gitcmd.Git, d *doc.Doc) (*Result, []report.Finding, error) {
 	res := &Result{}
+	g = ownHistory(g)
 	baseRef, err := defaultBranch(ctx, g, res)
 	if err != nil {
 		return nil, nil, err
@@ -84,6 +89,7 @@ func Compute(ctx context.Context, g gitcmd.Git, d *doc.Doc) (*Result, []report.F
 	if err != nil {
 		return nil, nil, &Error{Code: report.CodeDefaultBranchUnknown, Message: fmt.Sprintf("%s does not resolve to a commit", baseRef)}
 	}
+	c.branch = baseSHA
 	if res.SpecReview, err = c.state(rules.KindSpec, baseSHA); err != nil {
 		return nil, nil, err
 	}
@@ -146,9 +152,10 @@ func (c *computer) add(code, path, format string, a ...any) {
 // state answers one review's freshness. A non-empty base, the default
 // branch's commit, measures covered drift on the default branch since the
 // reviewed commit's merge base with it (spec reviews); an empty one measures
-// covered changes from the reviewed commit to HEAD (implementation reviews).
+// covered changes from the reviewed commit to HEAD, leaving out what the
+// default branch brought in (implementation reviews).
 func (c *computer) state(kind, base string) (State, error) {
-	s := State{Reasons: []string{}, VersionOnly: []string{}}
+	s := State{Reasons: []string{}, VersionOnly: []string{}, Inherited: []string{}}
 	rv := c.d.LatestReview(kind)
 	stale := func(code, format string, a ...any) {
 		s.Stale = true
@@ -194,23 +201,43 @@ func (c *computer) state(kind, base string) (State, error) {
 		to, current = base, base
 		code, what = report.CodeCoveredDrift, "changed on the default branch since the reviewed commit"
 	}
-	out, err := c.g.Run(c.ctx, "diff", "--name-only", "-z", "--no-renames", from, to)
+	diff := []string{"diff", "--name-only", "-z", "--no-renames"}
+	if base == "" {
+		diff = append(diff, allSubmodules)
+	}
+	out, err := c.g.Run(c.ctx, append(diff, from, to)...)
 	if err != nil {
 		return s, &Error{Code: report.CodeError, Message: fmt.Sprintf("diffing covered paths: %v", err)}
 	}
 	exempt := intersect(c.declaration(reviewed), c.declaration(current))
+	changed := c.covered(gitcmd.SplitZ(out))
 	var paths []string
-	for _, p := range c.covered(gitcmd.SplitZ(out)) {
+	for _, p := range changed {
 		if e, ok := exempt[p]; ok && c.mode(from, p) == c.mode(to, p) && e.versionOnly(c.blob(from, p), c.blob(to, p)) {
 			s.VersionOnly = append(s.VersionOnly, p)
 			continue
 		}
 		paths = append(paths, p)
 	}
+	if base == "" {
+		if off, ok := c.offCleanMerge(reviewed); ok {
+			counted := slices.DeleteFunc(c.covered(off), func(p string) bool { return slices.Contains(s.VersionOnly, p) })
+			for _, p := range paths {
+				if !slices.Contains(counted, p) {
+					s.Inherited = append(s.Inherited, p)
+				}
+			}
+			paths = counted
+		}
+	}
 	if len(paths) > 0 {
 		s.Stale = true
 		s.Reasons = append(s.Reasons, code)
 		for _, p := range paths {
+			if !slices.Contains(changed, p) {
+				c.add(code, p, "%s review %s: covered path %s did not take the default branch's change to it", kind, rv.ID, p)
+				continue
+			}
 			c.add(code, p, "%s review %s: covered path %s %s", kind, rv.ID, p, what)
 		}
 	}
