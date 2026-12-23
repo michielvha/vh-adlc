@@ -198,7 +198,7 @@ run inside itself exited 0 on the owner's Fedora host on 2026-12-22.
 - [ ] T7 `tests/vh-adlc/loop/cli.test.ts` - with one stub CLI committed and another in an uncommitted edit, `review --kind maintenance` starts the committed one; passes, and fails when the route is read from the working tree (AC-02)
 - [ ] T8 `plugins/vh-adlc/references/loop-settings.md`, `docs/reference/agents-and-roles.md`, `docs/user-guides/configuring-a-repository.md` - the role, its default, the minimum plugin version, the upgrade order and the network limit; `glossary.test.ts`, `discovery.test.ts` and `check.test.ts` pass (AC-05)
 - [ ] T9 `plugins/vh-adlc/references/lifecycle.md`, `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/references/maintenance-review.md` - bounded maintenance reads the route before it dispatches, with the two cases that stay pending; `discovery.test.ts` passes (AC-05)
-- [ ] T10 `tests/vh-adlc/evidence/maintenance-review-route/run.sh` - one command builds the scratch repository, runs the review and checks the pass conditions; with a stub CLI it accepts a finding that names the extra file and rejects `NO FINDINGS` (AC-06)
+- [ ] T10 `tests/vh-adlc/evidence/maintenance-review-route/run.sh`, `tests/vh-adlc/loop/maintenance-review-script.test.ts` - one command builds the scratch repository, runs the review and checks the pass conditions; with a stub CLI it accepts a finding that names the extra file and rejects `NO FINDINGS` (AC-06)
 - [ ] T11 `tests/vh-adlc/evidence/maintenance-review-route/` - the script's outcome from one real Codex review on macOS and one on Linux, at the same code commit (AC-06)
 
 ## Open Questions
