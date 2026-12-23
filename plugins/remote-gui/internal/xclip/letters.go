@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"time"
 )
 
 const (
@@ -13,11 +14,12 @@ const (
 
 	firstKeycode = 8
 	keycodeCount = 248
+
+	// Placing the letters must not hold up a start for long, so it and a restore each get this time.
+	lettersTimeout = 2 * time.Second
 )
 
 var (
-	// ErrLettersReduced means that some media keys had another use, so fewer letters were placed.
-	ErrLettersReduced = errors.New("typing-letters-reduced")
 	// ErrLettersUnavailable means that no letter was placed and the key map is the original one.
 	ErrLettersUnavailable = errors.New("typing-letters-unavailable")
 	// ErrKeysUnrestored means that the key map is in an unknown state.
@@ -27,9 +29,10 @@ var (
 // KeyMap holds the symbols of each keycode, without trailing empty ones.
 type KeyMap map[byte][]uint32
 
-// mediaKey is a key of the X server's default map that nothing uses: Chromium gives its keycode no
-// function, and the viewer never sends its symbol for a person's own keyboard. A shared symbol is one
-// the viewer can send, so another key must carry it too.
+// mediaKey is a key of the X server's default map that nothing uses. Chromium gives it no function once
+// it holds letters: it looks at the symbol first, which is then a letter, and has no entry for the
+// keycode itself in DefaultKeyboardCodeFromHardwareKeycode (checked in 159.0.8154.112). The viewer never
+// sends the symbol for a person's own keyboard, except a shared one, which another key must carry too.
 type mediaKey struct {
 	code   byte
 	symbol uint32
@@ -48,7 +51,6 @@ var mediaKeys = []mediaKey{
 	{186, 0x1008ff79, false}, // XF86ScrollDown
 	{210, 0x1008ff43, false}, // XF86Launch3
 	{211, 0x1008ff44, false}, // XF86Launch4
-	{212, 0x1008ff4b, false}, // XF86LaunchB
 	{213, 0x1008ffa7, false}, // XF86Suspend
 	{221, 0x1008ffb6, false}, // XF86AudioPreset
 	{224, 0x1008ff8e, false}, // XF86Messenger
@@ -108,7 +110,6 @@ var letterPairs = [][2]rune{
 	{'“', '”'},
 	{'́', '£'},
 	{'¿', '¡'},
-	{'«', '»'},
 }
 
 // namedSymbols are the symbols the viewer sends for characters whose X symbol isn't their code point.
@@ -150,9 +151,12 @@ func chooseKeys(current KeyMap) KeyMap {
 // AddLetters puts common accented letters on media keys that nothing uses. x11vnc otherwise adds a
 // letter to the map only when it is typed. Chromium can then handle the key before it knows the new
 // map, which loses the letter, and x11vnc runs out of free keys. Call it before x11vnc and Chromium
-// read the map. After ErrLettersUnavailable the original map is back in place.
+// read the map. A media key with another use is left alone, and then fewer letters are placed.
+// After ErrLettersUnavailable the original map is back in place.
 func (h *Helper) AddLetters(ctx context.Context) error {
-	original, err := h.Keys(ctx)
+	placing, cancel := context.WithTimeout(ctx, lettersTimeout)
+	defer cancel()
+	original, err := h.Keys(placing)
 	if err != nil {
 		return ErrLettersUnavailable
 	}
@@ -160,22 +164,41 @@ func (h *Helper) AddLetters(ctx context.Context) error {
 	if len(letters) == 0 {
 		return ErrLettersUnavailable
 	}
-	want := maps.Clone(original)
-	maps.Copy(want, letters)
-	if h.setKeys(ctx, letters) != nil || !h.hasKeys(ctx, want) {
-		// Restoring needs its own time and, if the old connection failed, a new one.
-		ctx = context.WithoutCancel(ctx)
-		media := make(KeyMap)
-		for code := range letters {
-			media[code] = original[code]
+	if h.setKeys(placing, letters) == nil {
+		if got, err := h.Keys(placing); err == nil && hasLetters(got, original, letters) {
+			return nil
 		}
-		if h.setKeys(ctx, media) != nil || !h.hasKeys(ctx, original) {
-			return ErrKeysUnrestored
-		}
-		return ErrLettersUnavailable
 	}
-	if len(letters) < len(mediaKeys) {
-		return ErrLettersReduced
+	if h.restoreKeys(ctx, original, letters) != nil {
+		return ErrKeysUnrestored
+	}
+	return ErrLettersUnavailable
+}
+
+// restoreKeys writes back the original symbols of the changed keys and checks the whole map. It uses
+// a new connection, because the old one can be stuck, and works on when the start was canceled.
+func (h *Helper) restoreKeys(ctx context.Context, original, changed KeyMap) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lettersTimeout)
+	defer cancel()
+	h.mu.Lock()
+	c := h.c
+	h.mu.Unlock()
+	if c != nil {
+		c.close()
+	}
+	media := make(KeyMap)
+	for code := range changed {
+		media[code] = original[code]
+	}
+	if err := h.setKeys(ctx, media); err != nil {
+		return err
+	}
+	got, err := h.Keys(ctx)
+	if err != nil {
+		return err
+	}
+	if !maps.EqualFunc(got, original, slices.Equal) {
+		return ErrProtocol
 	}
 	return nil
 }
@@ -187,6 +210,9 @@ func (h *Helper) Keys(ctx context.Context) (KeyMap, error) {
 		return nil, err
 	}
 	defer done()
+	if ctx.Err() != nil {
+		return nil, ErrTimeout
+	}
 	reply, err := c.call(ctx, []byte{opGetKeyboardMapping, 0, 0, 0, firstKeycode, keycodeCount, 0, 0})
 	if err != nil {
 		return nil, err
@@ -215,6 +241,9 @@ func (h *Helper) setKeys(ctx context.Context, keys KeyMap) error {
 		return err
 	}
 	defer done()
+	if ctx.Err() != nil {
+		return ErrTimeout
+	}
 	var requests [][]byte
 	for _, code := range slices.Sorted(maps.Keys(keys)) {
 		request := []byte{opChangeKeyboardMapping, 1, 0, 0, code, byte(len(keys[code])), 0, 0}
@@ -223,14 +252,18 @@ func (h *Helper) setKeys(ctx context.Context, keys KeyMap) error {
 	return c.check(ctx, requests...)
 }
 
-// hasKeys reports whether the display has exactly these keys. The server repeats a pair of symbols
-// for the second keyboard group, so a key may hold its symbols twice.
-func (h *Helper) hasKeys(ctx context.Context, want KeyMap) bool {
-	got, err := h.Keys(ctx)
-	if err != nil {
-		return false
+// hasLetters reports whether a map holds the letters and is otherwise the original one. The server
+// repeats a letter pair for the second keyboard group, so a key may hold its pair twice.
+func hasLetters(got, original, letters KeyMap) bool {
+	for code, pair := range letters {
+		if !slices.Equal(got[code], pair) && !slices.Equal(got[code], slices.Concat(pair, pair)) {
+			return false
+		}
 	}
-	return maps.EqualFunc(got, want, func(g, w []uint32) bool {
-		return slices.Equal(g, w) || len(w) == 2 && slices.Equal(g, slices.Concat(w, w))
-	})
+	rest, before := maps.Clone(got), maps.Clone(original)
+	for code := range letters {
+		delete(rest, code)
+		delete(before, code)
+	}
+	return maps.EqualFunc(rest, before, slices.Equal)
 }

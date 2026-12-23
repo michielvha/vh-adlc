@@ -63,6 +63,7 @@ type runtime struct {
 	once             sync.Once
 	cleanupErr       error
 	clip             clipboardHelper
+	skipLetters      bool
 	// clipMu guards the switch mark and the clipboard's own copy of the
 	// browser mode. Health checks never take it, and the handoff holds it
 	// only to mark and unmark a switch.
@@ -424,8 +425,8 @@ func Start(ctx context.Context, c config.Config, id string) (session.BrowserHand
 	if err != nil || record.Kind != "browser" {
 		return empty, errors.New("browser-session-record-unavailable")
 	}
-	for range 3 {
-		r := &runtime{home: c.Home, id: id}
+	for attempt, letters := 0, true; attempt < 3; attempt++ {
+		r := &runtime{home: c.Home, id: id, skipLetters: !letters}
 		r.geometryCtx, r.geometryCancel = context.WithCancel(context.Background())
 		handle, e := r.start(ctx, c)
 		if e == nil {
@@ -439,6 +440,12 @@ func Start(ctx context.Context, c config.Config, id string) (session.BrowserHand
 		err = e
 		if ctx.Err() != nil {
 			break
+		}
+		// Letters are a convenience. A display they spoiled is replaced by one that is left alone, and
+		// doesn't count as an attempt.
+		if letters && errors.Is(e, xclip.ErrKeysUnrestored) {
+			letters = false
+			attempt--
 		}
 	}
 	return empty, err
@@ -525,8 +532,11 @@ func (r *runtime) start(ctx context.Context, c config.Config) (session.BrowserHa
 	if r.clip, err = openClipboard(ctx, xclip.Display{Number: number, Socket: socket, Authority: auth}); err != nil {
 		return empty, err
 	}
-	if err = r.addLetters(ctx); err != nil {
-		return empty, err
+	// Without the letters typing works as it did before them, so only a spoiled key map matters here.
+	if !r.skipLetters {
+		if err = r.clip.AddLetters(ctx); errors.Is(err, xclip.ErrKeysUnrestored) {
+			return empty, err
+		}
 	}
 	secret, err := randomBytes(6)
 	if err != nil {
@@ -591,21 +601,6 @@ func (r *runtime) start(ctx context.Context, c config.Config) (session.BrowserHa
 	r.clipMu.Unlock()
 	r.startGeometry()
 	return r.snapshot(), nil
-}
-
-// addLetters extends the key map before x11vnc and Chromium read it. Without
-// the letters the session still works, so only a map in an unknown state fails
-// the start; any other problem only goes into the session record.
-func (r *runtime) addLetters(ctx context.Context) error {
-	err := r.clip.AddLetters(ctx)
-	if errors.Is(err, xclip.ErrKeysUnrestored) {
-		return err
-	}
-	diagnostic := ""
-	if err != nil {
-		diagnostic = err.Error()
-	}
-	return r.save(func(record *state.Record) { record.TypingDiagnostic = diagnostic })
 }
 
 // x11vnc leaves selections and cut buffers alone, so only the clipboard helper touches them.

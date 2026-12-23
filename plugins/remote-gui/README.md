@@ -14,19 +14,19 @@ New browser sessions use this flow when the host has `dbus-daemon`, `at-spi2-reg
 
 ## Accented letters and other scripts
 
-A browser session starts with these characters ready to type, from any keyboard layout or phone:
+A browser session prepares these characters when it starts, for any keyboard layout or phone:
 
 - `à á â ã ä å æ ç è é ê ë ì í î ï ñ ò ó ô õ ö ø ù ú û ü œ` and their capitals
-- `ß € £ ’ ‘ “ ” ¿ ¡ « »` and the separate combining acute accent
+- `ß € £ ’ ‘ “ ” ¿ ¡` and the separate combining acute accent
 
-They cover everyday French, German, Dutch, Spanish, Portuguese, Italian, Danish, Norwegian and Swedish. They sit on media keys of the remote display that nothing uses.
+They cover everyday French, German, Dutch, Spanish, Portuguese, Italian, Danish, Norwegian and Swedish. They sit on media keys of the remote display that nothing uses. A page receives the right letter in `KeyboardEvent.key`. Its `code` is empty or the name of an extra function key (`F13` to `F18`, `F21` or `F22`), so a page that reads only `code` doesn't recognise these letters.
 
-Every other character that isn't on a US keyboard, such as `ł`, `ř`, `ğ`, Greek, Cyrillic or an emoji, is added when you first type it. That has two limits:
+Every other character that isn't on a US keyboard, such as `«`, `ł`, `ř`, `ğ`, Greek, Cyrillic or an emoji, is added when you first type it. That has two limits:
 
 - It can occasionally get lost the first time. Type it again.
-- About 17 different ones fit in a session. Further new ones don't appear, and nothing tells you so. Characters that already worked keep working. For other text, use the [Clipboard panel](#clipboard-panel).
+- Only a limited number of different ones fit in a session. It was about 17 in our test setup and depends on the host. Each separate character counts, so a capital counts apart from its small letter. Further new ones don't appear, and nothing tells you so. Characters that already worked keep working. For other text, use the [Clipboard panel](#clipboard-panel).
 
-If remote-gui can't prepare the letters, the session still starts and shows no message. `typing_diagnostic` in the session's `state.json` then holds the reason: `typing-letters-reduced` when some of the media keys had another use, or `typing-letters-unavailable` when no letter was prepared. The letters without a key then follow the two limits above.
+If remote-gui can't prepare the letters, or some of those media keys have another use on the host, the session starts anyway, without a message. The letters that are missing then follow the two limits above.
 
 ## Viewer sizing
 

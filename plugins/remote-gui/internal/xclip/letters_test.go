@@ -6,7 +6,9 @@ import (
 	"io"
 	"maps"
 	"net"
+	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"sync/atomic"
@@ -78,12 +80,13 @@ func TestChooseKeys_LeavesKeysWithAnotherUseAlone(t *testing.T) {
 }
 
 // brokenLink passes a helper's requests on to the real server and breaks at the tenth key change.
-// It cuts the connection there, or spoils that change so that the server refuses it.
+// It cuts the connection there, goes silent, or spoils that change so that the server refuses it.
 type brokenLink struct {
 	net.Listener
 	breaking func() // runs before the link breaks
 	changes  atomic.Int32
 	spoil    bool
+	silent   bool
 	stayDown bool
 }
 
@@ -127,10 +130,15 @@ func (l *brokenLink) forward(client, upstream net.Conn, breaks bool) {
 		}
 		if breaks && packet[0] == opChangeKeyboardMapping && l.changes.Add(1) == 10 {
 			l.breaking()
-			if !l.spoil {
+			switch {
+			case l.spoil:
+				packet[4] = 0 // no such keycode
+			case l.silent:
+				_, _ = io.Copy(io.Discard, client)
+				return
+			default:
 				return
 			}
-			packet[4] = 0 // no such keycode
 		}
 	}
 }
@@ -185,11 +193,15 @@ func TestAddLetters_KeepsATakenKeyOnTheRealServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	taken := keys(t, h)[156]
-	if err := h.AddLetters(bounded(t)); !errors.Is(err, ErrLettersReduced) {
-		t.Fatalf("taken key: %v", err)
+	if err := h.AddLetters(bounded(t)); err != nil {
+		t.Fatal(err)
 	}
-	if after := keys(t, h)[156]; !slices.Equal(after, taken) {
-		t.Fatalf("the taken key changed from %x to %x", taken, after)
+	after := keys(t, h)
+	if !slices.Equal(after[156], taken) {
+		t.Fatalf("the taken key changed from %x to %x", taken, after[156])
+	}
+	if !slices.Contains(after[155], symbol(letterPairs[1][0])) {
+		t.Fatalf("a free key got %x instead of a letter", after[155])
 	}
 }
 
@@ -201,6 +213,7 @@ func TestAddLetters_RestoresAPartlyWrittenMap(t *testing.T) {
 	}{
 		{"connection cut", &brokenLink{}, ErrLettersUnavailable},
 		{"change refused", &brokenLink{spoil: true}, ErrLettersUnavailable},
+		{"connection stuck", &brokenLink{silent: true}, ErrLettersUnavailable},
 		{"server gone", &brokenLink{stayDown: true}, ErrKeysUnrestored},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -230,15 +243,95 @@ func TestAddLetters_RestoresAPartlyWrittenMap(t *testing.T) {
 	}
 }
 
-func TestAddLetters_ReportsAnExpiredStart(t *testing.T) {
-	h := open(t, scratchDisplay(t))
-	before := keys(t, h)
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := h.AddLetters(ctx); !errors.Is(err, ErrLettersUnavailable) {
+// Another client can change a key between the write and the restore. The map is then not the original.
+func TestAddLetters_ReportsAnotherChangedKey(t *testing.T) {
+	d := scratchDisplay(t)
+	other := open(t, d)
+	broken := &brokenLink{spoil: true, breaking: func() {
+		_ = other.setKeys(context.Background(), KeyMap{38: {'b', 'B'}})
+	}}
+	if err := open(t, link(t, d, broken)).AddLetters(bounded(t)); !errors.Is(err, ErrKeysUnrestored) {
 		t.Fatal(err)
 	}
-	if !maps.EqualFunc(keys(t, h), before, slices.Equal) {
-		t.Fatal("an expired start changed the map")
+}
+
+func TestAddLetters_CanceledStartWritesNothing(t *testing.T) {
+	d := scratchDisplay(t)
+	counting := &brokenLink{breaking: func() {}}
+	h := open(t, link(t, d, counting))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for range 50 {
+		if err := h.AddLetters(ctx); !errors.Is(err, ErrLettersUnavailable) {
+			t.Fatal(err)
+		}
+		if err := h.setKeys(ctx, KeyMap{156: {'x'}}); !errors.Is(err, ErrTimeout) {
+			t.Fatal(err)
+		}
+	}
+	if counting.changes.Load() != 0 {
+		t.Fatalf("%d keys written", counting.changes.Load())
+	}
+}
+
+// The viewer's own tables decide which symbol each letter has and which media keys a person can send.
+func TestLetterTables_MatchTheInstalledViewer(t *testing.T) {
+	if os.Getenv("REMOTE_GUI_BROWSER_E2E") != "1" {
+		t.Skip("set REMOTE_GUI_BROWSER_E2E=1 with existing noVNC assets")
+	}
+	assets := os.Getenv("REMOTE_GUI_NOVNC")
+	if assets == "" {
+		assets = "/usr/share/novnc"
+	}
+	table := func(name, pattern string, atLeast int) [][]string {
+		text, err := os.ReadFile(filepath.Join(assets, "core/input", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := regexp.MustCompile(pattern).FindAllStringSubmatch(string(text), -1)
+		if len(rows) < atLeast {
+			t.Fatalf("%s has another format: %d rows", name, len(rows))
+		}
+		return rows
+	}
+	number := func(text string) uint32 {
+		n, err := strconv.ParseUint(text, 0, 32)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return uint32(n)
+	}
+
+	named := make(map[rune]uint32)
+	for _, row := range table("keysymdef.js", `(?m)^\s+(0x[0-9a-f]+): (0x[0-9a-f]+),`, 500) {
+		named[rune(number(row[1]))] = number(row[2])
+	}
+	for _, pair := range letterPairs {
+		for _, letter := range pair {
+			want, ok := named[letter]
+			if !ok {
+				want = uint32(letter)
+				if letter > 0xff {
+					want |= 0x01000000
+				}
+			}
+			if symbol(letter) != want {
+				t.Errorf("%q is %#x here and %#x in the viewer", letter, symbol(letter), want)
+			}
+		}
+	}
+
+	symbols := make(map[string]uint32)
+	for _, row := range table("keysym.js", `(?m)^\s+(\w+):\s+(0x[0-9a-fA-F]+),`, 200) {
+		symbols[row[1]] = number(row[2])
+	}
+	sent := make(map[uint32]bool)
+	for _, row := range table("domkeytable.js", `KeyTable\.(\w+)`, 100) {
+		sent[symbols[row[1]]] = true
+	}
+	for _, key := range mediaKeys {
+		if sent[key.symbol] != key.shared {
+			t.Errorf("key %d: the viewer sends %#x: %v, marked shared: %v", key.code, key.symbol, sent[key.symbol], key.shared)
+		}
 	}
 }

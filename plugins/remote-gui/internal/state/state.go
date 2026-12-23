@@ -41,7 +41,6 @@ type Forward struct {
 type Record struct {
 	ProfileRecovery   string        `json:"profile_recovery,omitempty"`
 	CleanupDiagnostic string        `json:"cleanup_diagnostic,omitempty"`
-	TypingDiagnostic  string        `json:"typing_diagnostic,omitempty"`
 	OwnerLogin        string        `json:"owner_login,omitempty"`
 	ServePeer         Peer          `json:"serve_peer,omitempty"`
 	ProxyNetwork      string        `json:"proxy_network,omitempty"`
