@@ -222,6 +222,9 @@ func TestImplReviewClean(t *testing.T) {
 		{"duplicate record", allMet + "\n" + rec("AC-02", ac2, "met"), nil, false},
 		{"changed text", implRecords(rec("AC-01", ac1, "met"), rec("AC-02", "The second state.", "met")), nil, false},
 		{"text folds", implRecords(rec("AC-01", "The   first end state,  wrapped onto a second line.", "met"), rec("AC-02", ac2, "met")), nil, true},
+		{"text wrapped as in the document", implRecords("CRITERION: AC-01 The first end state,\n      wrapped onto a second line.\nVERDICT: met\nEVIDENCE: observed\n", rec("AC-02", ac2, "met")), nil, true},
+		{"wrapped text that differs", implRecords("CRITERION: AC-01 The first end state,\n      changed on a second line.\nVERDICT: met\nEVIDENCE: observed\n", rec("AC-02", ac2, "met")), nil, false},
+		{"wrapped text without a verdict", implRecords("CRITERION: AC-01 The first end state,\n      wrapped onto a second line.\nEVIDENCE: observed\n", rec("AC-02", ac2, "met")), nil, false},
 		{"not met", implRecords(rec("AC-01", ac1, "met"), rec("AC-02", ac2, "not met")), nil, false},
 		{"not verified with a residual", implRecords(rec("AC-01", ac1, "met"), rec("AC-02", ac2, "not verified")), func(f *fixture) {
 			f.Edit("- [x] AC-02: The second end state.\n      Evidence: manual, abc1234, passed, none\n", "- [ ] AC-02: The second end state.\n      Residual: #12\n")
@@ -366,4 +369,140 @@ func TestSharedConditionsOnEveryTarget(t *testing.T) {
 			})
 		}
 	}
+}
+
+// reason returns the message of the condition's finding.
+func (f *fixture) reason(target, cond string) string {
+	f.t.Helper()
+	_, findings, _ := f.gate(target)
+	i := slices.IndexFunc(findings, func(x report.Finding) bool { return x.Code == cond })
+	if i < 0 {
+		f.t.Fatalf("no %s finding: %+v", cond, findings)
+	}
+	return findings[i].Message
+}
+
+// TestRecordsDefineNothing covers stored records that quote the document. They
+// are kept byte for byte, so a quoted line may not count as document text.
+func TestRecordsDefineNothing(t *testing.T) {
+	for name, quote := range map[string]string{
+		"criterion":         "- [ ] AC-02: The second end state.",
+		"task":              "- [ ] T9 `src/b.go` - not a task of this document (AC-01)",
+		"level-one heading": "# TODO remove this",
+		"lower heading":     "### Scope",
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := complete(t)
+			before := doc.Parse(testrepo.FeaturePath, []byte(f.Text), f.r)
+			f.Edit("EVIDENCE: observed\n\nCRITERION: AC-02", "EVIDENCE: the file says\n"+quote+"\n\nCRITERION: AC-02")
+			f.Commit("quote")
+			expect(t, f, "complete")
+			after := doc.Parse(testrepo.FeaturePath, []byte(f.Text), f.r)
+			if len(after.Criteria) != len(before.Criteria) || len(after.Tasks) != len(before.Tasks) {
+				t.Fatalf("criteria %+v, tasks %+v", after.Criteria, after.Tasks)
+			}
+		})
+	}
+}
+
+// TestBlockingFindingBelowAQuotedHeading covers a blocking finding stored
+// below a line of evidence that quotes a heading. Whatever the heading, the
+// finding must not be lost without the gate saying so.
+func TestBlockingFindingBelowAQuotedHeading(t *testing.T) {
+	for quote, why := range map[string]string{
+		"# TODO remove this": "has a blocking finding",
+		"### Notes":          "has a blocking finding",
+		"## Notes":           "below it is another record",
+		"## Sources":         "below it is another record",
+		"### R-99":           "### R-99 on line",
+		"### R-1":            "### R-1 stands on line",
+		"### R-2":            "### R-2 stands on line",
+	} {
+		t.Run(quote, func(t *testing.T) {
+			f := planned(t)
+			f.Row("R-2", rules.KindSpec, f.X, "fable", "procedural", "Review.", "FINDING: F-01\nSEVERITY: nit\nEVIDENCE: the file says\n"+quote+"\n\nFINDING: F-02\nSEVERITY: blocking")
+			// A repeated heading leaves the review above it in doubt too, so
+			// accepted may fail as well.
+			if _, _, result := f.gate("planned"); result != report.Fail {
+				t.Fatalf("result = %s", result)
+			}
+			if got := f.reason("planned", "spec_review_clean"); !strings.Contains(got, why) {
+				t.Fatalf("reason = %q, want %q in it", got, why)
+			}
+		})
+	}
+	t.Run("in an implementation review", func(t *testing.T) {
+		f := complete(t)
+		f.Edit("EVIDENCE: observed\n\nCRITERION: AC-02", "EVIDENCE: the file says\n## Notes\n\nCRITERION: AC-02")
+		f.Commit("quote")
+		expect(t, f, "complete", "impl_review_clean")
+	})
+	t.Run("a section after the reviews is no doubt", func(t *testing.T) {
+		f := planned(t)
+		f.Text += "\n## Sources\n\n- A page that was read.\n"
+		f.Write(testrepo.FeaturePath, f.Text)
+		expect(t, f, "planned")
+	})
+}
+
+// TestSymbolicCommitCellIsNeverCurrent covers a Commit cell that moves with the
+// work, so the changed text would always look reviewed and accepted.
+func TestSymbolicCommitCellIsNeverCurrent(t *testing.T) {
+	for cell, why := range map[string]string{
+		"HEAD":    "is not a commit ID",
+		"main":    "is not a commit ID",
+		"abcdef1": "is also the name of a branch or tag",
+		"0000000": "does not exist in this repository",
+	} {
+		t.Run(cell, func(t *testing.T) {
+			f := planned(t)
+			f.Text = strings.ReplaceAll(f.Text, "`"+f.X+"`", "`"+cell+"`")
+			f.Edit(ac2, "The second end state, now doubled in scope.")
+			f.Commit("revise")
+			if cell == "abcdef1" {
+				f.Git("branch", cell)
+			}
+			expect(t, f, "planned", "spec_review_fresh", "accepted")
+			if got := f.reason("planned", "accepted"); !strings.Contains(got, why) {
+				t.Fatalf("reason = %q, want %q in it", got, why)
+			}
+		})
+	}
+}
+
+// TestNewerAcceptanceDecides covers acceptance rows listed newest first. The
+// document holds the text of the older acceptance, which must not count.
+func TestNewerAcceptanceDecides(t *testing.T) {
+	header := "| --- | --- | --- | --- | --- | --- | --- |\n"
+	row := func(id, commit, model, isolation, outcome string) string {
+		return "| 2026-01-02 | " + id + " | spec | `" + commit + "` | " + model + " | " + isolation + " | " + outcome + " |\n"
+	}
+	newer := func(f *fixture, id, commit string) {
+		f.Edit(header, header+row(id, commit, "n/a", "n/a", "accepted by owner"))
+	}
+	t.Run("of a revision that was reverted", func(t *testing.T) {
+		f := planned(t)
+		f.Edit(ac2, "The second end state, revised.")
+		revised := f.Commit("revise")[:7]
+		f.Edit("The second end state, revised.", ac2)
+		newer(f, "R-2", revised)
+		f.Edit(header, header+row("R-2", f.X, "fable", "procedural", "Review."))
+		f.Text += "\n### R-2\n\nNO FINDINGS\n"
+		f.Write(testrepo.FeaturePath, f.Text)
+		f.Commit("revert")
+		expect(t, f, "planned", "accepted")
+	})
+	t.Run("of uncommitted work", func(t *testing.T) {
+		f := planned(t)
+		newer(f, "R-2", f.X+"+dirty")
+		f.Edit(header, header+row("R-2", f.X, "fable", "procedural", "Review."))
+		f.Text += "\n### R-2\n\nNO FINDINGS\n"
+		f.Write(testrepo.FeaturePath, f.Text)
+		expect(t, f, "planned", "accepted")
+	})
+	t.Run("of a review that does not exist", func(t *testing.T) {
+		f := planned(t)
+		newer(f, "R-10", f.X)
+		expect(t, f, "planned", "accepted")
+	})
 }

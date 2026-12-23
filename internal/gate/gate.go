@@ -111,7 +111,11 @@ func (e *Evaluator) eval(cond string) (bool, string, error) {
 		if rv == nil {
 			return false, "there is no spec review", nil
 		}
-		return e.specClean(rv), fmt.Sprintf("spec review %s is not well formed or has a blocking finding", rv.ID), nil
+		why := fmt.Sprintf("spec review %s is not well formed or has a blocking finding", rv.ID)
+		if s := d.SubsectionFor(rv.ID); s != nil && s.Cut != "" {
+			why = fmt.Sprintf("spec review %s may not be complete: %s", rv.ID, s.Cut)
+		}
+		return e.specClean(rv), why, nil
 	case "accepted":
 		return e.accepted()
 	case "tasks_populated":
@@ -155,7 +159,7 @@ func settled(c doc.Criterion) bool { return c.Ticked && c.Evidence || residualis
 
 func (e *Evaluator) specClean(rv *doc.Review) bool {
 	s := e.d.SubsectionFor(rv.ID)
-	return s != nil && e.r.SpecRecords(s.Lines).Clean()
+	return s != nil && s.Cut == "" && e.r.SpecRecords(s.Lines).Clean()
 }
 
 func (e *Evaluator) accepted() (bool, string, error) {
@@ -173,7 +177,17 @@ func (e *Evaluator) accepted() (bool, string, error) {
 	if a.Dirty {
 		return false, fmt.Sprintf("the acceptance names uncommitted work (%s), and only a commit can be accepted", a.RawCommit), nil
 	}
-	raw, err := e.g.Run(e.ctx, "show", a.Commit+":"+e.d.Path)
+	commit, why, err := fresh.ResolveCommit(e.ctx, e.g, a.Commit)
+	if err != nil {
+		return false, "", err
+	}
+	if why != "" {
+		return false, fmt.Sprintf("the accepted commit %s %s", a.Commit, why), nil
+	}
+	raw, err := e.g.Run(e.ctx, "show", commit+":"+e.d.Path)
+	if err != nil && gitcmd.ExitCode(err) < 0 {
+		return false, "", fmt.Errorf("reading %s at the accepted commit %s: %w", e.d.Path, a.Commit, err)
+	}
 	if err != nil || !bytes.Equal(doc.Baseline(raw, e.r), e.d.Baseline()) {
 		return false, fmt.Sprintf("the normative baseline changed since the accepted commit %s", a.Commit), nil
 	}
@@ -188,6 +202,9 @@ func (e *Evaluator) implClean() (bool, string, error) {
 	s := e.d.SubsectionFor(rv.ID)
 	if s == nil {
 		return false, fmt.Sprintf("implementation review %s has no records", rv.ID), nil
+	}
+	if s.Cut != "" {
+		return false, fmt.Sprintf("implementation review %s may not be complete: %s", rv.ID, s.Cut), nil
 	}
 	recs, ok := e.r.ImplRecords(s.Lines)
 	if !ok {
