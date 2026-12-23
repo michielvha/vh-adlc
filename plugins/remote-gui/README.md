@@ -26,7 +26,7 @@ Every other character that isn't on a US keyboard, such as `ł`, `ř`, `ğ`, Gre
 - It can occasionally get lost the first time. Type it again.
 - About 17 different ones fit in a session. Further new ones don't appear, and nothing tells you so. Characters that already worked keep working. For other text, use the [Clipboard panel](#clipboard-panel).
 
-If remote-gui can't prepare the letters, the session still starts and `status` shows a `typing_diagnostic`: `typing-letters-reduced` when some of the media keys had another use, or `typing-letters-unavailable` when no letter was prepared. The letters without a key then follow the two limits above.
+If remote-gui can't prepare the letters, the session still starts and shows no message. `typing_diagnostic` in the session's `state.json` then holds the reason: `typing-letters-reduced` when some of the media keys had another use, or `typing-letters-unavailable` when no letter was prepared. The letters without a key then follow the two limits above.
 
 ## Viewer sizing
 
@@ -227,7 +227,7 @@ Service shares pin one unambiguous listener and its process birth identity. Each
 
 State defaults to `$XDG_STATE_HOME/remote-gui/sessions` or `~/.local/state/remote-gui/sessions`. `REMOTE_GUI_HOME` or `--home` selects a short absolute private directory. Directories use 0700 and files/sockets use 0600. `REMOTE_GUI_BUILD_CACHE` selects a private build cache. Stopping a browser deletes its disposable profile and downloads and keeps a reusable profile; stopping a service share preserves its app process, files and settings.
 
-Syntax errors exit 2; operation failures exit 1. Missing status/access fails. Repeated stops exit 0; an unknown ID returns `state: missing`. States are starting, ready, handoff, handoff-failed, stopping, stopped, failed and cleanup-pending. `diagnostic` preserves the primary failure; `cleanup_diagnostic` reports unresolved cleanup separately, and `typing_diagnostic` reports [letters that could not be prepared](#accented-letters-and-other-scripts). Cleanup retains its record and denial listener when scoped removal fails. Changed mappings or socket paths remain untouched. Resolve the blocker and rerun cleanup.
+Syntax errors exit 2; operation failures exit 1. Missing status/access fails. Repeated stops exit 0; an unknown ID returns `state: missing`. States are starting, ready, handoff, handoff-failed, stopping, stopped, failed and cleanup-pending. `diagnostic` preserves the primary failure; `cleanup_diagnostic` reports unresolved cleanup separately. Cleanup retains its record and denial listener when scoped removal fails. Changed mappings or socket paths remain untouched. Resolve the blocker and rerun cleanup.
 
 ## Viewer context and explicit SSH
 

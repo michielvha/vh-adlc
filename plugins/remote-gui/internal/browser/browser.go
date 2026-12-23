@@ -595,7 +595,7 @@ func (r *runtime) start(ctx context.Context, c config.Config) (session.BrowserHa
 
 // addLetters extends the key map before x11vnc and Chromium read it. Without
 // the letters the session still works, so only a map in an unknown state fails
-// the start; any other problem is recorded for status.
+// the start; any other problem only goes into the session record.
 func (r *runtime) addLetters(ctx context.Context) error {
 	err := r.clip.AddLetters(ctx)
 	if errors.Is(err, xclip.ErrKeysUnrestored) {

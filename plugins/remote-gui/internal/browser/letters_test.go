@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michielvha/vh-adlc/plugins/remote-gui/internal/session"
 	"github.com/michielvha/vh-adlc/plugins/remote-gui/internal/state"
 	"github.com/michielvha/vh-adlc/plugins/remote-gui/internal/xclip"
 )
 
-// A start goes on without the letters and says so in status. Only a key map in an unknown state fails it.
+// A start goes on without the letters and notes why in the session record. Only a key map in an unknown
+// state fails it.
 func TestAddLetters_FailureLeavesAUsableSession(t *testing.T) {
 	for _, test := range []struct {
 		name       string
@@ -39,12 +39,12 @@ func TestAddLetters_FailureLeavesAUsableSession(t *testing.T) {
 			if err := r.addLetters(context.Background()); (err != nil) != test.fails {
 				t.Fatalf("start result: %v", err)
 			}
-			status, err := session.Read(c.Home, id)
+			record, err := state.Load(c.Home, id)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if status.TypingDiagnostic != test.diagnostic || status.Diagnostic != "" {
-				t.Fatalf("status reports %q and %q", status.TypingDiagnostic, status.Diagnostic)
+			if record.TypingDiagnostic != test.diagnostic || record.Diagnostic != "" {
+				t.Fatalf("the record holds %q and %q", record.TypingDiagnostic, record.Diagnostic)
 			}
 		})
 	}
