@@ -1,5 +1,6 @@
 // The scope of a spec review after the first (references/review-protocol.md, Routes): the previous spec
-// review, the document diff since it without the Review Log, and whether the pass must be full. Both
+// review, the document diff since it without the Review Log, and which covered or pin files changed. Only
+// a document with no previous spec review gets a full pass. Both
 // routes take it from this one computation: the spec skill passes it in the host dispatch, and the
 // `review` command puts it in the command route's prompt, whose export has no Git history.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -10,6 +11,7 @@ import { PIN_BRIDGES } from "./gate-paths";
 
 /** The accepted limits a spec review does not raise again: Scope's `Not handled:` paragraphs and items, and the Deferred body. */
 export type ReviewLimits = { scope: string[]; deferred: string };
+/** `reason` says why a pass is full, or names the covered and pin files that changed since the previous spec review. */
 export type ReviewScope = { previous: string; diff: string; full: boolean; reason: string; limits?: ReviewLimits };
 
 function git(repo: string, ...args: string[]): { code: number; out: string } {
@@ -101,7 +103,7 @@ export function reviewScope(repo: string, document: string, commit: string): Rev
   const changed = git(repo, "diff", "--name-only", "-z", previous, commit).out.split("\0").filter(Boolean);
   const patterns = covers(at.out).map((pattern) => compileCoverage(pattern, "feature"));
   const moved = changed.filter((path) => PIN_BRIDGES.includes(path) || (path !== document && patterns.some((matches) => matches(path))));
-  if (moved.length) return full(`changed since the previous spec review: ${moved.join(", ")}`);
+  const reason = moved.length ? `changed since the previous spec review: ${moved.join(", ")}` : "";
   const before = git(repo, "show", `${previous}:${document}`);
   const scratch = mkdtempSync(join(tmpdir(), "vh-review-scope-"));
   try {
@@ -111,7 +113,7 @@ export function reviewScope(repo: string, document: string, commit: string): Rev
     const diff = git(scratch, "diff", "--no-index", "--no-color", "-U3", "a", "b").out
       .replace(/^diff --git a\/a b\/b$/m, `diff --git a/${document} b/${document}`)
       .replace(/^--- a\/a$/m, `--- a/${document}`).replace(/^\+\+\+ b\/b$/m, `+++ b/${document}`);
-    return { previous, diff, full: false, reason: "", limits };
+    return { previous, diff, full: false, reason, limits };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

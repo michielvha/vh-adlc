@@ -64,7 +64,7 @@
         {
           "file": "ac02-lens/transcript/a9ac339e-1245-4bd0-930d-0890ee8082c5.jsonl",
           "raw_sha256": "9ef590f8e76be2f29643fc69eee2a48735f5a0e92327176328e8145caf6a2224",
-          "sha256": "8d0ffbc6f583da20a207e901e6aa012fd87c86e32a031e63dac35ce165dc0738"
+          "sha256": "abd7902b02afb0eabd2609943a175377d6363e50d481653e27d92dddf25b03fa"
         }
       ],
       "checkout": "505bfab116d38127db93c9c78c90e7958ff75be5"
@@ -104,7 +104,7 @@
         {
           "file": "ac04-concurrency/transcript/bf94dd23-2c60-4504-9820-041652730f61.jsonl",
           "raw_sha256": "6f54735a66fbd243ee3396d68512c65744ededd0a879d449767be66a4bca9edd",
-          "sha256": "eed6fb8053a99cfd1e8e2693ddcb3a5ceac6c5d41521485e788b0081e11d469d"
+          "sha256": "88409b67a7d6b8d0799bdce6909559e49891ea34a23640ba2d1852975d1f023f"
         }
       ],
       "checkout": "505bfab116d38127db93c9c78c90e7958ff75be5"
@@ -204,7 +204,7 @@
         {
           "file": "ac05-passed/transcript/e53a8388-18af-42cf-86ae-1f526edf4f2c.jsonl",
           "raw_sha256": "f5944d5d21b50f3cce22c5d49ddbac0f65042b25e7cd35a0741246370d5e6ab1",
-          "sha256": "615feb916c5ee4beef7b780dab07d4f1f54082d48be20c0b7388711dde8b9f51"
+          "sha256": "50653f90c7b5dabe0319980875eaebc12ccddd28f8e1f8966e3868e8a2ecca3e"
         }
       ],
       "checkout": "58657f2a9ae259d1c75578d06a80a9980973fc44"
@@ -244,7 +244,7 @@
         {
           "file": "ac09-trace/transcript/b273b166-df45-4d1a-afae-ec0b91351b03.jsonl",
           "raw_sha256": "0803d48e74e5ee91c2d9e9af5d20d0cdbf3ea83f40ec9b369d39c8f436d10919",
-          "sha256": "cf2bdf58f38d184cb8b7b747e62d92f7cd62bc8b4b10e45f9fb83af60e48eecf"
+          "sha256": "52abba9ba3e2e37aa8d7676680f87d76d34732e6b7725bfc5789bf5cf31b9ea9"
         }
       ],
       "checkout": "58657f2a9ae259d1c75578d06a80a9980973fc44"
@@ -290,7 +290,7 @@
         {
           "file": "author-ac03/transcript/a4a994da-d753-4b88-a27a-467bceb0434b.jsonl",
           "raw_sha256": "59417c1d8b6d190c98333b8584be22f62e02711f8b3b5424e79c29d7f0776837",
-          "sha256": "7550400158afa6e56bca69e4b4a5546f791bb72786e5a8170a62e9ce29927f40"
+          "sha256": "b02a159c75ff975d3fb441c6da64bc80fbdf538fff5e9262ac51933d5d2e8273"
         }
       ],
       "open_questions_left": false,
@@ -338,7 +338,7 @@
         {
           "file": "author-ac09-judgement/transcript/477dc0c5-48a5-454f-9171-c9ee8488e381.jsonl",
           "raw_sha256": "405c1e86e1b770d47fac4e21c2e3ce2e36ad29b482653a2e6c067fa914ad5e8d",
-          "sha256": "25107fadff0fa72c0de21b572f5511d8af95617a28323ad23d7afac806c81d91"
+          "sha256": "80440a2e40714c71f95e336297ac7230ac1bc1b6ab08f7f854783eccb8967819"
         }
       ],
       "check_timeout": "PASS (exit 0)",

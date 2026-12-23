@@ -252,7 +252,7 @@ refuse the field, so update the plugin before adding it to `.vh-adlc/loop.yaml`.
 Plugin 0.48.0 reads `contract_verified_merge` from `.vh-adlc/loop.yaml` and adds the
 `merge-eligibility` command. Older plugins refuse the field, so update every session's plugin before adding
 it. See the [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#contract-verified-merge).
-From 0.60.5 the gate paths also cover agent configuration, Git hooks and attributes, `CODEOWNERS`, symlinks and
+From 0.60.6 the gate paths also cover agent configuration, Git hooks and attributes, `CODEOWNERS`, symlinks and
 submodules, so a contract-verified PR that touches one needs the owner. That includes a bot's submodule update.
 
 Plugin 0.46.0 pins `vhco-pro/docs@5e8e154`, where a spec review is one advisory pass and the gates no longer

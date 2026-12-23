@@ -1,11 +1,13 @@
 // Package doc parses a feature document with the patterns of the rules block.
 // Criteria, tasks, tables and review subsections are found by those patterns
-// anywhere outside fenced code blocks, and open questions inside the Open
-// Questions section. Other section names come only from the block's required
+// anywhere outside fenced code blocks, except that a review's stored records
+// define no criterion, task, Test Plan or section. Open questions are found
+// inside the Open Questions section. Other section names come only from the block's required
 // and normative section lists.
 package doc
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -55,6 +57,7 @@ type Doc struct {
 	fields map[string]*yaml.Node
 	lines  []string
 	fenced []bool
+	record []bool // lines stored under a ### R-<n> heading
 	body   int
 	rules  *rules.Rules
 }
@@ -117,6 +120,11 @@ type Subsection struct {
 	ID    string
 	Line  int
 	Lines []string
+	// Cut says why Lines may be only part of the stored records, because a
+	// quoted heading looks like the end of them. It is empty for whole records.
+	Cut string
+
+	end int // line index after the subsection
 }
 
 var fenceRe = regexp.MustCompile("^\\s*(```|~~~)")
@@ -133,12 +141,13 @@ func Parse(path string, raw []byte, r *rules.Rules) *Doc {
 	d.lines = strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 	d.parseFrontmatter()
 	d.markFences()
+	d.parseSubsections()
 	d.parseSections()
 	d.parseCriteria()
 	d.parseTasks()
 	d.parseOpenQuestions()
 	d.parseTables()
-	d.parseSubsections()
+	d.checkSubsections()
 	for i := range d.Shape {
 		d.Shape[i].Path = path
 	}
@@ -184,9 +193,7 @@ func (d *Doc) parseFrontmatter() {
 			d.Covers = append(d.Covers, c.Value)
 		}
 	}
-	required := slices.Clone(r.RequiredFrontmatter)
-	required = append(required, r.RequiredFrontmatterFrom[d.Status]...)
-	for _, f := range required {
+	for _, f := range d.requiredFrontmatter() {
 		if _, ok := d.fields[f]; !ok {
 			d.addShape(1, report.CodeFrontmatterFieldMissing, "frontmatter field %q is required", f)
 		}
@@ -194,6 +201,11 @@ func (d *Doc) parseFrontmatter() {
 	if _, ok := d.fields["status"]; ok && !slices.Contains(r.Statuses, d.Status) {
 		d.addShape(1, report.CodeStatusUnknown, "status %q is not one of the rules' statuses", d.Status)
 	}
+}
+
+// requiredFrontmatter lists the fields the document's status requires.
+func (d *Doc) requiredFrontmatter() []string {
+	return slices.Concat(d.rules.RequiredFrontmatter, d.rules.RequiredFrontmatterFrom[d.Status])
 }
 
 func (d *Doc) scalar(name string) string {
@@ -225,10 +237,13 @@ func (d *Doc) open(i int) bool { return i >= d.body && i < len(d.lines) && !d.fe
 
 func (d *Doc) parseSections() {
 	for i := d.body; i < len(d.lines); i++ {
-		if !d.open(i) {
+		if !d.open(i) || d.record[i] {
 			continue
 		}
 		l := d.lines[i]
+		if strings.HasPrefix(l, "# ") && len(d.Sections) > 0 {
+			d.addShape(i+1, report.CodeSectionOrder, "level-one heading %q comes after the first section, so the text below it belongs to no section", l)
+		}
 		if strings.HasPrefix(l, "# ") || strings.HasPrefix(l, "## ") {
 			if n := len(d.Sections); n > 0 && d.Sections[n-1].end < 0 {
 				d.Sections[n-1].end = i
@@ -240,6 +255,15 @@ func (d *Doc) parseSections() {
 	}
 	if n := len(d.Sections); n > 0 && d.Sections[n-1].end < 0 {
 		d.Sections[n-1].end = len(d.lines)
+	}
+	first := map[string]int{}
+	for _, s := range d.Sections {
+		name := strings.ToLower(strings.TrimSpace(strings.TrimRight(s.Name, "#")))
+		if line, ok := first[name]; ok && d.isNamedSection(name) {
+			d.addShape(s.Line, report.CodeSectionOrder, "section %q appears again; the first is on line %d, and only that one would be read", s.Name, line)
+			continue
+		}
+		first[name] = s.Line
 	}
 	last, lastName := -1, ""
 	for _, name := range d.rules.RequiredSections {
@@ -253,6 +277,12 @@ func (d *Doc) parseSections() {
 		}
 		last, lastName = idx, name
 	}
+}
+
+// isNamedSection reports whether the rules name the section, ignoring case.
+func (d *Doc) isNamedSection(name string) bool {
+	same := func(n string) bool { return strings.EqualFold(n, name) }
+	return slices.ContainsFunc(d.rules.RequiredSections, same) || slices.ContainsFunc(d.rules.NormativeSections, same)
 }
 
 // Section returns the first section with the name, or nil.
@@ -290,7 +320,7 @@ func ticked(s string) bool { return strings.TrimSpace(s) != "" }
 func (d *Doc) parseCriteria() {
 	re := d.rules.Re
 	for i := d.body; i < len(d.lines); i++ {
-		if !d.open(i) {
+		if !d.open(i) || d.record[i] {
 			continue
 		}
 		m := re.CriterionLine.FindStringSubmatchIndex(d.lines[i])
@@ -322,7 +352,7 @@ func (d *Doc) parseCriteria() {
 func (d *Doc) parseTasks() {
 	re := d.rules.Re
 	for i := d.body; i < len(d.lines); i++ {
-		if !d.open(i) {
+		if !d.open(i) || d.record[i] {
 			continue
 		}
 		m := re.TaskLine.FindStringSubmatchIndex(d.lines[i])
@@ -401,10 +431,10 @@ func (d *Doc) parseTables() {
 		for j := start + 2; j < i; j++ {
 			t.Rows = append(t.Rows, Row{Line: j + 1, Cells: cells(d.lines[j])})
 		}
-		if d.TestPlan == nil && slices.Equal(t.Header, r.TestPlan.Columns) {
+		if d.TestPlan == nil && !d.record[start] && slices.Equal(t.Header, r.TestPlan.Columns) {
 			d.TestPlan = t
 		}
-		if d.ReviewLog == nil && slices.Equal(t.Header, r.ReviewLogColumns) {
+		if d.ReviewLog == nil && !d.record[start] && slices.Equal(t.Header, r.ReviewLogColumns) {
 			d.ReviewLog = t
 		}
 	}
@@ -454,21 +484,85 @@ func isSeparator(cs []string) bool {
 	return len(cs) > 0
 }
 
+// reviewHeading returns the review ID of a ### R-<n> heading, or "".
+func (d *Doc) reviewHeading(i int) string {
+	rest, ok := strings.CutPrefix(d.lines[i], "### ")
+	if id := strings.TrimSpace(rest); ok && d.open(i) && d.rules.Re.ReviewID.MatchString(id) {
+		return id
+	}
+	return ""
+}
+
+// parseSubsections finds the ### R-<n> subsections. One ends only at the next
+// one, at a level-two heading or at the end of the document, because a stored
+// record may hold any other line that starts with #.
 func (d *Doc) parseSubsections() {
+	d.record = make([]bool, len(d.lines))
 	for i := d.body; i < len(d.lines); i++ {
-		if !d.open(i) || !strings.HasPrefix(d.lines[i], "### ") {
-			continue
-		}
-		id := strings.TrimSpace(d.lines[i][4:])
-		if !d.rules.Re.ReviewID.MatchString(id) {
+		id := d.reviewHeading(i)
+		if id == "" {
 			continue
 		}
 		j := i + 1
-		for j < len(d.lines) && (!d.open(j) || !strings.HasPrefix(d.lines[j], "#")) {
+		for j < len(d.lines) && d.reviewHeading(j) == "" && (!d.open(j) || !strings.HasPrefix(d.lines[j], "## ")) {
+			d.record[j] = true
 			j++
 		}
-		d.Subsections = append(d.Subsections, Subsection{ID: id, Line: i + 1, Lines: TrimBlank(d.lines[i+1 : j])})
+		d.Subsections = append(d.Subsections, Subsection{ID: id, Line: i + 1, Lines: TrimBlank(d.lines[i+1 : j]), end: j})
 		i = j - 1
+	}
+}
+
+// checkSubsections marks the reviews whose records a quoted heading may have
+// cut short: a ### R-<n> heading that repeats or has no review row, and a
+// level-two heading with more records below it.
+func (d *Doc) checkSubsections() {
+	rows := map[string]bool{}
+	for _, r := range d.Reviews {
+		if !r.Acceptance {
+			rows[r.ID] = true
+		}
+	}
+	re := d.rules.Re
+	isRecord := func(l string) bool {
+		l = strings.TrimRight(l, " \t")
+		return re.RecordFinding.MatchString(l) || re.RecordSeverity.MatchString(l) || re.RecordNoFindings.MatchString(l) ||
+			re.RecordVerdict.MatchString(l) || re.RecordCriterion.MatchString(l+" ")
+	}
+	first := map[string]int{}
+	for i := range d.Subsections {
+		s := &d.Subsections[i]
+		if f, ok := first[s.ID]; ok {
+			// Either heading may be the quoted one, so the review above each is
+			// in doubt as well as this one.
+			for _, j := range []int{f - 1, f, i - 1, i} {
+				if j >= 0 {
+					d.Subsections[j].cut(fmt.Sprintf("the heading ### %s stands on line %d and again on line %d", s.ID, d.Subsections[f].Line, s.Line))
+				}
+			}
+		} else {
+			first[s.ID] = i
+		}
+		if i > 0 && !rows[s.ID] {
+			d.Subsections[i-1].cut(fmt.Sprintf("the heading ### %s on line %d has no review row in the Review Log, so it may be a line of these records", s.ID, s.Line))
+		}
+		next := len(d.lines)
+		if i+1 < len(d.Subsections) {
+			next = d.Subsections[i+1].Line - 1
+		}
+		for j := s.end; j < next; j++ {
+			if d.open(j) && isRecord(d.lines[j]) {
+				s.cut(fmt.Sprintf("the heading on line %d ends the review, but line %d below it is another record", s.end+1, j+1))
+				break
+			}
+		}
+	}
+}
+
+// cut records the first reason the subsection's records may be cut short.
+func (s *Subsection) cut(why string) {
+	if s.Cut == "" {
+		s.Cut = why
 	}
 }
 
@@ -515,14 +609,25 @@ func (d *Doc) LatestReview(kind string) *Review {
 	return nil
 }
 
-// LatestAcceptance returns the last acceptance row, or nil.
+// LatestAcceptance returns the acceptance of the review with the highest
+// number, and the last row when a review was accepted more than once, or nil.
+// Review numbers are never reused, so a newer acceptance counts wherever its
+// row stands in the table.
 func (d *Doc) LatestAcceptance() *Review {
-	for i := len(d.Reviews) - 1; i >= 0; i-- {
-		if d.Reviews[i].Acceptance {
-			return &d.Reviews[i]
+	var latest *Review
+	for i := range d.Reviews {
+		if r := &d.Reviews[i]; r.Acceptance && (latest == nil || compareReviews(r.ID, latest.ID) >= 0) {
+			latest = r
 		}
 	}
-	return nil
+	return latest
+}
+
+// compareReviews orders two review IDs by number, of any length.
+func compareReviews(a, b string) int {
+	number := func(id string) string { return strings.TrimLeft(id, "R-0") }
+	x, y := number(a), number(b)
+	return cmp.Or(cmp.Compare(len(x), len(y)), cmp.Compare(x, y))
 }
 
 // ReviewByID returns the last non-acceptance review row with the ID, or nil.

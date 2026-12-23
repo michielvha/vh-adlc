@@ -322,7 +322,7 @@ recorded against that commit applied.
 
 A spec review writes nothing, so its route is read-only: the reviewer may run read-only commands (Codex's
 `-s read-only` sandbox allows them), and a route may narrow it further to file tools. It does not read the live worktree: the
-operation exports the target commit with `git archive <commit>` into a fresh read-only directory and
+operation writes the target commit's tree, byte for byte, into a fresh read-only directory and
 checks every committed symlink's fully resolved destination, following intermediate links, and leaves
 the review pending when containment cannot be established; it then points the reviewer there, launching
 the command from that directory with the CLI's automatic

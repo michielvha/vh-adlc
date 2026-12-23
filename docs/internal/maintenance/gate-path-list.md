@@ -14,14 +14,16 @@ Preserved contract: every path that needed the owner still does. The files that 
 onboarding files a delivery may skip CI for, stay the same three. No settings field, flag or stored format changes.
 A repository without a `contract_verified_merge` block sees no difference.
 
-Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`
+Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`. Main was merged in at `a5ca4264`, so `git diff a5ca4264 HEAD` shows this
+change alone.
 
 Affected paths:
 
-- `plugins/vh-adlc/scripts/loop/gate-paths.ts` (new), and `merge.ts`, `git-paths.ts`, `delivery.ts` and `review-scope.ts` beside it
+- `plugins/vh-adlc/scripts/loop/gate-paths.ts` (new), and `merge.ts`, `git-paths.ts`, `delivery.ts`, `review-scope.ts` and
+  `tree-export.ts` beside it, the last only to share the letter-case function
 - `plugins/vh-adlc/references/loop-settings.md` and `plugins/vh-adlc/references/authority.md`
 - `docs/concepts/authority.md`, `docs/reference/compatibility.md` and `docs/user-guides/configuring-a-repository.md`
-- `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: to 0.60.5
+- `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: to 0.60.6
 - `tests/vh-adlc/loop/merge.test.ts` and this record
 
 Verification inputs: the affected paths, and the `delivery` and `review-scope` tests beside `merge.test.ts`.
@@ -44,7 +46,10 @@ Required checks: those three test files and PR CI pass.
   out: `.cursorrules`, which the page cursor.com's rules link now leads to does not mention, and `.vscode/mcp.json`, which VS Code's
   documentation says new Copilot configurations should not use.
 - macOS, Bun 1.4.5: `merge`, `delivery`, `review-scope`, `rungs`, `plugin-version`, `glossary`, `model-free` and `check`:
-  257 pass, 0 fail. The link tests ran ten times without a failure.
+  257 pass, 0 fail. The link tests ran ten times without a failure. That was before R-3.
+- The final code with main merged in, macOS outside any sandbox, Bun 1.4.5: `bun test tests/vh-adlc/loop
+  tests/vh-adlc/check.test.ts --timeout 60000`: 603 pass, 6 skip, 9 fail. The nine are in `owner-asks-live.test.ts`, which
+  fails the same way on main on this Mac and runs in Linux CI.
 
 ## Known limits
 
