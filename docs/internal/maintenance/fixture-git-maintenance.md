@@ -35,8 +35,11 @@ Required checks: the new test passes, and fails when either half of the fix is m
   `maintenance.auto=false` stops it on both. For a push only the receiver's own configuration counts.
 - The new test reads such a trace of the fixture. With the fix no maintenance starts. Without it the trace has 30 lines that
   name it, with only the helper 12, and with only the receivers 18; the test fails in all three.
-- MACRESULT
-- LINUXRESULT
+- `bun test tests/vh-adlc/docs-drift/trial-fixture.test.ts --timeout 60000` at `9a4d164a21c40a7fe56a6e7142f78d914cb282a4`:
+  on Fedora with Bun 1.4.3 and Git 2.56.0 ten times, each 1 pass, 0 fail. On macOS with Bun 1.4.5 and Git 2.54.0: 1 pass,
+  0 fail. The commit after it changes only this record.
+- Not run locally to the end: `trial-publication`, `trial-entry`, `trial-output` and `trial-closure`. A run on macOS was
+  stopped after more than ten minutes without a result. Linux CI runs all four.
 - Other fixtures: `original-closure-fixture.ts` copies this fixture with its `.git`, so the same fix covers it. No other test
   or fixture was found that walks or copies a repository's `.git` after a commit or push.
 
