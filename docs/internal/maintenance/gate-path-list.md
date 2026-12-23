@@ -29,16 +29,21 @@ Required checks: those three test files and PR CI pass.
 
 - The new test failed before the change and passes after it. It also checks similar names, such as
   `docs/AGENTS-guide.md`, that must stay ordinary paths. After R-1 its extended list and two new tests failed first
-  too. They also check that ordinary files beside a gate path stay ordinary.
+  too. They also check that ordinary files beside a gate path stay ordinary. The tests for braces, a leading `./` or
+  `/` and a trailing `/` in `owner_gated_paths` failed first as well.
 - Each name added after R-1 is in GitHub's, VS Code's or Git's own documentation. Two names R-1 proposed are left
   out: `.cursorrules`, which the page cursor.com's rules link now leads to does not mention, and `.vscode/mcp.json`, which VS Code's
   documentation says new Copilot configurations should not use.
 - macOS, Bun 1.4.5: `merge`, `delivery`, `review-scope`, `plugin-version`, `glossary`, `model-free` and `check`:
-  214 pass, 0 fail.
+  220 pass, 0 fail.
 
 ## Known limits
 
-The list names files the agent hosts read today. A repository with others adds them to `owner_gated_paths`.
+- The list names files the agent hosts read today. A repository with others adds them to `owner_gated_paths`.
+- An `owner_gated_paths` pattern that starts with `!`, or one with an escaped character next to braces, gets no
+  protection for the directories it goes through.
+- When the project procedure or an instruction file is a symlink, the link's own path is a gate and its target is not.
+  That is unchanged.
 
 ## Reviews
 

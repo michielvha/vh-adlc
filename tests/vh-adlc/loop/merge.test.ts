@@ -128,6 +128,17 @@ describe("which paths a class covers", () => {
     expect(classifyPaths(configured(), every, "provider-acceptance", ["deploy", "Deploy/live", "ops", "ops/eu/keys"]).ownerGated).toEqual(["deploy", "Deploy/live", "ops", "ops/eu/keys"]);
     expect(classifyPaths(configured(), every, "provider-acceptance", [".github/ISSUE_TEMPLATE/bug.md", "docs/guide.md", "guides/other.md", "guides/team/x.md", "notes/a.md", "Deploy/test/a.yaml", "ops/eu/readme.txt", "sub", "ops/eu"]).blocking).toEqual([]);
   });
+  test("an owner-gated pattern with braces protects the directories of every alternative", () => {
+    const braces = { ...every, owner_gated_paths: ["{ops,infra/{eu,us}}/live/**"] };
+    const paths = ["ops", "ops/live", "ops/live/a", "infra", "infra/eu", "infra/us/live", "infra/us/live/b"];
+    expect(classifyPaths(settings, braces, "provider-acceptance", paths).ownerGated).toEqual(paths);
+    expect(classifyPaths(settings, braces, "provider-acceptance", ["ops/a", "infra/eu/a", "infra/asia"]).blocking).toEqual([]);
+  });
+  test.each(["./deploy/**", "/deploy/**", ".//deploy/**", "deploy/", "./deploy/"])("the owner-gated pattern %s protects what is under deploy", pattern => {
+    const written = { ...every, owner_gated_paths: [pattern] };
+    expect(classifyPaths(settings, written, "provider-acceptance", ["deploy/a/b.yaml", "deploy"]).ownerGated).toEqual(["deploy/a/b.yaml", "deploy"]);
+    expect(classifyPaths(settings, written, "provider-acceptance", ["src/deploy/a"]).blocking).toEqual([]);
+  });
   test("an owner-gated pattern that excludes paths keeps matching what it matched", () => {
     const excluding = { ...every, owner_gated_paths: ["!Docs/**"] };
     expect(classifyPaths(settings, excluding, "provider-acceptance", ["docs/a.md", "Docs/a.md"]).ownerGated).toEqual(["docs/a.md"]);
