@@ -12,7 +12,8 @@ publishes through the shared Go release workflow. Their pinned revisions and
 draft PR to have it checked. On a PR, the run checks the exact head commit, not GitHub's merge of it with `main`. A PR
 that conflicts with `main` gets no run until the conflict is resolved.
 
-When every check passes on `main` or in a run by hand, CI calls the shared GitVersion workflow:
+When every check passes, CI calls the shared GitVersion workflow in these runs. On `main` it does so only when the shipped
+product changed since the last stable tag:
 
 | Run | GitVersion |
 | --- | --- |
@@ -23,7 +24,8 @@ When every check passes on `main` or in a run by hand, CI calls the shared GitVe
 A pull request run never calls it, because its ref is GitHub's merge ref and GitVersion needs the real branch. A writer
 adds `release:preview` once. The [preview workflow](../../.github/workflows/preview.yml) then starts the run on the branch,
 and again at every later push to that PR, until the label is removed or the PR closes. Such a PR has two CI runs for each
-push. PRs from forks get the checks without any secret, and never a prerelease.
+push. Two pushes get no prerelease of their own: one that leaves the PR in conflict with `main`, because no workflow runs on
+it, and one that a later push overtakes before its run is started, because the branch run then takes the newer commit. PRs from forks get the checks without any secret, and never a prerelease.
 
 Only the exact tag push starts the shared Go CI and release workflow, which builds, signs and publishes.
 

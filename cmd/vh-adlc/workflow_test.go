@@ -252,7 +252,7 @@ func TestPreviewWorkflow(t *testing.T) {
 // The lock PR merges itself after its CI run, so the workflow must wait for the event that starts it.
 func TestLockWorkflowWaitsForItsPullRequestRun(t *testing.T) {
 	w, _ := readWorkflow(t, "lock.yml")
-	if !strings.Contains(strings.Join(runs(w), "\n"), "--event pull_request ") {
+	if !strings.Contains(strings.Join(runs(w), "\n"), "run=$(bash scripts/release/pull-request-run.sh \"$PR\" \"$PR_HEAD\")") {
 		t.Error("lock.yml must wait for the CI run its pull request starts")
 	}
 }
