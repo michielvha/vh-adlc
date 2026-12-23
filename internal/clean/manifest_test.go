@@ -127,7 +127,7 @@ var testPrefixes = []string{
 	"vh-feature-review-", "vh-feature-lifecycle-", "vh-domain-lifecycle-", "vh-delivery-lifecycle-",
 	"vh-issue-batch-", "vh-issue-authority-", "vh-native-review-", "vh-settings-file-", "vh-worktree-handoff-",
 	"vh-adlc-golden-", "vh-adlc-fixtures-", "vh-adlc-claude-", "vh-adlc-real-", "vh-adlc-ensure-", "vh-adlc-at-",
-	"vh-adlc-s1-home-", "vh-adlc-s14-home-", "vh-adlc-S1-", "vh-adlc-S12.10-",
+	"vh-adlc-review-records-", "vh-adlc-s1-home-", "vh-adlc-s14-home-", "vh-adlc-S1-", "vh-adlc-S12.10-",
 	"triage-controller-e2e-", "triage-controller-hostile-", "triage-controller-negative-",
 	"triage-verification-denial-", "triage-strip-hash-", "triage-replace-hash-", "triage-managed-recovery-",
 	"triage-fake-proof-", "triage-bound-selection-", "stack-triage-rehearsal-",

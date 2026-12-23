@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { adopt, enter, fixture, SPEC } from "./fixture";
+import { adopt, enter, fixture, REF, SPEC } from "./fixture";
 
 const loop = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts");
 
@@ -90,6 +90,27 @@ done
     expect(run(retry, "fixture: retry").status).toBe("claimed");
     expect(f.git(retry, "branch", "--show-current")).toBe(branch);
     expect(f.git(first, "rev-parse", "HEAD")).toBe(pending.commit);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("a claim that is refused for its branch or its frontmatter reserves nothing", async () => {
+  const f = fixture();
+  try {
+    writeFileSync(join(f.seed, SPEC), readFileSync(join(f.seed, SPEC), "utf8").replace("status: planned\n", "status: planned\nbranch: feat/old\n"));
+    f.git(f.seed, "commit", "-qam", "fixture: an old branch name");
+    f.git(f.seed, "push", "-q", "origin", "main");
+    await adopt(f);
+    const owner = f.clone("owner"), reserved = f.git(f.bare, "rev-parse", REF), main = f.git(f.bare, "rev-parse", "main");
+    for (const [branch, reason] of [["feat/..bad", "not a valid branch name"], ["feat/new", "feat/old"]]) {
+      const child = Bun.spawnSync([process.execPath, loop, "claim", "--repo", owner, "--document", SPEC, "--client", "codex",
+        "--feature-branch", branch!, "--default-branch", "main", "--status-description", "In progress", "--message", "fixture: claim"], { env: f.env, stdout: "pipe", stderr: "pipe" });
+      const body = JSON.parse(child.stdout.toString()) as { status: string; reason: string };
+      expect([child.exitCode, body.status]).toEqual([3, "refused"]);
+      expect(body.reason).toContain(reason!);
+      expect([f.git(f.bare, "rev-parse", REF), f.git(f.bare, "rev-parse", "main"), f.git(owner, "status", "--porcelain")]).toEqual([reserved, main, ""]);
+    }
   } finally {
     f.cleanup();
   }
