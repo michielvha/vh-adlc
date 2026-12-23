@@ -191,6 +191,13 @@ Host configuration and known limits on Antigravity:
   execution active whenever a process boundary is available and fail-closed without the opt-in.
 - `scripts/host/remote-control.sh` is specific to Claude Code Remote Control and does not apply to
   Antigravity.
+- From plugin 0.58.0, the three bundled `.agent.md` files (`vh-adlc-reviewer`, `vh-adlc-blog-editor`,
+  and `vh-adlc-seo`) declare `tools` as a YAML sequence so `agy plugin validate` passes with `agents 3`
+  while Claude Code and VS Code keep working natively. Direct `agy --agent` invocation still fails at
+  runtime (`unknown component: tool "Read" not found in registry`) because Antigravity resolves every
+  `tools` entry strictly against its own tool registry. Antigravity continues using its documented
+  generic subagent fallback (`define_subagent` / `invoke_subagent` reading `agents/vh-adlc-reviewer.agent.md`)
+  until Antigravity ignores unknown tool names or supports harness-specific agent files.
 
 ## Support matrix
 
