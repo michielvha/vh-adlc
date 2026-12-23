@@ -10,8 +10,8 @@
 //   bun scripts/loop/cli.ts isolation --repo <dir> --host-worktree-tool true|false
 //   bun scripts/loop/cli.ts claim    --repo <dir> --document <doc> --feature-branch <b> --default-branch <b> --status-description <text>
 //                                    --message <text> [--owned <branch>[,<branch>...]] [--client codex|claude|antigravity] [--no-push true]
-//   bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <sha> --kind spec|implementation
-//                                  --docs-revision <sha> --binary <path> --plugin-pin <pin> [--timeout-ms <n>]
+//   bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <sha> --kind spec|implementation|maintenance
+//                                  [--outcome <authorized outcome>, for maintenance, whose --document is the record] --docs-revision <sha> --binary <path> --plugin-pin <pin> [--timeout-ms <n>]
 //   bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <sha>
 //
 // `route` prints the role and route an operation runs on. `review` runs a reviewer role's command
@@ -78,6 +78,29 @@ your own command to read that page's exact path failed in this review; the dispa
 This dispatch asks for a TARGET line: after the MODEL line, give \`TARGET: ${input.commit}\` with the exact commit you
 reviewed, then the records.
 ${limitLines(input.scope)}`;
+}
+
+/** The prompt for a maintenance review: that review's own instructions and its dispatch, without anything for feature reviews. */
+export function maintenancePrompt(input: { record: string; commit: string; outcome: string; docsRevision: string }, context: LoopContext): string {
+  const references = join(PLUGIN, "references");
+  return `${readFileSync(join(references, "maintenance-review.md"), "utf8").trim()}
+
+## Dispatch
+
+- Repository directory: the current directory, a private clone of the reviewed commit
+- Maintenance record: ${input.record}
+- Commit: ${input.commit}
+- Authorized outcome: ${input.outcome}
+- vhco-pro/docs revision: ${input.docsRevision}
+- Verified page cache for that revision: ${docsCache(input.docsRevision)}
+- Framework references, with the maintenance procedure in lifecycle.md: ${references}
+${context.read.length ? `- Repository instructions: ${context.read.join(", ")}\n` : ""}
+The dispatcher read every page the repository routes you to in that cache just before starting you. Reply \`PAGE NOT CACHED: <page>\` only after
+your own command to read that page's exact path failed in this review; the dispatcher checks the claim.
+
+This dispatch asks for a TARGET line: after the MODEL line, give \`TARGET: ${input.commit}\` with the exact commit you
+reviewed, then the records.
+`;
 }
 
 /** The accepted limits a spec review does not raise again; an empty list says so. */
@@ -217,23 +240,25 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (command === "review") {
     const kind = need(options, "kind");
-    if (kind !== "spec" && kind !== "implementation") throw Error("--kind must be spec or implementation");
+    if (kind !== "spec" && kind !== "implementation" && kind !== "maintenance") throw Error("--kind must be spec, implementation or maintenance");
     const unreadable = unreadableRepository(repo);
     if (unreadable) { console.log(JSON.stringify({ status: "pending", reason: unreadable })); return 3; }
     // The review policy is the one committed at the reviewed commit, never the working tree's.
     const policy = loadLoopSettingsAt(repo, need(options, "commit"));
     const boundaryAvailable = policy.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;
-    const route = routeFor(policy, kind === "spec" ? "spec review" : "review",
+    const route = routeFor(policy, kind === "spec" ? "spec review" : kind === "maintenance" ? "maintenance review" : "review",
       boundaryAvailable === undefined ? {} : { boundaryAvailable });
     if (route.route !== "command" || !route.argv) { console.log(JSON.stringify({ status: "host", ...route })); return 0; }
     const document = need(options, "document"), commit = need(options, "commit");
+    // The reviewer compares the record with what was authorized, so the caller has to say it.
+    if (kind === "maintenance" && !options.outcome?.trim()) throw Error("missing --outcome");
     // The reviewer reads every routed page from the cache and may not be able to fetch one itself.
     const pages = cacheReviewPages({ repo, commit, revision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin") });
     if (pages.missing.length) {
       console.log(JSON.stringify({ role: route.role, status: "pending", reason: `convention pages the reviewer reads could not be cached: ${pages.missing.join(", ")} (${pages.reason})` }));
       return 3;
     }
-    const prompt = reviewPrompt({ repository: kind === "spec" ? "the current directory, a read-only export of the commit" : "the current directory, a private clone of the reviewed commit",
+    const prompt = kind === "maintenance" ? maintenancePrompt({ record: document, commit, outcome: options.outcome!, docsRevision: need(options, "docs-revision") }, loopContext(policy)) : reviewPrompt({ repository: kind === "spec" ? "the current directory, a read-only export of the commit" : "the current directory, a private clone of the reviewed commit",
       document, commit, kind, docsRevision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin"),
       ...(kind === "spec" ? { scope: reviewScope(repo, document, commit) } : {}),
       ...(kind === "implementation" && options.recheck ? { recheck: { criteria: options.recheck.split(",").map(id => id.trim()).filter(Boolean), since: need(options, "since") } } : {}) }, loopContext(policy));

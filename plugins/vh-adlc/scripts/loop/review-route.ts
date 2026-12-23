@@ -13,7 +13,7 @@ import { nulRecords, statusEntries } from "./git-paths";
 import { readablePage } from "./pages";
 import { gitEnvironment, gitReadArguments, readGitWithEnvironment } from "../git-read";
 
-export type ReviewKind = "spec" | "implementation";
+export type ReviewKind = "spec" | "implementation" | "maintenance";
 export type ReviewOutcome =
   /** `thread_id` is the Codex thread whose session log attested the model, on a `codex-session` route. */
   | { status: "ready"; model: string; thread_id?: string; target: string; records: string; isolation: "procedural"; reply: string }
