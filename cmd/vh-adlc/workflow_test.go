@@ -86,11 +86,26 @@ func TestCIWorkflow(t *testing.T) {
 	if err := w.On.Decode(&on); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := on["pull_request"]; ok {
-		t.Error("CI runs on branch pushes so GitVersion sees the real branch, not the PR merge ref")
+	for _, event := range []string{"pull_request", "workflow_dispatch"} {
+		if _, ok := on[event]; !ok {
+			t.Errorf("ci.yml does not run on %s", event)
+		}
 	}
-	if _, ok := on["push"]; !ok {
-		t.Error("ci.yml does not run on pushes")
+	if _, ok := on["pull_request_target"]; ok {
+		t.Error("CI must not run a fork's code with this repository's secrets")
+	}
+	var push struct {
+		Branches []string `yaml:"branches"`
+	}
+	if node := on["push"]; node.Decode(&push) != nil || !slices.Equal(push.Branches, []string{"main"}) {
+		t.Errorf("ci.yml push branches = %v, want only main", push.Branches)
+	}
+	for name, job := range w.Jobs {
+		for _, s := range job.Steps {
+			if strings.HasPrefix(s.Uses, "actions/checkout@") && s.With["ref"] != "${{ github.event.pull_request.head.sha }}" {
+				t.Errorf("ci.yml job %s must test the exact PR head, not GitHub's merge commit", name)
+			}
+		}
 	}
 	verify := w.Jobs["verify"]
 	if len(verify.Steps) != 3 || !strings.HasPrefix(verify.Steps[0].Uses, "actions/checkout@") ||
@@ -110,9 +125,9 @@ func TestCIWorkflow(t *testing.T) {
 		t.Error("the shared version workflow decides when to tag; the caller has no gate of its own")
 	}
 	version := w.Jobs["version"]
-	wantIf := "github.ref != 'refs/heads/vh-adlc/work-ownership' && (github.ref_name != github.event.repository.default_branch || needs.verify.outputs.product-changed == 'true')"
+	wantIf := "github.ref != 'refs/heads/vh-adlc/work-ownership' && github.event_name != 'pull_request' && (github.ref_name != github.event.repository.default_branch || needs.verify.outputs.product-changed == 'true')"
 	if strings.Join(strings.Fields(version.If), " ") != wantIf {
-		t.Error("version must keep the branch preview path and require a product change on the default branch")
+		t.Error("version must skip PR runs, keep the branch preview path and require a product change on the default branch")
 	}
 	if !strings.HasPrefix(version.Uses, "vhco-pro/version-workflow/.github/workflows/version.yml@") ||
 		!slices.Equal(dependencies(t, version.Needs), []string{"verify", "checker", "checker-macos", "remote-gui", "paseo-hosts"}) {
@@ -215,11 +230,30 @@ func TestPreviewWorkflow(t *testing.T) {
 	request := w.Jobs["request"]
 	if !strings.Contains(request.If, "release:preview") ||
 		!strings.Contains(request.If, "head.repo.full_name == github.repository") {
-		t.Error("only adding release:preview to a same-repository PR reruns branch CI")
+		t.Error("only a same-repository PR with release:preview reruns branch CI")
+	}
+	var on struct {
+		PullRequest struct {
+			Types []string `yaml:"types"`
+		} `yaml:"pull_request"`
+	}
+	if err := w.On.Decode(&on); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(on.PullRequest.Types, []string{"labeled", "synchronize"}) {
+		t.Errorf("preview.yml types = %v; a later push to a labelled PR needs its own prerelease", on.PullRequest.Types)
 	}
 	if request.Permissions["actions"] != "write" || len(request.Steps) != 1 ||
 		!strings.Contains(request.Steps[0].Run, "gh workflow run ci.yml") {
 		t.Error("the label request only reruns CI on the PR branch")
+	}
+}
+
+// The lock PR merges itself after its CI run, so the workflow must wait for the event that starts it.
+func TestLockWorkflowWaitsForItsPullRequestRun(t *testing.T) {
+	w, _ := readWorkflow(t, "lock.yml")
+	if !strings.Contains(strings.Join(runs(w), "\n"), "run=$(bash scripts/release/pull-request-run.sh \"$PR\" \"$PR_HEAD\")") {
+		t.Error("lock.yml must wait for the CI run its pull request starts")
 	}
 }
 

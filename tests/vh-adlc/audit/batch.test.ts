@@ -10,7 +10,7 @@ import { fixture, git } from "./fixtures";
 import { terminal } from "./evidence";
 import { createLedgerCandidate } from "../../../plugins/vh-adlc/scripts/audit/ledger";
 const projects: ReturnType<typeof fixture>[] = [];
-function context(carry = false, allAssessment = false, priorLedger = false, checkNames = ["unit"], defaultBranch = "main", indexBeforeFreeze=false, oldPolicyRun=false, extraRecord=false, history="") {
+function context(carry = false, allAssessment = false, priorLedger = false, checkNames = ["unit"], defaultBranch = "main", indexBeforeFreeze=false, oldPolicyRun=false, extraRecord=false, history="", carriedBytes?: (bytes: string) => string) {
   const f = fixture(); projects.push(f);
   let pendingPolicyRun:ReturnType<typeof createRun>|undefined;
   if(oldPolicyRun){
@@ -27,7 +27,8 @@ function context(carry = false, allAssessment = false, priorLedger = false, chec
     const snapshot = captureSnapshot(config, { mode: "reverify", ids: ["AUD-001", "AUD-002"], baseline: base, artifact_root: f.artifacts,
       required_checks: { "AUD-001": checkNames, "AUD-002": checkNames } });
     const document = { schema_version: 1, snapshot_digest: snapshot.digest, assessments: snapshot.selected_ids.map(id => terminal(f, snapshot, id)) };
-    const candidate = createLedgerCandidate(config, snapshot, { document, at: "2026-11-02", run_id: "carried-ledger" });
+    let candidate = createLedgerCandidate(config, snapshot, { document, at: "2026-11-02", run_id: "carried-ledger" });
+    if (carriedBytes) { const { digest: _, ...body } = candidate, edited = { ...body, bytes: carriedBytes(body.bytes) }; candidate = { ...edited, digest: digest(edited) }; }
     f.write(config.ledger_path, candidate.bytes); taskBase = f.commit("test: private ledger report");
     carried = { commit: taskBase, ids: snapshot.selected_ids, paths: [config.ledger_path], report_snapshot_digest: snapshot.digest,
       evidence_artifact: f.artifact("carried-report.json", JSON.stringify({ snapshot, document, candidate })) };
@@ -139,6 +140,13 @@ test("all-assessment work produces no empty repair publication", () => {
 test("a carried report is reviewed from its default ancestor and requires exact owner inclusion and all original evidence", () => {
   const c = context(true); expect(checkBatch(c.config, c.input, { observe: c.observe }).pass).toBe(true);
   c.input.selection.carried = null; expect(checkBatch(c.config, c.input, { observe: c.observe }).pass).toBe(false);
+});
+test("a batch accepts a carried report committed before the status marker existed, but not an altered one (#408)", () => {
+  // Plugin 0.57.2 and earlier wrote no marker below the heading in the minimal layout.
+  const earlier = (bytes: string) => { const text = bytes.replace(/\n✅ [^\n]*<!-- audit-status:carried-ledger:AUD-001 -->[^\n]*\n\n/, ""); expect(text).not.toBe(bytes); return text; };
+  const check = (bytes: (value: string) => string) => { const c = context(true, false, false, ["unit"], "main", false, false, false, "", bytes); return checkBatch(c.config, c.input, { observe: c.observe }); };
+  expect(check(earlier)).toMatchObject({ pass: true, errors: [] });
+  expect(check(bytes => earlier(bytes).replace("Checks: unit exit 0", "Checks: unit exit 1")).errors).toContain("Every carried finding needs its original checked report/source/challenge evidence.");
 });
 test("an omitted carried ID or missing member challenge cannot hide behind a structurally valid artifact digest", () => {
   for (const kind of ["id", "challenge"]) {

@@ -75,9 +75,9 @@ override.
 
 Start at most three new sub-sessions per batch unless the project procedure sets another limit; a batch larger than three starts only when the batch before it counted toward the ramp, and may exceed that batch by at most three.
 
-A batch counts toward the ramp only when every member reported its first step, none was recorded as pending or failed, and the capacity check after the wait passed the first time; after any other batch, the next batch has at most three sessions.
+A batch counts toward the ramp only when every member reported its first step, none was recorded as pending or failed, or as stale before its first step, and the capacity check after the wait passed the first time; after any other batch, the next batch has at most three sessions.
 
-Start the next batch only after every session in the current batch has reported its first step or been recorded in the workstream ledger as pending or failed, at least 10 minutes after the last start, and a new capacity check passes.
+Start the next batch only after every session in the current batch has reported its first step or been recorded in the workstream ledger as pending or failed, or as stale before its first step, at least 10 minutes after the last start, and a new capacity check passes; record a session as stale before its first step only once the ledger holds its state report and the release it waits for, and never count that report as a first step.
 
 The 10-minute wait exists because `capacity.sh` reads the one-minute load average, which lags
 sessions that have not started building, so one passing check cannot show that a large batch fits.
@@ -133,6 +133,8 @@ A sub-session never uses `EnterWorktree` or `ExitWorktree`; one that started in 
 When a sub-session's assigned work moves to another worktree, the orchestrator starts a fresh session there through admission, under the existing handoff rules; a new branch in the same worktree needs no fresh session.
 
 For auxiliary work an authority rule already lets a sub-session do in another worktree, it uses `git worktree add` and works there by absolute path; this rule grants no worktree creation and never moves the assigned work.
+
+When open work will need a git-ignored file whose only copy is in a host-managed worktree, the sub-session names it to the orchestrator, which records it in the workstream ledger; the sub-session then copies that one regular file, without overwriting anything, to a private local directory the owner or the project procedure has approved, outside every host-managed worktree and clean-up path, compares the bytes and reports where the copy is, and when the file changes later it makes a new copy beside the earlier one in the same way. Without an approved directory the orchestrator asks the owner, and a stale sub-session only reports. This rule permits no copy of a credential or of any other ignored file, and no commit, push or upload of an ignored file.
 
 The brief names the work item, its scope, the recorded decisions, the code areas the session owns and those another session owns, the interface contracts it produces or consumes, and the exclusive resources it may use.
 
@@ -339,7 +341,7 @@ Trust a watcher only after it has fired on a known positive case and cannot matc
 
 A watcher treats a nonzero exit, an API error or unreadable output as unknown and says so.
 
-On a workstation, run the host's remote-control bridge as a user service, as the owner's conventions or the project procedure describe, never in a terminal multiplexer.
+On a workstation, run the host's remote-control bridge as a user service, with `scripts/host/remote-control.sh` or as the owner's conventions or the project procedure describe, never in a terminal multiplexer.
 
 The bridge serves every session on the host. A stalled bridge looks like a pending session (see
 Admission). Running it as a user service, a macOS LaunchAgent or a Linux `systemd --user` unit, keeps
@@ -348,19 +350,23 @@ removes that service, and the plugin's Remote Control host guide describes it.
 
 ## Close-out
 
-Apart from pending or failed sessions the owner approves ending, a sub-session ends in one of three ways, and each has its own archive rule: work finished, taken over, or suspended; a pending or failed session the owner approves ending is archived under that approval and the worktree rule below, and one the owner approves recreating is taken over, so the taken-over archive rules below apply to it instead.
+A sub-session ends in one of three ways, and each has its own archive rule: work finished, taken over, or suspended; a session that fits the glossary's Taken over row follows the taken-over rule, whether a resumed copy carries its work on or the owner approved recreating it, and only a pending or failed session that nobody takes over is archived under the owner's approval to end it.
 
 Work finished: archive a sub-session only once the forge CLI shows its work item merged, or for a work item with no branch or PR that the ledger shows has nothing to merge its issue closed, or the owner has said the work is abandoned, never on the session's own report of done, and only after it has confirmed its cleanup finished; when a sub-session reports its work done and its cleanup confirmed, read the forge CLI in that turn and, once both hold, archive it in the same turn.
 
-Taken over: a sub-session that is taken over may be archived before its work is finished, but only once its handoff or state report, naming its worktree or recording that it has none, is in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session taking over.
+Taken over: a sub-session that is taken over may be archived before its work is finished, but only once its handoff or state report, naming its worktree or recording that it has none, is in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session taking over. When the owner approved recreating a pending or failed session and the host shows its worker never started, the orchestrator's own dated ledger record for that exact session ID, that it looked for a worktree, branch and uncommitted changes and found none, takes the place of that report; repeat those checks right before the archive, and leave the session unarchived when any answer is unknown or has changed.
 
 Suspended: a suspended sub-session may be archived before its work is finished, but only once its handoff, naming its worktree or recording that it has none, and the handoff file's path where it wrote one, are in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that resumes it.
 
-Where the host's archive action would remove the worktree, branch or uncommitted changes of a finished, taken-over or suspended session, or of a pending or failed session the owner approves ending, or the orchestrator cannot tell whether it keeps them, leave the session unarchived and ask the owner how to proceed, keeping its worktree, branch and uncommitted changes; for a finished session whose cleanup report retains nothing, the cleanup it confirmed answers this.
+Before archiving any session, a replaced orchestrator and a session picked from outside the workstream included, confirm that the host's archive action keeps its worktree, branch and uncommitted changes, and that every git-ignored file the workstream ledger names as needed by open work and held in its host-managed worktree has a copy outside that worktree whose bytes match the file, compared again now while the file still exists; when either is not so or cannot be told, leave the session unarchived whatever another rule says, keep everything in place and ask the owner how to proceed. For a finished session whose cleanup report retains nothing, the cleanup it confirmed answers for the worktree, branch and uncommitted changes, but not for a named file; the owner's recorded answer that a named file is no longer needed clears it.
 
 Before archiving any sub-session, read its latest user and assistant events with the host's event tool, and leave it unarchived while it holds a pending owner conversation, listing it in the status pass table; a read that fails is unknown, and the session stays open until a later pass reads it.
 
-When the owner asks to clean up sessions in general, list every candidate with its work state (PR merged, PR open, waiting on the owner, or nothing to merge) and archive only the ones the owner picks; a picked workstream sub-session is still archived only when its work is finished, it is taken over, or it is a pending or failed session the owner approves ending that nobody takes over, and the pick is not a statement that its work is abandoned: for a picked sub-session whose work is open, that is not taken over and that is not a pending or failed session the owner approves ending, ask the owner whether it is abandoned, record the dated answer, and archive it only on that answer.
+When the owner asks to clean up sessions in general, list every candidate before asking for picks, each with its host, exact session ID, work item link and work state read with the forge CLI in that turn: PR merged, PR open, PR closed unmerged, or for work without a PR its issue open or closed and whether it has a branch; say nothing to merge only for work with no branch or PR that the ledger shows has nothing to merge, say unknown for an ID, link or state that cannot be established, and show waiting on the owner beside the state, never instead of it.
+
+An owner's pick covers only the host and session ID it was listed with, and a pick that fits no single listed session archives nothing. A picked workstream sub-session is still archived only when its work is finished, it is taken over or suspended, or it is a pending or failed session the owner approves ending that nobody takes over; a PR closed unmerged is open work, and the pick is not a statement that work is abandoned, so for any other picked sub-session ask the owner whether its work is abandoned, record the dated answer, and archive it only on that answer.
+
+Right before any archive, read the session again by its host and session ID, read the forge again when the archive rests on it, and send the archive to that same ID; leave the session unarchived when it is gone, ambiguous or unreadable, when the forge read is unknown, or when the archive would also end another session that does not meet these rules itself. After an unclear result, read that ID again: record it when the host shows it archived, and repeat the request only while it is live and every Close-out rule still holds.
 
 Sub-sessions send their handoffs to the orchestrator by message, and the orchestrator records each in the workstream ledger, never in `/tmp`; a suspended sub-session's handoff file stays in its own worktree's scratch directory.
 

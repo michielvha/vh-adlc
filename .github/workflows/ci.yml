@@ -1,8 +1,11 @@
 name: CI
 
+# Pull requests, main, and by hand. A branch without a PR gets no run. On a PR every job checks out the exact head
+# commit, not GitHub's merge of it with main, because reviews and records name that commit.
 on:
+  pull_request:
   push:
-    branches: ['**', '!vh-adlc/work-ownership']
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -20,6 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
           fetch-depth: ${{ github.ref_name == github.event.repository.default_branch && '0' || '1' }}
       - name: Check whether shipped product inputs changed
@@ -36,6 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Install and probe the Linux verification boundary
@@ -89,6 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -128,6 +134,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -193,6 +200,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -213,16 +221,18 @@ jobs:
       - name: Check the independently installed package
         run: bun test tests/paseo-hosts
 
-  # Main versions shipped product changes. Branches keep the preview label check.
+  # Main versions shipped product changes. A run by hand on a branch, which preview.yml also starts, checks the preview
+  # label. Never on pull_request: GitVersion needs the real branch, and that event also runs a fork's code.
   version:
     if: >-
       github.ref != 'refs/heads/vh-adlc/work-ownership' &&
+      github.event_name != 'pull_request' &&
       (github.ref_name != github.event.repository.default_branch || needs.verify.outputs.product-changed == 'true')
     needs: [verify, checker, checker-macos, remote-gui, paseo-hosts]
     permissions:
       contents: read
       pull-requests: read
-    uses: vhco-pro/version-workflow/.github/workflows/version.yml@5b5d57eb73b7cf56a43f03d3f1a96209b16c8e0a # v0.1.7
+    uses: vhco-pro/version-workflow/.github/workflows/version.yml@e144c992f527227f2b966ddb8393bdfeb44d23ce # v0.1.8
     with:
       release-app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
     secrets:

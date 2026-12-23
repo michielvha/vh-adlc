@@ -55,7 +55,7 @@ This operation's loop role and route come from `.vh-adlc/loop.yaml` through
 host default. Before acting, run `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names: the repository's instruction
 files and its project procedure, whose local rules apply alongside this procedure. If its `plugin.stale` is true, stop before any write and report its `warning`: the session runs an older plugin than the host has installed. If it reports `plugin.binary_warning`, run only the binary `scripts/ensure-vh-adlc.sh` prints, never a `vh-adlc` found on PATH. A spec review also passes the declared lenses to the reviewer. A reviewer role's `command` route runs through `bun scripts/loop/cli.ts review` in place
 of the host dispatch described below, as `references/review-protocol.md` (Routes) describes: a `ready`
-outcome is stored like a host reviewer's records, and a `pending` outcome leaves the review pending. A
+outcome is stored like a host reviewer's records and checked against the file it names, and a `pending` outcome leaves the review pending. A
 `host` route that names a model dispatches with it as a requested model.
 
 ## Issue labels
@@ -107,8 +107,6 @@ exception rules. The stated goal and criteria still apply.
   Design what happens under concurrent requests, partial failure, retry or replay, and upgrade or rollback
   from the previous version. Put any of those choices you cannot settle into Open Questions, except
   a compatibility-only choice the 0.x rule in Start settles.
-- When you change a rule, limit or default, search the document for every other place that states it and
-  change them all in the same commit.
 - Put every judgement call into Open Questions in the standard's decision shape, and put each to the owner
   with the host's question tool. Never answer one yourself. Under
   [severity by consequence](#under-severity-by-consequence), this covers only the calls its
@@ -117,6 +115,24 @@ exception rules. The stated goal and criteria still apply.
   mode handles them under that rule.
 - Creating an issue needs explicit authority.
 - Run `vh-adlc lint` and fix what it reports before committing.
+
+## Before each review
+
+Do this before every spec review and before you ask for acceptance. The reviewer returns no findings on
+format, so this is where format gets checked.
+
+1. Sweep every rule you changed. For each rule, limit, default, ID or term that changed since the last
+   review, or while drafting when there has been none, search the whole document for every place that states it, the Owner summary, Tasks and Deferred
+   included, and make them agree in the same commit. In your report, name each changed rule and the sections
+   you corrected.
+2. Run `vh-adlc lint <doc>` and fix what it reports until its result is `pass`.
+3. Settle `covers`. Lint's `data.uncovered_paths` lists files the normative sections and Tasks name that
+   `covers` leaves out. Add each one whose change can affect the feature and leave out the ones the document
+   only mentions. Compare these yourself, because the list skips them: directories, patterns, files cited with a
+   line number, new files at the repository root or without a lowercase extension, and, outside Tasks, new files
+   under a new top-level directory. A lint result without that field comes from an older binary: compare every
+   path yourself.
+4. Read the frontmatter once against the document: `status_description`, `issue` and `goal` are current.
 
 ## Review mode
 
@@ -129,7 +145,8 @@ that sentence, follow [Review under an older convention](#review-under-an-older-
 Each draft gets at most one spec review before the owner accepts it. Its findings are advice: the reviewer never
 rates one blocking, and you never request a second review on your own.
 
-1. Commit the document first; a review targets an exact commit. Call it X. Changes on the default branch alone
+1. Do [Before each review](#before-each-review), then commit the document; a review targets an exact commit.
+   Call it X. Changes on the default branch alone
    need no new review.
 2. Dispatch `vh-adlc-reviewer` as `references/review-protocol.md` describes, with the document, X, kind
    `spec`, the docs revision, the binary path, the plugin pin and the JSON
@@ -137,15 +154,15 @@ rates one blocking, and you never request a second review on your own.
    dispatch is impossible, write the handoff and leave the review pending.
 3. Apply the model eligibility rules in `references/review-protocol.md` before storing anything, as in step 3 of
    the older steps below. Store the records under the next `### R-<n>` with a Review Log row at X, then run
-   `vh-adlc review check` against the same text. A reply that holds a `SEVERITY: blocking` record is a reviewer
+   `vh-adlc review check` as `references/review-protocol.md` (Records) describes. A reply that holds a `SEVERITY: blocking` record is a reviewer
    error: store nothing and dispatch once more; a second such reply goes to the owner.
 4. Apply the findings you agree with as one revision commit. First list the behaviors the design touches and
    every test, scenario and fixture the criteria and Test Plan name, and walk each finding through all of them.
    You may answer a finding with a stated limit or a Deferred entry, as
    [Under severity by consequence](#under-severity-by-consequence) describes. A judgement finding the owner
    could plausibly decide differently becomes an Open Question first; fold the owner's answers into the
-   revision the owner accepts. Fix the nits in the sections the revision touches and list the rest. Do not
-   request another review.
+   revision the owner accepts. Fix the nits in the sections the revision touches and list the rest. Do
+   [Before each review](#before-each-review) again on the revision. Do not request another review.
 5. Present the owner-facing summary below. List every finding with its disposition: applied, stated limit,
    deferred, or declined with a one-line reason. Place the acceptance item after it, naming the commit to
    accept. In that item the revision you offer stands where the item below names X: link the document at
@@ -156,8 +173,8 @@ rates one blocking, and you never request a second review on your own.
 
 A normative revision of a `planned` or `in-progress` document, as
 [Revising a planned or in-progress document](#revising-a-planned-or-in-progress-document) describes, gets
-exactly one more advisory review before the owner accepts it again. It covers the whole document, and its
-dispatch names the diff `review-scope` computes. Never ask for renewed acceptance without it, and name that
+exactly one more advisory review before the owner accepts it again. It checks the earlier fixes and the diff
+`review-scope` computes, not the whole document again. Never ask for renewed acceptance without it, and name that
 review in the acceptance item. The binary does not enforce this.
 
 ### Review under an older convention
@@ -166,7 +183,8 @@ Under a convention without that sentence, follow these steps. If the work began 
 [drift re-review](#drift-re-reviews), continue from the recorded pass and keep the same revision limit, even if
 the spec is now in draft.
 
-1. Commit the document first; a review targets an exact commit. Call it X. When `vh-adlc fresh` shows the
+1. Do [Before each review](#before-each-review), then commit the document; a review targets an exact
+   commit. Call it X. When `vh-adlc fresh` shows the
    spec review stale from drift alone (covered changes on the default branch, an unchanged baseline),
    first bring that work in. With a `branch` field, run `git merge origin/<default branch>` on the feature
    branch in its owning worktree; without one, run `git merge --ff-only origin/<default branch>` on the
@@ -184,7 +202,8 @@ the spec is now in draft.
    recorded as `unknown` with model identity explicitly not attested. Never infer its ID from the main
    session. If the protocol leaves the review pending, store nothing. Otherwise store the records
    after the header under the next `### R-<n>`, with a Review Log row at X naming the reported model,
-   before changing anything. Then run `vh-adlc review check` against the same text.
+   before changing anything. Then run `vh-adlc review check` as
+   `references/review-protocol.md` (Records) describes.
 4. Check the [drift re-review limit](#drift-re-reviews) and the convergence trigger before applying
    findings. The trigger fires when this pass and the spec review before it both have blocking
    findings, and this pass has at least as many: count the `SEVERITY: blocking` records under each

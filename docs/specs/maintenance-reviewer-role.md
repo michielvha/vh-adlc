@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft with its one advisory review (R-1) applied; waiting for the owner to accept."
+status: planned
+status_description: "Accepted by the owner at faa799fa after advisory review R-1; ready for task planning."
 issue: https://github.com/michielvha/vh-adlc/issues/205
 goal: "A repository can route the independent review of bounded maintenance to its configured reviewer CLI, and one that does not keeps today's behavior."
 covers:
@@ -200,6 +200,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | R-1 | spec | `0c1e58d3` | gpt-6.2-sol | procedural | Advisory pass through the Codex command route: 4 should-fix |
+| 2026-12-22 | R-1 | spec | `faa799fa0a7d63b04bda976c2ea11a6c7792dcec` | n/a | n/a | accepted by owner |
 
 ### R-1
 
