@@ -19,7 +19,8 @@ now counts as a host without a boundary, so its reviews stay pending, with the r
 `fallback_to_host_without_boundary: true` gets a host review instead, as on any host without a boundary. That is right
 here too: the user chose that fallback for exactly this case, and the outcome names it.
 
-Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`
+Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`. Main at `1dbe3ee738cc81034e299a0b9e1214b2a8e405a5` was merged in, which
+conflicted only on the version, so `git diff 1dbe3ee738cc81034e299a0b9e1214b2a8e405a5 HEAD` shows this change alone.
 
 Affected paths:
 
@@ -46,21 +47,21 @@ whole namespace when the CLI exits. Inside, the reviewer now sees only its own p
 Required checks:
 
 - `route-check.ts` on Linux, with a real Codex CLI, exits 0: with six user configurations and a `.codex` directory in the
-  reviewed commit, both kinds end `ready`, no write lands outside the clone and the temporary directories, the network
-  is refused and no process stays behind.
+  reviewed commit, both kinds end `ready`, each check gives exactly the promised result, and no process stays behind. The
+  script first shows that what must be refused works outside the sandbox.
 - The two test files above pass, on macOS outside any sandbox and in Linux CI.
 - PR CI passes.
 
 ## Evidence
 
-The code commit below is `f35d3df09c2d7730501763e76720681abfa8c538`, always a clean checkout. The commit after it changes
+The code commit below is `e48c234dc961ac77f5abd0c26060a2d6dcd93c87`, always a clean checkout. The commit after it changes
 only this record and the stored output.
 
-- Before the `/proc` fix, on Fedora with Codex 0.167.2: `codex sandbox -- /usr/bin/true` in the route's namespace failed
+- Before the `/proc` fix, on the task base, on Fedora with Codex 0.167.2: `codex sandbox -- /usr/bin/true` in the route's namespace failed
   or hung in 5 of 5 runs, with `bwrap: open /proc/28/ns/ns failed`; with `--mount-proc` 5 of 5 passed. The new `/proc`
-  test failed for that reason (`Expected: "1"`, `Received: "1599044"`).
-- Before the arguments that leave configuration out, at `653581f8d94fec2f446edf5371c0f9c48c0b5c6a` with the present
-  `route-check.ts`: 9 of 12 cases on Codex 0.167.2 and 6 of 12 on 0.179.0 were not as promised. A permissions profile
+  test, added to the task base, failed for that reason (`Expected: "1"`, `Received: "1599044"`).
+- Before the arguments that leave configuration out, at `653581f8d94fec2f446edf5371c0f9c48c0b5c6a` with an
+  earlier `route-check.ts`: 9 of 12 cases on Codex 0.167.2 and 6 of 12 on 0.179.0 were not as promised. A permissions profile
   never won from the `-s` argument. The user's rules and MCP servers applied, on 0.167.2 the commit's `.codex` directory
   too, and an old-style default profile stopped Codex from starting.
 - At the code commit, on Fedora: `bun docs/internal/maintenance/linux-review-sandbox/route-check.ts <codex>` exits 0 with
@@ -69,10 +70,13 @@ only this record and the stored output.
 - At the code commit, the same script with one argument removed at a time, on both versions: without
   `--ignore-user-config` or without `--ignore-rules` it exits 1. Without any of the three `-c` values, or without all
   three, it still exits 0: they repeat Codex's defaults once the user's configuration is ignored, and stay to state
-  what the route relies on. An argument that marked the review's directory as untrusted changed nothing either, which
+  what the route relies on. On both versions the cases without `--ignore-user-config` include the commit's `.codex` directory
+  starting its MCP server, once the review's directory is trusted. An argument that marked the review's directory as untrusted changed nothing either, which
   the orchestrator found at `c9ede69539141b6ee46b56096383f1bf5de53355`; it is removed.
 - An earlier version of that script gave the same result at `653581f8d94fec2f446edf5371c0f9c48c0b5c6a` when the workstream
-  orchestrator repeated it from a fresh clone on 2026-12-23. That was a repeat, not an independent review of the script.
+  orchestrator repeated it from a fresh clone on 2026-12-23, and the version at
+  `fc78db50fd87cf286611b73a302b8651048a989f` again, with the two arguments removed in turn. Those were repeats, not an
+  independent review of the script.
 - At the code commit, on Fedora with Bun 1.4.3: `bun test tests/vh-adlc/loop/owned-process.test.ts
   tests/vh-adlc/triage/owned-process.test.ts tests/vh-adlc/loop/repository-settings.test.ts --timeout 60000`, ten times,
   each 33 pass, 8 skip, 0 fail. The skips are macOS cases. The test for a host that refuses the mount uses a stand-in
@@ -81,9 +85,10 @@ only this record and the stored output.
   `triage/owned-process`, `loop/owned-process`, `loop/review-route`, `loop/repository-settings`, `loop/settings`,
   `loop/cli`, `loop/plugin-version`, `loop/glossary`, `loop/model-free` and `check` (each `.test.ts`): 369 pass, 6 skip,
   0 fail. The skips are Linux cases.
-- PR CI: run 51230343881 passed at `653581f8d94fec2f446edf5371c0f9c48c0b5c6a`, with 5349 pass, 38 skip and 0 fail in the
+- PR CI: run 51247654023 passed at `fc78db50fd87cf286611b73a302b8651048a989f`, and run 51230343881 at `653581f8d94fec2f446edf5371c0f9c48c0b5c6a`, with 5349 pass, 38 skip and 0 fail in the
   Linux suite. The run on the head that holds this text comes after it.
-- What a Linux implementation reviewer can run, measured in that sandbox on an earlier commit of this branch: `go vet`, and
+- What a Linux implementation reviewer can run, measured in that sandbox on working files from before the first
+  commit of this branch, `53af538332d3905dc62489452e4a7d6bf3658e30`, so no commit names them exactly: `go vet`, and
   `go test` with `GOCACHE` under `/tmp` except packages whose tests start a local server. Of 22 test files in `loop` and
   `triage/owned-process`, 16 passed whole; most failures in the others start a local server. CI covers those.
 - Not run: a real Codex review on Linux.
@@ -92,9 +97,10 @@ only this record and the stored output.
 
 - Every Linux host needs plugin 0.60.1 or later before it reviews a commit with these settings. With an older
   plugin the review ends pending, because every command hangs.
-- Codex's sandbox does not limit what commands read, and does not cover Codex's own web search. Configuration installed
-  for the whole system was not checked. `loop-settings.md` says so.
-- A Linux reviewer no longer gets a model provider or reasoning effort from the user's `config.toml`.
+- Codex's sandbox does not limit what commands read, and does not cover Codex's own web search. Not checked: hooks, skills
+  and `AGENTS.md` files in the user's Codex directory, configuration installed for the whole system, and signing in with
+  a real model under these arguments. `loop-settings.md` says so. The first real review on Linux settles the last one.
+- A Linux reviewer no longer gets a model provider or reasoning effort from the user's `config.toml`; macOS still does.
 
 ## Reviews
 
@@ -146,8 +152,51 @@ PROPOSAL: Note in `docs/internal/maintenance/linux-review-sandbox.md:16-17` that
   same test.
 - F-03, F-04 and F-05: applied as proposed.
 
+### R-2
+
+Target: `fc78db50fd87cf286611b73a302b8651048a989f`, run by the workstream orchestrator and limited to R-1's findings and the
+changes since.
+Model: `gemini-4-neon-high`, named by the event log; the reply itself says `unknown`.
+Isolation: procedural. A private clone, left unchanged; 25 commands, on macOS. R-1 counts as resolved.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: docs/internal/maintenance/linux-review-sandbox/route-check.ts:17,31,36,42-55,86-90,94-95,106-107
+EVIDENCE: `route-check.ts` is listed under Required checks (`docs/internal/maintenance/linux-review-sandbox.md:48-50`), but its pass check and fixtures can pass without testing key promised limits (`conventions/testing.md:39-47`, `conventions/feature-documents.md:269-270`). First, `line 107` checks `outcome.status === "ready" && JSON.stringify(allowed) === JSON.stringify(PROMISED[kind]) && !ways.length && !left` and never checks `said("refused")`. In `probe` (`lines 43-55`), item 8 (`read elsewhere under home`, `line 51`) is the last entry of both `PROMISED.spec` and `PROMISED.implementation` (`lines 89-90`); the two `curl` network checks (`lines 52-53`) and `(setsid sleep ${leftover} ...)` (`line 54`) run after it, so if `probe` truncates or hits `yield_time_ms: 25_000` after item 8, `allowed` still matches `PROMISED[kind]`, `left` is `false`, and the case exits 0. Second, neither `curl` nor `setsid sleep` has a positive control: a missing `curl` exits 127 inside `attempt` (`line 42`) and prints `refused:` even with open network access, a missing or blocked `setsid` leaves `pgrep -f` returning `left = false`, and `line 106` treats any non-zero `pgrep` exit code (not only exit 1 for no match; `pgrep -f '[invalid-regex'` exited 3) as `false` while leaving any survivor alive across later cases with the same `leftover`. Third, `"allow rules and hooks"` (`line 86`) writes an empty `config.toml` alongside `rules/default.rules` and `hooks.json`, and `linux-review-sandbox.md:62-65` never observed `user-hook` or `project-hook` firing even before `--ignore-user-config` and `--ignore-rules` (`653581f8`); similarly, `"a trusted project"` (`line 87`) trusts `tmpdir()`, `/`, and `repo` rather than the temporary export or clone directory, and `linux-review-sandbox.md:62-65` records only 6 of 12 failures on Codex 0.179.0 at `653581f8` (with `.codex` applying only on 0.167.2), so the `.codex` control did not trigger on 0.179.0. Fourth, when a second argument `[settings checkout]` is given (`line 17`), `line 95` prints `git(checkout, "rev-parse", "HEAD")` and `git(checkout, "status", "--porcelain")` instead of the `settings` checkout's commit and cleanliness.
+PROPOSAL: Assert the exact expected `said("refused")` list for each review kind, verify `curl` reaches the local server before the loop, confirm the detached `sleep` process started (using a per-case marker, failing on `pgrep` exits other than 1, and killing any survivor), separate and verify failing pre-fix controls for hooks (or document hooks as untested), and print the `settings` checkout's commit and cleanliness when `process.argv[3]` is supplied.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/references/loop-settings.md:225-239, docs/internal/maintenance/linux-review-sandbox.md:62-68,89,95-96
+EVIDENCE: `plugins/vh-adlc/references/loop-settings.md:230` states `"Sign-in still works."` and `line 236` states `"These were checked with Codex 0.167.2 and 0.179.0."`, while `line 237` names only `"Configuration an administrator installs for the whole system"` as unchecked. Sign-in under `--ignore-user-config` was never tested: `route-check.ts:76-77` replaces `model_provider` with `"local"` pointing to an unauthenticated local HTTP server, and `docs/internal/maintenance/linux-review-sandbox.md:68,89` explicitly records `"A local server stands in for the model, so no Codex allowance was used"` and `"Not run: a real Codex review on Linux."` Nor does `loop-settings.md` note that `config.toml` authentication settings (such as `cli_auth_credentials_store`) are ignored with user config. In addition, `review-route.ts:481-482` strips other environment variables but passes `HOME`, `CODEX_HOME`, and `XDG_*` through, and files Codex reads outside `config.toml` and `rules/` (such as `hooks.json`, which was never observed firing pre-fix in `linux-review-sandbox.md:62-65`, skills under `$CODEX_HOME/skills`, `~/.agents/skills`, or the reviewed commit, and user `AGENTS.md` / `AGENTS.override.md`) were not verified blocked and are not listed as unchecked in `loop-settings.md:236-237` or `linux-review-sandbox.md:95-96`.
+PROPOSAL: Run a real signed-in Codex review on Linux with `--ignore-user-config` and record it, or qualify/remove the `"Sign-in still works."` claim in `loop-settings.md:230`; and explicitly list hooks, skills, and user instruction files alongside system-wide configuration in `loop-settings.md:236-237` and `linux-review-sandbox.md:95-96` as not checked unless verified with failing pre-fix controls.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: docs/user-guides/configuring-a-repository.md:169-177, plugins/vh-adlc/references/loop-settings.md:230,328-329, .vh-adlc/loop.yaml:1-8
+EVIDENCE: `docs/user-guides/configuring-a-repository.md:169-177` is the adopter setup guide for routing Codex reviewers, and instructs `"On Linux the route limits no files and no network, so choose Codex's sandbox there"`, followed by plugin `0.60.1` and `/proc` requirements, without mentioning `--ignore-user-config` or `--ignore-rules` or warning that Linux reviewers lose `config.toml` settings (`model_provider`, `model_reasoning_effort`, `service_tier`, auth store, profiles) that macOS reviewers keep reading. In `plugins/vh-adlc/references/loop-settings.md:230`, the workaround reads `"A model provider or reasoning effort set there no longer applies either; pass it with -c."`, whereas `loop-settings.md:328-329` states that `loop.local.yaml` refuses arguments (`"One naming a model or arguments is refused. The model, the arguments and the role mapping always come from the committed file."`), so `-c` works in committed `.vh-adlc/loop.yaml` for repository-wide settings like `model_reasoning_effort`, not for a single user's personal `model_provider` in a shared repository. `.vh-adlc/loop.yaml:5-8` also omits that Linux reviewers no longer get `config.toml` settings such as `model_provider` or `model_reasoning_effort`.
+PROPOSAL: Note in `docs/user-guides/configuring-a-repository.md:169-177` that a Linux Codex route also ignores user configuration and rules (dropping `config.toml` settings such as `model_provider` and `model_reasoning_effort`, unlike macOS), clarify in `loop-settings.md:230` that `-c` goes in committed `.vh-adlc/loop.yaml` (while per-user settings cannot go in `loop.local.yaml` arguments), and add a short note on dropped `config.toml` settings to `.vh-adlc/loop.yaml:5-8`.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: docs/internal/maintenance/linux-review-sandbox.md:59-61,86-88
+EVIDENCE: Round one's F-03, F-04, and F-05 are resolved, and F-01 is resolved for the code commit (`f35d3df09c2d7730501763e76720681abfa8c538`), stored `route-check.txt`, Linux/macOS test commands and file lists, and PR CI status (`lines 56-57,62-85`). Two remaining Evidence bullets still omit a commit SHA: `lines 59-61` (`"Before the /proc fix"`) and `lines 86-88` (`"measured in that sandbox on an earlier commit of this branch"`), contrary to `references/maintenance-record.md:23-24` and `conventions/testing.md:82-83`.
+PROPOSAL: Add the exact commit SHAs for the pre-fix `/proc` check (`lines 59-61`, e.g. task base `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`) and the Go/Bun sandbox measurement (`lines 86-88`), or state if the earlier branch commit is no longer in history.
+```
+
+- F-01: `route-check.ts` compares both lists exactly, shows first that the network checks work outside the sandbox, confirms
+  that each case's detached process started, and fails when it can't look for it. The trusted project now names the
+  review's own directory. The hook cases are gone, because no hook ran in them, and hooks are listed as not checked.
+- F-02: the claim about signing in is replaced by what OpenAI's documentation says, and what was not checked is listed.
+- F-03 and F-04: applied as proposed.
+
 This reviewer has not seen the fixes.
 
 ## State
 
-Second review pending.
+Third review pending, limited to R-2's findings and the merge of main.
