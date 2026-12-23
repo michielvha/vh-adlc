@@ -184,9 +184,7 @@ func (d *Doc) parseFrontmatter() {
 			d.Covers = append(d.Covers, c.Value)
 		}
 	}
-	required := slices.Clone(r.RequiredFrontmatter)
-	required = append(required, r.RequiredFrontmatterFrom[d.Status]...)
-	for _, f := range required {
+	for _, f := range d.requiredFrontmatter() {
 		if _, ok := d.fields[f]; !ok {
 			d.addShape(1, report.CodeFrontmatterFieldMissing, "frontmatter field %q is required", f)
 		}
@@ -194,6 +192,11 @@ func (d *Doc) parseFrontmatter() {
 	if _, ok := d.fields["status"]; ok && !slices.Contains(r.Statuses, d.Status) {
 		d.addShape(1, report.CodeStatusUnknown, "status %q is not one of the rules' statuses", d.Status)
 	}
+}
+
+// requiredFrontmatter lists the fields the document's status requires.
+func (d *Doc) requiredFrontmatter() []string {
+	return slices.Concat(d.rules.RequiredFrontmatter, d.rules.RequiredFrontmatterFrom[d.Status])
 }
 
 func (d *Doc) scalar(name string) string {
