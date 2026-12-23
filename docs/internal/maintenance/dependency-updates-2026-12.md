@@ -53,8 +53,9 @@ Required checks:
 - the package version test, the check #355 failed
 - `actionlint` on the three changed workflow files, and `govulncheck ./...` in `plugins/paseo-hosts`, which the conventions
   require and CI does not run
-- CI and the SEO evidence workflow pass on the PR's final head before merge. Together they run every typecheck and suite with
-  the new versions
+- CI passes on the PR's final head before merge; it runs the plugin typechecks and suites with the new versions
+- the SEO evidence workflow, which runs only on a push that changes its files, passes at the last commit that changed
+  `tools/seo-evidence` or the workflow. It did at `8254cf0f` ([run](https://github.com/michielvha/vh-adlc/actions/runs/50972044976))
 
 ## Evidence
 
