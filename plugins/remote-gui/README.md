@@ -12,6 +12,22 @@ If the prompt dims, wait for the viewer to verify the field again. If it disappe
 
 New browser sessions use this flow when the host has `dbus-daemon`, `at-spi2-registryd`, and Python 3 with the D-Bus and AT-SPI GI bindings. These are optional. Install them through the host’s package manager if they are missing. Stock Chromium registers with a private per-session accessibility bus. Desktop viewing and control stay available when the mobile helper is unavailable.
 
+## Accented letters and other scripts
+
+A browser session prepares these characters when it starts, for any keyboard layout or phone:
+
+- `à á â ã ä å æ ç è é ê ë ì í î ï ñ ò ó ô õ ö ø ù ú û ü œ` and their capitals
+- `ß € £ ’ ‘ “ ” ¿ ¡` and the separate combining acute accent
+
+They cover everyday French, German, Dutch, Spanish, Portuguese, Italian, Danish, Norwegian and Swedish. They sit on media keys of the remote display that nothing uses. A page receives the right letter in `KeyboardEvent.key`. Its `code` is empty or the name of an extra function key (`F13` to `F18`, `F21` or `F22`), so a page that reads only `code` doesn't recognise these letters.
+
+Every other character that isn't on a US keyboard, such as `«`, `ł`, `ř`, `ğ`, Greek, Cyrillic or an emoji, is added when you first type it. That has two limits:
+
+- It can occasionally get lost the first time. Type it again.
+- Only a limited number of different ones fit in a session. It was about 17 in our test setup and depends on the host. Each separate character counts, so a capital counts apart from its small letter. Further new ones don't appear, and nothing tells you so. Characters that already worked keep working. For other text, use the [Clipboard panel](#clipboard-panel).
+
+If remote-gui can't prepare the letters, or some of those media keys have another use on the host, the session starts anyway, without a message. The letters that are missing then follow the two limits above.
+
 ## Viewer sizing
 
 New browser sessions adapt to the viewer's available space below its toolbar. Text uses normal CSS-pixel sizing, including on high-density screens. Resizing the viewer or rotating the device keeps the browser process, tabs and form state.

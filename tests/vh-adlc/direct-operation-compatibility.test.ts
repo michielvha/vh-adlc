@@ -118,6 +118,42 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     expect(current.split(before + addition + after).length - 1).toBe(1);
     current = current.replace(before + addition + after, before + original + after);
   };
+  // The bounded spec review (docs/internal/maintenance/bounded-spec-review.md) moves the sweep and the format
+  // checks into one section both review modes point at, and scopes a re-review to the fixes and the diff.
+  if (name === "spec") {
+    const section = `## Before each review
+
+Do this before every spec review and before you ask for acceptance. The reviewer returns no findings on
+format, so this is where format gets checked.
+
+1. Sweep every rule you changed. For each rule, limit, default, ID or term that changed since the last
+   review, or while drafting when there has been none, search the whole document for every place that states it, the Owner summary, Tasks and Deferred
+   included, and make them agree in the same commit. In your report, name each changed rule and the sections
+   you corrected.
+2. Run \`vh-adlc lint <doc>\` and fix what it reports until its result is \`pass\`.
+3. Settle \`covers\`. Lint's \`data.uncovered_paths\` lists files the normative sections and Tasks name that
+   \`covers\` leaves out. Add each one whose change can affect the feature and leave out the ones the document
+   only mentions. Compare these yourself, because the list skips them: directories, patterns, files cited with a
+   line number, new files at the repository root or without a lowercase extension, and, outside Tasks, new files
+   under a new top-level directory. A lint result without that field comes from an older binary: compare every
+   path yourself.
+4. Read the frontmatter once against the document: \`status_description\`, \`issue\` and \`goal\` are current.
+
+`;
+    removeApproved("fix what it reports before committing.\n\n", section, "## Review mode\n");
+    removeApproved("from the previous version. Put any of those choices you cannot settle into Open Questions, except\n  a compatibility-only choice the 0.x rule in Start settles.\n", "", "- Put every judgement call",
+      "- When you change a rule, limit or default, search the document for every other place that states it and\n  change them all in the same commit.\n");
+    removeApproved("you never request a second review on your own.\n\n1. ", "Do [Before each review](#before-each-review), then commit the document; a review targets an exact commit.\n   Call it X. Changes on the default branch alone", "\n   need no new review.",
+      "Commit the document first; a review targets an exact commit. Call it X. Changes on the default branch alone");
+    removeApproved("list the rest. Do", "\n   [Before each review](#before-each-review) again on the revision. Do not request another review.", "\n5. Present", " not\n   request another review.");
+    removeApproved("before the owner accepts it again. It ", "checks the earlier fixes and the diff\n`review-scope` computes, not the whole document again.", " Never ask for renewed", "covers the whole document, and its\ndispatch names the diff `review-scope` computes.");
+    removeApproved("even if\nthe spec is now in draft.\n\n1. ", "Do [Before each review](#before-each-review), then commit the document; a review targets an exact\n   commit. Call it X. When `vh-adlc fresh` shows the", "\n   spec review stale", "Commit the document first; a review targets an exact commit. Call it X. When `vh-adlc fresh` shows the");
+  }
+  // Stored records are compared with the file the review command wrote (michielvha/vh-adlc#438, F-07).
+  if (name === "review") removeApproved("isolation (`procedural` unless the host is verified to enforce the reviewer's restrictions). ",
+    "Run\n   `vh-adlc review check <doc> --review R-<n> --returned <file>` and quote its result. On a command route\n   `<file>` is the outcome's `records_file`, unchanged. On a host route, save the returned text to a scratch\n   file outside the repository before you store it, and use that file.",
+    "\n3. For every criterion",
+    "Save the\n   stored text to a scratch file outside the repository and run\n   `vh-adlc review check <doc> --review R-<n> --returned <file>`. Quote its result.");
   // The native harness feature check (michielvha/vh-adlc#369) adds one sentence beside the harm statement.
   const nativeCheck: Record<string, string> = {
     spec: "\n  When the design would give an agent harness a capability, record the native feature check that section\n  describes and, for a fallback, the supported harnesses that lack the feature and how the fallback is\n  retired.",

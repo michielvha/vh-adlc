@@ -93,20 +93,20 @@ describe("review-scope", () => {
     expect(s).toMatchObject({ previous: "", diff: "", full: true, reason: "no previous spec review" });
   });
 
-  test("is a full pass when a covered path changed", () => {
+  test("stays scoped and names the file when a covered path changed", () => {
     const { root, first } = reviewed();
     const x = commit(root, { "src/a.ts": "export const a = 2;\n", [DOC]: doc("The command prints hello.", [row("R-1", first)], RECORD) }, "code");
     const s = scope(root, x);
-    expect([s.full, s.previous, s.diff]).toEqual([true, "", ""]);
-    expect(s.reason).toContain("src/a.ts");
+    expect([s.full, s.previous, s.diff]).toEqual([false, first, ""]);
+    expect(s.reason).toBe("changed since the previous spec review: src/a.ts");
   });
 
   for (const bridge of ["AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md"]) {
-    test(`is a full pass when the docs pin bridge file ${bridge} changed`, () => {
+    test(`stays scoped and names the file when the docs pin bridge file ${bridge} changed`, () => {
       const { root, first } = reviewed();
       const x = commit(root, { [bridge]: "# Instructions\nRead https://github.com/vhco-pro/docs/blob/0123456789012345678901234567890123456789/AGENTS.md\n", [DOC]: doc("The command prints hello.", [row("R-1", first)], RECORD) }, "pin");
       const s = scope(root, x);
-      expect(s.full).toBe(true);
+      expect([s.full, s.previous]).toEqual([false, first]);
       expect(s.reason).toContain(bridge);
     });
   }
@@ -114,7 +114,8 @@ describe("review-scope", () => {
   test("a change to an uncovered path keeps the pass scoped", () => {
     const { root, first } = reviewed();
     const x = commit(root, { "README.md": "readme\n", [DOC]: doc("The command prints hello loudly.", [row("R-1", first)], RECORD) }, "readme");
-    expect(scope(root, x).full).toBe(false);
+    const s = scope(root, x);
+    expect([s.full, s.reason]).toEqual([false, ""]);
   });
 });
 
@@ -124,6 +125,9 @@ describe("the command route's prompt carries the scope", () => {
     const scoped = reviewPrompt({ ...input, scope: { previous: "abc123", diff: "+a changed line", full: false, reason: "" } });
     expect(scoped).toContain("Scope: scoped re-review since the previous spec review at abc123");
     expect(scoped).toContain("+a changed line");
+    expect(scoped).not.toContain("Covered or pin files");
+    const drifted = reviewPrompt({ ...input, scope: { previous: "abc123", diff: "", full: false, reason: "changed since the previous spec review: src/a.ts" } });
+    expect(drifted).toContain("Covered or pin files changed since the previous spec review: src/a.ts");
     const full = reviewPrompt({ ...input, scope: { previous: "", diff: "", full: true, reason: "no previous spec review" } });
     expect(full).toContain("Scope: full pass (no previous spec review)");
   });

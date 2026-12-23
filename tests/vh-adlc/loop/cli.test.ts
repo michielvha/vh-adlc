@@ -1,6 +1,7 @@
 // The loop entry: route lookup and a command-route review run end to end through the CLI.
 import { afterAll, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { pagesStub } from "./pages-stub";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -29,7 +30,9 @@ function repo(files: Record<string, string>) {
 function cli(...args: string[]) { return cliWith({}, ...args); }
 function cliWith(env: Record<string, string>, ...args: string[]) {
   const run = Bun.spawnSync([process.execPath, CLI, ...args], { stdout: "pipe", stderr: "pipe", env: { ...process.env, XDG_CONFIG_HOME: join(tmpdir(), "vh-loop-cli-no-override"), ...env }, timeout: 60_000 });
-  return { code: run.exitCode, json: JSON.parse(run.stdout.toString() || "{}") };
+  const json = JSON.parse(run.stdout.toString() || "{}");
+  if (json.records_file) made.push(dirname(json.records_file));
+  return { code: run.exitCode, json };
 }
 
 describe("route", () => {
@@ -68,6 +71,18 @@ describe("review", () => {
       "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
     expect(run.code).toBe(0);
     expect(run.json).toMatchObject({ role: "spec_reviewer", status: "ready", model: "gpt-6.1-sol", target: commit, records: "NO FINDINGS\n" });
+    // review check compares the document with this file, which the command wrote and not the agent that stores the review.
+    expect(readFileSync(run.json.records_file, "utf8")).toBe(run.json.records);
+    expect(run.json.records_sha256).toBe(createHash("sha256").update("NO FINDINGS\n").digest("hex"));
+    expect(statSync(run.json.records_file).mode & 0o777).toBe(0o400);
+  });
+
+  test("records that cannot be saved to a file are reported without losing the review", async () => {
+    const { savedRecords } = await import("../../../plugins/vh-adlc/scripts/loop/cli");
+    const before = process.env.TMPDIR;
+    process.env.TMPDIR = join(tmpdir(), "vh-loop-cli-no-such-directory");
+    try { expect(savedRecords("NO FINDINGS\n")).toEqual({ records_file_error: expect.stringContaining("could not be saved") }); }
+    finally { if (before === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = before; }
   });
 });
 

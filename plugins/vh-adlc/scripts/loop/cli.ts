@@ -19,7 +19,9 @@
 // host dispatches its own reviewer. `review-scope` prints the scope of a spec review at the commit: the
 // previous spec review, the document diff since it, and whether the pass is full and why. Output is one
 // JSON object on stdout.
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } from "./settings";
 import { reviewBoundaryAvailable, runReviewRoute, unreadableRepository } from "./review-route";
@@ -31,7 +33,6 @@ import { claim, claimedDocument, isolation } from "./claim";
 import { mergeEligibility } from "./merge";
 import { diffPaths, rangePaths } from "./git-paths";
 import { reviewScope, type ReviewScope } from "./review-scope";
-import { writeFileSync } from "node:fs";
 import { execFileSync, execSync } from "node:child_process";
 
 const PLUGIN = join(import.meta.dir, "..", "..");
@@ -111,7 +112,7 @@ function scopeLines(scope?: ReviewScope): string {
 \`\`\`diff
 ${scope.diff.trimEnd()}
 \`\`\`
-`;
+${scope.reason ? `- Covered or pin files ${scope.reason}\n` : ""}`;
 }
 
 /** Written-procedure rung results from --record: one record, or several joined by ";". */
@@ -122,6 +123,19 @@ function records(value: string | undefined): Map<string, { state: "passed" | "fa
     if (!match) throw Error(`--record expects <rung>=passed|failed:<what was observed>, got ${entry}`);
     return [match[1]!, { state: match[2] as "passed" | "failed", reason: `recorded: ${match[3]}` }] as const;
   }));
+}
+
+/**
+ * Saves a finished review's records as the reviewer returned them, so `review check` compares the document
+ * with this file and not with a copy made from the document. A failed write is reported with the review,
+ * which is not lost for it.
+ */
+export function savedRecords(records: string): { records_file: string; records_sha256: string } | { records_file_error: string } {
+  try {
+    const file = join(mkdtempSync(join(tmpdir(), "vh-adlc-review-records-")), "records.txt");
+    writeFileSync(file, records, { mode: 0o400, flag: "wx" });
+    return { records_file: file, records_sha256: createHash("sha256").update(records).digest("hex") };
+  } catch (error) { return { records_file_error: `the records could not be saved to a file: ${(error as Error).message}` }; }
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -238,7 +252,7 @@ export async function main(argv: string[]): Promise<number> {
     const outcome = await runReviewRoute({ repo, commit, kind, document, route: { model: route.model!, argv: route.argv, ...(route.model_attestation ? { model_attestation: route.model_attestation } : {}) }, prompt,
       scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined,
       convention: conventionText(need(options, "docs-revision")), pagesDir: docsCache(need(options, "docs-revision")) });
-    console.log(JSON.stringify({ role: route.role, ...outcome }));
+    console.log(JSON.stringify({ role: route.role, ...outcome, ...(outcome.status === "ready" ? savedRecords(outcome.records) : {}) }));
     return outcome.status === "ready" ? 0 : 3;
   }
   throw Error(`unknown command ${command ?? ""}; use route, context, rungs, ci, skip, delivery, isolation, claim, merge-eligibility, review or review-scope`);
