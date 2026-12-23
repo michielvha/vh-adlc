@@ -1,6 +1,7 @@
 ---
-status: planned
-status_description: "Accepted by the owner at a62dc08b on 2026-12-23; step 1 (the binary) is next."
+status: in-progress
+status_description: "Step 1, the binary and the scope command, is being built; the conventions change and the pin moves need the owner's approval."
+branch: feat/strict-gate-rules
 issue: https://github.com/michielvha/vh-adlc/issues/438
 goal: "A gate no longer passes on an accepted spec that changed without a newer review, an open task, a feature that delivered nothing, or a line it could not read."
 covers:
