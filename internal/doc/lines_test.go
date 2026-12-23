@@ -81,6 +81,10 @@ func TestLinesKnown(t *testing.T) {
 		"Open Questions, with a link": {func(l string) string {
 			return questions("### Q1: Which?\n\n" + l + "\n\n[x]: https://example.com\n[a]: https://example.com\n")
 		}, []string{"- [x] Which?", "[b] Which?"}},
+		"Tasks, with a link that has no destination": {func(l string) string {
+			return edit(t, after(tasksEnd, "\n"+l+"\n"), "Why the fixture exists.\n", "Why the fixture exists.\n\n[a]:\n\n")
+		}, []string{"[a] Finish the fixture"}},
+		"Tasks, indented headings": {func(l string) string { return after(tasksEnd, "\n"+l+"\n") }, []string{" # One", " ### [ ] T3 A checkbox"}},
 		"Review Log": {func(l string) string { return row("\nText.\n\n" + l + "\n") }, []string{
 			strings.TrimSpace(reviewRow), "### Notes", "- A note", "  | R-3 |", "> R-3",
 		}},
@@ -145,6 +149,7 @@ func TestLinesKnown(t *testing.T) {
 		"a line across the page":          after(criteriaEnd, "---\n\nText.\n\n---\n"),
 		"a rule below a wrapped item":     after(tasksEnd, "---\n"),
 		"an underlined line in an item":   after(criteriaEnd, "      Note\n      ----\n"),
+		"an indented heading in Tasks":    after(tasksEnd, "\n ### Phase 1\n\n- [ ] T3 `a.go` - more (AC-01)\n\n   #### Part\n"),
 		"an empty heading in Tasks":       after(tasksEnd, "\n###\n"),
 		"text after None":                 questions("None. The owner answered both.\n\n**Q1:** Which?\n"),
 		"None with an exception":          questions("None, except which database?\n"),

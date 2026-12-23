@@ -24,9 +24,9 @@ var (
 	checkboxLine = regexp.MustCompile(`^\s*((?:(?:[-*+]|\d+[.)]|#{1,6})\s*)?)\[\s*(\S?)\s*\](?:[^(\[:]|$)`)
 	// underline makes the text line above it a heading.
 	underline    = regexp.MustCompile(`^\s*(?:=+|-+)\s*$`)
-	linkLine     = regexp.MustCompile(`^ {0,3}\[(\S)\]:`)
+	linkLine     = regexp.MustCompile(`^ {0,3}\[(\S)\]:\s*\S`)
 	indentedLine = regexp.MustCompile(`^(?: {2}| ?\t)`)
-	taskHeading  = regexp.MustCompile(`^#{3,6}(?:\s|$)`)
+	taskHeading  = regexp.MustCompile(`^ {0,3}#{3,6}(?:\s|$)`)
 	noneLine     = regexp.MustCompile(`^None\b`)
 )
 

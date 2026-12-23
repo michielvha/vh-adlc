@@ -396,8 +396,8 @@ feature moves on, and that review must have read a text other than the accepted 
 and the result accepted without another one. The gate cannot tell whether the accepted text is the reviewed one with
 its findings applied, so compare it with the commit the review read before you accept. A review of uncommitted work, or
 one whose Commit cell is not a commit ID, does not count. A review whose commit no longer exists counts by its number.
-A renamed document is compared under the name Git finds for it at the accepted commit. When Git finds none, the newer
-review must have read exactly the current text.
+A renamed document is compared under the name Git finds for it at the accepted commit. When Git finds none, or more than
+one feature document left its path since, the newer review must have read exactly the current text.
 
 ## Rules
 
@@ -489,7 +489,7 @@ unreachable reviewed commit is stale.
 | `test_plan_complete` | Every criterion ID appears in the Test Plan table |
 | `spec_review_fresh` | The latest spec review exists and is not stale |
 | `spec_review_clean` | The latest spec review is well formed and has no blocking finding, or is exactly `NO FINDINGS` |
-| `revision_reviewed` | Every acceptance has the document's normative baseline; or, against the last acceptance that has another one, the latest spec review is newer than the review it names, reviewed a commit, and read a baseline other than that one. An acceptance whose commit is gone counts as having another baseline, and a review whose commit is gone as having read another one. When the accepted commit does not have the document under a name Git can find, that review must have read exactly the current baseline |
+| `revision_reviewed` | Every acceptance has the document's normative baseline; or, against the last acceptance that has another one, the latest spec review is newer than the review it names, reviewed a commit, and read a baseline other than that one. An acceptance whose commit is gone counts as having another baseline, and a review whose commit is gone as having read another one. When the accepted commit does not have the document under a name Git finds with certainty, that review must have read exactly the current baseline |
 | `accepted` | The latest acceptance row names a clean spec review whose commit has the current normative baseline |
 | `tasks_populated` | At least one line matches `task_line` |
 | `tasks_open` | At least one task is unticked |
