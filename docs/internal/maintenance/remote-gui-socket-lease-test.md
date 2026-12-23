@@ -87,6 +87,10 @@ third case notices an ignored time.
 CI run [51221978802](https://github.com/michielvha/vh-adlc/actions/runs/51221978802) at
 `125bb872e677541f85c54cda5716d81e617e025c`, the first version of this change, passed every job.
 
+CI run [51232396915](https://github.com/michielvha/vh-adlc/actions/runs/51232396915) at
+`d9293374485126ec23e0583a09b8fc8f5c8a0740`, the reviewed version, passed every job. Its remote-gui job ran the changed
+tests on Linux amd64.
+
 ## Reviews
 
 ### R-1
@@ -159,6 +163,54 @@ Disposition. All four findings are valid.
 - F-03: the commands, commits and CI run are above, and the State section is added.
 - F-04: later commit messages use the full issue URL. The first commit is not rewritten.
 
+### R-2
+
+Target: `d9293374485126ec23e0583a09b8fc8f5c8a0740`. Dispatched as R-1, in a private clone that the orchestrator reports
+unchanged.
+Model: self-reported `unknown`; the orchestrator reports `gemini-4-neon-high` from the CLI's event log.
+Isolation: procedural.
+Reply SHA-256: `def139f53a93372ae562c00b7ee45a98d30ee7f91e0f24f307a4c233735abe13`. Home directory paths are shortened as
+in R-1.
+
+The reviewer repeated the broken variants on macOS with a copy of the package. It could not run Linux or read CI, so the
+200 runs and the CI job above are the Linux evidence.
+
+```text
+NO FINDINGS
+
+## CHECKS RUN
+
+- `/Library/Developer/CommandLineTools/usr/bin/git rev-parse HEAD && /Library/Developer/CommandLineTools/usr/bin/git rev-parse refs/review/main && /Library/Developer/CommandLineTools/usr/bin/git status --short && /Library/Developer/CommandLineTools/usr/bin/git log --format=fuller --stat 2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13..d9293374485126ec23e0583a09b8fc8f5c8a0740`:
+  Exit 0. Detached `HEAD` at `d9293374485126ec23e0583a09b8fc8f5c8a0740`, `refs/review/main` at `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`, clean working tree. Both follow-up commits (`97bf5f0695820e41ad5574e396f1ad4b903bce57` and `d9293374485126ec23e0583a09b8fc8f5c8a0740`) use the full issue URL `https://github.com/michielvha/vh-adlc/issues/244`.
+- `/Library/Developer/CommandLineTools/usr/bin/git diff --name-status 2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13 d9293374485126ec23e0583a09b8fc8f5c8a0740`, `git diff 125bb872 d9293374485126ec23e0583a09b8fc8f5c8a0740`, `git diff 2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13 d9293374485126ec23e0583a09b8fc8f5c8a0740 -- plugins/remote-gui/internal/state/socket_test.go`, and `git diff --stat 97bf5f0695820e41ad5574e396f1ad4b903bce57 d9293374485126ec23e0583a09b8fc8f5c8a0740`:
+  Exit 0. Only `docs/internal/maintenance/remote-gui-socket-lease-test.md` (added) and `plugins/remote-gui/internal/state/socket_test.go` (modified) changed across the full task range, with zero product code changes. Only the maintenance record changed after `97bf5f0695820e41ad5574e396f1ad4b903bce57`.
+- `/Library/Developer/CommandLineTools/usr/bin/git diff --check 2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13 d9293374485126ec23e0583a09b8fc8f5c8a0740` and non-ASCII check on `docs/internal/maintenance/remote-gui-socket-lease-test.md`:
+  Exit 0. No whitespace errors and no non-ASCII characters (no em or en dashes).
+- `cd plugins/remote-gui && go version && GOOS=linux go vet ./... && GOOS=linux go test -c -o ~/.local/share/vh-adlc/runs/tmp-remote-gui-socket-d9293374/state.test ./internal/state && GOOS=linux go build -o ~/.local/share/vh-adlc/runs/tmp-remote-gui-socket-d9293374/remote-gui ./cmd/remote-gui && gofmt -d internal/state/socket_test.go && go mod tidy -diff`:
+  Exit 0 (`go version go1.27.5 darwin/arm64`, empty `gofmt -d` and `go mod tidy -diff`; `go mod tidy -diff` printed a stat-cache permission warning for `~/go/pkg/mod/cache/download` inside the sandbox and exited 0).
+- `cd plugins/remote-gui && golangci-lint --version && GOOS=linux golangci-lint config verify && GOOS=linux golangci-lint run ./internal/state/... && GOOS=linux golangci-lint run ./...`:
+  Exit 0 (`golangci-lint has version 2.15.0`, `0 issues.` on both runs).
+- `cd plugins/remote-gui && TMPDIR=/tmp go test -race -count=10 -run TestSocketLease -v ./internal/state`:
+  Exit 1 (build failed on darwin/arm64 because `internal/state/peer.go:63,66` uses Linux-only `syscall.Ucred`, `syscall.GetsockoptUcred`, and `syscall.SO_PEERCRED`).
+- Scratch probe in `~/.local/share/vh-adlc/runs/tmp-remote-gui-socket-d9293374/probe` copying `socket.go`, `socket_test.go`, and `FileIdentity` + `fingerprint` from `display.go` (darwin/arm64, APFS):
+  - `TMPDIR=/tmp go test -race -count=20 -run TestSocketLease -v ./...`: exit 0, all 20 iterations passed (`TestSocketLeasePreservesAReplacedPath/live`, `TestSocketLeasePreservesAReplacedPath/recovery`, and `TestSocketLeasePreservesTheSameInodeWithAnotherTime`).
+  - Mutation `no comparison` (`got == nil`): exit 1, 5 of 5 failed on `live` (`socket_test.go:39: foreign replacement was removed`), `recovery` (`socket_test.go:39: foreign replacement was removed`), and `TestSocketLeasePreservesTheSameInodeWithAnotherTime` (`socket_test.go:62: a socket with another time was removed`).
+  - Mutation `inode ignored` (`got.Device != want.Device || got.Modified != want.Modified`): exit 1, 5 of 5 failed on `live` (`socket_test.go:39: foreign replacement was removed`); `recovery` and `TestSocketLeasePreservesTheSameInodeWithAnotherTime` passed.
+  - Mutation `time ignored` (`got.Device != want.Device || got.Inode != want.Inode`): exit 1, 5 of 5 failed on `TestSocketLeasePreservesTheSameInodeWithAnotherTime` (`socket_test.go:62: a socket with another time was removed`); `live` and `recovery` passed on APFS.
+  - Mutation `removes then returns error`: exit 1, 5 of 5 failed on `live` and `recovery` (`socket_test.go:42: replacement socket disappeared`) and on `TestSocketLeasePreservesTheSameInodeWithAnotherTime` (`socket_test.go:65: the socket with another time disappeared`).
+- `rg -n "ReleaseSocket|CaptureSocket|reserveBackend|releaseBackend|ProxySocket|proxy\.sock|Cleanup|finishProfile|finish\(" plugins/remote-gui/` and direct inspection of `plugins/remote-gui/internal/session/daemon.go`, `backend.go`, `session.go`, `plugins/remote-gui/internal/state/socket.go`, and `display.go`:
+  Verified that `guard` holds the reserved listener open across normal running, `finishProfile`, and `cleanup-pending` (`daemon.go:324-329,397,406-442`), `serve` holds its inherited listener open across `pendingController` (`daemon.go:470-476,593-601`), and `ReleaseSocket` can run with all listeners closed after early `guard` exits (`daemon.go:342,347,361,365,413`) or controller crashes via `Cleanup` (`daemon.go:771-803`), matching `What stays open` in the record.
+- `docker info`:
+  Server unreachable in sandbox (`permission denied while trying to connect to the docker API at unix:///var/run/docker.sock`).
+- Final `/Library/Developer/CommandLineTools/usr/bin/git status --short && /Library/Developer/CommandLineTools/usr/bin/git rev-parse HEAD`:
+  Exit 0. Checkout clean and unchanged at `d9293374485126ec23e0583a09b8fc8f5c8a0740`.
+- Could not check:
+  - Native Linux execution of `plugins/remote-gui/internal/state` tests and the 200-run Docker matrix on ext4, overlayfs, and tmpfs (this machine is macOS darwin/arm64 and the Docker daemon socket is blocked in the sandbox).
+  - CI run `51232396915` on `d9293374485126ec23e0583a09b8fc8f5c8a0740` (no network access in this sandbox; `## State` in the record still marks CI on the pushed commit as pending).
+  - Byte-for-byte SHA-256 verification of the original R-1 reply (`16caa681b0f5f3defc081258b39241b5da7a93a4c1571ef8a5b6456ad4bbebae`) against the stored R-1 block, because the record replaces the home directory path with `~` on two `CHECKS RUN` lines and notes that the hash is of the original (all four R-1 `FINDING` records are intact).
+```
+
 ## State
 
-Review pending: the second round and CI on the pushed commit.
+Locally complete at `d9293374`: the required checks passed and R-2 has no findings. The commit that adds this section
+changes only this record. The workstream orchestrator merges.
