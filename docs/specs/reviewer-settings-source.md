@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Written on 2026-12-23. Revised after advisory review R-1. Waits for the owner's answer to Q1 and acceptance."
+status_description: "Written on 2026-12-23. Revised after advisory review R-1. The owner answered the one open question on 2026-12-23. Waits for acceptance of this text."
 issue: null
 goal: "The default branch decides who reviews a commit, and a command-route review confirms that the owning repository's Git configuration and hooks did not change while it ran."
 covers:
@@ -39,7 +39,9 @@ Three defaults cost something:
   repository that has an origin. Using the last fetched version instead would let an outdated choice stand unnoticed.
 - A repository without a remote named `origin` uses its local default branch, and the output says so. Whoever can commit to
   that local branch can change the reviewer.
-- A reviewer that exists only on an unmerged branch is never used. Merge the settings first.
+- A reviewer that exists only on an unmerged branch is never used. So a commit that changes the reviewer settings is
+  reviewed by the reviewer the default branch already has, as you decided on 2026-12-23, and new settings run for the first
+  time after their merge.
 
 A review by a configured CLI already ends with a check that the reviewer left your working tree alone. That check now covers
 the owning repository's local Git configuration and its hooks as well. A difference leaves the review pending and names what
@@ -48,12 +50,11 @@ after this change. Other branches, tags, stashes and your user-wide Git configur
 sessions change them during a review.
 
 Two complete specs say that the reviewer comes from the reviewed commit. The Design below gives their new sentences word
-for word, and the lines that change in the maintenance reviewer spec. Accepting this document accepts
-the edits to the two complete specs. The maintenance reviewer spec gets its own acceptance.
+for word, and the lines that change in the maintenance reviewer spec. Accepting this document accepts the edits to
+the two complete specs. The maintenance reviewer spec gets its own acceptance.
 
-One question is open: who reviews a commit that changes the reviewer settings. The one advisory review returned eleven
-findings, all handled in this revision. Nothing here is built as written: an earlier version on a local branch differs in
-several points and has had no review.
+No question is open. The one advisory review returned eleven findings, all handled in this text.
+Nothing here is built as written: an earlier version on a local branch differs in several points and has had no review.
 
 ### Background
 
@@ -91,7 +92,8 @@ Not handled:
 - Lenses, instruction files and the project procedure can change in the commit under review. They are part of what the
   reviewer reads and judges.
 - A host reviewer gets its reading list and lenses from `context`, which compares the checkout with the default branch and
-  not with the reviewed commit. That is so today, and a gap of its own (R-1 F-04).
+  not with the reviewed commit. That is so today, and
+  [#454](https://github.com/michielvha/vh-adlc/issues/454) tracks it (R-1 F-04).
 - Reviews on the host get no check afterwards, and the private clone of an implementation review keeps the check it has,
   because it is thrown away (R-1 F-06).
 - Changes that another process makes to the compared Git configuration or hooks during a review leave it pending too. The
@@ -103,7 +105,9 @@ Not handled:
 these from `.vh-adlc/loop.yaml` at the tip of the default branch: every reviewer role with its route, model, `argv` and
 `model_attestation`, and `review_scratch`. When the default branch has no settings file, the reviewers run on the host, as in
 any repository without one. For a command-route review the lenses, instruction files and project procedure come from the
-reviewed commit. The working tree decides nothing. `loop.local.yaml` keeps its two powers: the path of the executable, and
+reviewed commit. The working tree decides nothing. A commit that changes the
+reviewer settings is no exception: the default branch's reviewer reviews it (owner decision on 2026-12-23), because that
+choice was settled before the change. `loop.local.yaml` keeps its two powers: the path of the executable, and
 the opt-in to a host review where no process boundary exists.
 
 **Which branch.** The commands ask origin for the branch its `HEAD` names (`git ls-remote --symref origin HEAD`) each time, and
@@ -232,17 +236,7 @@ None yet. They follow acceptance.
 
 ## Open Questions
 
-### Q1: Who reviews a commit that changes the reviewer settings themselves?
-
-**Recommendation:** A. The reviewer that decides is settled before the change, so it is as independent as for any commit.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. The default branch's reviewer** | One rule for every commit, and settings changes are reviewed like the rest | The new reviewer settings run for the first time after the merge |
-| **B. Nobody until you name one** | You look at every change of reviewer before it is reviewed | Every commit whose reviewer roles or `review_scratch` differ from those at its merge base with the default branch waits for you, other edits to the file aside. That needs the commit's history, so without a merge base, as in some shallow clones, it waits too |
-
-**Why this is yours:** it decides how much a change of reviewer needs you personally. In both options the merge still needs
-you when a repository uses contract-verified merge, because the settings file is a gate path.
+None.
 
 ## Review Log
 
