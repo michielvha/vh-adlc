@@ -131,6 +131,11 @@ Broken versions, each with `go test -count=1 -run 'Letter|ChooseKeys' -v`, short
 --- FAIL: TestLetterTables_MatchTheInstalledViewer (0.00s)
 ```
 
+CI run [51259017294](https://github.com/michielvha/vh-adlc/actions/runs/51259017294) passed every job at
+`a762d8516dbca8e3ba581368749ed7115f142742`, which has the same code as `45559c5e`. Its
+[remote-gui job](https://github.com/michielvha/vh-adlc/actions/runs/51259017294/job/158336376245) ran on amd64 with
+Chrome 159.0.8154.58. The phone test and all ten new tests ran there and passed.
+
 ## Reviews
 
 ### R-1
@@ -228,7 +233,8 @@ Could not check:
 Disposition.
 
 - F-01: CI run [51249328538](https://github.com/michielvha/vh-adlc/actions/runs/51249328538) had passed every job at the
-  reviewed commit, and its remote-gui log shows the new tests passing on amd64. The run for the final code is added here.
+  reviewed commit, and its remote-gui log shows the new tests passing on amd64. The run for the final code is
+  under Evidence.
 - F-02: valid. After a map that can't be restored, the session starts on a new display without the letters.
 - F-03: valid. The stored field is gone. The README describes behaviour that AC-11 already promises, and its limits.
 - F-04: valid for keycode 212, which is out. The other keycodes have no function in Chromium's source, and the browser
@@ -240,4 +246,4 @@ Disposition.
 
 ## State
 
-Active: CI on the pushed commit and the second review.
+Active: the second review. The commit that adds the CI run changes only this record.
