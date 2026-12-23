@@ -154,7 +154,10 @@ it), or reject.
 `bun scripts/loop/cli.ts claim` claims a planned feature from any worktree at the freshly fetched
 default-branch tip with no tracked change, whether `HEAD` is detached, on the default branch or on a
 branch this session created or was handed (`--owned`). It refuses an unrelated branch, a stale tip or a
-stray change before writing anything; the fetch may move only remote-tracking refs. It pushes the claim
+stray change before writing anything; the fetch may move only remote-tracking refs. It also refuses a
+document whose status is not `planned`, that names another branch, or whose frontmatter would not read back
+with only `status`, `status_description` and `branch` changed. It does not run the gate: run
+`vh-adlc gate in-progress <doc>` first. It pushes the claim
 with `git push origin HEAD:<default branch>` and then creates the feature branch in that worktree. A
 rejected push keeps the local claim commit, creates no feature branch and reports the claim pending.
 `bun scripts/loop/cli.ts isolation --host-worktree-tool true|false` says whether to continue, to ask the
