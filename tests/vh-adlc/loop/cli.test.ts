@@ -179,6 +179,54 @@ describe("claim", () => {
   });
 });
 
+describe("claiming an unusual frontmatter", () => {
+  const field = { goal: "goal: \"g\"\n", covers: "covers:\n  - src/\n" };
+  function attempt(front: string) {
+    const remoteDir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-remote-")));
+    made.push(remoteDir);
+    const remote = join(remoteDir, "r.git"), text = `---\n${front}---\n# F\n`;
+    git(remoteDir, "init", "-q", "--bare", "-b", "main", remote);
+    const { root } = repo({ "docs/specs/f.md": text });
+    git(root, "remote", "add", "origin", remote); git(root, "push", "-q", "origin", "main");
+    const tip = git(remote, "rev-parse", "main");
+    const run = cli("claim", "--repo", root, "--document", "docs/specs/f.md", "--feature-branch", "feat/new", "--default-branch", "main",
+      "--status-description", "Claimed: on feat/new.", "--message", "docs(specs): claim f");
+    const claimed = readFileSync(join(root, "docs/specs/f.md"), "utf8");
+    return { run, root, text, claimed, moved: git(remote, "rev-parse", "main") !== tip, status: git(root, "status", "--porcelain"),
+      front: () => Bun.YAML.parse(claimed.slice(4, claimed.indexOf("\n---\n", 3))) as Record<string, unknown> };
+  }
+
+  const accepted: Record<string, string> = {
+    "a folded description": `status: planned\nstatus_description: >\n  Accepted by\n  the owner.\nissue: null\n${field.goal}${field.covers}`,
+    "an issue without a value": `status: planned\nstatus_description: "x"\nissue:\n${field.goal}${field.covers}`,
+    "no issue field": `status: planned\nstatus_description: "x"\n${field.goal}${field.covers}`,
+    "a quoted status": `status: "planned"\nstatus_description: "x"\nissue: null\n${field.goal}${field.covers}`,
+    "a comment after the status": `status: planned # accepted\nstatus_description: "x"\nissue: null\n${field.goal}${field.covers}`,
+    "an empty branch field": `status: planned\nstatus_description: "x"\nissue: null\nbranch:\n${field.goal}${field.covers}`,
+    "the same branch already named": `status: planned\nstatus_description: "x"\nissue: null\nbranch: feat/new\n${field.goal}${field.covers}`,
+  };
+  for (const [name, front] of Object.entries(accepted)) test(`${name} is claimed and still reads as the same document`, () => {
+    const result = attempt(front);
+    expect(result.run.json).toMatchObject({ status: "claimed" });
+    const { issue: _issue, ...fields } = result.front();
+    expect(fields).toEqual({ status: "in-progress", status_description: "Claimed: on feat/new.", branch: "feat/new", goal: "g", covers: ["src/"] });
+  });
+
+  const refused: Record<string, [string, string]> = {
+    "another branch already named": [`status: planned\nstatus_description: "x"\nissue: null\nbranch: feat/old\n${field.goal}`, "feat/old"],
+    "a status that is not planned": [`status: draft\nstatus_description: "x"\nissue: null\n${field.goal}`, "not a planned feature document"],
+    "a quoted key the edit cannot replace": [`"status": planned\nstatus_description: "x"\nissue: null\n${field.goal}`, "cannot be written"],
+    "a frontmatter that is not valid YAML": [`status: planned\nstatus_description: "a\nb"\nissue: null\n${field.goal}`, "not valid YAML"],
+  };
+  for (const [name, [front, reason]] of Object.entries(refused)) test(`${name} is refused before anything is written`, () => {
+    const result = attempt(front);
+    expect(result.run.code).toBe(3);
+    expect(result.run.json.status).toBe("refused");
+    expect(result.run.json.reason).toContain(reason);
+    expect([result.claimed, result.moved, result.status, git(result.root, "branch", "--list", "feat/new")]).toEqual([result.text, false, "", ""]);
+  });
+});
+
 describe("implementation dispatch", () => {
   test("the implementation reviewer's prompt names the private clone it runs in", () => {
     const stubDir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-impl-")));

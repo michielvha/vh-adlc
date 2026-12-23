@@ -27,7 +27,7 @@ import { contextReport, loopContext, type LoopContext } from "./procedure";
 import { cacheReviewPages, docsCache } from "./pages";
 import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, uncommittedPaths, type RungStage } from "./rungs";
 import { ciReport, conventionSupportsSkipPaths, deliveryVerdict, repositoryVisibility, skipMarker } from "./delivery";
-import { claim, isolation } from "./claim";
+import { claim, claimedDocument, isolation } from "./claim";
 import { mergeEligibility } from "./merge";
 import { diffPaths, rangePaths } from "./git-paths";
 import { reviewScope, type ReviewScope } from "./review-scope";
@@ -155,14 +155,10 @@ export async function main(argv: string[]): Promise<number> {
     const result = await claim(repo, { document, featureBranch, defaultBranch: need(options, "default-branch"), message: need(options, "message"),
       client: options.client, noPush: options["no-push"] === "true",
       ownedBranches: options.owned ? options.owned.split(",") : [],
+      check: root => { try { claimedDocument(readFileSync(join(root, document), "utf8"), { featureBranch, description }); return undefined; } catch (error) { return (error as Error).message; } },
       edit: root => {
-        const path = join(root, document), text = readFileSync(path, "utf8");
-        const end = text.indexOf("\n---\n", 4);
-        if (!text.startsWith("---\n") || end < 0 || !/^status: planned$/m.test(text.slice(0, end))) throw Error("the document is not a planned feature document");
-        let front = text.slice(0, end).replace(/^status: planned$/m, "status: in-progress")
-          .replace(/^status_description: .*$/m, `status_description: ${JSON.stringify(description)}`);
-        front = /^branch: /m.test(front) ? front : front.replace(/^(issue: .*)$/m, `$1\nbranch: ${featureBranch}`);
-        writeFileSync(path, front + text.slice(end));
+        const path = join(root, document);
+        writeFileSync(path, claimedDocument(readFileSync(path, "utf8"), { featureBranch, description }));
       } });
     console.log(JSON.stringify(result)); return result.status === "claimed" ? 0 : 3;
   }
