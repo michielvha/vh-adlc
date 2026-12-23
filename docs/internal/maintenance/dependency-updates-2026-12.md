@@ -2,8 +2,10 @@
 
 ## Definition
 
-Outcome: bring four Renovate updates to a mergeable state in one PR with one commit per update, so a bad one can be
-dropped. The workstream orchestrator asked for this under
+Outcome: bring four Renovate updates to a mergeable state in one PR, with one commit per update. The Bun and logger commits
+revert cleanly. To drop TypeScript, revert its commit and regenerate the four lock files; to drop websocket, revert its commit and
+run `go mod tidy`. Those two reverts conflict, because the Bun and logger commits edit neighbouring lines.
+The workstream orchestrator asked for this under
 [#179](https://github.com/michielvha/vh-adlc/issues/179). The PR supersedes
 [#372](https://github.com/michielvha/vh-adlc/pull/372) (Bun 1.5.0),
 [#355](https://github.com/michielvha/vh-adlc/pull/355) (TypeScript 7.1.2),
@@ -14,8 +16,9 @@ Preserved contract: no runtime behaviour, workflow step or public interface chan
 with the exact Bun version its manifest declares, and a frozen build still reproduces it byte for byte. The retro report
 folder check still refuses a folder whose listing failed.
 
-Task base: `d58aacff82ddb7812a92256cc3aaf4e626b6db92`, main when the work started. Main was merged in later; the only
-conflicts were in the plugin version.
+Task base: `d58aacff82ddb7812a92256cc3aaf4e626b6db92`, main when the work started.
+Review base: `ca3c2b98695cadeffb14d7f42be792181c31846b`, main as last merged in. The change to review is the diff from there. The
+only merge conflicts were in the plugin version.
 
 Affected paths:
 
@@ -42,6 +45,12 @@ Verification inputs: the affected paths above, and the files each required check
   `vendor/zip-reader.cjs` in `plugins/vh-adlc/scripts/docs-drift`
 - version test: `tests/vh-adlc/check.test.ts`, the two vh-adlc manifests, and whether `plugins/vh-adlc` differs from main
 - `actionlint`: the three changed workflow files
+- CI, by job, each with `.github/workflows/ci.yml`:
+  - `verify`: the root Go module, `cmd` and `internal`
+  - `checker` and `checker-macos`: `plugins/vh-adlc`, `tests/vh-adlc` and the root Go module
+  - `remote-gui`: `plugins/remote-gui` and `tests/remote-gui`
+  - `paseo-hosts`: `plugins/paseo-hosts` and `tests/paseo-hosts`
+- SEO evidence: `tools/seo-evidence` and `.github/workflows/seo-evidence.yml`
 
 Proposed change: apply each update, tidy `go.sum`, accept a null exit code in `aclProblem`, rebuild the ZIP reader and set
 the plugin version.
@@ -86,11 +95,36 @@ Release notes against use:
 - logger v0.1.0 to v0.1.3 changes only that repository's CI workflow.
 
 The required local checks pass at `157c377cc10819d4b63e629d6ee2f1d4f9e6c3e2` on the owner's Mac, with Bun 1.5.0 and Go 1.27.5. That
-commit holds the final source except for the vh-adlc version, a placeholder until the orchestrator assigns one. Also there:
+commit holds the final source except for the vh-adlc version, a placeholder there and 0.60.8 in the final head. Also there:
 
 - All four typechecks pass, and 203 tests in `check`, `docs-drift/archive`, `retro/save` and `tests/paseo-hosts`.
 - `actionlint` 1.7.12 and `govulncheck` 1.11.0 report nothing. Build, vet and golangci-lint 2.15.0 pass in `plugins/paseo-hosts`.
 - `cmd`, `internal` and the root `go.mod` and `go.sum` are identical to main at `ca3c2b98`, so the vh-adlc binary does not change.
+
+At `0000633bbf4e9ddd6577830f496658fddf25db2f`, which has the same source as `157c377c`:
+
+- [CI run 51378875249](https://github.com/michielvha/vh-adlc/actions/runs/51378875249) passed in every job that runs on a pull request; `version` is
+  skipped there by design. In its
+  [`checker` job](https://github.com/michielvha/vh-adlc/actions/runs/51378875249/job/158743060755), the step "Check documentation drift tooling"
+  installed Bun 1.5.0 and printed `Frozen ZIP reader bundle is byte-identical`.
+- `actionlint` 1.7.12 with `-verbose` on the three workflow files, exit 0:
+
+  ```text
+  verbose: Found 0 errors in 3 files
+  ```
+
+- `govulncheck ./...` in `plugins/paseo-hosts`, exit 0:
+
+  ```text
+  Go: go1.27.5
+  Scanner: govulncheck@v1.11.0
+  DB: https://vuln.go.dev
+  DB updated: 2026-12-16 21:59:06 +0000 UTC
+  No vulnerabilities found.
+  ```
+
+- In a scratch clone, `git revert` of `d04d6591` (Bun) and `647a5db7` (logger) succeeded. `ca5fd349` (TypeScript) conflicted in the four
+  manifests and lock files, and `2855bf7b` (websocket) in `go.mod` and `go.sum`.
 
 On 2026-12-23 the four versions were still the newest published, and the bots proposed no others.
 
@@ -231,6 +265,52 @@ PROPOSAL: List the actual inputs read by each required check under Verification 
 After R-4: `actionlint` and `govulncheck` are required checks again and their results are recorded, for F-02. The inputs of every
 local check are listed, for F-03. For F-01, main is merged in at `ca3c2b98` and plugin merges are on hold until this PR is in.
 
+### R-5
+
+Target: `0000633bbf4e9ddd6577830f496658fddf25db2f`.
+Model: `gpt-6.2-sol`, self-reported. The workstream orchestrator ran it through the Copilot CLI and reports 47 commands and an
+unchanged clone.
+Isolation: procedural.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: `docs/internal/maintenance/dependency-updates-2026-12.md:5–11`  
+EVIDENCE: The Definition requires one commit per update so a bad update can be dropped. A read-only three-way reverse of `ca5fd349` against the reviewed head conflicts in all four TypeScript manifests and lockfiles because the later Bun commit edits the same hunks. Reversing `2855bf7b` likewise conflicts in `go.mod` and `go.sum` because the later logger commit edits adjacent lines. The commits are separate, but these two updates cannot be dropped cleanly as recorded.  
+PROPOSAL: Verify a standalone rollback for each update that preserves the other three. If a rollback requires conflict resolution or regeneration, document and test that procedure rather than relying on commit separation alone.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: `docs/internal/maintenance/dependency-updates-2026-12.md:49–55, 88–92`  
+EVIDENCE: The frozen ZIP bundle must reproduce byte for byte with Bun 1.5.0. The baseline reproduced with Bun 1.4.5, and the updated bundle loaded and parsed archives, but those checks do not prove exact reproduction with 1.5.0. The exact runtime was unavailable offline. `actionlint` 1.7.12 and `govulncheck` 1.11.0 were also unavailable through PATH or the offline Go cache. The record reports earlier passes but does not include execution output for these checks.  
+PROPOSAL: Retain command output tied to the reviewed source for the Bun 1.5.0 frozen build, workflow lint and vulnerability scan, or rerun those checks in a reviewer environment with the required tools and vulnerability database.
+
+FINDING: F-03  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `docs/internal/maintenance/dependency-updates-2026-12.md:17–18, 34–44, 56–58`  
+EVIDENCE: The Definition names the historical starting commit as its only task base, while `refs/review/main` resolves to the actual review base `ca3c2b98695cadeffb14d7f42be792181c31846b`. It also says its inventory covers each required check but omits inputs to the required CI and SEO workflows, including `plugins/remote-gui` and `tests/remote-gui`, which the changed Bun pin affects.  
+PROPOSAL: Distinguish the historical starting point from the active review base. Identify workflow verification inputs by job or path group so later changes can invalidate the relevant evidence.
+
+CHECKS RUN
+
+- `cat`, `sed`, `rg`, and `git show` — read the maintenance protocol, pinned conventions, record, and affected sources. `git rev-parse`, `git log`, `git merge-base`, `git diff`, and `git status` confirmed the detached target, current base, and clean checkout and index. The checked source is identical to `157c377c`; only the record changed afterward.
+- `git apply --reverse --check` and `git merge-file -p` on scratch copies — Bun and logger reversed cleanly; TypeScript and websocket conflicted. `git diff --check` flagged whitespace only in the verbatim R-3 record, not in source.
+- `git grep`, `rg`, and Python lockfile and matcher probes — active CI pins, manifests, docs and the record agree on the selected versions. Each changed Bun lock has 24 changed package entries, all within the intended dependency families, all matching the local Renovate refs and carrying SHA-512 integrity values. All 167 `.rejects`/`.resolves` uses handled their promises. TypeScript is used for no-emit checking, not runtime compilation.
+- `bun install --offline --frozen-lockfile --ignore-scripts` and `tsc --noEmit` — all four projects passed with TypeScript 7.1.2 and Bun 1.5.0 typings, installed using Bun 1.4.5. Focused `bun test` runs passed the 25 archive tests, the ACL failure test and the package-version test.
+- `bun -e` ACL probe — a real `SIGTERM` yielded `exitCode: null` and was refused with either empty or ACL-bearing output. A successful listing without ACL entries was accepted.
+- ZIP bundle `git diff` and payload hash comparison — only bundler wrapper code changed. Node 26.13.1 and Bun 1.4.5 both loaded it by `require` and named ESM import and reached ZIP parsing. An offline `Bun.build` reproduced the base bundle byte for byte. The target `build-zip.ts --check` refused Bun 1.4.5 as expected; `bun add --offline` found no cached Bun 1.5.0 runtime.
+- `go mod tidy -diff`, `go mod verify`, `go vet -mod=readonly ./...`, and `go build -mod=readonly ./...` — passed offline in `plugins/paseo-hosts`. `go mod download -json` confirmed the new hashes; the old module versions were not cached for source comparison. `go doc` and caller inspection confirmed that Paseo discards failed `Dial` responses and does not branch on close codes or reasons; wrapped read and write errors can still surface as diagnostics. Both focused client tests passed with a 65-second timeout after the initial 15-second run timed out during the deliberate-hang cases.
+- `command -v` and offline `go run ...@<version>` — neither `actionlint` nor `govulncheck` could run. No network or broad suites were used. Remote run results, upstream release notes and latest-version claims were not independently checked.
+```
+
+After R-5: the reviewer reports no defect in the updates. For F-01 the Outcome says how each update can be dropped. For F-02 the
+Evidence names the CI step and quotes the two tools. For F-03 the Definition names both bases and lists the CI inputs by job.
+
 ## State
 
-Review pending: the Definition changed after R-4.
+Review pending under the maintenance procedure: the Definition changed after R-5 to answer its findings, and the plugin version was
+set. No source file changed otherwise. The orchestrator decided against another round, compares the final head with
+`0000633b` and decides the merge. CI must pass on the final head first.
