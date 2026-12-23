@@ -1,6 +1,6 @@
 // The scope a spec review after the first receives (docs/specs/proportional-review.md, AC-05): one
 // computation both routes share, `bun scripts/loop/cli.ts review-scope`, and the command route's prompt.
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -329,5 +329,90 @@ Not handled: a second limit, because another reason (R-1 F-02).`;
     expect(empty).toContain("## Accepted limits for this document");
     const emptyBlock = empty.slice(empty.indexOf("## Accepted limits for this document"));
     expect(emptyBlock.match(/\(none\)/g)?.length).toBe(2);
+  });
+});
+
+// The script reads the Review Log itself, because the binary reads only the working tree and names one review. This
+// table holds the two readers together: both must name the same latest spec review, or the script gives a full pass.
+describe("review-scope and the vh-adlc binary", () => {
+  const HEADER = "| Date | Review | Kind | Commit | Model | Isolation | Outcome |\n", LINE = "| --- | --- | --- | --- | --- | --- | --- |\n";
+  const table = (...rows: string[]) => HEADER + LINE + rows.join("\n") + "\n";
+  const fence = (text: string) => "```markdown\n" + text + "```\n";
+  const stored = (id: string, body = "NO FINDINGS") => `\n### ${id}\n\n${body}\n`;
+  type Fixture = { log: string; context?: string; want: "newest" | "full" };
+  const cases = (newest: string, old: string): Record<string, Fixture> => {
+    const both = [row("R-2", old), row("R-12", newest)], wrong = row("R-999", old);
+    const acceptance = row("R-13", old, "accepted by owner").replace("| m | procedural |", "| n/a | n/a |");
+    return {
+      "newest last": { log: "## Review Log\n\n" + table(...both), want: "newest" },
+      "newest first": { log: "## Review Log\n\n" + table(...both.toReversed()), want: "newest" },
+      "other spacing in the heading": { log: "##  Review Log \n\n" + table(...both), want: "newest" },
+      "other spacing in the table": { log: "## Review Log\n\n" + table(...both).replace("| Date | Review |", "|Date|  Review  |").replace("| --- | --- |", "|:--|--:|"), want: "newest" },
+      "CRLF line ends": { log: ("## Review Log\n\n" + table(...both)).replaceAll("\n", "\r\n"), want: "newest" },
+      "an escaped pipe in a cell": { log: "## Review Log\n\n" + table(...both.map((line) => line.replace("no blocking", "a \\| b"))), want: "newest" },
+      "an acceptance with a higher number": { log: "## Review Log\n\n" + table(...both, acceptance), want: "newest" },
+      "a header without a separator before the table": { log: "## Review Log\n\n" + HEADER + wrong + "\n\n" + table(...both), want: "newest" },
+      "a fenced table before the table": { log: "## Review Log\n\n" + fence(table(wrong)) + "\n" + table(...both), want: "newest" },
+      "a row cut off from the table": { log: "## Review Log\n\n" + table(...both) + "\nText.\n\n" + wrong + "\n", want: "newest" },
+      "a row quoted in a stored review": { log: "## Review Log\n\n" + table(...both) + stored("R-2", "EVIDENCE: it says\n" + table(wrong)), want: "newest" },
+      "a fenced row in a stored review": { log: "## Review Log\n\n" + table(...both) + stored("R-2", fence(table(wrong))), want: "newest" },
+      "a fenced Review Log heading before the section": { context: fence("## Review Log\n\n" + table(wrong)), log: "## Review Log\n\n" + table(...both), want: "newest" },
+      "a table with the same header before the section": { context: table(wrong), log: "## Review Log\n\n" + table(...both), want: "newest" },
+      "a row with an unreadable ID": { log: "## Review Log\n\n" + table(...both, row("R-bad", old)), want: "full" },
+      "a row with a cell too many": { log: "## Review Log\n\n" + table(row("R-2", old) + " more |", both[1]), want: "full" },
+      "the heading twice": { log: "## Review Log\n\n" + table(...both) + "\n## Review Log\n\n" + table(wrong), want: "full" },
+      "no table": { log: "## Review Log\n\nNone.\n", want: "full" },
+    };
+  };
+
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-readers-"))); made.push(base);
+  const source = join(import.meta.dir, "../../..");
+  const binary = join(base, "vh-adlc");
+  const docs = join(base, "docs"), repo = join(base, "repo"), origin = join(base, "origin");
+  const PAGE = "conventions/feature-documents.md";
+  let pin = "", old = "", newest = "";
+  const text = (fixture: { log: string; context?: string }) => {
+    const conforming = readFileSync(join(source, "internal/testrepo/testdata/docs/conforming.md"), "utf8");
+    return conforming.slice(0, conforming.indexOf("## Review Log")).replace("Why the fixture exists.\n", `Why the fixture exists.\n\n${fixture.context ?? ""}`) + fixture.log;
+  };
+  beforeAll(() => {
+    const build = Bun.spawnSync(["go", "build", "-o", binary, "./cmd/vh-adlc"], { cwd: source, stderr: "pipe" });
+    if (build.exitCode !== 0) throw Error(build.stderr.toString());
+    for (const dir of [docs, repo, origin]) mkdirSync(dir);
+    git(docs, "init", "-q", "-b", "main");
+    pin = commit(docs, { [PAGE]: readFileSync(join(source, "internal/testrepo/testdata/docs/feature-documents.md"), "utf8") }, "page");
+    git(origin, "init", "-q", "--bare", "-b", "main");
+    git(repo, "init", "-q", "-b", "main");
+    git(repo, "remote", "add", "origin", origin);
+    old = commit(repo, { [DOC]: text({ log: "## Review Log\n\n" + table() }) }, "old");
+    newest = commit(repo, { "notes.md": "x\n" }, "newest");
+    git(repo, "push", "-q", "origin", "main");
+    git(repo, "remote", "set-head", "origin", "main");
+  }, 120_000);
+
+  for (const [name, { want }] of Object.entries(cases("a".repeat(40), "b".repeat(40)))) {
+    test(`${name}: ${want === "full" ? "a full pass" : "the same review"}`, () => {
+      const fixture = cases(newest, old)[name];
+      const x = commit(repo, { [DOC]: text(fixture) }, name);
+      const s = scope(repo, x);
+      if (want === "full") {
+        expect(s).toMatchObject({ previous: "", diff: "", full: true });
+        expect(s.reason).toStartWith("the Review Log could not be read with certainty: ");
+        return;
+      }
+      const run = Bun.spawnSync([binary, "fresh", DOC, "--repo", repo, "--plugin-pin", pin, "--docs-source", docs],
+        { stdout: "pipe", stderr: "pipe", env: { ...process.env, HOME: base, XDG_CACHE_HOME: join(base, "cache") } });
+      const report = JSON.parse(run.stdout.toString());
+      expect([report.result, report.data?.spec_review]).toMatchObject(["answered", { review: "R-12", commit: newest.slice(0, 8) }]);
+      expect([s.full, s.previous]).toEqual([false, newest]);
+      // The diff shows the fixture's own context and nothing of the log.
+      expect(s.diff).not.toContain("R-12");
+      expect(s.diff).not.toContain(" ## Review Log");
+    });
+  }
+
+  test("a quoted section heading in a fence is no Scope", () => {
+    const x = commit(repo, { [DOC]: text({ context: fence("## Scope\n\nNot handled: an example.\n"), log: "## Review Log\n\n" + table() }) }, "scope");
+    expect(JSON.stringify(scope(repo, x))).not.toContain("an example");
   });
 });

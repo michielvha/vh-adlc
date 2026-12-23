@@ -46,7 +46,7 @@ Before dispatching, read the reviewer role's route:
 For a spec review, both routes take its scope from one computation:
 `bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <X>` prints the previous spec
 review, the document diff since it without the Review Log, and in `reason` any covered or pin file that
-changed since. A document with no previous spec review gets a full pass. A host dispatch passes that JSON to the reviewer. The `review` command computes it itself and puts it in the
+changed since. A document with no previous spec review, or whose Review Log cannot be read with certainty, gets a full pass. A host dispatch passes that JSON to the reviewer. The `review` command computes it itself and puts it in the
 command route's prompt, because that route's export has no Git history.
 
 ## Independence

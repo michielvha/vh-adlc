@@ -1,6 +1,6 @@
 // The scope of a spec review after the first (references/review-protocol.md, Routes): the previous spec
-// review, the document diff since it without the Review Log, and which covered or pin files changed. Only
-// a document with no previous spec review gets a full pass. Both
+// review, the document diff since it without the Review Log, and which covered or pin files changed. A
+// document with no previous spec review, or whose Review Log cannot be read with certainty, gets a full pass. Both
 // routes take it from this one computation: the spec skill passes it in the host dispatch, and the
 // `review` command puts it in the command route's prompt, whose export has no Git history.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -21,33 +21,60 @@ function git(repo: string, ...args: string[]): { code: number; out: string } {
   return { code: run.exitCode ?? -1, out: run.stdout.toString() };
 }
 
-const LOG_HEADER = "Date|Review|Kind|Commit|Model|Isolation|Outcome";
-const cellsOf = (line: string) => line.split("|").slice(1).map((cell) => cell.trim());
-
-/** The rows of the Review Log table: the first table with its header below the section's heading. As in the vh-adlc binary, a fenced line or a stored review holds none. */
-function logRows(text: string): string[][] {
-  let fenced = false, log = false;
-  const lines = text.split("\n").map((line) => {
-    const fence = /^\s*(```|~~~)/.test(line), open = !fence && !fenced;
-    if (fence) fenced = !fenced;
-    return open ? line : "";
+/** The lines of a document, with the ones in the frontmatter or a fenced block marked as not open, as the vh-adlc binary marks them. */
+function readLines(text: string): { lines: string[]; open: boolean[] } {
+  const lines = text.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n");
+  const front = lines[0] === "---" ? lines.indexOf("---", 1) : -1;
+  let fenced = false;
+  const open = lines.map((line, i) => {
+    if (i <= front) return false;
+    if (!/^\s*(```|~~~)/.test(line)) return !fenced;
+    fenced = !fenced;
+    return false;
   });
-  for (let i = 0; i < lines.length; i++) {
-    if (/^## Review Log\s*$/.test(lines[i])) log = true;
-    if (!log) continue;
-    if (/^### R-\d+\s*$/.test(lines[i])) return [];
-    if (!lines[i].startsWith("|") || cellsOf(lines[i]).slice(0, 7).join("|") !== LOG_HEADER) continue;
-    const end = lines.findIndex((line, at) => at > i && !line.startsWith("|"));
-    return lines.slice(i + 2, end < 0 ? undefined : end).map(cellsOf);
+  return { lines, open };
+}
+
+/** The cells of a table row, as the binary splits them: `\\|` is a pipe inside a cell. */
+function cellsOf(line: string): string[] {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((cell) => cell.replaceAll("\\|", "|").trim());
+}
+
+const LOG_COLUMNS = ["Date", "Review", "Kind", "Commit", "Model", "Isolation", "Outcome"].join("|");
+type Log = { start: number; end: number; rows: string[][]; doubt: string };
+
+/**
+ * The Review Log: its lines, from the heading to the next section, and the rows of its table. A stored review holds
+ * neither. `doubt` says why the rows may not be the ones the binary reads; a document without the section has none.
+ */
+function reviewLog(text: string): Log | null {
+  const { lines, open } = readLines(text);
+  const headings = lines.flatMap((line, i) => (open[i] && line.startsWith("## ") && line.slice(3).trim() === "Review Log" ? [i] : []));
+  if (!headings.length) return null;
+  const start = headings[0], rest = lines.findIndex((line, i) => i > start && open[i] && line.startsWith("## "));
+  const end = rest < 0 ? lines.length : rest;
+  const stored = lines.findIndex((line, i) => i > start && i < end && open[i] && /^### \s*R-\d+\s*$/.test(line));
+  const last = stored < 0 ? end : stored;
+  const row = (i: number) => i < last && open[i] && lines[i].startsWith("|");
+  const log: Log = { start, end, rows: [], doubt: headings.length > 1 ? "the heading stands there twice" : "it has no review table" };
+  for (let i = start + 1; i < last; i++) {
+    if (!row(i)) continue;
+    const first = i;
+    while (row(i)) i++;
+    if (cellsOf(lines[first]).join("|") !== LOG_COLUMNS || i - first < 2 || !cellsOf(lines[first + 1]).every((cell) => /^:?-+:?$/.test(cell))) continue;
+    log.rows = lines.slice(first + 2, i).map(cellsOf);
+    const bad = log.rows.find((cells) => cells.length !== 7 || !/^R-\d+$/.test(cells[1]));
+    if (headings.length === 1) log.doubt = bad ? `the row "${bad.join(" | ").slice(0, 80)}" cannot be read` : "";
+    break;
   }
-  return [];
+  return log;
 }
 
 /** The commit cells of the spec reviews that are not acceptances, highest review number first; of equal numbers, the last row first. */
-function specRows(text: string): string[] {
-  const rows = logRows(text).filter((cells) => cells.length >= 7 && /^R-\d+$/.test(cells[1]) && cells[2] === "spec" && cells[6] !== "accepted by owner")
-    .map((cells) => ({ review: BigInt(cells[1].slice(2)), commit: cells[3].replace(/`/g, "") }));
-  return rows.reverse().sort((a, b) => (a.review < b.review ? 1 : a.review > b.review ? -1 : 0)).map((row) => row.commit);
+function specRows(log: Log): string[] {
+  return log.rows.filter(([, , kind, , model, isolation, outcome]) => kind === "spec" && !(model === "n/a" && isolation === "n/a" && outcome === "accepted by owner"))
+    .map((cells) => ({ review: BigInt(cells[1].slice(2)), commit: cells[3].replace(/`/g, "") }))
+    .reverse().sort((a, b) => (a.review < b.review ? 1 : a.review > b.review ? -1 : 0)).map((row) => row.commit);
 }
 
 function covers(text: string): string[] {
@@ -59,21 +86,19 @@ function covers(text: string): string[] {
 
 /** The document without its Review Log section, so stored records and rows never count as changed text. */
 export function withoutReviewLog(text: string): string {
-  const start = text.search(/^## Review Log\s*$/m);
-  if (start < 0) return text;
-  const rest = text.slice(start + 1);
-  const next = rest.search(/^## /m);
-  return text.slice(0, start) + (next < 0 ? "" : rest.slice(next));
+  const log = reviewLog(text);
+  if (!log) return text;
+  return readLines(text).lines.filter((_, i) => i < log.start || i >= log.end).join("\n") + "\n";
 }
 
 /** The body of one top-level section, without its heading, or "" when the document has none. */
 function section(text: string, name: string): string {
-  const body = withoutReviewLog(text);
-  const start = body.search(new RegExp(`^## ${name}\\s*$`, "m"));
+  const { lines, open } = readLines(withoutReviewLog(text));
+  const heading = (i: number) => open[i] && lines[i].startsWith("## ");
+  const start = lines.findIndex((line, i) => heading(i) && line.slice(3).trim() === name);
   if (start < 0) return "";
-  const rest = body.slice(body.indexOf("\n", start) + 1);
-  const next = rest.search(/^## /m);
-  return (next < 0 ? rest : rest.slice(0, next)).trim();
+  const end = lines.findIndex((_, i) => i > start && heading(i));
+  return lines.slice(start + 1, end < 0 ? undefined : end).join("\n").trim();
 }
 
 /**
@@ -110,8 +135,10 @@ export function reviewScope(repo: string, document: string, commit: string): Rev
   if (at.code !== 0) throw Error(`${document} does not exist at ${commit}`);
   const limits = reviewLimits(at.out);
   const full = (reason: string): ReviewScope => ({ previous: "", diff: "", full: true, reason, limits });
+  const log = reviewLog(at.out);
+  if (log?.doubt) return full(`the Review Log could not be read with certainty: ${log.doubt}`);
   let previous = "";
-  for (const cell of specRows(at.out)) {
+  for (const cell of log ? specRows(log) : []) {
     // A +dirty row reviewed uncommitted work and never counts as a previous review.
     if (!/^[0-9a-f]{7,40}$/.test(cell)) continue;
     const resolved = git(repo, "rev-parse", "--verify", "--quiet", `${cell}^{commit}`);
