@@ -48,6 +48,12 @@ transcripts, without a value, and the `collect.py` test failed. After the change
 The script that made the replacement first checked that each of the fifteen transcripts matched its recorded digest. It
 replaced three occurrences in each of the six files, and every line still parses as JSON.
 
+CI run [51222088827](https://github.com/michielvha/vh-adlc/actions/runs/51222088827) at
+`748dbb08d9cdf50f22cc6978466fd795c149e04b`, before `main` was merged in: `checker` failed once and passed on a rerun of
+the same commit. The failed test is "a docs revision whose AGENTS.md routes through README.md…" in
+`tests/vh-adlc/loop/cli.test.ts`. It took 35 seconds and found no cached page. It uses no file of this change, and its
+cause is not established. The new tests passed on Linux and macOS in the first attempt.
+
 ## Reviews
 
 None yet.
