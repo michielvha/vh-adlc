@@ -37,7 +37,10 @@ are prose:
 - the output location;
 - authority limits, which only narrow what the run may do.
 
-Optional adapter keys (not required for existing adapters): brand and entity names, target unbranded category queries, and owner-approved prompt suites for citation observations.
+Optional adapter keys (not required for existing adapters): brand and entity names, target unbranded category queries, reader questions, and owner-approved prompt suites for citation observations.
+
+For campaign attribution, the adapter may also name the approved site analytics
+and short-link measurement sources, campaign records and dated export paths.
 
 Owned origins, prior research and the output location are never guessed. A
 request naming site origins assesses only those, with the exports that cover them
@@ -93,7 +96,7 @@ robots.txt and sitemaps included, and go one at a time per origin.
 
 As an explicit exception to the `-A 'vh-adlc-seo'` and once-only homepage request rules above, after `GET /robots.txt` the run may send at most one bounded `GET <origin>/` per named provider search-crawler token (`OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`, `Googlebot`, `Bingbot`) using:
 `curl -q -g -s --max-time 20 -A '<token>' -H 'Accept-Encoding: identity' -w '\n%{http_code}\n' <origin>/`
-never in a pipeline, with no saved body and no response headers. Skip any token whose `robots.txt` group disallows `/` under RFC 9309. Each diagnostic probe counts toward the origin's 50-request cap. Use the probe only to detect WAF status blocks (such as HTTP 403) or challenge or error bodies under HTTP 200, and record the results strictly as diagnostic user-agent checks, never as verified provider crawler traffic or server logs.
+never in a pipeline, with no saved body and no response headers. Compare probes from their printed output; a temporary file is a saved body too. Skip any token whose `robots.txt` group disallows `/` under RFC 9309. Each diagnostic probe counts toward the origin's 50-request cap. Use the probe only to detect WAF status blocks (such as HTTP 403) or challenge or error bodies under HTTP 200, and record the results strictly as diagnostic user-agent checks, never as verified provider crawler traffic or server logs.
 
 ## AI-search providers
 
@@ -170,6 +173,25 @@ limited conclusion.
 
 When the adapter lists Google Search Console, Bing Webmaster Tools or Bing AI Performance exports, record source, property or host, engine or surface, period, country, language, device, filters and export path. Mark unavailable dimensions as `null` in JSON with an explicit reason; never report missing data as zero or assign a country from an English answer. Keep clicks, impressions, index verdicts, referrals, provider estimates and AI citation counts separate.
 
+### Campaign attribution
+
+Read the adopter's campaign records and dated exports, if available. Match the
+canonical landing page, `utm_source`, `utm_medium`, `utm_campaign` and
+`utm_content` to the [blog promotion handoff](blog.md#campaign-links).
+Report each campaign and placement with its date range and measurement source.
+Keep short-link redirect counts, landing-page visits or sessions, and organic
+search clicks distinct. Record conversions only when the export defines and
+measures them. Note known automated previews, bots, test requests, repeated
+clicks and other limits of the source.
+
+Record a measurement coverage gap where analytics, the short-link mapping or
+the export is unavailable. Use the clean article URL for crawl checks and
+canonical comparisons. Inspect campaign URLs and mappings from supplied records
+without requesting tagged or shortened links during this assessment, in keeping
+with the site request rules. Give the owner any missing measurement setup or
+landing-page verification in the handoff. Never provision a service or call a
+paid API as part of assessment.
+
 ### Citation observations
 
 Accept owner-supplied answer exports or an explicitly authorized provider interface under current owner approval. Record exact prompt, branded or unbranded classification, provider, exposed model or product label (or `unknown`), timestamp, search or browsing mode, language, exposed locale (or `unknown`), cited URLs, whether the brand or product was mentioned, and completed versus failed counts. Never infer a fixed prompt suite from a domain; the owner supplies or approves the suite.
@@ -183,6 +205,58 @@ headings and metadata. An image or code block count is not content quality. Do
 not infer performance from AI writing style or invent volume, difficulty,
 conversions, competitor results or an exclusive market position. Use the
 adopter's article workflow for later edits.
+
+#### Question coverage
+
+Map coverage when the request or adapter supplies reader questions, target
+unbranded category queries or both. Treat each category query as a reader topic and
+keep its exact supplied wording. Label any suggested question as suggested, never as
+a measured query. With neither, continue the assessment, record in `## Coverage`
+that question coverage was not assessed because no input was supplied, and run no
+extra query or request.
+
+Coverage reads the pages this assessment already inspects and adds no site request.
+A page is a candidate when its content, or the link or sitemap entry that names it,
+fits the question. Never request a blocked candidate or guess what it says.
+
+| Coverage | Meaning |
+| --- | --- |
+| answered | At least one inspected readable page gives a substantive answer; name the page and the passage. |
+| partial | An inspected readable candidate addresses the question but omits or conflicts with a material part of the reader's task; name the gap and the evidence. |
+| absent in inspected pages | No answer was found in the named inspected pages, and no candidate is unresolved; state the inspected scope and its limits. |
+| unknown | Relevant evidence is unavailable, such as an uninspected, blocked, redirected, truncated or unreadable candidate, or the language or intent is ambiguous; state the reason. |
+
+Give each question one value, taking the first that holds:
+
+1. a substantive answer on a readable inspected page makes the question `answered`;
+2. an unavailable or ambiguous candidate that could answer it makes it `unknown`,
+   with any partial evidence kept beside it;
+3. a candidate that answers it incompletely makes it `partial`;
+4. otherwise it is `absent in inspected pages`.
+
+List every candidate's own gap, such as a crawl rule that blocks it, even when the
+question is answered.
+
+Under `## Findings` of `report.md`, write one table row per question:
+
+| Question | Origin | Language | Candidate URLs | Coverage | Evidence |
+| --- | --- | --- | --- | --- | --- |
+
+Origin is `request` or `adapter`, with `category query` where it is one, and language
+is `unknown` when nothing states it. Evidence for `answered` and `partial` quotes the
+passage from the page's initial HTML with its URL, request time and status. For
+`absent in inspected pages`, list the inspected URLs and say that no answer was found
+there, never that the site lacks an answer. Call an answer outdated only on dated
+source evidence, never on a page's age. Report overlap between pages only when their
+passages show shared intent and the difference or gap matters to a reader.
+
+A link opportunity names the observed source page, the target page and why the reader
+needs the target, and is kept apart from an observed broken link. Rank actionable
+gaps and link opportunities with the existing `findings.json` fields. A question whose
+coverage is `unknown` stays in the table and `## Owner handoff`, never as a measured
+value. For each proposed article or edit, give the intended question and the source evidence
+so the owner can request the [blog workflow](blog.md#article-discoverability)
+separately. The assessment never edits an article or invokes the writer.
 
 ### Ranking
 
@@ -228,6 +302,8 @@ Improvement mode activates only on an explicit `vh-adlc-seo improve <repository 
 
 - [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html): robots.txt groups, matching, status codes and redirects.
 - [Google Search Console](https://support.google.com/webmasters/answer/9128668): verification and first-party search tooling.
+- [Google Analytics campaign URLs](https://support.google.com/analytics/answer/10917952): UTM campaign dimensions and attribution.
+- [Bitly click count differences](https://support.bitly.com/hc/en-us/articles/360059892572-Why-doesn-t-the-number-of-clicks-in-Bitly-match-the-clicks-in-my-other-accounts): short-link counts compared with destination analytics.
 - [Bing Search performance](https://www.bing.com/webmasters/help/search-performance-c680da36): engine-specific metrics and exports.
 - [Ahrefs free access](https://help.ahrefs.com/en/articles/13002606-what-can-i-use-for-free-in-ahrefs): verified-site reports and allowances.
 - [OpenAI crawlers](https://developers.openai.com/api/docs/bots): `OAI-SearchBot`, `GPTBot`, `ChatGPT-User` and `utm_source=chatgpt.com` referrals (checked 2026-12-09).

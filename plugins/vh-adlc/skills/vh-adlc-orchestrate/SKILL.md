@@ -17,7 +17,7 @@ may do without asking. The owner's request to orchestrate a workstream grants ex
 that table's orchestration row.
 
 For automatic Goal continuation, apply `references/orchestrate.md` (Goal continuation) before any reply or new action.
-For a new owner message, follow Owner-directed work in `references/orchestrate.md` before ending the turn.
+For a new owner message, apply `references/orchestrate.md` (Owner-directed work) before any reply or new action.
 
 ## Start
 
@@ -31,6 +31,8 @@ For a new owner message, follow Owner-directed work in `references/orchestrate.m
    before anything else. If it reports `plugin.binary_warning`, run only the binary
    `scripts/ensure-vh-adlc.sh` prints, never a `vh-adlc` found on PATH.
 3. Follow `references/orchestrate.md` for the whole workstream.
+
+Coordinate through actual independent host worker sessions as `references/orchestrate.md` (The brief) requires. Use owner-visible workers and workstream grouping where supported, record each actual native session identity and owned worktree, and verify the worker's own checkout before its first mutation. A Goal continues the orchestrator's coordination; admitted workers carry out their assigned work.
 
 ## Status
 

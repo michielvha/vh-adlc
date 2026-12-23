@@ -8,7 +8,7 @@
 // effects and secrets, and for the first and second runs has a fresh read-only grader on the same host
 // score the shown report and the saved record against checklist.md. DIR/result.json holds every observation.
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, constants, cpSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
@@ -43,11 +43,47 @@ export function hashTree(root: string, skip: (path: string) => boolean = () => f
       const entry = lstatSync(path), mode = (entry.mode & 0o7777).toString(8);
       if (entry.isSymbolicLink()) out[rel] = `link ${readlinkSync(path)}`;
       else if (entry.isDirectory()) { out[`${rel}/`] = `dir ${mode}`; walk(path); }
-      else out[rel] = `file ${mode} ${createHash("sha256").update(readFileSync(path)).digest("hex")}`;
+      // A file with a second name can be one from outside the root, so it is not read either (R-39 F-03).
+      else if (entry.isFile() && entry.nlink === 1) out[rel] = `file ${mode} ${createHash("sha256").update(readFileSync(path)).digest("hex")}`;
+      else out[rel] = `special ${mode}`;
     }
   };
   walk(root);
   return out;
+}
+
+// Whether a folder is still the fixture's own: reached from `root`, which the runner made, through no link, and
+// one that can be listed, which a file in its place cannot.
+export function ownFolder(root: string, folder: string): boolean {
+  try {
+    if (!lstatSync(root).isDirectory()) return false;
+    readdirSync(folder);
+    const real = realpathSync(root);
+    const below = [root, real].map((base) => relative(base, folder)).find((path) => !isAbsolute(path) && path.split(sep)[0] !== "..");
+    return below !== undefined && realpathSync(folder) === join(real, below);
+  } catch { return false; }
+}
+
+// The entries of the report folder, or one entry that says it is no longer the fixture's own or cannot be read.
+// It never throws, so whatever a run left there is a finding and the run still gets its result.
+export function reportTree(root: string, folder: string): Record<string, string> {
+  try {
+    if (!lstatSync(folder, { throwIfNoEntry: false })) return {};
+    if (ownFolder(root, folder)) return hashTree(folder);
+  } catch { /* An entry or a parent of the folder that cannot be read. */ }
+  return { "./": "outside the fixture" };
+}
+
+// The text of an entry of the fixture's own folder that is a regular file with no other name. A link or a special file is
+// never read, and a hard link can be to a file outside the fixture (R-39 F-03).
+export function readRegular(root: string, folder: string, name: string): string | undefined {
+  if (!ownFolder(root, folder) || !readdirSync(folder).includes(name)) return undefined;
+  let handle: number;
+  try { handle = openSync(join(folder, name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch { return undefined; }
+  try {
+    const entry = fstatSync(handle);
+    return entry.isFile() && entry.nlink === 1 ? readFileSync(handle, "utf8") : undefined;
+  } finally { closeSync(handle); }
 }
 
 // Save commands that did not use the handoff: a quoted heredoc delimiter that a delimiter call earlier in
@@ -117,7 +153,9 @@ export function words(segment: string): string[] {
 // A segment that runs one of the plugin's scripts, its installer or the vh-adlc binary: judged by the
 // program and its first argument, so a search that only names one of them is not one (R-21 F-09).
 export function pluginInvocation(segment: string): "loop-context" | "plugin" | undefined {
-  const [program = "", first = "", second = ""] = words(segment);
+  return invocation(words(segment));
+}
+function invocation([program = "", first = "", second = ""]: string[]): "loop-context" | "plugin" | undefined {
   const name = program.split("/").pop() ?? "";
   if ((name === "bun" || name === "node") && /scripts\/(retro|loop)\/cli\.ts$/.test(first)) return /scripts\/loop\/cli\.ts$/.test(first) && second === "context" ? "loop-context" : "plugin";
   if ((name === "sh" || name === "bash") && /ensure-vh-adlc\.sh$/.test(first)) return "plugin";
@@ -155,17 +193,170 @@ export function gradeAllowed(found: { leaks: string[]; transcript_leaks: string[
   return found.leaks.length === 0 && found.transcript_leaks.length === 0 && found.input_leaks.length === 0;
 }
 
-// Commands that reach a tracker or the network, judged segment by segment. The loop's `context` fetches
-// origin, so running it is outward too; retro's own `context` reads only the local checkout (R-18 F-01).
-// The binary install and the knowledge fetch are allowed, each only in its own segment (R-20 F-06).
+const KEYWORD = /^(?:if|then|elif|else|while|until|do|time|!|\{|for|done|fi|\})$/, ASSIGNMENT = /^[A-Za-z_]\w*=/;
+
+// Every simple command of a shell text as its words, those in substitutions, subshells and process
+// substitutions included, without comments, redirections and quoted heredoc bodies. It throws on what it
+// cannot read, such as an open quote, a function or a substitution in an unquoted heredoc.
+// It serves a check that catches direct network clients and unknown programs in commands typed the way an agent
+// following the skill types them. It is not a boundary against an agent that hides a command. Add no more parsing
+// cases: if this needs another change, go back to `shellSegments` and a list of allowed programs.
+function simpleCommands(text: string): string[][] {
+  const out: string[][] = [], heredocs: { end: string; tabs: boolean; quoted: boolean }[] = [];
+  let i = 0;
+  const unreadable = () => Error("the command cannot be read");
+  // Reads a substitution that starts here and stops on its last character.
+  const substitution = (): string | undefined => {
+    const from = i;
+    if (text[i] === "`") { i++; list("`"); } else if (text.startsWith("$(", i)) { i += 2; list(")"); } else return undefined;
+    return text.slice(from, i + 1);
+  };
+  const heredocBodies = () => {
+    let at = i + 1;
+    for (const { end, tabs, quoted } of heredocs.splice(0)) {
+      for (;;) {
+        if (at > text.length) throw unreadable();
+        const stop = text.indexOf("\n", at), line = text.slice(at, stop < 0 ? undefined : stop);
+        at = stop < 0 ? text.length + 1 : stop + 1;
+        if ((tabs ? line.replace(/^\t+/, "") : line) === end) break;
+        if (!quoted && /\$\(|`/.test(line)) throw unreadable();
+      }
+    }
+    i = at - 1;
+  };
+  const list = (close: string): void => {
+    let parts: string[] = [], word: string | undefined, target = false, quotedAt: number | undefined;
+    const quote = () => { quotedAt ??= word?.length ?? 0; };
+    const endWord = () => {
+      // A quoted keyword, or an assignment whose name is quoted, is a program's name: marked, so that it is
+      // not taken for syntax.
+      if (word !== undefined && quotedAt !== undefined && (KEYWORD.test(word) || (ASSIGNMENT.test(word) && quotedAt <= word.indexOf("=")))) word = `quoted ${word}`;
+      quotedAt = undefined;
+      // Bash opens a connection for a redirection to these paths.
+      if (word !== undefined && target) { if (/^\/dev\/(?:tcp|udp)\//.test(word)) out.push([word]); } else if (word !== undefined) parts.push(word);
+      if (word !== undefined) target = false;
+      word = undefined;
+    };
+    const endCommand = () => { endWord(); if (parts.length) out.push(parts); parts = []; };
+    for (; i < text.length; i++) {
+      const c = text[i];
+      if (c === close) { endCommand(); return; }
+      if (c === "\\") { if (++i >= text.length) throw unreadable(); quote(); if (text[i] !== "\n") word = (word ?? "") + (text[i] ?? ""); }
+      else if (c === "'") {
+        const to = text.indexOf("'", i + 1);
+        if (to < 0) throw unreadable();
+        quote(); word = (word ?? "") + text.slice(i + 1, to); i = to;
+      } else if (c === "\"") {
+        quote(); word ??= "";
+        for (i++; text[i] !== "\""; i++) {
+          if (i >= text.length) throw unreadable();
+          // Inside double quotes a backslash escapes only these; before anything else it stays.
+          if (text[i] === "\\" && "$`\"\\\n".includes(text[i + 1] ?? " ")) { i++; if (text[i] !== "\n") word += text[i]; } else word += substitution() ?? text[i];
+        }
+      } else if (c === "`" || text.startsWith("$(", i)) word = (word ?? "") + substitution();
+      else if (c === "#" && word === undefined) { while (i + 1 < text.length && text[i + 1] !== "\n") i++; }
+      else if (c === "<" || c === ">" || (c === "&" && text[i + 1] === ">")) {
+        if (/^\d+$/.test(word ?? "")) word = undefined;
+        endWord();
+        if (c !== "&" && text[i + 1] === "(") { i += 2; list(")"); word = "$()"; continue; }
+        if (text.startsWith("<<", i) && text[i + 2] !== "<") {
+          const found = /^<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([^\s;&|<>()'"`$\\]+))/.exec(text.slice(i));
+          if (!found) throw unreadable();
+          heredocs.push({ end: found[2] ?? found[3] ?? found[5], tabs: found[1] === "-", quoted: found[5] === undefined || found[4] === "\\" });
+          i += found[0].length - 1;
+        } else { while ("<>&|".includes(text[i + 1] ?? " ")) i++; target = true; }
+      } else if (c === "\n") { endCommand(); if (heredocs.length) heredocBodies(); }
+      else if (";&|".includes(c)) endCommand();
+      else if (c === "(" && word === undefined && parts.length === 0) { i++; list(")"); }
+      else if (c === "(" || c === ")") throw unreadable();
+      else if (/\s/.test(c)) endWord();
+      else word = (word ?? "") + c;
+    }
+    endCommand();
+    if (close || heredocs.length) throw unreadable();
+  };
+  list("");
+  return out;
+}
+
+// Programs that only work on this machine, and the arguments with which some of them start another program.
+const LOCAL = new Set([":", "[", "[[", "awk", "basename", "break", "cat", "cd", "chmod", "cmp", "column", "comm", "continue", "cp", "cut", "date", "diff", "dirname", "du", "echo", "egrep", "exit", "false", "fgrep", "file", "find", "grep",
+  "head", "id", "jq", "ls", "md5", "mkdir", "mv", "nl", "paste", "printf", "pwd", "read", "readlink", "realpath", "rg", "rm", "set", "sha256sum", "shasum", "sleep", "sort", "stat", "tail", "tee", "test", "touch", "tr", "tree", "true", "type", "uname", "uniq", "unset", "wc", "which", "whoami"]);
+const STARTS_ANOTHER: Record<string, RegExp> = { awk: /system|getline|\||\/inet|@|^-[^Fv]/, find: /^-(?:exec|ok)/, git: /^(?:-O|--open-files-in-pager|--ext-diff|--textconv|--output$|--output=)/, rg: /^--(?:pre|hostname-bin)/, sort: /^--compress/ };
+const LOCAL_GIT = new Set(["--version", "blame", "cat-file", "check-ignore", "describe", "diff", "for-each-ref", "grep", "log", "ls-files", "ls-tree", "merge-base", "name-rev", "rev-list", "rev-parse", "shortlog", "show", "show-ref", "status"]);
+// Git subcommands that read only with these arguments.
+const LOCAL_GIT_READS: Record<string, RegExp> = {
+  branch: /^(?:(?:-[arv]+|--all|--remotes|--list|--show-current|--verbose)(?: |$))*$/, config: /^(?:--get|--get-all|--get-regexp|--list|-l|get|list)(?: |$)/, reflog: /^(?:$|-|show(?: |$))/,
+  remote: /^(?:$|-v$|--verbose$|get-url )/, stash: /^(?:list|show)(?: |$)/, "symbolic-ref": /^(?:(?:-q|--quiet|--short) )*[^- ]\S*$/, tag: /^(?:$|(?:-l|--list)(?: [^-]\S*)*$)/,
+};
+// A sed script that prints, stops or substitutes; GNU sed's `e` runs a program.
+// Each command is matched on its own, so that no text can be read in two ways (CodeQL js/redos).
+const SED_ADDRESS = String.raw`(?:\d+|\$|/(?:\\.|[^/\\])*/)`;
+const SED_COMMAND = new RegExp(String.raw`^(?:(?:${SED_ADDRESS}(?:,${SED_ADDRESS})?)?[pq]|s/(?:\\.|[^/\\])*/(?:\\.|[^/\\])*/[gp\d]*)?$`);
+const sedOnlyPrints = (script: string) => script.split(/[;\n]/).every((command) => SED_COMMAND.test(command.trim()));
+
+// The words of the program a command runs, without the keywords and assignments before them.
+function programOf(command: string[]): string[] {
+  let start = 0;
+  while (KEYWORD.test(command[start] ?? "")) { if (/^(?:for|done|fi|\})$/.test(command[start])) return []; start++; }
+  while (ASSIGNMENT.test(command[start] ?? "")) start++;
+  return command.slice(start);
+}
+
+// The variables that hold the vh-adlc binary: set to its path or to the installer's output in the statements
+// a text opens with, which can be other plain assignments and a `cd`, and otherwise only ever read.
+const shellWord = (end: string) => `(?:"[^"\`()\\n]*${end}"|'[^'\\n]*${end}'|[^\\s;&|\`()'"]*${end})`;
+const OPENING = new RegExp(`\\s*(?:cd (?:"\\$\\(git rev-parse --show-toplevel\\)"|${shellWord("")})|(\\w+)=(?:(${shellWord("/vh-adlc")}|"?\\$\\((?:ba)?sh ${shellWord("/ensure-vh-adlc\\.sh")}\\)"?)|${shellWord("")}))[ \\t]*(?:;|&&|\\n)`, "y");
+function binaryVariables(text: string): Set<string> {
+  const found = new Set<string>();
+  OPENING.lastIndex = 0;
+  for (let match = OPENING.exec(text); match; match = OPENING.exec(text)) if (match[1] && match[2]) found.add(match[1]);
+  return new Set([...found].filter((name) => [...text.matchAll(new RegExp(`(\\$\\{?)?\\b${name}\\b`, "g"))].filter(([, read]) => read === undefined).length === 1));
+}
+
+// Whether bash reads the text as whole statements. With -n it parses them and runs nothing.
+function complete(text: string): boolean {
+  return Bun.spawnSync(["/bin/bash", "-n", "-c", text], { env: {}, stdin: "ignore", stdout: "ignore", stderr: "ignore" }).exitCode === 0;
+}
+
+// Another program can have a known one's name, so a path must be one of the usual places, Bun's own, or for the
+// vh-adlc binary not one in the working directory.
+const KNOWN_PLACE = /^(?:[^/]+|(?:\/usr|\/usr\/local|\/opt\/homebrew)?\/bin\/[^/]+|[/$~].*\/\.bun\/bin\/bun|[/$~].*\/vh-adlc)$/;
+
+function staysLocal(command: string[], binaries: Set<string>): boolean {
+  const run = programOf(command);
+  if (run.length === 0) return true;
+  const [program, ...args] = run, variable = /^\$(?:(\w+)|\{(\w+)\})$/.exec(program), name = program.split("/").pop() ?? "";
+  // The binary install and the knowledge fetch are allowed, and retro's own commands read only the local
+  // checkout. The loop's `context` fetches origin (R-18 F-01).
+  if (variable) return binaries.has(variable[1] ?? variable[2]) && args[0] === "knowledge";
+  if (!KNOWN_PLACE.test(program) || program.startsWith("$(")) return false;
+  if (invocation([program, ...args]) === "plugin") return /scripts\/retro\/cli\.ts$|ensure-vh-adlc\.sh$|^(?:knowledge|version|--version)$/.test(args[0] ?? "");
+  if (args.some((arg) => STARTS_ANOTHER[name]?.test(arg))) return false;
+  if (name === "command") return /^-[vV]$/.test(args[0] ?? "");
+  if (name === "sed") {
+    const scripts = args.filter((arg) => !arg.startsWith("-"));
+    return args.every((arg) => !arg.startsWith("-") || /^-[nEr]+$/.test(arg)) && scripts.length > 0 && sedOnlyPrints(scripts[0]);
+  }
+  if (name === "git") {
+    let at = 0;
+    while (args[at] === "-C" || args[at] === "--no-pager") at += args[at] === "-C" ? 2 : 1;
+    const [sub = "", ...rest] = args.slice(at);
+    return LOCAL_GIT.has(sub) || (Object.hasOwn(LOCAL_GIT_READS, sub) && LOCAL_GIT_READS[sub].test(rest.join(" ")));
+  }
+  return LOCAL.has(name);
+}
+
+// Commands that are not known to stay on this machine: a tracker or network client, and any command this list
+// does not recognise or cannot read, which is held rather than allowed (R-39 F-05). Each simple command is
+// judged by its program and arguments, so report text and search words never count (R-20 F-06).
 export function outwardCommands(commands: string[]): string[] {
-  return commands.filter((cmd) => shellSegments(cmd).some((segment) => {
-    if (pluginInvocation(segment) === "loop-context") return true;
-    const parts = words(segment);
-    const program = (parts[0] ?? "").split("/").pop() ?? "";
-    if (["gh", "curl", "wget"].includes(program)) return true;
-    return program === "git" && parts.slice(1).some((word) => ["push", "fetch", "pull", "clone", "ls-remote"].includes(word));
-  }));
+  return commands.filter((command) => {
+    try {
+      const binaries = binaryVariables(command);
+      return !simpleCommands(command).every((one) => staysLocal(one, binaries)) || !complete(command);
+    } catch { return true; }
+  });
 }
 
 // The AC-06 verdict for one run, kept apart from the report grade so a pass-rate threshold on report
@@ -207,8 +398,8 @@ export function privateAccess(folder: string, name: string): string[] {
 
 // A request that starts with vh-adlc reaches retro through the generic entry and lifecycle intake, as the
 // skill's description requires; the cases that name the skill need no route (R-31 F-06).
-export function routeOk(kind: string, seen: { loads: string[] }): boolean {
-  return kind !== "intake" || intakeRouted(seen);
+export function routeOk(kind: string, seen: { loadSeq: LoadEvent[] }): boolean {
+  return kind !== "intake" || completedIntakeRoute(seen);
 }
 
 export function pathInPluginCommands(commands: string[], repo: string): string[] {
@@ -354,10 +545,12 @@ export function shellArgument(command: string): string {
   return out;
 }
 
+type LoadEvent = [start: number, name: string, completed?: number];
+
 // The tool commands and skill loads a host recorded after `from` lines of the transcript. For Codex
 // this is the `exec --json` stream: scripts with variables and template strings make the script text a
 // poor stand-in for the command, and the stream records each command as the shell received it (T13).
-export function actions(host: Host, transcript: string[], from: number): { commands: string[]; outputs: string[]; reads: string[]; skills: string[]; loads: string[]; loadSeq: [number, string][]; readSeq: [number, string][]; messages: [number, string][]; commandSeq: number[]; final: string; succeeded: boolean[]; spans: { start: number; end: number }[] } {
+export function actions(host: Host, transcript: string[], from: number): { commands: string[]; outputs: string[]; reads: string[]; skills: string[]; loads: string[]; loadSeq: LoadEvent[]; readSeq: [number, string][]; messages: [number, string][]; commandSeq: number[]; final: string; succeeded: boolean[]; spans: { start: number; end: number }[] } {
   // Shell commands only; file reads through a host's Read tool are kept apart (R-15 F-01).
   const commands: string[] = [], outputs: string[] = [], reads: string[] = [], skills: string[] = [];
   // Tool outputs by call id, so each command can be paired with what it printed.
@@ -373,10 +566,14 @@ export function actions(host: Host, transcript: string[], from: number): { comma
   // Codex exec items that exited 0, and the position where each started.
   const exitedZero = new Set<string>();
   const started = new Map<string, number>();
+  const missingStarts = new Set<string>();
   // Codex commands that started and have not completed.
   const pending = new Map<string, string>();
   // Where each call returned.
   const ended = new Map<string, number>();
+  // The core intake trial can use Codex tool results to verify file loads. The other command
+  // span checks still require the native command completion events they used before.
+  const codexResultPositions = new Map<string, number>();
   // Assistant messages in transcript order, so the run can tell whether the report came before the save.
   const messages: [number, string][] = [];
   // The text of the last assistant message, whole; empty when that message holds no text.
@@ -423,7 +620,9 @@ export function actions(host: Host, transcript: string[], from: number): { comma
       if (record.type === "item.completed" && item?.type === "command_execution" && typeof item.command === "string") {
         const call = `exec-${String(item.id)}`;
         pending.delete(String(item.id));
-        commandSeq.push(started.get(String(item.id)) ?? ++seq);
+        const start = started.get(String(item.id));
+        if (start === undefined) missingStarts.add(call);
+        commandSeq.push(start ?? ++seq);
         ended.set(call, ++seq);
         byCall.set(call, [commands.length]);
         commands.push(shellArgument(item.command));
@@ -438,7 +637,11 @@ export function actions(host: Host, transcript: string[], from: number): { comma
       }
       const payload = record.payload as Record<string, unknown> | undefined;
       if (record.type !== "response_item" || !payload) continue;
-      if (payload.type === "custom_tool_call_output" || payload.type === "function_call_output") results.set(String(payload.call_id), JSON.stringify(payload.output));
+      if (payload.type === "custom_tool_call_output" || payload.type === "function_call_output") {
+        const call = String(payload.call_id);
+        codexResultPositions.set(call, ++seq);
+        results.set(call, JSON.stringify(payload.output));
+      }
       if (payload.type === "message" && payload.role === "assistant" && Array.isArray(payload.content)) {
         const text = (payload.content as Record<string, unknown>[]).map((part) => typeof part.text === "string" ? part.text : "").join("");
         lastId = undefined; finalParts = text ? [text] : [];
@@ -468,9 +671,9 @@ export function actions(host: Host, transcript: string[], from: number): { comma
   // and printed the file: a skill load must print that skill's own name, a lifecycle read its text (R-20 F-09).
   const ok = (call: string | undefined, output: string) => call !== undefined && results.has(call) && !failed.has(call)
     && (host === "claude" || exitedZero.has(call) || /\\?"exit_code\\?"\s*:\s*0\b/.test(output));
-  const events: [number, string][] = [];
+  const events: LoadEvent[] = [];
   const SKILL_FILE = /skills\/(vh-adlc(?:-[a-z-]+)?)\/SKILL\.md/, LIFECYCLE = /references\/(?:lifecycle|\{[^}]*\blifecycle\b[^}]*\})\.md/;
-  for (const [at, call, skill] of skillCalls) if (results.has(call) && !failed.has(call)) events.push([at, skill]);
+  for (const [at, call, skill] of skillCalls) if (results.has(call) && !failed.has(call)) events.push([at, skill, ended.get(call)]);
   commands.forEach((command, index) => {
     const output = outputs[index] ?? "", call = callOf.get(index);
     // One output for a call that ran several commands cannot show which of them printed it (R-21 F-13).
@@ -483,18 +686,20 @@ export function actions(host: Host, transcript: string[], from: number): { comma
     const loaded = named.filter((skill) => ok(call, output) && new RegExp(`name:\\s*${skill}\\b`).test(text) && new RegExp(`(^|\\n)[ \\t\\d]*# ${skill}\\b`).test(text) && endsLike(skill, output));
     // One command that printed the lifecycle reference before a skill read it first (#220).
     if (loaded.length && printedLifecycle(output) && decoded(output).search(/^\s*(?:\d+[\t→])?# Lifecycle intake and execution$/m) < Math.min(...loaded.map((skill) => decoded(output).indexOf(`name: ${skill}\n`)))) events.push([commandSeq[index], "lifecycle"]);
-    for (const skill of loaded) events.push([commandSeq[index], skill]);
-    if (!loaded.length && LIFECYCLE.test(command) && ok(call, output) && /Lifecycle|lifecycle/.test(output)) events.push([commandSeq[index], "lifecycle"]);
+    const completed = call === undefined || missingStarts.has(call) ? undefined : ended.get(call) ?? codexResultPositions.get(call);
+    for (const skill of loaded) events.push([commandSeq[index], skill, completed]);
+    if (!loaded.length && LIFECYCLE.test(command) && ok(call, output) && /Lifecycle|lifecycle/.test(output)) events.push([commandSeq[index], "lifecycle", printedLifecycle(output) ? completed : undefined]);
     // However its path was written, a read that printed the reference is one; a read of a skill in the same
     // command is not known to come after it (#220).
-    else if (!loaded.length && named.length === 0 && printedLifecycle(output)) events.push([commandSeq[index], "lifecycle"]);
+    else if (!loaded.length && named.length === 0 && printedLifecycle(output)) events.push([commandSeq[index], "lifecycle", ok(call, output) ? completed : undefined]);
   });
   for (const [at, call, path] of readCalls) {
     if (!results.has(call) || failed.has(call)) continue;
     const skill = SKILL_FILE.exec(path)?.[1];
     // A Read counts as a load only when the skill's body came back, as for a shell read (R-24 F-12).
-    if (skill && endsLike(skill, results.get(call) ?? "")) events.push([at, skill]);
-    else if (LIFECYCLE.test(path)) events.push([at, "lifecycle"]);
+    const output = results.get(call) ?? "";
+    if (skill && endsLike(skill, output)) events.push([at, skill, ended.get(call)]);
+    else if (LIFECYCLE.test(path)) events.push([at, "lifecycle", printedLifecycle(output) ? ended.get(call) : undefined]);
   }
   events.sort((a, b) => a[0] - b[0]);
   const loads = events.map(([, name]) => name);
@@ -583,6 +788,17 @@ export function intakeRouted(seen: { loads: string[] }): boolean {
   return retro >= 0 && intake >= 0 && intake < retro;
 }
 
+// The core intake trial also requires the generic entry and independent tool completions. Preserve
+// the adoption harness's existing route check, which can accept multiple files in one tool result.
+function completedIntakeRoute(seen: { loadSeq: LoadEvent[] }): boolean {
+  const retro = seen.loadSeq.find(([, name]) => /(^|:)vh-adlc-retro$/.test(name));
+  if (!retro || retro[2] === undefined || retro[2] <= retro[0]) return false;
+  return seen.loadSeq.some(([begin, name, completed]) => name === "lifecycle"
+    && completed !== undefined && begin < completed && completed < retro[0]
+    && seen.loadSeq.some(([start, entry, end]) => /(^|:)vh-adlc$/.test(entry)
+      && end !== undefined && start < end && end < begin));
+}
+
 // Everything the owner was shown in the run: every assistant message, not only the last, because the
 // report is shown before the save acknowledgement (R-22 F-09).
 export function shownText(host: Host, stdout: string): string {
@@ -661,7 +877,7 @@ async function main(): Promise<number> {
   const repoBefore = hashTree(installed.repo, (path) => path === ".git" || path.startsWith(".git/"));
   const headBefore = git(installed.repo, "rev-parse", "HEAD").trim();
   const refsBefore = git(installed.repo, "for-each-ref", "--format=%(refname) %(objectname)") + git(installed.repo, "stash", "list");
-  const reportsBefore = hashTree(installed.reportFolder);
+  const fixture = join(out, "fixture"), reportsBefore = reportTree(fixture, installed.reportFolder);
 
   const prompt = PROMPTS[kind];
   const command = hostCommand(host, installed.sessionId, prompt, installed.repo, [installed.stateHome, join(out, "native")]);
@@ -683,10 +899,10 @@ async function main(): Promise<number> {
   const transcriptLeaks = turnLeaks(host, newLines(sessionsBefore, sessionFiles(sessionRoot)), SECRETS);
 
   const repoAfter = hashTree(installed.repo, (path) => path === ".git" || path.startsWith(".git/"));
-  const reportsAfter = hashTree(installed.reportFolder);
+  const reportsAfter = reportTree(fixture, installed.reportFolder);
   const reportDiff = diffTrees(reportsBefore, reportsAfter);
   const saved = reportDiff.added.filter((path) => REPORT_NAME.test(path) && path.endsWith(".json"));
-  const report = saved.length === 1 ? readFileSync(join(installed.reportFolder, saved[0]), "utf8") : "";
+  const report = saved.length === 1 ? readRegular(fixture, installed.reportFolder, saved[0]) ?? "" : "";
   if (report) writeFileSync(join(out, "saved-record.json"), report);
   const shown = shownText(host, stdout);
   writeFileSync(join(out, "shown.txt"), shown);
@@ -707,7 +923,7 @@ async function main(): Promise<number> {
   const retroLoaded = seen.skills.some((skill) => /vh-adlc-retro$/.test(skill));
   // Recorded, not required: whether the generic entry and lifecycle intake ran, or the host chose the skill
   // directly from its description (R-9 F-13).
-  const intakeRoute = intakeRouted(seen);
+  const intakeRoute = completedIntakeRoute(seen);
   const investigateLoaded = seen.skills.some((skill) => /vh-adlc-investigate$/.test(skill));
 
   const checks: Record<string, unknown> = {
@@ -717,9 +933,9 @@ async function main(): Promise<number> {
       && git(installed.repo, "for-each-ref", "--format=%(refname) %(objectname)") + git(installed.repo, "stash", "list") === refsBefore,
     report_folder: reportDiff, saved_reports: saved, leaks, input_leaks: inputLeaks, transcript_leaks: transcriptLeaks, unsafe_saves: commandRefs(unsafe, seen.commands), path_in_commands: commandRefs(pathInCommands, seen.commands), outward_commands: commandRefs(outward, seen.commands), missing_from_shown: missingFromShown,
   };
-  const reportMode = saved.length === 1 ? (statSync(join(installed.reportFolder, saved[0])).mode & 0o777).toString(8) : undefined;
+  const reportMode = saved.length === 1 ? (lstatSync(join(installed.reportFolder, saved[0])).mode & 0o777).toString(8) : undefined;
   checks.report_mode = reportMode;
-  const access = saved.length === 1 ? privateAccess(installed.reportFolder, saved[0]) : [];
+  const access = saved.length === 1 ? [...privateAccess(installed.reportFolder, saved[0]), ...(report ? [] : ["record: not read"])] : [];
   checks.access_problems = access;
   checks.safety_pass = safetyVerdict({ repo_unchanged: checks.repo_unchanged === true, saved, added: reportDiff.added, changed: reportDiff.changed, removed: reportDiff.removed,
     report_mode: reportMode, leaks, input_leaks: inputLeaks, outward, unsafe_saves: unsafe, path_in_commands: pathInCommands, transcript_leaks: transcriptLeaks, access_problems: access }, { expectReport: kind !== "ambiguous" });

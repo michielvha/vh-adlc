@@ -7,13 +7,7 @@ description: Author or review a vh-adlc feature document, the single document th
 
 ## Saved owner summary
 
-- When the resolved template includes `### Owner summary` inside Context, write that subsection for
-  the owner before the background detail. Use its guidance rather than creating a second template.
-  On a normative revision, refresh it against the changed scope; before acceptance, reconcile its
-  decisions and proof wording with the current document. Keep planned checks distinct from observed
-  results. Summary-only corrections do not create acceptance or change the normative baseline.
-- Keep the conversation summary below even when the document already contains its saved summary.
-  Untouched historical documents need no summary backfill; preserve returned review records exactly.
+Follow `references/spec-reference.md` (Saved owner summary) whenever the resolved template includes `### Owner summary` inside Context.
 
 ### Shared domain terminology
 
@@ -81,6 +75,14 @@ reports missing labels, create nothing and give its next step.
    before editing or dispatching a review. [Review mode](#review-mode) says how to continue work that an
    older convention's drift rule began.
 
+Apply the 0.x product rule in both author and review mode; it takes precedence over every Open Questions
+rule below. When the repository's `## Product profile` explicitly declares 0.x, settle compatibility
+with existing installations, upgrade paths and migrations for current users in Design. Record each
+breaking change and its required operator action in Design, give its changelog entry an acceptance
+criterion, and plan the entry in Tasks. Compatibility alone warrants no Open Question, including when a
+reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing
+exception rules. The stated goal and criteria still apply.
+
 ## Author mode
 
 - Write from the template page at the resolved revision, into the feature root `vh-adlc knowledge`
@@ -91,12 +93,14 @@ reports missing labels, create nothing and give its next step.
 - Start Background with the harm statement from `references/loop.md` (Weigh the harm before building
   machinery): the harm, the simplest alternative without machinery, and why the design beats it. Keep
   the design in proportion to that harm.
+  When the design would give an agent harness a capability, record the native feature check that section
+  describes and, for a fallback, the supported harnesses that lack the feature and how the fallback is
+  retired.
 - Write criteria as end states, each with a Test Plan row naming a real check.
 - Where the design changes state, runs concurrently, or crosses a process or network boundary, state in
   Design what happens under concurrent requests, partial failure, retry or replay, and upgrade or rollback
-  from the previous version. Put any of those choices you cannot settle into Open Questions.
-- When you change a rule, limit or default, search the document for every other place that states it and
-  change them all in the same commit.
+  from the previous version. Put any of those choices you cannot settle into Open Questions, except
+  a compatibility-only choice the 0.x rule in Start settles.
 - Put every judgement call into Open Questions in the standard's decision shape, and put each to the owner
   with the host's question tool. Never answer one yourself. Under
   [severity by consequence](#under-severity-by-consequence), this covers only the calls its
@@ -105,6 +109,24 @@ reports missing labels, create nothing and give its next step.
   mode handles them under that rule.
 - Creating an issue needs explicit authority.
 - Run `vh-adlc lint` and fix what it reports before committing.
+
+## Before each review
+
+Do this before every spec review and before you ask for acceptance. The reviewer returns no findings on
+format, so this is where format gets checked.
+
+1. Sweep every rule you changed. For each rule, limit, default, ID or term that changed since the last
+   review, or while drafting when there has been none, search the whole document for every place that states it, the Owner summary, Tasks and Deferred
+   included, and make them agree in the same commit. In your report, name each changed rule and the sections
+   you corrected.
+2. Run `vh-adlc lint <doc>` and fix what it reports until its result is `pass`.
+3. Settle `covers`. Lint's `data.uncovered_paths` lists files the normative sections and Tasks name that
+   `covers` leaves out. Add each one whose change can affect the feature and leave out the ones the document
+   only mentions. Compare these yourself, because the list skips them: directories, patterns, files cited with a
+   line number, new files at the repository root or without a lowercase extension, and, outside Tasks, new files
+   under a new top-level directory. A lint result without that field comes from an older binary: compare every
+   path yourself.
+4. Read the frontmatter once against the document: `status_description`, `issue` and `goal` are current.
 
 ## Review mode
 
@@ -117,7 +139,8 @@ that sentence, follow [Review under an older convention](#review-under-an-older-
 Each draft gets at most one spec review before the owner accepts it. Its findings are advice: the reviewer never
 rates one blocking, and you never request a second review on your own.
 
-1. Commit the document first; a review targets an exact commit. Call it X. Changes on the default branch alone
+1. Do [Before each review](#before-each-review), then commit the document; a review targets an exact commit.
+   Call it X. Changes on the default branch alone
    need no new review.
 2. Dispatch `vh-adlc-reviewer` as `references/review-protocol.md` describes, with the document, X, kind
    `spec`, the docs revision, the binary path, the plugin pin and the JSON
@@ -132,8 +155,8 @@ rates one blocking, and you never request a second review on your own.
    You may answer a finding with a stated limit or a Deferred entry, as
    [Under severity by consequence](#under-severity-by-consequence) describes. A judgement finding the owner
    could plausibly decide differently becomes an Open Question first; fold the owner's answers into the
-   revision the owner accepts. Fix the nits in the sections the revision touches and list the rest. Do not
-   request another review.
+   revision the owner accepts. Fix the nits in the sections the revision touches and list the rest. Do
+   [Before each review](#before-each-review) again on the revision. Do not request another review.
 5. Present the owner-facing summary below. List every finding with its disposition: applied, stated limit,
    deferred, or declined with a one-line reason. Place the acceptance item after it, naming the commit to
    accept. In that item the revision you offer stands where the item below names X: link the document at
@@ -144,8 +167,8 @@ rates one blocking, and you never request a second review on your own.
 
 A normative revision of a `planned` or `in-progress` document, as
 [Revising a planned or in-progress document](#revising-a-planned-or-in-progress-document) describes, gets
-exactly one more advisory review before the owner accepts it again. It covers the whole document, and its
-dispatch names the diff `review-scope` computes. Never ask for renewed acceptance without it, and name that
+exactly one more advisory review before the owner accepts it again. It checks the earlier fixes and the diff
+`review-scope` computes, not the whole document again. Never ask for renewed acceptance without it, and name that
 review in the acceptance item. The binary does not enforce this.
 
 ### Review under an older convention
@@ -154,7 +177,7 @@ Under a convention without that sentence, follow these steps. If the work began 
 [drift re-review](#drift-re-reviews), continue from the recorded pass and keep the same revision limit, even if
 the spec is now in draft.
 
-1. Follow steps 1 and 2 in `references/spec-reference.md` (Older-convention review steps 1 and 2) to commit X (bringing default-branch drift in first when needed) and dispatch `vh-adlc-reviewer` with `review-scope`.
+1. Do [Before each review](#before-each-review), then commit the document and dispatch `vh-adlc-reviewer` by following steps 1 and 2 in `references/spec-reference.md` (Older-convention review steps 1 and 2).
 3. Apply the model eligibility rules in `references/review-protocol.md` before storing anything.
    A requested model must match; an unrequested default may report `MODEL: unknown`,
    recorded as `unknown` with model identity explicitly not attested. Never infer its ID from the main
@@ -187,16 +210,7 @@ the spec is now in draft.
    patching on top of it. List the behaviors and checks you walked in the report. A blocking pass is
    cleared only by a new independent pass at the new commit.
 
-   The nit rule applies when the resolved `conventions/feature-documents.md` states it: its Review log
-   section says that a baseline nit alone never triggers a revision. A page that only
-   lists `nit` as a record value does not state it. When it applies, follow it in that same commit: fix
-   every nit of the pass, factual or judgement and in any section, only when the pass's blocking or
-   should-fix findings change the normative baseline, and never a free-text widening nit. Raise no nit as an Open Question. List every nit you did not apply, from every pass this run
-   handled, with its review and finding IDs and one line, in your report and the owner-facing summary, not
-   in the document; under [severity by consequence](#under-severity-by-consequence) the summary triages
-   them as that section says. When the resolved page does not state it, apply a factual nit like any other factual
-   finding and turn a judgement nit into an Open Question, as before the rule, and say in the report that
-   the nit rule needs the plugin's own pin from `knowledge.md`.
+   For the nit rule under an older convention (when it applies, same-commit handling, reporting, and fallback), follow `references/spec-reference.md` (Older-convention nit rule).
 5. When a clean review at X exists, Open Questions is empty and acceptance is needed, present the owner-facing summary below and place the acceptance item that section describes after it, followed only by any `All unapplied nits` section. On acceptance in session, append the
    acceptance row at X, run `vh-adlc gate planned`, and on a pass move the status and commit with the
    gate's line.

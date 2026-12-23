@@ -113,19 +113,21 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     expect(current).toContain(handover);
     current = current.replace(handover, ".");
   }
-  // Version-only freshness (docs/specs/version-only-freshness.md, accepted 2026-12-12) has ship ask
-  // `vh-adlc fresh` before obtaining another implementation review.
-  if (name === "ship") {
-    const fresh = "only its paths. After committing a fix, or any change verification requires, run `vh-adlc fresh`.\n   Obtain a new review only when `vh-adlc fresh` reports the implementation review stale, as\n   `../vh-adlc-review/SKILL.md` describes, against the commit that holds the change. Continue only if it\n   returns every current criterion as `met`. Otherwise report the review and stop.";
-    expect(current).toContain(fresh);
-    current = current.replace(fresh, "only its paths. A fix under `covers` makes the implementation review stale. Obtain a fresh one in this\n   run, as `../vh-adlc-review/SKILL.md` describes, against the commit that holds the fix. Continue only if\n   it returns every current criterion as `met`. Otherwise report the review and stop. A doc fix outside\n   `covers` needs no new review. The same applies to any covered change verification requires.");
-  }
+  // Each approved addition below is matched together with the text around it, so it cannot move elsewhere.
+  const removeApproved = (before: string, addition: string, after: string, original = "") => {
+    expect(current.split(before + addition + after).length - 1).toBe(1);
+    current = current.replace(before + addition + after, before + original + after);
+  };
   // Public marketplaces and logo (docs/specs/public-marketplaces-and-logo.md) trims vh-adlc-spec/SKILL.md
-  // below Antigravity's 24,000-byte load cap by relocating three reference blocks into references/spec-reference.md.
+  // below Antigravity's 24,000-byte load cap by relocating reference blocks into references/spec-reference.md.
+  // Restore them before the bounded-spec-review assertions below so step 1 matches verbatim.
   if (name === "spec") {
     const specRef = readFileSync(join(root, "plugins/vh-adlc/references/spec-reference.md"), "utf8");
-    const stepsPointer = "1. Follow steps 1 and 2 in `references/spec-reference.md` (Older-convention review steps 1 and 2) to commit X (bringing default-branch drift in first when needed) and dispatch `vh-adlc-reviewer` with `review-scope`.";
-    const stepsOriginal = `1. Commit the document first; a review targets an exact commit. Call it X. When \`vh-adlc fresh\` shows the
+    expect(specRef).toContain("When the resolved template includes `### Owner summary` inside Context");
+
+    const stepsPointer = "1. Do [Before each review](#before-each-review), then commit the document and dispatch `vh-adlc-reviewer` by following steps 1 and 2 in `references/spec-reference.md` (Older-convention review steps 1 and 2).";
+    const stepsOriginal = `1. Do [Before each review](#before-each-review), then commit the document; a review targets an exact
+   commit. Call it X. When \`vh-adlc fresh\` shows the
    spec review stale from drift alone (covered changes on the default branch, an unchanged baseline),
    first bring that work in. With a \`branch\` field, run \`git merge origin/<default branch>\` on the feature
    branch in its owning worktree; without one, run \`git merge --ff-only origin/<default branch>\` on the
@@ -139,9 +141,24 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
    \`bun scripts/loop/cli.ts review-scope\` prints for X. If dispatch is impossible, write the handoff and leave
    the review pending.`;
     expect(current).toContain(stepsPointer);
-    expect(specRef).toContain("1. Commit the document first; a review targets an exact commit. Call it X.");
+    expect(specRef).toContain("1. Do Before each review in `skills/vh-adlc-spec/SKILL.md`, then commit the document;");
     expect(specRef).toContain("2. Dispatch `vh-adlc-reviewer` as `references/review-protocol.md` describes");
     current = current.replace(stepsPointer, stepsOriginal);
+
+    const nitPointer = "   For the nit rule under an older convention (when it applies, same-commit handling, reporting, and fallback), follow `references/spec-reference.md` (Older-convention nit rule).";
+    const nitOriginal = `   The nit rule applies when the resolved \`conventions/feature-documents.md\` states it: its Review log
+   section says that a baseline nit alone never triggers a revision. A page that only
+   lists \`nit\` as a record value does not state it. When it applies, follow it in that same commit: fix
+   every nit of the pass, factual or judgement and in any section, only when the pass's blocking or
+   should-fix findings change the normative baseline, and never a free-text widening nit. Raise no nit as an Open Question. List every nit you did not apply, from every pass this run
+   handled, with its review and finding IDs and one line, in your report and the owner-facing summary, not
+   in the document; under [severity by consequence](#under-severity-by-consequence) the summary triages
+   them as that section says. When the resolved page does not state it, apply a factual nit like any other factual
+   finding and turn a judgement nit into an Open Question, as before the rule, and say in the report that
+   the nit rule needs the plugin's own pin from \`knowledge.md\`.`;
+    expect(current).toContain(nitPointer);
+    expect(specRef).toContain("The nit rule applies when the resolved `conventions/feature-documents.md` states it:");
+    current = current.replace(nitPointer, nitOriginal);
 
     const driftPointer = "## Drift re-reviews\n\nThis section applies only under a convention without the advisory sentence. Read `references/spec-reference.md` (Drift re-reviews) for the one-revision, one-follow-up limit, out-of-scope finding rule, and plain-language blocker report.";
     const driftOriginal = `## Drift re-reviews
@@ -190,6 +207,59 @@ remains the canonical scope and the existing acceptance and status gates still a
     expect(current).toContain(summaryPointer);
     expect(specRef).toContain("Whenever you finish spec work, summarize the current spec in the conversation.");
     current = current.replace(summaryPointer, summaryOriginal);
+  }
+  // The bounded spec review (docs/internal/maintenance/bounded-spec-review.md) moves the sweep and the format
+  // checks into one section both review modes point at, and scopes a re-review to the fixes and the diff.
+  if (name === "spec") {
+    const section = `## Before each review
+
+Do this before every spec review and before you ask for acceptance. The reviewer returns no findings on
+format, so this is where format gets checked.
+
+1. Sweep every rule you changed. For each rule, limit, default, ID or term that changed since the last
+   review, or while drafting when there has been none, search the whole document for every place that states it, the Owner summary, Tasks and Deferred
+   included, and make them agree in the same commit. In your report, name each changed rule and the sections
+   you corrected.
+2. Run \`vh-adlc lint <doc>\` and fix what it reports until its result is \`pass\`.
+3. Settle \`covers\`. Lint's \`data.uncovered_paths\` lists files the normative sections and Tasks name that
+   \`covers\` leaves out. Add each one whose change can affect the feature and leave out the ones the document
+   only mentions. Compare these yourself, because the list skips them: directories, patterns, files cited with a
+   line number, new files at the repository root or without a lowercase extension, and, outside Tasks, new files
+   under a new top-level directory. A lint result without that field comes from an older binary: compare every
+   path yourself.
+4. Read the frontmatter once against the document: \`status_description\`, \`issue\` and \`goal\` are current.
+
+`;
+    removeApproved("fix what it reports before committing.\n\n", section, "## Review mode\n");
+    removeApproved("from the previous version. Put any of those choices you cannot settle into Open Questions, except\n  a compatibility-only choice the 0.x rule in Start settles.\n", "", "- Put every judgement call",
+      "- When you change a rule, limit or default, search the document for every other place that states it and\n  change them all in the same commit.\n");
+    removeApproved("you never request a second review on your own.\n\n1. ", "Do [Before each review](#before-each-review), then commit the document; a review targets an exact commit.\n   Call it X. Changes on the default branch alone", "\n   need no new review.",
+      "Commit the document first; a review targets an exact commit. Call it X. Changes on the default branch alone");
+    removeApproved("list the rest. Do", "\n   [Before each review](#before-each-review) again on the revision. Do not request another review.", "\n5. Present", " not\n   request another review.");
+    removeApproved("before the owner accepts it again. It ", "checks the earlier fixes and the diff\n`review-scope` computes, not the whole document again.", " Never ask for renewed", "covers the whole document, and its\ndispatch names the diff `review-scope` computes.");
+    removeApproved("even if\nthe spec is now in draft.\n\n1. ", "Do [Before each review](#before-each-review), then commit the document; a review targets an exact\n   commit. Call it X. When `vh-adlc fresh` shows the", "\n   spec review stale", "Commit the document first; a review targets an exact commit. Call it X. When `vh-adlc fresh` shows the");
+  }
+  // The native harness feature check (michielvha/vh-adlc#369) adds one sentence beside the harm statement.
+  const nativeCheck: Record<string, string> = {
+    spec: "\n  When the design would give an agent harness a capability, record the native feature check that section\n  describes and, for a fallback, the supported harnesses that lack the feature and how the fallback is\n  retired.",
+    investigate: "\n   When the fix would give an agent harness a capability, include the native feature check that section\n   describes.",
+  };
+  if (name === "spec") removeApproved("the design in proportion to that harm.", nativeCheck.spec, "\n- Write criteria as end states");
+  if (name === "investigate") removeApproved("any findings document and issue.", nativeCheck.investigate, "\n6. Never fix");
+  // Version-only freshness (docs/specs/version-only-freshness.md, accepted 2026-12-12) has ship ask
+  // `vh-adlc fresh` before obtaining another implementation review.
+  if (name === "ship") {
+    const fresh = "only its paths. After committing a fix, or any change verification requires, run `vh-adlc fresh`.\n   Obtain a new review only when `vh-adlc fresh` reports the implementation review stale, as\n   `../vh-adlc-review/SKILL.md` describes, against the commit that holds the change. Continue only if it\n   returns every current criterion as `met`. Otherwise report the review and stop.";
+    expect(current).toContain(fresh);
+    current = current.replace(fresh, "only its paths. A fix under `covers` makes the implementation review stale. Obtain a fresh one in this\n   run, as `../vh-adlc-review/SKILL.md` describes, against the commit that holds the fix. Continue only if\n   it returns every current criterion as `met`. Otherwise report the review and stop. A doc fix outside\n   `covers` needs no new review. The same applies to any covered change verification requires.");
+  }
+  // The owner's 0.x rule (michielvha/vh-adlc#225, settled 2026-11-28) adds one paragraph to the spec skill's
+  // Start section and one exception to its Open Questions step.
+  if (name === "spec") {
+    const rule = "Apply the 0.x product rule in both author and review mode; it takes precedence over every Open Questions\nrule below. When the repository's `## Product profile` explicitly declares 0.x, settle compatibility\nwith existing installations, upgrade paths and migrations for current users in Design. Record each\nbreaking change and its required operator action in Design, give its changelog entry an acceptance\ncriterion, and plan the entry in Tasks. Compatibility alone warrants no Open Question, including when a\nreviewer raises it. Address security, data-loss and tenant-isolation defects under the existing\nexception rules. The stated goal and criteria still apply.\n\n";
+    const exception = ", except\n  a compatibility-only choice the 0.x rule in Start settles.";
+    removeApproved("older convention's drift rule began.\n\n", rule, "## Author mode\n");
+    removeApproved("Put any of those choices you cannot settle into Open Questions", exception, "\n- When you change a rule", ".");
   }
   const prefix = current.slice(current.indexOf("## Generic intake"), current.indexOf("The plugin directory is two levels"));
   expect(prefix).toBe("## Generic intake\n\nFor generic vh-adlc requests without an operation name, follow `references/lifecycle.md`; then continue here.\n\n");

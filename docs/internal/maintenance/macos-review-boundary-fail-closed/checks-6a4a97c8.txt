@@ -1,0 +1,290 @@
+commit 6a4a97c8a6f839c13d4fe98080280df307ae3fe0, clean tree
+host Darwin 25.6.0 arm64, bun 1.4.5, outside any sandbox
+$ bun test tests/vh-adlc/triage/owned-process.test.ts tests/vh-adlc/loop/owned-process.test.ts tests/vh-adlc/loop/review-route.test.ts tests/vh-adlc/loop/run-review-script.test.ts tests/vh-adlc/loop/cli.test.ts tests/vh-adlc/loop/lenses.test.ts tests/vh-adlc/loop/review-scope.test.ts tests/vh-adlc/check.test.ts --timeout 60000
+bun test v1.4.5 (a7733435c)
+
+tests/vh-adlc/loop/owned-process.test.ts:
+owned-process: cleanup fixtures skipped (process group available, child marker unavailable, PID namespace not checked)
+
+ 269 pass
+ 5 skip
+ 0 fail
+ 947 expect() calls
+Ran 274 tests across 8 files. [104.60s]
+exit 0
+(pass) tests/vh-adlc/check.test.ts: manifest and marketplace > portable and Claude metadata describe one shared package
+(pass) tests/vh-adlc/check.test.ts: manifest and marketplace > native Codex marketplace points to the existing package
+(pass) tests/vh-adlc/check.test.ts: manifest and marketplace > the marketplace lists vh-adlc and leaves github-app-registration's entry unchanged
+(pass) tests/vh-adlc/check.test.ts: manifest and marketplace > a github-app-registration change comes with a version change
+(pass) tests/vh-adlc/check.test.ts: manifest and marketplace > a package change comes with a version change
+(pass) tests/vh-adlc/check.test.ts: skills > every skill is the entry, a gated operation, a declared content operation or a host operation
+(pass) tests/vh-adlc/check.test.ts: skills > deep dive is an explicitly selected content operation with native invocation controls
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-investigate > skills > exists, and its name equals its directory
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-investigate > skills > names the humanize prose guide
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-investigate > skills > resolves knowledge first
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-spec > skills > exists, and its name equals its directory
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-spec > skills > names the humanize prose guide
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-spec > skills > resolves knowledge first
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-spec > skills > names the gate for every status it changes
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-resume > skills > exists, and its name equals its directory
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-resume > skills > names the humanize prose guide
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-resume > skills > resolves knowledge first
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-tasks > skills > exists, and its name equals its directory
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-tasks > skills > names the humanize prose guide
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-tasks > skills > resolves knowledge first
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-implement > skills > exists, and its name equals its directory
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-implement > skills > names the humanize prose guide
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-implement > skills > resolves knowledge first
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-implement > skills > names the gate for every status it changes
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-review > skills > exists, and its name equals its directory
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-review > skills > names the humanize prose guide
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-review > skills > resolves knowledge first
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-ship > skills > exists, and its name equals its directory
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-ship > skills > names the humanize prose guide
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-ship > skills > resolves knowledge first
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-ship > skills > names the gate for every status it changes
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-triage > skills > exists, and its name equals its directory
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-triage > skills > names the humanize prose guide
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-triage > skills > resolves knowledge first
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-maintenance > skills > exists, and its name equals its directory
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-maintenance > skills > names the humanize prose guide
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-maintenance > skills > resolves knowledge first
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-audit > skills > exists, and its name equals its directory
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-audit > skills > names the humanize prose guide
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-audit > skills > resolves knowledge first
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-projects > skills > exists, and its name equals its directory
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-projects > skills > names the humanize prose guide
+(pass) tests/vh-adlc/check.test.ts: vh-adlc-projects > skills > resolves knowledge first
+(pass) tests/vh-adlc/check.test.ts: host operations > vh-adlc-clean exists, and its name equals its directory
+(pass) tests/vh-adlc/check.test.ts: host operations > vh-adlc-clean plans first, adds the heavy flags only on request and stays inside the binary
+(pass) tests/vh-adlc/check.test.ts: host operations > references/clean.md gives the procedure, the report fields and both allow rules
+(pass) tests/vh-adlc/check.test.ts: host operations > the loop, the authority table and lifecycle intake name the clean operation
+(pass) tests/vh-adlc/check.test.ts: reviewer agent > sets its name and carries no model
+(pass) tests/vh-adlc/check.test.ts: reviewer agent > allows exactly the agreed tool union and no editing tool
+(pass) tests/vh-adlc/check.test.ts: review model eligibility > uses the inherited default on every host without inventing model identity
+(pass) tests/vh-adlc/check.test.ts: review model eligibility > keeps explicitly named models subject to identity matching
+(pass) tests/vh-adlc/check.test.ts: review model eligibility > does not turn a missing header into a successful unknown-model review
+(pass) tests/vh-adlc/check.test.ts: review model eligibility > both review operations apply eligibility before storing records
+(pass) tests/vh-adlc/check.test.ts: review model eligibility > generic independent dispatch loads the same canonical reviewer contract
+(pass) tests/vh-adlc/check.test.ts: review model eligibility > reports name hosted items as labelled Markdown links
+(pass) tests/vh-adlc/check.test.ts: review model eligibility > installer invocation does not depend on extracted executable bits
+(pass) tests/vh-adlc/check.test.ts: package text > every referenced package path exists
+(pass) tests/vh-adlc/check.test.ts: package text > nothing mentions --docs-source
+(pass) tests/vh-adlc/check.test.ts: package text > no em dash or en dash
+(pass) tests/vh-adlc/check.test.ts: package text > knowledge.md holds one full-SHA docs pin
+(pass) tests/vh-adlc/check.test.ts: package text > no sentence from the pinned docs pages appears in the package
+(pass) tests/vh-adlc/check.test.ts: binary lock and installer > the lock has the fixed shape the installer reads
+(pass) tests/vh-adlc/check.test.ts: binary lock and installer > the installer is Bash with strict mode
+(pass) tests/vh-adlc/check.test.ts: Bun runs the checker > CI runs bun test tests/vh-adlc
+(pass) tests/vh-adlc/check.test.ts: Bun runs the checker > the pinned coding convention keeps this repository's Bun runtime for new tooling and tests
+(pass) tests/vh-adlc/check.test.ts: README > links to installation, plugin management and a support matrix
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > the feature document lists the required sentences with unique IDs
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > states every active required sentence under its section and excludes superseded wording (AC-02 to AC-13)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > retains the earlier required sentence versions and the D-07 Close-out wording
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-57 (history entry 1) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-02 (history entry 2) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-45 (history entry 3) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-36 (history entry 4) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-18 (history entry 5) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-20 (history entry 6) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-25 (history entry 7) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-30 (history entry 8) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-31 (history entry 9) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-45 (history entry 10) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-36 (history entry 11) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-55 (history entry 12) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-57 (history entry 13) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects superseded S-37 (history entry 14) beside its replacement
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects both superseded versions of S-45 in the same reference
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > rejects obsolete wording outside its original section, with Markdown decoration and wrapping
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > permits retained wording inside an active sentence, but rejects a separate copy
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > the sentence check fails when one sentence is reworded
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > each document's sentence IDs are unique before the merge (archive rules AC-01)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > the archive rules replace and add sentences by ID (archive rules AC-01)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > the worktree start sentences are in their sections with exact spelling (worktree start AC-01)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > the session hygiene sentences are in their sections with exact spelling (session hygiene AC-01)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > carries the session hygiene glossary rows verbatim (session hygiene AC-02)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > incident 13 names S-55, which holds the cleanup condition (archive rules AC-01)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > carries the feature document's glossary table verbatim (AC-16)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > carries the archive rules' Work finished and Taken over rows verbatim (archive rules AC-02)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > defines the project procedure's Orchestration section and its eleven fields (AC-14, session hygiene AC-03)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > incident 17 names exactly the session hygiene rules (session hygiene AC-03)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > maps each of the seventeen incidents to sentence IDs that exist (AC-15, session hygiene AC-03)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > no file in the plugin names a known adopter (AC-14)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration reference > the adopter scan fails on a file holding each term
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration authority > one authority row names the orchestrate skill and each write S-02 grants (AC-02)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration authority > the row check fails when any one write is removed
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration authority > the row limits archiving to the workstream under the Close-out rules (archive rules AC-03)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration authority > Handoff states the orchestration handover with each bound, and the row grants it (session hygiene AC-05)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration authority > the Handoff section is the accepted text, so any widening fails (session hygiene AC-05, R-5)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration authority > the handover check fails on each weakened authority text (session hygiene AC-05, R-2)
+(pass) tests/vh-adlc/check.test.ts: workstream orchestration authority > the orchestrate reference no longer grants archiving once each is done (archive rules AC-03)
+(pass) tests/vh-adlc/check.test.ts: coordination operations > vh-adlc-orchestrate exists, names its directory, has a description and no model (AC-01)
+(pass) tests/vh-adlc/check.test.ts: coordination operations > vh-adlc-orchestrate resolves knowledge, names the humanize guide and reads the loop context (AC-01)
+(pass) tests/vh-adlc/check.test.ts: coordination operations > lifecycle intake routes to the orchestrate skill (AC-01)
+(pass) tests/vh-adlc/check.test.ts: session hygiene follow-up after R-2 > AGENTS.md and the plugin knowledge page pin the same full docs revision (session hygiene AC-06)
+(pass) tests/vh-adlc/check.test.ts: session hygiene follow-up after R-2 > the public orchestration guide matches the status pass and plugin upgrade rules (session hygiene AC-07)
+(pass) tests/vh-adlc/check.test.ts: session hygiene follow-up after R-2 > the guide check fails on each weakened guide (session hygiene AC-07, R-4)
+(pass) tests/vh-adlc/check.test.ts: session hygiene follow-up after R-2 > the guide's status pass and upgrade sections are the accepted text (session hygiene AC-07, R-5)
+(pass) tests/vh-adlc/check.test.ts: session hygiene follow-up after R-2 > the guide's Close-out names suspension with its ledger and worktree conditions (R-4 F-03)
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > a client ignoring termination is killed within the controller cap
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > normal client exit also kills stubborn descendants in its owned group
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > shared client memory capture is bounded and never writes raw output files
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > shared client startup cancellation returns a confirmed cancelled result
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > shared memory capture bounds the combined streams
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > shared output monitoring stops an overflowing watched file before timeout
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > shared cancellation stops the owned process and its future output
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > completion requires the expected exit and complete cleanup observations
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > cleanup uses the final group observation after a denied signal: gone
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > cleanup uses the final group observation after a denied signal: unknown
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > macOS cleanup finds and stops a detached helper whose marker is readable
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > macOS cleanup stays unconfirmed while a detached helper that cleared its marker survives
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > macOS cleanup confirms a detached system binary only when it is gone
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > macOS cleanup stays unconfirmed when the host refuses the process scan
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > a process that only names the marker in its arguments is not the client's
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > an unrelated process that names the run's marker in its arguments survives the cleanup
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > a process that exits during the scan leads to another listing, so its child is seen
+(pass) tests/vh-adlc/triage/owned-process.test.ts:  > a process counts as unattributed only when it is new, detached and from this coalition, or unreadable
+(pass) tests/vh-adlc/loop/review-route.test.ts:  > ignored-content exclusion is opt-in and preserves the lifecycle snapshot default
+(pass) tests/vh-adlc/loop/review-route.test.ts: replies > a matching reply is ready to store, with the records after both header lines
+(pass) tests/vh-adlc/loop/review-route.test.ts: replies > the placeholders carry the model, the prompt text in a file and the export directory
+(pass) tests/vh-adlc/loop/review-route.test.ts: replies > a different model leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: replies > an unknown model leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: replies > another target leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: replies > no header leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: replies > no target line leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: replies > a page the reviewer could not read from the cache leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: replies > prose instead of records after both header lines leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: replies > a non-zero exit leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: replies > a reviewer that hangs is stopped and the review stays pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: the owning worktree is preserved > a touched clean file leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: the owning worktree is preserved > a rewrite that keeps the status line leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: the owning worktree is preserved > a new branch leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: the owning worktree is preserved > a moved tag leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: the owning worktree is preserved > an overwritten ignored file leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: the owning worktree is preserved > a new ignored file outside the scratch directories leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: the owning worktree is preserved > an index flag change leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: the owning worktree is preserved > an overwritten assume-unchanged file leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: the owning worktree is preserved > writes inside a declared scratch directory are allowed
+(pass) tests/vh-adlc/loop/review-route.test.ts: reviewer processes > a helper left running after success is stopped before the final check
+(pass) tests/vh-adlc/loop/review-route.test.ts: reviewer processes > a helper left running after a timeout is stopped
+(pass) tests/vh-adlc/loop/review-route.test.ts: reviewer processes > a helper that detached into its own session is stopped too
+(pass) tests/vh-adlc/loop/review-route.test.ts: reviewer processes > a cleanup that cannot confirm every process stopped leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: file-only spec reviews read the committed export > an uncommitted instruction edit never reaches the reviewer
+(pass) tests/vh-adlc/loop/review-route.test.ts: file-only spec reviews read the committed export > the export is read-only
+(pass) tests/vh-adlc/loop/review-route.test.ts: file-only spec reviews read the committed export > a committed symlink that escapes the export leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: model attestation through the Codex session log > a session log that records the requested model lets a MODEL: unknown reply be stored, recording the attested model
+(pass) tests/vh-adlc/loop/review-route.test.ts: model attestation through the Codex session log > a session log under CODEX_HOME attests the model when HOME holds no .codex
+(pass) tests/vh-adlc/loop/review-route.test.ts: model attestation through the Codex session log > a session log that records another model leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: model attestation through the Codex session log > a session log with no recorded model leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: model attestation through the Codex session log > a missing session log leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: model attestation through the Codex session log > a session directory that can't be searched leaves the review pending, because it may hold a second log
+(pass) tests/vh-adlc/loop/review-route.test.ts: model attestation through the Codex session log > a self-report naming a different model leaves the review pending even when the log attests the requested one
+(pass) tests/vh-adlc/loop/review-route.test.ts: preservation hardening > a same-size replacement inside an ignored directory that keeps its modification time leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: preservation hardening > a same-size rewrite of a clean tracked file that restores its modification time leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: preservation hardening > a reviewer that detaches HEAD at the same commit leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: preservation hardening > a chained committed symlink that escapes the export leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: review policy comes from the reviewed commit > an uncommitted loop.yaml edit that drops a lens and an instruction file does not change the review
+(pass) tests/vh-adlc/loop/review-route.test.ts: environment-clearing helpers > an implementation reviewer's detached helper that cleared its environment cannot write after the review
+(pass) tests/vh-adlc/loop/review-route.test.ts: environment-clearing helpers > without a process boundary on the host the review stays pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: pathnames Git quotes > a reviewer rewriting an already modified file whose name Git quotes leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: private review clone > another session's commit to a different branch during a implementation review does not leave it pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: private review clone > another session's commit to a different branch during a spec review does not leave it pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: private review clone > an implementation reviewer runs in its private clone, not the owning worktree
+(pass) tests/vh-adlc/loop/review-route.test.ts: private review clone > a reviewer that edits the owning worktree from its private clone leaves the review pending
+(pass) tests/vh-adlc/loop/review-route.test.ts: reply bytes > records keep their bytes after the two header lines: trailing spaces and CRLF survive
+(pass) tests/vh-adlc/loop/review-route.test.ts: reply bytes > a reviewer that stops on a page outside the cache gives no records to store, with or without its header lines
+(pass) tests/vh-adlc/loop/review-route.test.ts: reply bytes > a reply whose records are neither finding or criterion records nor a single NO FINDINGS line gives no records to store (#184)
+(pass) tests/vh-adlc/loop/review-route.test.ts: the macOS write boundary > a detached writer that cleared its environment cannot write into the owning worktree after the review
+(pass) tests/vh-adlc/loop/review-route.test.ts: the macOS write boundary > a late writer cannot rename the worktree's grandparent and write through the new path
+(pass) tests/vh-adlc/loop/review-route.test.ts: the macOS write boundary > a late writer cannot rename the main checkout and change the linked worktree's index through it
+(pass) tests/vh-adlc/loop/review-route.test.ts: the macOS write boundary > an implementation reviewer cannot write into its private clone during the review
+(pass) tests/vh-adlc/loop/review-route.test.ts: the macOS write boundary > a spec reviewer cannot make the export writable and write into it during the review
+(pass) tests/vh-adlc/loop/review-route.test.ts: the macOS write boundary > writes into a declared scratch directory and the temporary directory still land
+(pass) tests/vh-adlc/loop/review-route.test.ts: the macOS write boundary > refs and the linked worktree's index stay unchanged
+(pass) tests/vh-adlc/loop/review-route.test.ts: the macOS write boundary > a separate Git directory whose name ends in a space stays protected
+(pass) tests/vh-adlc/loop/review-route.test.ts: the macOS write boundary > a protected file that already has a second hard link leaves the review pending before the reviewer runs
+(pass) tests/vh-adlc/loop/review-route.test.ts: the macOS write boundary > a route started inside another Seatbelt sandbox stays pending and names the missing boundary
+(pass) tests/vh-adlc/loop/review-route.test.ts: scratch directories that resolve onto protected paths > a scratch symlink to the owning worktree's root leaves the review pending before the reviewer runs
+(pass) tests/vh-adlc/loop/review-route.test.ts: scratch directories that resolve onto protected paths > a scratch symlink to the common Git directory leaves the review pending before the reviewer runs
+(pass) tests/vh-adlc/loop/review-route.test.ts: scratch directories that resolve onto protected paths > a scratch symlink to a tracked directory of the worktree leaves the review pending before the reviewer runs
+(pass) tests/vh-adlc/loop/review-route.test.ts: scratch directories that resolve onto protected paths > a scratch symlink to the filesystem root leaves the review pending before the reviewer runs
+(pass) tests/vh-adlc/loop/review-route.test.ts: scratch directories that resolve onto protected paths > the filesystem root is refused by the protected paths alone, without any credential store
+(pass) tests/vh-adlc/loop/review-route.test.ts: scratch directories that resolve onto protected paths > a real scratch directory and a scratch symlink to a disjoint directory stay writable
+(pass) tests/vh-adlc/loop/review-route.test.ts: the link check over the owning worktree > a file that disappears between the listing and its lstat gives a retryable result, not an error
+(pass) tests/vh-adlc/loop/review-route.test.ts: the link check over the owning worktree > an index that can't be read during the check gives a retryable result, not a pass
+(pass) tests/vh-adlc/loop/review-route.test.ts: the link check over the owning worktree > an index that is missing, or moved away during the check, gives a retryable result
+(pass) tests/vh-adlc/loop/review-route.test.ts: the link check over the owning worktree > a file with a second hard link is reported by path
+(pass) tests/vh-adlc/loop/review-route.test.ts: fixture Git calls > a hook's GIT_DIR and GIT_INDEX_FILE never redirect a fixture's writes
+(pass) tests/vh-adlc/loop/review-route.test.ts: the reviewer's environment > only allowlisted variables and request.env reach the reviewer
+(pass) tests/vh-adlc/loop/review-route.test.ts: credential stores under the reviewer's home > a reviewer can read none of the eight stores but can read other files
+(pass) tests/vh-adlc/loop/review-route.test.ts: credential stores under the reviewer's home > renaming a store, its parent or the home and reading through the new path is refused
+(pass) tests/vh-adlc/loop/review-route.test.ts: credential stores under the reviewer's home > a scratch symlink into the reviewer's .ssh leaves the review pending before the reviewer runs
+(pass) tests/vh-adlc/loop/review-route.test.ts: credential stores under the reviewer's home > a scratch symlink into the reviewer's .config leaves the review pending before the reviewer runs
+(pass) tests/vh-adlc/loop/review-route.test.ts: credential stores under the reviewer's home > with no .config in the home, a reviewer can still create one while the stores stay unreadable
+(pass) tests/vh-adlc/loop/review-route.test.ts: credential stores under the reviewer's home > the credential rules win over a write allow that covers a store
+(pass) tests/vh-adlc/loop/review-route.test.ts: credential stores under the reviewer's home > a HOME of "" names no credential stores, so the reviewer never starts
+(pass) tests/vh-adlc/loop/review-route.test.ts: credential stores under the reviewer's home > a HOME of "relative/home" names no credential stores, so the reviewer never starts
+(pass) tests/vh-adlc/loop/review-route.test.ts: credential stores under the reviewer's home > an empty HOME inherited from the controller is refused too
+(pass) tests/vh-adlc/loop/review-route.test.ts: credential stores under the reviewer's home > with HOME unset, the stores of the account's home are still protected
+(pass) tests/vh-adlc/loop/review-route.test.ts: a blocking spec record under the advisory convention > is pending with its reason, and nothing is stored
+(pass) tests/vh-adlc/loop/review-route.test.ts: a blocking spec record under the advisory convention > stays ready under a convention without the advisory sentence
+(pass) tests/vh-adlc/loop/review-route.test.ts: a blocking spec record under the advisory convention > stays ready for an implementation review
+(pass) tests/vh-adlc/loop/review-route.test.ts:  > the review protocol links to loop-settings.md for the boundary details
+(skip) tests/vh-adlc/loop/owned-process.test.ts: cleanup > a successful client leaves nothing running and cleanup is confirmed
+(skip) tests/vh-adlc/loop/owned-process.test.ts: cleanup > a helper that detached into its own session is stopped and cleanup is confirmed
+(skip) tests/vh-adlc/loop/owned-process.test.ts: cleanup > a timed-out client is stopped with its helpers
+(pass) tests/vh-adlc/loop/owned-process.test.ts: cleanup > an absent group is reported as absent, not as a failed signal
+(skip) tests/vh-adlc/loop/owned-process.test.ts: the PID namespace boundary > a detached helper that cleared its environment is stopped when the client exits
+(skip) tests/vh-adlc/loop/owned-process.test.ts: the PID namespace boundary > the same helper after a timeout is stopped too
+(pass) tests/vh-adlc/loop/owned-process.test.ts: the PID namespace boundary > a host without unshare runs the client with the marker boundary instead of throwing
+(pass) tests/vh-adlc/loop/owned-process.test.ts: hosts that forbid probing process groups > cleanup reports unconfirmed, never confirmed, when the group cannot be probed
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope > picks the previous spec review even with an acceptance row after it, and leaves the Review Log out of the diff
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope > skips a row whose commit is not an ancestor of the reviewed commit
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope > is a full pass with no previous spec review
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope > is a full pass when a covered path changed
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope > is a full pass when the docs pin bridge file AGENTS.md changed
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope > is a full pass when the docs pin bridge file CLAUDE.md changed
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope > is a full pass when the docs pin bridge file .github/copilot-instructions.md changed
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope > a change to an uncovered path keeps the pass scoped
+(pass) tests/vh-adlc/loop/review-scope.test.ts: the command route's prompt carries the scope > reviewPrompt states a scoped pass with its previous commit and diff, and a full pass with its reason
+(pass) tests/vh-adlc/loop/review-scope.test.ts: the command route's prompt carries the scope > the review command computes the scope and hands it to the reviewer
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope carries the accepted limits > holds each Scope limit whole, a wrapped paragraph and a list item alike, and the Deferred body
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope carries the accepted limits > keeps a limit apart from a following numbered item and keeps an indented continuation, even after a blank line
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope carries the accepted limits > keeps a limit's nested items and inner paragraph, and keeps a heading out of the next limit
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope carries the accepted limits > keeps consecutive limits apart when no blank line separates them
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope carries the accepted limits > keeps limits nested under a parent item apart from the parent and from a supported sibling
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope carries the accepted limits > is empty when the document has neither
+(pass) tests/vh-adlc/loop/review-scope.test.ts: review-scope carries the accepted limits > reviewPrompt puts the limits under one heading, and (none) for an empty list
+(pass) tests/vh-adlc/loop/lenses.test.ts: loop context > settings name the project procedure, instruction files and lenses
+(pass) tests/vh-adlc/loop/lenses.test.ts: loop context > every operation's reading list starts with the instruction files and the project procedure
+(pass) tests/vh-adlc/loop/lenses.test.ts: loop context > a missing referenced file, an unknown severity or a duplicate lens is refused
+(pass) tests/vh-adlc/loop/lenses.test.ts: loop context > without settings the reading list is empty and no lens applies
+(pass) tests/vh-adlc/loop/lenses.test.ts: the reviewer receives the lenses > the review prompt carries each declared lens and the instruction files to read
+(pass) tests/vh-adlc/loop/lenses.test.ts: the reviewer receives the lenses > a stub reviewer that only flags what reaches it returns a finding for a lens-breaking spec and none for a compliant one
+(pass) tests/vh-adlc/loop/run-review-script.test.ts:  > the script keeps the session log of the attested thread when two runs overlap
+(pass) tests/vh-adlc/loop/run-review-script.test.ts:  > the script keeps no session log when only another run's log exists
+(pass) tests/vh-adlc/loop/run-review-script.test.ts:  > the script keeps no session log when part of the session directory can't be searched
+(pass) tests/vh-adlc/loop/run-review-script.test.ts:  > the script fails when the outcome names no thread
+(pass) tests/vh-adlc/loop/cli.test.ts: route > without settings every operation runs on the host default
+(pass) tests/vh-adlc/loop/cli.test.ts: route > a per-user override written for another repository's command route leaves an unconfigured repository on the host default
+(pass) tests/vh-adlc/loop/cli.test.ts: review > a host route prints the route and runs nothing
+(pass) tests/vh-adlc/loop/cli.test.ts: review > a command route runs the reviewer with the dispatch identity and returns a ready outcome
+(pass) tests/vh-adlc/loop/cli.test.ts: review pages > every page the repository routes is cached before the reviewer starts
+(pass) tests/vh-adlc/loop/cli.test.ts: review pages > a docs revision whose AGENTS.md routes through README.md has README.md and the pages it links cached before the reviewer starts
+(pass) tests/vh-adlc/loop/cli.test.ts: review pages > a routed page that cannot be cached leaves the review pending without starting the reviewer
+(pass) tests/vh-adlc/loop/cli.test.ts: claim > claims a planned document from a detached worktree at the tip and writes the claim into its frontmatter
+(pass) tests/vh-adlc/loop/cli.test.ts: implementation dispatch > the implementation reviewer's prompt names the private clone it runs in
+(pass) tests/vh-adlc/loop/cli.test.ts: implementation re-check > reviewPrompt names the criteria and the commit the re-check starts from, and nothing without one
+(pass) tests/vh-adlc/loop/cli.test.ts: implementation re-check > the review command passes --recheck and --since to the reviewer
+(pass) tests/vh-adlc/loop/cli.test.ts: recorded procedure rungs > a procedure rung's recorded result at the head counts through the CLI
+(pass) tests/vh-adlc/loop/cli.test.ts: recorded procedure rungs > every --record flag counts, not only the last
+(pass) tests/vh-adlc/loop/cli.test.ts: recorded procedure rungs > records joined with semicolons still split, and a semicolon inside a record's text stays in it
+(pass) tests/vh-adlc/loop/cli.test.ts: rung stages > the task stage runs only task rungs and holds a completion-only rung back without running it
+(pass) tests/vh-adlc/loop/cli.test.ts: rung stages > the task-stage lookup without --run reports the deferred rungs and runs nothing
+(pass) tests/vh-adlc/loop/cli.test.ts: rung stages > the completion stage runs every applicable rung and a failing completion-only rung blocks
+(pass) tests/vh-adlc/loop/cli.test.ts: rung stages > the completion stage, the default without --stage, runs every applicable rung and a failing completion-only rung blocks
+(pass) tests/vh-adlc/loop/cli.test.ts: rung stages > an unknown stage, or the task stage after a merge, is refused before any rung runs
+(pass) tests/vh-adlc/loop/cli.test.ts: rung stages > settings without stages give today's applicable rungs, results and verdict at either stage
+docs-drift typecheck exit 0
+docs-impact typecheck exit 0

@@ -15,7 +15,6 @@ import { publish } from "../../../plugins/vh-adlc/scripts/docs-drift/publish";
 import { canonicalJSON, sha256 } from "../../../plugins/vh-adlc/scripts/docs-drift/protocol";
 import { persistentTrialPublication, syntheticTrialFixture } from "./trial-fixture";
 import { git } from "./repository-fixture";
-import { fixture as manifestFixture } from "./manifest-fixture";
 
 const roots: string[] = [];
 let preserveFailedTrialRoots = false;
@@ -431,7 +430,9 @@ test.each(["approved", "approved-v2", "missing", "wrong-purpose", "foreign-lease
 }, 180000);
 
 
-test.each(["published", "published-foreign-lease", "published-foreign-schema", "never-dispatched"])("installed trial retained recovery observes missing local proof without replay: %s", async scenario => {
+// A readable competing lease is also covered by the focused recovery test,
+// which exercises both arrival orders, the read-only journal and exact refs.
+test.each(["published", "published-foreign-schema", "never-dispatched"])("installed trial retained recovery observes missing local proof without replay: %s", async scenario => {
   try {
   const { f, context, path } = await publicationRequest(), publication = readTrialPublication(context, path), execute = publication.transport.execute;
   if (scenario === "never-dispatched") publication.transport.execute = async (...args) => {
@@ -440,16 +441,6 @@ test.each(["published", "published-foreign-lease", "published-foreign-schema", "
   };
   const original = await publish(publication);
   expect(original.state).toBe(scenario !== "never-dispatched" ? "complete" : "pending");
-  if (scenario === "published-foreign-lease") {
-    const { writePlanObject } = await import("../../../plugins/vh-adlc/scripts/docs-drift/journal");
-    const { review, policy } = await publication.gate(null);
-    const foreignReview = manifestFixture(publication.plan.manifest.bindings, publication.plan.manifest.effects, "other-operation");
-    foreignReview.policy = review.policy;
-    const foreign = sealPlan({ reviewed: validateReviewedManifest(foreignReview), grants: foreignReview.grants, ...policy, corrections: [], attention: [] });
-    const objects = writePlanObject(context.store, foreign);
-    git(f.origin, "fetch", "--no-tags", "--no-write-fetch-head", context.store.root, objects.object);
-    git(f.origin, "update-ref", context.settings.publication.lease_ref, objects.object);
-  }
   if (scenario === "published-foreign-schema") {
     const { writeMetadataObject } = await import("../../../plugins/vh-adlc/scripts/docs-drift/git");
     const blob = writeMetadataObject(context.store.root, "blob", canonicalJSON({ schema_version: 99, kind: "future-foreign-lease" }));

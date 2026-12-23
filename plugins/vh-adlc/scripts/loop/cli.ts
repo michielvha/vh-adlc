@@ -22,7 +22,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } from "./settings";
-import { reviewBoundaryAvailable, runReviewRoute } from "./review-route";
+import { reviewBoundaryAvailable, runReviewRoute, unreadableRepository } from "./review-route";
 import { contextReport, loopContext, type LoopContext } from "./procedure";
 import { cacheReviewPages, docsCache } from "./pages";
 import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, type RungStage } from "./rungs";
@@ -71,6 +71,10 @@ ${context && context.read.length ? `Repository instructions to check the documen
 ` : ""}${context && context.lenses.length ? `Declared lenses, each a check whose failure is a finding at the given severity:
 ${context.lensText}
 ` : ""}
+Your first action is a command that reads \`${join(docsCache(input.docsRevision), "conventions", "feature-documents.md")}\`.
+The dispatcher read every page the repository routes you to in that cache just before starting you. Reply \`PAGE NOT CACHED: <page>\` only after
+your own command to read that page's exact path failed in this review; the dispatcher checks the claim.
+
 This dispatch asks for a TARGET line: after the MODEL line, give \`TARGET: ${input.commit}\` with the exact commit you
 reviewed, then the records.
 ${limitLines(input.scope)}`;
@@ -107,7 +111,7 @@ function scopeLines(scope?: ReviewScope): string {
 \`\`\`diff
 ${scope.diff.trimEnd()}
 \`\`\`
-`;
+${scope.reason ? `- Covered or pin files ${scope.reason}\n` : ""}`;
 }
 
 /** Written-procedure rung results from --record: one record, or several joined by ";". */
@@ -214,6 +218,8 @@ export async function main(argv: string[]): Promise<number> {
   if (command === "review") {
     const kind = need(options, "kind");
     if (kind !== "spec" && kind !== "implementation") throw Error("--kind must be spec or implementation");
+    const unreadable = unreadableRepository(repo);
+    if (unreadable) { console.log(JSON.stringify({ status: "pending", reason: unreadable })); return 3; }
     // The review policy is the one committed at the reviewed commit, never the working tree's.
     const policy = loadLoopSettingsAt(repo, need(options, "commit"));
     const boundaryAvailable = policy.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;
@@ -233,7 +239,7 @@ export async function main(argv: string[]): Promise<number> {
       ...(kind === "implementation" && options.recheck ? { recheck: { criteria: options.recheck.split(",").map(id => id.trim()).filter(Boolean), since: need(options, "since") } } : {}) }, loopContext(policy));
     const outcome = await runReviewRoute({ repo, commit, kind, document, route: { model: route.model!, argv: route.argv, ...(route.model_attestation ? { model_attestation: route.model_attestation } : {}) }, prompt,
       scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined,
-      convention: conventionText(need(options, "docs-revision")) });
+      convention: conventionText(need(options, "docs-revision")), pagesDir: docsCache(need(options, "docs-revision")) });
     console.log(JSON.stringify({ role: route.role, ...outcome }));
     return outcome.status === "ready" ? 0 : 3;
   }

@@ -29,7 +29,7 @@ jobs:
         run: |
           changed=$(bash scripts/release/has-product-changes.sh "$GITHUB_SHA")
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
-      - uses: michielvha/go-ci-action@a3409af361ddcab94e0a8ce8199986d0cab9d10b # v0.1.9
+      - uses: michielvha/go-ci-action@197db05fb17f1451e688fb2892ce8b82bc71b0b1 # v0.1.10
 
   checker:
     runs-on: ubuntu-latest
@@ -80,6 +80,8 @@ jobs:
           install -D src/mv "$RUNNER_TEMP/diagram-bin/mv"
           printf '%s\n' "$RUNNER_TEMP/diagram-bin" >> "$GITHUB_PATH"
       - name: Check the vh-adlc package
+        env:
+          VH_ADLC_REQUIRE_OWNED_PROCESS_TESTS: '1'
         run: bun test tests/vh-adlc --parallel --timeout 60000
 
   checker-macos:
@@ -166,7 +168,12 @@ jobs:
           "$REMOTE_GUI_CHROMIUM" --version
           bun test tests/remote-gui/mobile.e2e.test.js
           cd plugins/remote-gui
-          go test -race ./internal/browser ./internal/xclip -count=1
+          # The cookie chain waits 30 seconds in each of 10 to 20 sessions. In its own run it
+          # can't use up the other tests' 10 minutes, and 15 minutes covers all 20 sessions.
+          # One pattern both skips and selects it, so every test runs exactly once.
+          cookie_chain='^TestRealReusableProfileCookieSetBeforeStop$'
+          go test -race -v ./internal/browser ./internal/xclip -count=1 -skip "$cookie_chain"
+          go test -race -v ./internal/browser -count=1 -run "$cookie_chain" -timeout 15m
           cd ../..
           REMOTE_GUI_FIREFOX=$(bun -e 'console.log(require("./tests/remote-gui/node_modules/playwright-core").firefox.executablePath())')
           test -x "$REMOTE_GUI_FIREFOX"

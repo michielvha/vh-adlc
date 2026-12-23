@@ -1,10 +1,21 @@
-# Spec review under older conventions, drift re-reviews, and owner summary checklist
+# Spec reference: saved owner summary, older-convention review, drift re-reviews, and owner summary checklist
 
-Read this reference from `skills/vh-adlc-spec/SKILL.md` when working against an older convention without `A spec review is one advisory pass.`, during drift re-reviews, or when preparing the owner-facing conversation summary.
+Read this reference from `skills/vh-adlc-spec/SKILL.md` for saved owner summary rules, when working against an older convention without `A spec review is one advisory pass.`, during drift re-reviews, or when preparing the owner-facing conversation summary.
+
+## Saved owner summary
+
+- When the resolved template includes `### Owner summary` inside Context, write that subsection for
+  the owner before the background detail. Use its guidance rather than creating a second template.
+  On a normative revision, refresh it against the changed scope; before acceptance, reconcile its
+  decisions and proof wording with the current document. Keep planned checks distinct from observed
+  results. Summary-only corrections do not create acceptance or change the normative baseline.
+- Keep the conversation summary below even when the document already contains its saved summary.
+  Untouched historical documents need no summary backfill; preserve returned review records exactly.
 
 ## Older-convention review steps 1 and 2
 
-1. Commit the document first; a review targets an exact commit. Call it X. When `vh-adlc fresh` shows the
+1. Do Before each review in `skills/vh-adlc-spec/SKILL.md`, then commit the document; a review targets an exact
+   commit. Call it X. When `vh-adlc fresh` shows the
    spec review stale from drift alone (covered changes on the default branch, an unchanged baseline),
    first bring that work in. With a `branch` field, run `git merge origin/<default branch>` on the feature
    branch in its owning worktree; without one, run `git merge --ff-only origin/<default branch>` on the
@@ -16,6 +27,19 @@ Read this reference from `skills/vh-adlc-spec/SKILL.md` when working against an 
    `spec`, the docs revision, the binary path, the plugin pin and the scope
    `bun scripts/loop/cli.ts review-scope` prints for X. If dispatch is impossible, write the handoff and leave
    the review pending.
+
+## Older-convention nit rule
+
+The nit rule applies when the resolved `conventions/feature-documents.md` states it: its Review log
+section says that a baseline nit alone never triggers a revision. A page that only
+lists `nit` as a record value does not state it. When it applies, follow it in that same commit: fix
+every nit of the pass, factual or judgement and in any section, only when the pass's blocking or
+should-fix findings change the normative baseline, and never a free-text widening nit. Raise no nit as an Open Question. List every nit you did not apply, from every pass this run
+handled, with its review and finding IDs and one line, in your report and the owner-facing summary, not
+in the document; under severity by consequence in `skills/vh-adlc-spec/SKILL.md` the summary triages
+them as that section says. When the resolved page does not state it, apply a factual nit like any other factual
+finding and turn a judgement nit into an Open Question, as before the rule, and say in the report that
+the nit rule needs the plugin's own pin from `knowledge.md`.
 
 ## Drift re-reviews
 

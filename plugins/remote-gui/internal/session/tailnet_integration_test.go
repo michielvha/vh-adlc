@@ -323,7 +323,9 @@ func TestPendingSupervisorExitsWithoutItsRecord(t *testing.T) {
 	if end := waitEnd(t, home, v.ID); end.State != "cleanup-pending" || !state.Alive(r.Supervisor) {
 		t.Fatal("supervisor did not keep the failed removal pending")
 	}
-	if err = os.RemoveAll(home); err != nil {
+	// Make the live state path disappear atomically. The supervisor may
+	// still be staging a state file while it retries cleanup.
+	if err = os.Rename(home, home+".detached"); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(5 * time.Second)

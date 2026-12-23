@@ -32,7 +32,7 @@ describe("shared article and promotion contract", () => {
 
   test("editor can accept unchanged prose and must return exceptions, not a replacement", () => {
     const editor = read("agents/vh-adlc-blog-editor.agent.md");
-    expect(editor).toContain("disallowedTools: Edit, Write");
+    expect(editor).toMatch(/disallowedTools: \[?Edit, Write\]?/);
     expect(editor).toMatch(/unchanged.*pass|pass.*unchanged/i);
     expect(editor).toContain("Copy repairs");
     expect(editor).toContain("Exceptions");
@@ -724,5 +724,101 @@ describe("visual reading status leads the entry line", async () => {
   });
   test("the writer starts each entry's line with its status", () => {
     expect(fold(raw(REF))).toMatch(/start that line with the status word, never in a heading or on the line above/);
+  });
+});
+
+const partOf = (path: string, heading: string) => fold(raw(path).split(new RegExp(`^${heading}\\s*$`, "m"))[1]?.split(/^## /m)[0] ?? "");
+const DISCOVERABILITY = "## Article discoverability";
+
+describe("article discoverability (content-discoverability AC-01)", () => {
+  test("the pass runs only on an explicit request or the adopter's opt-in", () => {
+    const pass = partOf(REF, DISCOVERABILITY);
+    expect(pass).toMatch(/Run this pass only when the request asks for discoverability or content SEO on an article, or the adopter's instructions opt that article in/);
+    expect(pass).toContain("Every other request keeps the ordinary writing contract");
+  });
+
+  test("reader questions keep their source, and an identified one is only proposed", () => {
+    const pass = partOf(REF, DISCOVERABILITY);
+    for (const source of ["the brief", "the adopter's instructions", "an SEO finding supplied to this task"]) expect(pass).toContain(source);
+    expect(pass).toMatch(/call it a proposed reader question[^.]*search demand/);
+  });
+
+  test("each question is reviewed against the readability criteria and gets one verdict", () => {
+    const pass = partOf(REF, DISCOVERABILITY);
+    for (const criterion of ["title and section headings", "location and clarity of the direct answer", "definitions", "examples, data or comparisons"]) expect(pass).toContain(criterion);
+    expect(pass).toContain("A good declarative heading or narrative opening can pass");
+    for (const verdict of ["`already answered`", "`minimal repair`", "`unresolved evidence`"]) expect(pass).toContain(verdict);
+  });
+
+  test("the pass keeps protected copy and permissions, and invents nothing", () => {
+    const pass = partOf(REF, DISCOVERABILITY);
+    expect(pass).toMatch(/review-only or exact-wording request reports[^.]*without changing the protected copy/);
+    for (const kept of ["protected spans", "technical detail", "voice", "treatment rules"]) expect(pass).toContain(kept);
+    expect(pass).toMatch(/Never invent[^.]*examples, product features, testimonials, statistics or a ranking benefit/);
+  });
+
+  test("the editor receives the opt-in and questions and answers in its existing lines", () => {
+    const pass = partOf(REF, DISCOVERABILITY);
+    expect(pass).toContain("`Discoverability review: requested`");
+    expect(pass).toMatch(/dispatch the independent editor[^.]*review-only/i);
+    const dispatch = partOf(REF, "## Independent edit");
+    expect(dispatch).toMatch(/discoverability opt-in and the reader questions/);
+    const editor = fold(raw(EDITOR));
+    expect(editor).toContain("`Discoverability review: requested`");
+    expect(editor).toMatch(/Article discoverability in `references\/blog\.md`/);
+    expect(editor).toMatch(/`Copy repairs`[^.]*`Exceptions`/);
+    expect(editor).toMatch(/Without that line, do not run a discoverability review/);
+    expect(editor).toContain("Verdict: Pass | Needs revision");
+  });
+
+  test("the handoff records each question, and the skill entry names the pass", () => {
+    expect(partOf(REF, "## Handoff")).toMatch(/discoverability review was requested, give each reader question its own line/);
+    const skill = fold(raw(SKILL));
+    expect(skill).toMatch(/discoverability or content SEO/);
+    expect(skill).toMatch(/Article discoverability in `references\/blog\.md`/);
+  });
+});
+
+describe("owner documentation for content discoverability (content-discoverability AC-04)", () => {
+  test("the user guide describes the review and the promotion set", () => {
+    const guide = partOf(GUIDE, "## Articles and promotion");
+    expect(guide).toMatch(/discoverability review/);
+    expect(guide).toMatch(/reader questions/);
+    expect(guide).toMatch(/several drafts from one article/);
+    expect(guide).toMatch(/fewer distinct points/);
+  });
+});
+
+describe("several drafts from one article (content-discoverability AC-02)", () => {
+  const PROMOTE = "## Promote mode";
+
+  test("the writer honours the count and channels with distinct, article-backed drafts", () => {
+    const promote = partOf(REF, PROMOTE);
+    expect(promote).toMatch(/several drafts[^.]*follow the requested count and channels/i);
+    for (const part of ["a distinct point traceable to a passage in the article", "a direct opening", "a useful takeaway"]) expect(promote).toContain(part);
+    expect(promote).toMatch(/same idea in different words is one point/);
+  });
+
+  test("a shortage is reported without padding", () => {
+    const promote = partOf(REF, PROMOTE);
+    expect(promote).toMatch(/supports fewer distinct points than requested, deliver one draft per supported point/);
+    expect(promote).toMatch(/handoff states the requested and delivered counts/);
+    expect(promote).toMatch(/the public destination's status in the word `pending` or `verified`/);
+  });
+
+  test("the destination, campaign and availability checks still apply to every draft", () => {
+    const promote = partOf(REF, PROMOTE);
+    expect(promote).toMatch(/destination, campaign and availability checks below apply to every draft/);
+    expect(promote).toContain("keep the affected copy pending until it is resolved");
+  });
+
+  test("the editor compares the whole set with the article", () => {
+    const dispatch = partOf(REF, "## Independent edit");
+    expect(dispatch).toMatch(/several drafts[^.]*whole set, the requested count and the article/);
+    const editor = fold(raw(EDITOR));
+    expect(editor).toMatch(/compare the whole set with the article/);
+    expect(editor).toMatch(/repeats another draft's point/);
+    expect(editor).toMatch(/Never ask for a draft the article cannot support/);
+    expect(fold(raw(SKILL))).toMatch(/several drafts from one article/);
   });
 });

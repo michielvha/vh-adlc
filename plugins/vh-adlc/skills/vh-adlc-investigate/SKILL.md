@@ -30,6 +30,8 @@ Input: an issue, a failure, a question or a document. Follow `references/loop.md
    `references/loop.md` (Weigh the harm before building machinery) describes. Recommend machinery only
    when it clearly beats that alternative; otherwise the recommendation is the alternative. Put both in
    any findings document and issue.
+   When the fix would give an agent harness a capability, include the native feature check that section
+   describes.
 6. Never fix, commit code or ship from this operation. If a fix is wanted, the next step is
    `/vh-adlc-spec`.
 

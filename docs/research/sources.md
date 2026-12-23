@@ -2,6 +2,12 @@
 
 When a source comes in, save its original public URL, the version or date when available, and the vh-adlc question it relates to. For screenshots and secondary posts, look for the underlying paper, tool or talk and record any missing attribution. Add a link to the spec, analysis, issue or PR when it shows what the source informed. Update the existing entry when the same source comes up again. Keep private links and material in the owner's private records.
 
+## LinkedIn AI visibility checklist
+
+Received 21 December 2026 as the PDF *Unlocking AI Visibility: B2B Marketer's Guide to LinkedIn*. The [guide landing page](https://business.linkedin.com/advertise/resources/unlocking-ai-visibility) is named in the PDF. It recommends topic clusters, direct answers to reader questions, concrete evidence and related social drafts derived from longer articles. The guide's marketing statistics and asserted citation effects have not been independently verified.
+
+The [content discoverability issue](https://github.com/michielvha/vh-adlc/issues/382) and [feature document](../specs/content-discoverability.md) apply the editorial and content coverage ideas to the existing blog and SEO workflows. This work does not adopt a marketing performance target.
+
 ## Compound Engineering
 
 Reviewed 2026-12-18. [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) is an MIT-licensed development plugin for multiple coding harnesses. Its workflow takes a change through requirements, planning, implementation and review, then records useful lessons for future changes. It also documents an autonomous loop with pull request and CI handling.
@@ -59,6 +65,27 @@ Compare the lightweight change-artifact structure and flexible progression with 
 Received 2026-12-18. [Factory](https://factory.com/) provides an enterprise coding-agent platform built around its Droid harness, supporting several model providers and client interfaces. [Workstreams](https://factory.com/product/workstreams) adds a shared workspace where an orchestrator coordinates agents, tasks and human decisions. Compare its operator experience with vh-adlc's [workstream orchestration spec](../specs/workstream-orchestration.md).
 
 Droid's [plugin documentation](https://docs.factory.com/harness/plugins) describes compatibility with Claude Code plugin layouts, including skills, hooks and subagents. A future host trial could check native discovery, helper invocation, workflow gates, independent review and decision handling. The [compatibility matrix](../reference/compatibility.md) records vh-adlc's observed host coverage. Droid compatibility has yet to be tested.
+
+## Grok Build Projects and Grok Bot
+
+Received 2026-12-21. [David Pan's 2027 predictions](https://www.linkedin.com/posts/davepan_everyones-doing-2027-predictions-here-are-share-7540554351161884672-tXdt/) ([original shared link](https://lnkd.in/p/ejsb8pnS)) argue that agents will increasingly determine their own orchestration, replace some SaaS tools, be assessed on their performance and rely more on verification artifacts in place of manual code inspection. These are forecasts. The post supplies no comparative evidence that agent-designed workflows outperform existing software factories.
+
+Grok Bot is a [general-purpose persistent agent product](https://grok.com/product/bot). [Grok Build Projects](https://docs.grok.com/build/agents-window/agent/projects), formerly Cursor Projects, is the closer engineering comparison. It provides a coordinator, cloud and local workers, shared project files and subscriptions to events such as PR activity and CI runs. [Grok Build Workflows](https://grok.com/news/workflows) can generate, save and improve orchestration scripts from a task description. Its [Project quick guide](https://docs.grok.com/build/agents-window/help/ai-features/projects) also supplies explicit operating rules for worker ownership, PR checks, independent verification, review threads, media capture and owner permissions.
+
+Areas for evaluation in vh-adlc:
+
+- Adaptive orchestration. Compare task decomposition, selection of tools and specialists, concurrency and recovery with the existing [workstream orchestration model](../concepts/orchestration.md) and [automatic intake integration](https://github.com/michielvha/vh-adlc/issues/353). Agents can choose the execution path within the repository's configured standards, granted authority and revision-linked verification. Evaluate one discretionary change at a time against the established workflow.
+- Workflow performance and learning. Extend the existing [observability](https://github.com/michielvha/vh-adlc/issues/52), [whole-workflow usage](https://github.com/michielvha/vh-adlc/issues/80) and [retrospective](../specs/session-retrospective.md) work. Compare completed outcomes, missed defects, rework, elapsed time, operator interventions and total main and worker usage. Trial a recommendation against the baseline before adopting a change to shared instructions or checks.
+- Evidence-based delivery. Use [review-quality evaluation](https://github.com/michielvha/vh-adlc/issues/283), the draft [PR visual record](../specs/pr-visual-record.md) and existing [contract-verified merge](../concepts/authority.md#contract-verified-merge) to assess narrowly defined classes of changes eligible for more autonomy under repository policy. Preserve required independent review and check results for the current PR head.
+- Host portability. The [Grok Build terminal agent](https://x.ai/build) documents plugins, skills, hooks, MCP, subagents and headless execution. Consider it under the [host portability investigation](https://github.com/michielvha/vh-adlc/issues/176) after the Codex and Claude Code integration pilot. Check native plugin discovery, helper execution, review and approval routes, session recovery and evidence before claiming compatibility. Reuse native project functions where they satisfy the workflow contract.
+
+The documentation supplies a comparison for the existing workstreams. Grok Build and Grok Bot have not been tested with vh-adlc, and the proposed experiments have yet to run.
+
+## Sheprd
+
+Received 2026-12-21 as a screenshot of Fabien Penso's LinkedIn post. [Sheprd](https://github.com/sheprd-labs/sheprd) is an Apache-2.0-licensed workspace for running coding agents locally and remotely. Its documentation describes native chats for Claude Code and Codex, separate Git worktrees, persistent terminals, change review and phone access.
+
+Sheprd is a candidate interface for existing vh-adlc workflows through its native agent integrations. A trial would check plugin discovery, helper execution, human decisions, independent review, lifecycle gates and session continuation from the client. A reproducible setup guide could follow a successful trial and help Sheprd users discover vh-adlc. Compatibility has yet to be tested.
 
 ## Software factory decision queue
 
