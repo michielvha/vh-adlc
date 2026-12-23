@@ -63,8 +63,15 @@ func Lint(ctx context.Context, g gitcmd.Git, d *Doc, r *rules.Rules) ([]report.F
 		}
 	}
 
-	out = append(out, d.lintReviews(r)...)
-	out = append(out, d.strayReviewRows(r)...)
+	// lines_known covers every form of the Review Log's rows and subsections, so
+	// where the rules name it, one wrong row gives one finding.
+	lines := r.Names(report.ConditionLinesKnown)
+	out = append(out, d.lintReviews(r, !lines)...)
+	if lines {
+		out = append(out, d.UnknownLines()...)
+	} else {
+		out = append(out, d.strayReviewRows(r)...)
+	}
 	out = append(out, d.emptyFrontmatter(r)...)
 
 	for _, c := range d.Covers {
@@ -110,25 +117,27 @@ func (d *Doc) reviewCells(rv *Review) []string {
 	return bad
 }
 
-func (d *Doc) lintReviews(r *rules.Rules) []report.Finding {
+// lintReviews checks the records that still decide something, and, when forms
+// is true, the form of each row and the number of rows and subsections.
+func (d *Doc) lintReviews(r *rules.Rules, forms bool) []report.Finding {
 	var out []report.Finding
 	add := func(f report.Finding) { out = append(out, f) }
 	seen := map[string]bool{}
 	for _, rv := range d.Reviews {
-		if bad := d.reviewCells(&rv); bad != nil {
+		if bad := d.reviewCells(&rv); forms && bad != nil {
 			add(d.finding(rv.Line, report.CodeReviewRowMalformed, "Review Log row: %s", strings.Join(bad, "; ")))
 		}
 		if rv.Acceptance {
 			continue
 		}
-		if seen[rv.ID] {
+		if forms && seen[rv.ID] {
 			add(d.finding(rv.Line, report.CodeIDDuplicate, "review %s has more than one Review Log row", rv.ID))
 		}
 		seen[rv.ID] = true
 	}
 	subs := map[string]bool{}
 	for _, s := range d.Subsections {
-		if subs[s.ID] {
+		if forms && subs[s.ID] {
 			add(d.finding(s.Line, report.CodeIDDuplicate, "review %s has more than one subsection", s.ID))
 		}
 		subs[s.ID] = true

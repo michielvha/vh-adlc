@@ -196,6 +196,17 @@ func TestStrictRules(t *testing.T) {
 			f.Edit("## Tasks\n", "## Tasks\n\n### R-999\n")
 			return f
 		}, "implement", "tasks_open"},
+		"a refused line before an open question": {func(t *testing.T) *testrepo.Feature {
+			f := testrepo.Complete(t)
+			f.Edit("## Open Questions\n\nNone.\n", "## Open Questions\n\n### Q1: Which?\n\n### Q2 - And?\n")
+			return f
+		}, "spec", "lines_known"},
+		"a refused line in a blocked document": {func(t *testing.T) *testrepo.Feature {
+			f := testrepo.Planned(t, conforming())
+			f.Edit("status: draft", "status: blocked")
+			f.Edit("## Open Questions\n\nNone.\n", "## Open Questions\n\n### Q2 - And?\n")
+			return f
+		}, "owner decision", ""},
 		"nothing delivered": {func(t *testing.T) *testrepo.Feature {
 			f := testrepo.Complete(t)
 			tasksDone(f)
