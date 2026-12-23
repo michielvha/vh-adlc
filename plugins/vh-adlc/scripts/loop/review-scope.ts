@@ -43,6 +43,8 @@ function cellsOf(line: string): string[] {
 const LOG_COLUMNS = ["Date", "Review", "Kind", "Commit", "Model", "Isolation", "Outcome"].join("|");
 type Log = { start: number; end: number; rows: string[][]; doubt: string };
 
+const isAcceptance = ([, , kind, , model, isolation, outcome]: string[]) => kind === "spec" && model === "n/a" && isolation === "n/a" && outcome === "accepted by owner";
+
 /**
  * The Review Log: its lines, from the heading to the next section, and the rows of its table. A stored review holds
  * neither. `doubt` says why the rows may not be the ones the binary reads; a document without the section has none.
@@ -63,8 +65,15 @@ function reviewLog(text: string): Log | null {
     while (row(i)) i++;
     if (cellsOf(lines[first]).join("|") !== LOG_COLUMNS || i - first < 2 || !cellsOf(lines[first + 1]).every((cell) => /^:?-+:?$/.test(cell))) continue;
     log.rows = lines.slice(first + 2, i).map(cellsOf);
-    const bad = log.rows.find((cells) => cells.length !== 7 || !/^R-\d+$/.test(cells[1]));
-    if (headings.length === 1) log.doubt = bad ? `the row "${bad.join(" | ").slice(0, 80)}" cannot be read` : "";
+    const seen = new Set<bigint>();
+    const bad = log.rows.find((cells) => {
+      if (cells.length !== 7 || !/^R-\d+$/.test(cells[1])) return true;
+      if (isAcceptance(cells)) return false;
+      const review = BigInt(cells[1].slice(2)), twice = seen.has(review);
+      seen.add(review);
+      return twice || !/^`?[0-9a-f]{7,40}(\+dirty)?`?$/.test(cells[3]);
+    });
+    if (headings.length === 1) log.doubt = bad ? `the row "${bad.join(" | ").slice(0, 80)}" cannot be read or repeats a review` : "";
     break;
   }
   return log;
@@ -72,7 +81,7 @@ function reviewLog(text: string): Log | null {
 
 /** The commit cells of the spec reviews that are not acceptances, highest review number first; of equal numbers, the last row first. */
 function specRows(log: Log): string[] {
-  return log.rows.filter(([, , kind, , model, isolation, outcome]) => kind === "spec" && !(model === "n/a" && isolation === "n/a" && outcome === "accepted by owner"))
+  return log.rows.filter((cells) => cells[2] === "spec" && !isAcceptance(cells))
     .map((cells) => ({ review: BigInt(cells[1].slice(2)), commit: cells[3].replace(/`/g, "") }))
     .reverse().sort((a, b) => (a.review < b.review ? 1 : a.review > b.review ? -1 : 0)).map((row) => row.commit);
 }
@@ -144,6 +153,8 @@ export function reviewScope(repo: string, document: string, commit: string): Rev
     const resolved = git(repo, "rev-parse", "--verify", "--quiet", `${cell}^{commit}`);
     if (resolved.code !== 0) continue;
     const sha = resolved.out.trim();
+    // Git follows a tag object to its commit; the binary refuses such a cell.
+    if (!sha.startsWith(cell)) return full(`the Review Log could not be read with certainty: ${cell} is not a commit`);
     if (git(repo, "merge-base", "--is-ancestor", sha, commit).code === 0) { previous = sha; break; }
   }
   if (!previous) return full("no previous spec review");

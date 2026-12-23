@@ -340,7 +340,7 @@ describe("review-scope and the vh-adlc binary", () => {
   const fence = (text: string) => "```markdown\n" + text + "```\n";
   const stored = (id: string, body = "NO FINDINGS") => `\n### ${id}\n\n${body}\n`;
   type Fixture = { log: string; context?: string; want: "newest" | "full" };
-  const cases = (newest: string, old: string): Record<string, Fixture> => {
+  const cases = (newest: string, old: string, tag: string): Record<string, Fixture> => {
     const both = [row("R-2", old), row("R-12", newest)], wrong = row("R-999", old);
     const acceptance = row("R-13", old, "accepted by owner").replace("| m | procedural |", "| n/a | n/a |");
     return {
@@ -360,6 +360,11 @@ describe("review-scope and the vh-adlc binary", () => {
       "a table with the same header before the section": { context: table(wrong), log: "## Review Log\n\n" + table(...both), want: "newest" },
       "a row with an unreadable ID": { log: "## Review Log\n\n" + table(...both, row("R-bad", old)), want: "full" },
       "a row with a cell too many": { log: "## Review Log\n\n" + table(row("R-2", old) + " more |", both[1]), want: "full" },
+      "a review number twice": { log: "## Review Log\n\n" + table(...both, row("R-12", old)), want: "full" },
+      "a review number twice, written differently": { log: "## Review Log\n\n" + table(...both, row("R-012", old)), want: "full" },
+      "a branch name in a Commit cell": { log: "## Review Log\n\n" + table(both[0], both[1].replace(/`[^`]*`/, "`main`")), want: "full" },
+      "a backtick inside a Commit cell": { log: "## Review Log\n\n" + table(both[0], both[1].replace(newest.slice(0, 8), newest.slice(0, 4) + "`" + newest.slice(4, 8))), want: "full" },
+      "a tag object in a Commit cell": { log: "## Review Log\n\n" + table(both[0], both[1].replace(newest.slice(0, 8), tag)), want: "full" },
       "the heading twice": { log: "## Review Log\n\n" + table(...both) + "\n## Review Log\n\n" + table(wrong), want: "full" },
       "no table": { log: "## Review Log\n\nNone.\n", want: "full" },
     };
@@ -370,7 +375,7 @@ describe("review-scope and the vh-adlc binary", () => {
   const binary = join(base, "vh-adlc");
   const docs = join(base, "docs"), repo = join(base, "repo"), origin = join(base, "origin");
   const PAGE = "conventions/feature-documents.md";
-  let pin = "", old = "", newest = "";
+  let pin = "", old = "", newest = "", tag = "";
   const text = (fixture: { log: string; context?: string }) => {
     const conforming = readFileSync(join(source, "internal/testrepo/testdata/docs/conforming.md"), "utf8");
     return conforming.slice(0, conforming.indexOf("## Review Log")).replace("Why the fixture exists.\n", `Why the fixture exists.\n\n${fixture.context ?? ""}`) + fixture.log;
@@ -386,13 +391,15 @@ describe("review-scope and the vh-adlc binary", () => {
     git(repo, "remote", "add", "origin", origin);
     old = commit(repo, { [DOC]: text({ log: "## Review Log\n\n" + table() }) }, "old");
     newest = commit(repo, { "notes.md": "x\n" }, "newest");
+    git(repo, "tag", "-a", "-m", "a tag", "v1");
+    tag = git(repo, "rev-parse", "v1");
     git(repo, "push", "-q", "origin", "main");
     git(repo, "remote", "set-head", "origin", "main");
   }, 120_000);
 
-  for (const [name, { want }] of Object.entries(cases("a".repeat(40), "b".repeat(40)))) {
+  for (const [name, { want }] of Object.entries(cases("a".repeat(40), "b".repeat(40), "c".repeat(40)))) {
     test(`${name}: ${want === "full" ? "a full pass" : "the same review"}`, () => {
-      const fixture = cases(newest, old)[name];
+      const fixture = cases(newest, old, tag)[name];
       const x = commit(repo, { [DOC]: text(fixture) }, name);
       const s = scope(repo, x);
       if (want === "full") {
