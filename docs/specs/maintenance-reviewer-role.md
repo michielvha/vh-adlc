@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner at faa799fa after advisory review R-1; ready for task planning."
+status: draft
+status_description: "Accepted at faa799fa. The owner approved the corrected file name in Design (Procedure) on 2026-12-23. The next acceptance covers it together with the revision for the reviewer settings from the default branch."
 issue: https://github.com/michielvha/vh-adlc/issues/205
 goal: "A repository can route the independent review of bounded maintenance to its configured reviewer CLI, and one that does not keeps today's behavior."
 covers:
@@ -138,7 +138,7 @@ it answers `host`, the current dispatch follows: a model the owner named is the 
 the route names, otherwise none. Two cases are settled before the call. When the owner named a model, it is
 compared with the model of a command route in the settings at that commit, and a different one leaves
 `review pending`. A paired task whose settings name a command route also stays pending. Those cases and a
-`pending` outcome use the existing handoff. In `maintenance-review.md`, the rule against launching another CLI
+`pending` outcome use the existing handoff. In `review-protocol.md`, the rule against launching another CLI
 automatically gains one exception: a command route the repository configured.
 
 **Network.** The route's process boundary does not restrict network access on either platform: the Linux command
