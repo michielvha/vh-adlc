@@ -36,7 +36,7 @@ Verification inputs: the affected paths above, and the files each required check
 - `go mod tidy -diff` and `govulncheck`: `go.mod`, `go.sum` and the Go files under `cmd` and `internal` in `plugins/paseo-hosts`
 - retro typecheck: `typecheck.sh`, `tsconfig.json`, `package.json`, `bun.lock` and the `*.ts` files in
   `plugins/vh-adlc/scripts/retro`; the `*.ts` files under `tests/vh-adlc/retro`; and, in `plugins/vh-adlc/scripts`,
-  `git-read.ts`, `settings-file.ts`, `loop/{freshness,git-paths,merge,plugin-version,procedure,rungs,settings}.ts` and
+  `git-read.ts`, `settings-file.ts`, `loop/{freshness,git-paths,merge,plugin-version,procedure,rungs,settings,tree-export}.ts` and
   `triage/{controller-clients,settings,types}.ts`
 - `build-zip.ts --check`: `build-zip.ts`, `zip-reader.ts`, `package.json`, `bun.lock`, `tsconfig.json` and
   `vendor/zip-reader.cjs` in `plugins/vh-adlc/scripts/docs-drift`
@@ -53,9 +53,8 @@ Required checks:
 - the package version test, the check #355 failed
 - `actionlint` on the three changed workflow files, and `govulncheck ./...` in `plugins/paseo-hosts`, which the conventions
   require and CI does not run
-- CI passes on the final head before merge; it runs the plugin typechecks and all suites with the new versions. SEO evidence
-  has its own workflow, which passed at `8254cf0f` ([run](https://github.com/michielvha/vh-adlc/actions/runs/50972044976)); its
-  files have not changed since
+- CI and the SEO evidence workflow pass on the PR's final head before merge. Together they run every typecheck and suite with
+  the new versions
 
 ## Evidence
 
@@ -85,16 +84,14 @@ Release notes against use:
   `Accept` (in a test), `SetReadLimit`, `Read`, `Write` and `CloseNow`.
 - logger v0.1.0 to v0.1.3 changes only that repository's CI workflow.
 
-The required local checks pass on the owner's Mac at `bb2c60219f1173bc40ca409070024bfdc6a4836c`, with Bun 1.5.0 and Go 1.27.5.
-The later commits change this record and the paseo-hosts version. Also at that commit:
+The required local checks pass at `157c377cc10819d4b63e629d6ee2f1d4f9e6c3e2` on the owner's Mac, with Bun 1.5.0 and Go 1.27.5. That
+commit holds the final source except for the vh-adlc version, a placeholder until the orchestrator assigns one. Also there:
 
-- All four typechecks pass, and 193 tests in `check`, `docs-drift/archive`, `retro/save` and `tests/paseo-hosts`.
-- The package that uses the websocket library passes `go test -race`.
-  `internal/remote` fails there only in `TestCallPastItsDeadlineTimesOut`, as on main on this host; it passes in Linux CI.
+- All four typechecks pass, and 203 tests in `check`, `docs-drift/archive`, `retro/save` and `tests/paseo-hosts`.
+- `actionlint` 1.7.12 and `govulncheck` 1.11.0 report nothing. Build, vet and golangci-lint 2.15.0 pass in `plugins/paseo-hosts`.
+- `cmd`, `internal` and the root `go.mod` and `go.sum` are identical to main at `ca3c2b98`, so the vh-adlc binary does not change.
 
-At `2fae8be481302ab2445f6a7f88b32d86b8cd06c3`, `actionlint` 1.7.12 on the three workflow files and `govulncheck` 1.11.0 (`./...` in
-`plugins/paseo-hosts`, Go 1.27.5) both exit 0 with no finding. CI
-[run 50997727480](https://github.com/michielvha/vh-adlc/actions/runs/50997727480) passed in all six jobs there.
+On 2026-12-23 the four versions were still the newest published, and the bots proposed no others.
 
 The input list comes from running each check in a scratch clone and seeing which tracked files had a new access time. A control
 read was detected. Two entries come from reading the code instead: `bun.lock` of the retro typecheck, which `cp` can copy
@@ -103,8 +100,9 @@ without an access-time change, and the version test's comparison with main, for 
 Every lockfile entry the updates changed has the integrity hash Renovate recorded.
 
 Earlier heads of this branch passed CI in every job: `8254cf0f`
-([run](https://github.com/michielvha/vh-adlc/actions/runs/50972045486)) and `f215c28e`
-([run](https://github.com/michielvha/vh-adlc/actions/runs/50979559342)).
+([run](https://github.com/michielvha/vh-adlc/actions/runs/50972045486)), `f215c28e`
+([run](https://github.com/michielvha/vh-adlc/actions/runs/50979559342)) and `2fae8be4`
+([run](https://github.com/michielvha/vh-adlc/actions/runs/50997727480)).
 
 ## Reviews
 
@@ -230,9 +228,8 @@ PROPOSAL: List the actual inputs read by each required check under Verification 
 ```
 
 After R-4: `actionlint` and `govulncheck` are required checks again and their results are recorded, for F-02. The inputs of every
-local check are listed, for F-03. F-01 waits for the merge window the orchestrator will open: main is merged in then, followed by CI
-and a new review.
+local check are listed, for F-03. For F-01, main is merged in at `ca3c2b98` and plugin merges are on hold until this PR is in.
 
 ## State
 
-Review pending: the Definition changed after R-4. Waiting for the orchestrator's merge window.
+Review pending: the Definition changed after R-4.
