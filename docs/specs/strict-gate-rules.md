@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Reviewed once and revised; waits for the owner to accept the exact text."
+status: planned
+status_description: "Accepted by the owner at a62dc08b on 2026-12-23; step 1 (the binary) is next."
 issue: https://github.com/michielvha/vh-adlc/issues/438
 goal: "A gate no longer passes on an accepted spec that changed without a newer review, an open task, a feature that delivered nothing, or a line it could not read."
 covers:
@@ -390,6 +390,7 @@ rules, and Design gives the reason for each.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-23 | R-1 | spec | `2e9279fc` | gpt-6.2-sol | procedural | Eleven should-fix findings: ten applied, F-01 answered with a stated limit; run on the owner's fallback route while Codex had no allowance |
+| 2026-12-23 | R-1 | spec | `a62dc08b2e6f7a58ab25d7b91d64ffb95321229a` | n/a | n/a | accepted by owner |
 
 ### R-1
 
