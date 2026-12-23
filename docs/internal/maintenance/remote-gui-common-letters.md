@@ -244,6 +244,53 @@ Disposition.
   as an observation that depends on the host.
 - F-07: valid. The restored map must equal the original exactly.
 
+### R-2
+
+Target: `708900769dac6fe6cfd10202d6638931bbd34f21`. Dispatched as R-1, in a private clone that the orchestrator reports
+unchanged.
+Model: self-reported `unknown`; the orchestrator reports `gemini-4-neon-high` from the CLI's event log.
+Isolation: procedural. The reviewer had no network.
+Reply SHA-256: `fd5d90f4b023548b7ebe586aaf17352c82571f2722f521bdf3c1de45128dff35`. Home directory paths are shortened as
+in R-1.
+
+The reviewer could not run the X server and browser tests. CI on amd64 and the arm64 runs above are that evidence.
+
+```text
+NO FINDINGS
+
+## CHECKS RUN
+
+- `/Library/Developer/CommandLineTools/usr/bin/git status --short`, `git rev-parse HEAD refs/review/main`, `git log --oneline 1dbe3ee738cc81034e299a0b9e1214b2a8e405a5..708900769dac6fe6cfd10202d6638931bbd34f21`, and `git diff --stat` / `git diff` across `1dbe3ee7..70890076`, `64b6f438..70890076`, `45559c5e..a762d851`, and `a762d851..70890076`:
+  Confirmed clean detached checkout at `708900769dac6fe6cfd10202d6638931bbd34f21`, `refs/review/main` at `1dbe3ee738cc81034e299a0b9e1214b2a8e405a5`, 13 changed files matching the Definition's `Affected paths` (with zero changes to `plugins/remote-gui/internal/state/state.go` vs `1dbe3ee7`), version `0.6.3` aligned across both plugin manifests and `tests/remote-gui/package.test.ts`, `45559c5e..a762d851` and `a762d851..70890076` changing only `docs/internal/maintenance/remote-gui-common-letters.md`, and `a762d851..70890076` adding only append-only `Evidence`, `Disposition`, and `State` updates without changing `Definition` or any `Verification inputs`.
+- `grep -n "^func Test" plugins/remote-gui/internal/xclip/letters_test.go plugins/remote-gui/internal/browser/letters_test.go` and `grep -rn "\.await(\|\.call(\|\.check(\|\.send(" plugins/remote-gui/internal/xclip/`:
+  Confirmed 10 new test functions (7 in `xclip`, 3 in `browser`), all matched by `-test.run 'Letter|ChooseKeys'` and run by `.github/workflows/ci.yml` (`-skip '^TestRealReusableProfileCookieSetBeforeStop$'`). Confirmed every caller of `c.await`/`c.call`/`c.check` in `xclip` handles `ErrTimeout` cleanly and `RestoreFocus` ungrabs via `c.send([]byte{37, 0, 0, 0})` (no `c.await` or `ctx`), falling back to `c.close()` on write error.
+- Python consistency check across `plugins/remote-gui/internal/xclip/letters.go`, `plugins/remote-gui/internal/browser/letters_test.go`, `plugins/remote-gui/README.md`, `plugins/remote-gui/skills/remote-gui/SKILL.md`, and `docs/internal/maintenance/remote-gui-common-letters.md`:
+  Confirmed 33 unique keycodes and 33 unique symbols in `mediaKeys` (4 `shared: true`: 170, 208, 214, 223; keycodes 212 and 201 absent), 33 pairs / 66 unique runes in `letterPairs`, 66/66 match with `commonLetters` (minus `'e'`) and `README.md:19-20`, `namedSymbols` (7 entries) matching `commonSymbols`, and no em/en dashes or double hyphens in the modified prose.
+- `cd plugins/remote-gui && go version && go test -v -race -count=1 ./internal/xclip ./internal/config && go test -race -count=10 -run 'TestChooseKeys_LeavesKeysWithAnotherUseAlone' ./internal/xclip && GOOS=linux go vet ./... && GOOS=linux golangci-lint config verify && GOOS=linux golangci-lint run && go mod tidy -diff`:
+  Go `go1.27.5 darwin/arm64`. `./internal/xclip` passed (`TestFocusCancellationAfterGrabAlwaysUngrabs` and `TestChooseKeys_LeavesKeysWithAnotherUseAlone`, including 10/10 with `-race`; Xvfb/noVNC tests skipped with `REMOTE_GUI_BROWSER_E2E!=1`); `./internal/config` passed; `GOOS=linux go vet ./...` passed; `GOOS=linux golangci-lint config verify` and `run` exited 0 with `0 issues.`; `go mod tidy -diff` exited 0 with no diff.
+- `cd plugins/remote-gui && GOCACHE=~/.local/share/vh-adlc/runs/tmp-remote-gui-letters-70890076/gocache GOTOOLCHAIN=local GOPROXY=off GOOS=linux GOARCH=amd64 go build -buildvcs=false -o .../remote-gui ./cmd/remote-gui` and `go test -c` for `./internal/browser` and `./internal/xclip`:
+  All three Linux amd64 builds exited 0.
+- `bun test tests/remote-gui/package.test.ts` (Bun 1.4.5):
+  9 passed (`0.6.3` manifests, catalog paths, CI wiring, docs checks, viewer diagnostic redaction); 3 failed on macOS with `ENOENT: posix_spawn '/usr/bin/bash'`.
+- Isolated Go probe suite in `~/.local/share/vh-adlc/runs/tmp-remote-gui-letters-70890076/probe` (`go test -v -race -count=1 ./...`) running `xclip.go`, `conn.go` (with an in-memory `net.Pipe` dial hook because the sandbox blocks Unix socket `connect()`), `letters.go`, `focus.go`, `menus.go`, and `viewport.go` verbatim:
+  All 8 subtests passed under `-race`:
+  - `happy_path_with_2group_letter_expansion`: passed.
+  - `forward_rejects_nonletter_2group_expansion`: passed (`ErrKeysUnrestored` when key 38 expanded during forward write).
+  - `rollback_rejects_original_len2_expansion`: passed (`ErrKeysUnrestored` when key 38 expanded to 4 symbols during rollback).
+  - `precanceled_ctx_writes_nothing_and_await_never_races`: passed (0 X11 writes across 100 calls each to `AddLetters` and `setKeys`; `c.await` succeeded `0/1000` times with buffered reply and canceled `ctx`).
+  - `stalled_conn_restores_on_new_conn_and_clipboard_still_works`: passed (closed stalled conn 1, dialed conn 2, restored exact original map in 2.00s, returned `ErrLettersUnavailable`, and subsequent `Set`, `Get`, and `Clear` all succeeded on the same `Helper`).
+  - `mid_setkeys_cancel_still_restores_on_new_conn`: passed (restored exact original map on conn 2 after mid-write cancellation in 0.15s).
+  - `restore_focus_always_ungrabs_on_cancel_with_new_await`: passed (`ErrTimeout`, `grab=1`, `ungrab=1`).
+  - `restore_focus_precanceled_never_grabs_and_buffered_cancel_ungrabs`: passed (`context.Canceled`, `grab=0`, `ungrab=0`).
+- Final `/Library/Developer/CommandLineTools/usr/bin/git status --short && git rev-parse HEAD refs/review/main`:
+  Working tree clean, `HEAD` unchanged at `708900769dac6fe6cfd10202d6638931bbd34f21`.
+
+Could not check:
+- Native Linux amd64 execution of `plugins/remote-gui` tests requiring Xvfb, x11vnc, noVNC, Chromium, and Linux `/proc` / `SO_PEERCRED` (`TestAddLetters_*`, `TestLetterTables_MatchTheInstalledViewer`, `TestRealStart_GoesOnWithoutLettersThatSpoilTheMap`, `TestRealCommonLettersNeedNoNewKey`, `TestRealCommonLettersTriggerNothing`, `tests/remote-gui/mobile.e2e.test.js`, and the 3 `/usr/bin/bash` cases in `tests/remote-gui/package.test.ts`): this host is macOS (`darwin/arm64`) with no Docker access in the sandbox.
+- GitHub Actions CI run `51259017294` for `a762d8516dbca8e3ba581368749ed7115f142742`, the in-progress CI run for `708900769dac6fe6cfd10202d6638931bbd34f21`, and upstream Chromium `159.0.8154.112` source files: no network access in the sandbox (relying on the review dispatcher's confirmed observation that CI run `51259017294` passed for `a762d8516dbca8e3ba581368749ed7115f142742`).
+```
+
 ## State
 
-Active: the second review. The commit that adds the CI run changes only this record.
+Locally complete at `70890076`: the required checks passed and R-2 has no findings. After that commit, only a merge of
+main, which touches no remote-gui file, and this record follow. The workstream orchestrator merges.
