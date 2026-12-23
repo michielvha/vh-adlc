@@ -180,6 +180,11 @@ func ResolveCommit(ctx context.Context, g gitcmd.Git, id string) (sha, why strin
 	if gitcmd.ExitCode(err) < 0 {
 		return "", "", fmt.Errorf("resolving %s: %w", id, err)
 	}
+	if kind, err := g.Output(ctx, "cat-file", "-t", id); err == nil {
+		return "", "is not a commit but a " + kind, nil
+	} else if gitcmd.ExitCode(err) < 0 {
+		return "", "", fmt.Errorf("looking up %s: %w", id, err)
+	}
 	matches, err := g.Output(ctx, "rev-parse", "--disambiguate="+id)
 	if err != nil {
 		return "", "", fmt.Errorf("looking up %s: %w", id, err)
@@ -210,6 +215,10 @@ func (c *computer) state(kind, base string) (State, error) {
 		return s, nil
 	}
 	s.Review, s.Commit = rv.ID, rv.Commit
+	if !c.d.Rules().Re.ReviewID.MatchString(rv.ID) {
+		stale(report.CodeReviewRowMalformed, "the last row has the ID %q, which has no review number", rv.ID)
+		return s, nil
+	}
 	if rv.Dirty {
 		stale(report.CodeDirtyTarget, "it reviewed uncommitted work (%s), which never counts as current", rv.RawCommit)
 		return s, nil
