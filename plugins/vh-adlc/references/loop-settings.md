@@ -135,6 +135,8 @@ included, and so does a harmless link. The links and submodules a PR leaves alon
 One change is not seen: a PR that adds or changes files where an existing link points, or below it. Such a file counts
 under its own path only, so add that path to `owner_gated_paths` when the link leads there from a protected one.
 
+The check needs the full history: a shallow clone, or one with grafts, is refused.
+
 `scripts/loop/gate-paths.ts` holds the list. Declare anything else that needs the owner in `owner_gated_paths`.
 
 ```yaml

@@ -9,7 +9,8 @@ import { loadLoopSettingsAt, type LoopSettings } from "./settings";
 import { runRungs, type RungResult } from "./rungs";
 import { mergePaths, statusEntries } from "./git-paths";
 import { GATE_PATHS, foldCase, gated } from "./gate-paths";
-import { posix } from "node:path";
+import { existsSync } from "node:fs";
+import { posix, resolve } from "node:path";
 
 export type MergeClass = { name: string; contract: string; paths: string[]; rungs: string[] };
 export type ContractVerifiedMerge = { classes: MergeClass[]; owner_gated_paths: string[] };
@@ -95,6 +96,9 @@ export async function mergeEligibility(repo: string, options: { base: string; he
   if (expected !== head) return { ...empty, eligible: false, opted_in: true, blocking: ["head mismatch"], reason: `the checkout is at ${head}, not the PR head ${expected}` };
   const dirty = statusEntries(repo, ["--untracked-files=all"]).map(entry => entry.path);
   if (dirty.length) return { ...empty, eligible: false, opted_in: true, blocking: ["uncommitted changes"], reason: `uncommitted changes are not part of the PR head: ${dirty.join(", ")}` };
+  // A shallow boundary or a graft can give another merge base, and with it another set of changed paths.
+  if (git(repo, ["rev-parse", "--is-shallow-repository"]).trim() === "true" || existsSync(resolve(repo, git(repo, ["rev-parse", "--git-path", "info/grafts"]).replace(/\n$/, ""))))
+    return { ...empty, eligible: false, opted_in: true, blocking: ["incomplete history"], reason: "the clone is shallow or has grafts, so the changed paths can't be determined; run the check in a full clone" };
   const delta = mergePaths(repo, policyRef, head);
   const classified = classifyPaths(settings, policy, options.className, delta.paths, delta.links);
   const base = { head, policy_ref: policyRef, paths: delta.paths, gate_paths: classified.gate, owner_gated_paths: classified.ownerGated,

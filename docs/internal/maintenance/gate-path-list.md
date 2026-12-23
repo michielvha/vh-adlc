@@ -5,14 +5,15 @@
 Outcome: a contract-verified PR that changes an agent instruction or configuration file, a Git hook or attributes
 file, or a `CODEOWNERS` file needs the owner, in every repository and whatever its class allows. So does one that
 adds, changes, moves or removes a symlink or a submodule, at any path. The changed paths don't depend on Git settings, and
-are compared with every merge base. Gate and owner-gated paths match in any
+are compared with every merge base; a shallow clone, or one with grafts, is refused. Gate and owner-gated paths match in any
 letter case, and an owner-gated pattern may start with `./` or `/` or end in `/`. The three places in the loop
 scripts that name onboarding files read one list. The workstream orchestrator assigned the change on 2026-12-23,
 and the owner chose the rule for links and submodules that day, knowing that submodule updates then wait too.
 
 Preserved contract: every path that needed the owner still does. The files that carry a docs pin, and the
 onboarding files a delivery may skip CI for, stay the same three. No settings field, flag or stored format changes.
-A repository without a `contract_verified_merge` block sees no difference.
+A repository without a `contract_verified_merge` block sees no difference; the delivery check and the rung selection read
+their paths as before.
 
 Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`. Main was merged in at `a5ca4264`, so `git diff a5ca4264 HEAD` shows this
 change alone.
@@ -47,7 +48,9 @@ Required checks: those three test files and PR CI pass.
   documentation says new Copilot configurations should not use.
 - macOS, Bun 1.4.5: `merge`, `delivery`, `review-scope`, `rungs`, `plugin-version`, `glossary`, `model-free` and `check`:
   257 pass, 0 fail. The link tests ran ten times without a failure. That was before R-3.
-- The final code with main merged in, macOS outside any sandbox, Bun 1.4.5: `bun test tests/vh-adlc/loop
+- After R-4, `merge`, `delivery`, `rungs`, `review-scope`, `cli` and `check` on macOS: 265 pass, 0 fail. The new case for a
+  shallow and a grafted clone is among them.
+- The code R-4 read, with main merged in, macOS outside any sandbox, Bun 1.4.5: `bun test tests/vh-adlc/loop
   tests/vh-adlc/check.test.ts --timeout 60000`: 603 pass, 6 skip, 9 fail. The nine are in `owner-asks-live.test.ts`, which
   fails the same way on main on this Mac and runs in Linux CI.
 
@@ -56,7 +59,9 @@ Required checks: those three test files and PR CI pass.
 - The list names files the agent hosts read today. A repository with others adds them to `owner_gated_paths`.
 - Every contract-verified PR that touches a symlink or a submodule waits for the owner, a bot's submodule update too.
 - Not seen: files a PR adds or changes where an existing link points, or below it, when their own path is not gated.
-- The delivery check and the rung selection still compare with one merge base. They decide which checks run, not who may merge.
+- The delivery check and the rung selection keep their own path lists, `diffPaths` and `rangePaths`, with one merge base. Git
+  settings can hide a submodule change from those. They decide which checks run, not who may merge, so that is a change of
+  its own: [#461](https://github.com/michielvha/vh-adlc/issues/461).
 
 ## Reviews
 
@@ -104,6 +109,20 @@ Reply: SHA-256 `1d6cce3ba3e54e8376f33924110477f0979e1b6bd5f44af3d36668aa19e3b3e8
 - F-04, should-fix, about pages that state the rule differently: `loop-settings.md` states it once, with its limit, and the
   others point there.
 
+### R-4
+
+Target: `81f826403ad603a32e264851b8b1cdfa3a3753c8`, run by the workstream orchestrator through Copilot and limited to
+R-3's findings and the changes since.
+Model: `gpt-6.2-sol`. Isolation: procedural. A private clone, left unchanged; 22 commands.
+Reply: SHA-256 `61bccfbd6982b7af84f36282f25fe292052ef67800c7e79b418565c345f5a838`, stored in full after the release, like R-1.
+
+- R-3's four findings count as resolved.
+- F-01, blocking, about a clone whose history is incomplete or changed locally: such a clone is refused, with a test.
+- F-02, blocking, about repositories that did not opt in: `diffPaths` is as it is on main again.
+- F-03, blocking, about the route, because the rule for links and submodules is a new condition: OWNER_ROUTE
+
+The orchestrator compares the changes since that target with these points instead of asking for another round.
+
 ## State
 
-One short review of the changes since R-3 is pending.
+Review complete at R-4, apart from the comparison above. PR CI on the final head decides.

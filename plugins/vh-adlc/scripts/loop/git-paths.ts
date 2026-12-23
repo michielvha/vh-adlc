@@ -25,13 +25,13 @@ export function statusEntries(repo: string, extra: string[] = []): StatusEntry[]
   return entries;
 }
 
-/** A diff that names every changed path from the root, whatever the user's or the repository's Git settings leave out. */
-const FULL_DIFF = ["--no-replace-objects", "diff", "--no-renames", "--ignore-submodules=none", "--no-relative", "-z"];
-
 /** Paths changed between two commits; a rename counts as both its source and its destination. */
 export function diffPaths(repo: string, from: string, to: string): string[] {
-  return nulRecords(repo, [...FULL_DIFF, "--name-only", from, to]);
+  return nulRecords(repo, ["diff", "--no-renames", "--name-only", "-z", from, to]);
 }
+
+/** A diff that names every changed path from the root, whatever the user's or the repository's Git settings leave out. */
+const FULL_DIFF = ["--no-replace-objects", "diff", "--no-renames", "--ignore-submodules=none", "--no-relative", "-z"];
 
 /**
  * Paths a merge of `head` into `base` can change, and those of them that are a symlink or a submodule before or after.

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { loadLoopSettings } from "../../../plugins/vh-adlc/scripts/loop/settings";
 import { classifyPaths, mergeEligibility } from "../../../plugins/vh-adlc/scripts/loop/merge";
-import { diffPaths, mergePaths } from "../../../plugins/vh-adlc/scripts/loop/git-paths";
+import { mergePaths } from "../../../plugins/vh-adlc/scripts/loop/git-paths";
 
 const made: string[] = [];
 afterAll(() => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
@@ -208,6 +208,16 @@ describe("merge eligibility at the exact head", () => {
     expect(result.blocking).toEqual(["head mismatch"]);
   });
 
+  test("a shallow clone and one with grafts are refused, since their merge base can be another", async () => {
+    const { root, head } = repo({ "internal/a.go": "package p\n" });
+    const shallow = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-merge-shallow-")));
+    made.push(shallow);
+    git(shallow, "clone", "-q", "--depth", "1", "--no-single-branch", `file://${root}`, ".");
+    expect((await mergeEligibility(shallow, { base: "origin/main", head, className: "provider-acceptance" })).blocking).toEqual(["incomplete history"]);
+    write(root, { ".git/info/grafts": `${head}\n` });
+    expect((await mergeEligibility(root, { base: "main", head, className: "provider-acceptance" })).blocking).toEqual(["incomplete history"]);
+  });
+
   test("uncommitted changes are refused, since they are not what merges", async () => {
     const { root, head } = repo({ "internal/a.go": "package p\n" });
     write(root, { "internal/b.go": "package p\n" });
@@ -284,7 +294,6 @@ describe("links and submodules in a PR", () => {
     symlinkSync("docs", join(root, "guide")); write(root, { "lib/x.ts": "y\n" }); commitAll(root, "change");
     git(root, "config", "diff.relative", "true");
     expect(mergePaths(lib, "main", "HEAD")).toEqual({ paths: ["guide", "lib/x.ts"], links: ["guide"] });
-    expect(diffPaths(lib, "main", "HEAD")).toEqual(["guide", "lib/x.ts"]);
   });
   test("a replacement object does not change the decision", async () => {
     const root = links();
