@@ -374,7 +374,26 @@ fails the run. It prints the number of documents and commands, so a short run sh
 
 ## Tasks
 
-None yet; written once the document is planned.
+### Step 1: the binary and the scope command
+
+- [ ] T1 `internal/doc/doc.go`, `internal/doc/doc_test.go` - `LatestReview` takes the row with the highest number, compared without a size limit; `TestLatestReviewHasTheHighestNumber` fails before the change and passes after (AC-07)
+- [ ] T2 `plugins/vh-adlc/scripts/loop/review-scope.ts`, `tests/vh-adlc/loop/review-scope.test.ts` - the previous spec review is the highest number whose commit is an ancestor; the case with rows out of order fails before the change and passes after (AC-07)
+- [ ] T3 `internal/testrepo/testdata/docs/feature-documents-strict.md`, `internal/testrepo/testrepo.go`, `internal/report/codes.go`, `schema/vh-adlc.schema.json`, `internal/rules/rules_test.go` - the copy of the drafted page, and the four names known to the rules reader and the schema; a test that parses the copy fails before the change with `rules-condition-unknown` and passes after, and until T4 to T6 evaluating a new condition is an error, never a pass (AC-03, AC-04, AC-05)
+- [ ] T4 `internal/gate/gate.go`, `internal/gate/gate_test.go`, `internal/next/next_test.go` - `tasks_done` and `criterion_met`; `TestTasksDone`, `TestCriterionMet` and the all-residual `next` case fail before the change and pass after (AC-03, AC-04)
+- [ ] T5 `internal/gate/gate.go`, `internal/gate/gate_test.go`, `internal/next/next_test.go` - `revision_reviewed`, and the latest spec review with its commit in the reason of a failed `accepted`; `TestRevisionReviewed` and both `next` cases fail before the change and pass after (AC-01, AC-02)
+- [ ] T6 `internal/doc/lines.go`, `internal/doc/lines_test.go`, `internal/gate/gate.go`, `internal/gate/gate_test.go` - `lines_known` with one finding for each refused line; both halves of `TestLinesKnown` and `TestReviewHeadingOutsideTheLog` pass, and each refused form fails its case before the change (AC-05, AC-06)
+- [ ] T7 `internal/doc/lint.go`, `internal/next/next_test.go`, `cmd/vh-adlc/main_test.go` - `lint` reports the same findings when the rules name the condition and leaves the cut-off row to it; the built binary gives exactly one finding per refused line in `lint` and `gate` with exit 1, and `next` answers as the AC-05 row says (AC-05)
+- [ ] T8 `tests/vh-adlc/gate-rules/compare.ts`, `tests/vh-adlc/gate-rules/compare.test.ts` - the comparison script; its test shows that a changed result, missing output, output that is not JSON and a one-sided `malformed` each fail the run, and a run on every document in `docs/specs/` against the last release gives no unexplained difference (AC-08)
+
+### Step 3: the pins, skills and pages
+
+These start when the owner has approved the conventions change, that page is merged, and the binary with T1 to T7 is
+released and locked.
+
+- [ ] T9 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md`, `tests/vh-adlc/direct-operation-compatibility.test.ts` - the four rules in both skills; the test that requires their texts fails before the change and passes after (AC-10)
+- [ ] T10 `docs/concepts/statuses-and-gates.md`, `docs/concepts/feature-documents.md`, `docs/concepts/reviews-and-acceptance.md`, `docs/user-guides/configuring-a-repository.md`, `docs/reference/compatibility.md` - the rules, both orders for the pin and the plugin, and each breaking change with its operator action; every row of the Conditions table and of Breaking changes is found in the pages (AC-10, AC-11)
+- [ ] T11 `AGENTS.md`, `plugins/vh-adlc/knowledge.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `tests/vh-adlc/fixtures.test.ts`, `tests/vh-adlc/fixtures/build.ts` - both pins and the plugin version, with a test that the strict fixture's rules block equals the pinned page's; the test fails when the fixture differs, and `bun test tests/vh-adlc` passes in CI (AC-09)
+- [ ] T12 `docs/specs/strict-gate-rules.md` - the evidence for the installed package, for each document's failing conditions and for the release notes, each recorded as its Test Plan row says (AC-09, AC-11)
 
 ## Open Questions
 
