@@ -218,8 +218,8 @@ The route's boundary limits different things on each host, so the sandbox Codex 
 | Commands Codex runs can read | Everything except those stores. | Everything the user can, those stores included. |
 
 On Linux, `workspace-write` in a spec review makes every command exit with an error, because the export is
-read-only and Codex cannot clean up in it. Update the plugin to 0.60.1 or later on every Linux
-host before a repository relies on Codex's sandbox: an older route keeps the host's `/proc`, where Codex's
+read-only and Codex cannot clean up in it. Update the plugin to 0.60.2 or later on every Linux
+host before a repository relies on Codex's sandbox; 0.60.1 is not enough. An older route keeps the host's `/proc`, where Codex's
 commands hang and the review ends pending.
 
 Configuration can widen Codex's sandbox or run commands outside it: the user's `config.toml`, profiles, `allow` rules
