@@ -77,15 +77,19 @@ const (
 // Conditions is the binary's condition vocabulary. The rules block composes
 // these names; a gate reports each failing one as a finding with that code.
 var Conditions = []string{
+	"lines_known",
 	"no_open_questions",
 	"test_plan_complete",
 	"spec_review_fresh",
 	"spec_review_clean",
+	"revision_reviewed",
 	"accepted",
 	"tasks_populated",
 	"tasks_open",
+	"tasks_done",
 	"on_feature_branch_if_set",
 	"all_met",
+	"criterion_met",
 	"impl_review_fresh",
 	"impl_review_clean",
 	"feature_tree_clean",

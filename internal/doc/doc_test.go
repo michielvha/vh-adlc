@@ -24,6 +24,15 @@ func standardRules(t *testing.T) *rules.Rules {
 	return r
 }
 
+func strictRules(t *testing.T) *rules.Rules {
+	t.Helper()
+	r, err := rules.Parse([]byte(testrepo.StandardStrict()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
 func conforming() string { return testrepo.File("docs/conforming.md") }
 
 func edit(t *testing.T, s, from, to string) string {
@@ -407,9 +416,11 @@ func TestLatestReviewHasTheHighestNumber(t *testing.T) {
 				}
 				rows.WriteString("| 2026-01-01 | " + id + " | " + kind + " | `0123abc` | fable | procedural | Review. |\n")
 			}
-			d := Parse("docs/f.md", []byte(withReviews(t, conforming(), rows.String(), "")), standardRules(t))
-			if got := d.LatestReview("spec"); got == nil || got.ID != tt.want {
-				t.Fatalf("latest = %+v, want %q", got, tt.want)
+			for page, r := range map[string]*rules.Rules{"current": standardRules(t), "strict": strictRules(t)} {
+				d := Parse("docs/f.md", []byte(withReviews(t, conforming(), rows.String(), "")), r)
+				if got := d.LatestReview("spec"); got == nil || got.ID != tt.want {
+					t.Fatalf("%s page: latest = %+v, want %q", page, got, tt.want)
+				}
 			}
 		})
 	}
