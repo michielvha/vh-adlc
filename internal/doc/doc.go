@@ -614,15 +614,26 @@ func (d *Doc) TestPlanIDs() []string {
 	return ids
 }
 
-// LatestReview returns the last review row of the kind that is not an
-// acceptance, or nil.
+// LatestReview returns the review row of the kind with the highest number,
+// acceptances aside, or nil. A last row whose ID has no readable number is the
+// latest one: it has no records, so it fails a gate instead of being skipped.
 func (d *Doc) LatestReview(kind string) *Review {
-	for i := len(d.Reviews) - 1; i >= 0; i-- {
-		if r := &d.Reviews[i]; !r.Acceptance && r.Kind == kind {
-			return r
+	var latest, unread *Review
+	for i := range d.Reviews {
+		r := &d.Reviews[i]
+		if r.Acceptance || r.Kind != kind {
+			continue
+		}
+		if !d.rules.Re.ReviewID.MatchString(r.ID) {
+			unread = r
+			continue
+		}
+		unread = nil
+		if latest == nil || compareReviews(r.ID, latest.ID) >= 0 {
+			latest = r
 		}
 	}
-	return nil
+	return cmp.Or(unread, latest)
 }
 
 // LatestAcceptance returns the acceptance of the review with the highest
