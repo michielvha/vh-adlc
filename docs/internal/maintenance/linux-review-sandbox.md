@@ -19,8 +19,8 @@ now counts as a host without a boundary, so its reviews stay pending, with the r
 `fallback_to_host_without_boundary: true` gets a host review instead, as on any host without a boundary. That is right
 here too: the user chose that fallback for exactly this case, and the outcome names it.
 
-Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`. Main at `1dbe3ee738cc81034e299a0b9e1214b2a8e405a5` was merged in, which
-conflicted only on the version, so `git diff 1dbe3ee738cc81034e299a0b9e1214b2a8e405a5 HEAD` shows this change alone.
+Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`. Main at `1dbe3ee738cc81034e299a0b9e1214b2a8e405a5` was merged in, and
+later main at `96132de37d715e51ff88af76b9d39d61f1667c00`, so `git diff 96132de37d715e51ff88af76b9d39d61f1667c00 HEAD` shows this change alone.
 
 Affected paths:
 
@@ -54,8 +54,9 @@ Required checks:
 
 ## Evidence
 
-The code commit below is `e48c234dc961ac77f5abd0c26060a2d6dcd93c87`, always a clean checkout. The commit after it changes
-only this record and the stored output.
+The code commit below is `e48c234dc961ac77f5abd0c26060a2d6dcd93c87`, always a clean checkout. The reviewed
+commit after it, `6809e4b632d162b1c3744e549f13036ee6ca6892`, changes only this record and the stored output. What came
+later is described after R-3.
 
 - Before the `/proc` fix, on the task base, on Fedora with Codex 0.167.2: `codex sandbox -- /usr/bin/true` in the route's namespace failed
   or hung in 5 of 5 runs, with `bwrap: open /proc/28/ns/ns failed`; with `--mount-proc` 5 of 5 passed. The new `/proc`
@@ -75,8 +76,10 @@ only this record and the stored output.
   the orchestrator found at `c9ede69539141b6ee46b56096383f1bf5de53355`; it is removed.
 - An earlier version of that script gave the same result at `653581f8d94fec2f446edf5371c0f9c48c0b5c6a` when the workstream
   orchestrator repeated it from a fresh clone on 2026-12-23, and the version at
-  `fc78db50fd87cf286611b73a302b8651048a989f` again, with the two arguments removed in turn. Those were repeats, not an
-  independent review of the script.
+  `fc78db50fd87cf286611b73a302b8651048a989f` again, with the two arguments removed in turn. The
+  final version was repeated the same way at `6809e4b632d162b1c3744e549f13036ee6ca6892`, on both Codex versions: exit 0; 9 and
+  6 cases wrong without `--ignore-user-config`; 2 and 2 without `--ignore-rules`. Those were repeats, not an independent
+  review of the script.
 - At the code commit, on Fedora with Bun 1.4.3: `bun test tests/vh-adlc/loop/owned-process.test.ts
   tests/vh-adlc/triage/owned-process.test.ts tests/vh-adlc/loop/repository-settings.test.ts --timeout 60000`, ten times,
   each 33 pass, 8 skip, 0 fail. The skips are macOS cases. The test for a host that refuses the mount uses a stand-in
@@ -84,9 +87,17 @@ only this record and the stored output.
 - At the code commit, on macOS outside any sandbox with Bun 1.4.5: `bun test --timeout 60000` with, under `tests/vh-adlc`,
   `triage/owned-process`, `loop/owned-process`, `loop/review-route`, `loop/repository-settings`, `loop/settings`,
   `loop/cli`, `loop/plugin-version`, `loop/glossary`, `loop/model-free` and `check` (each `.test.ts`): 369 pass, 6 skip,
-  0 fail. The skips are Linux cases.
-- PR CI: run 51247654023 passed at `fc78db50fd87cf286611b73a302b8651048a989f`, and run 51230343881 at `653581f8d94fec2f446edf5371c0f9c48c0b5c6a`, with 5349 pass, 38 skip and 0 fail in the
-  Linux suite. The run on the head that holds this text comes after it.
+  0 fail. The skips are Linux cases. The same run at `61c9b334ee6ee7cf298ccbac21b8d736a1125444` gave the same counts.
+- PR CI: the reviewed commit `6809e4b632d162b1c3744e549f13036ee6ca6892` never had a fully green run. In run 51253458140 the
+  Linux suite gave 5372 pass, 38 skip and 0 fail, and every other job but `remote-gui` passed. That job failed twice, each
+  time in another test with an open issue: in attempt 1 the cookie test of
+  [#163](https://github.com/michielvha/vh-adlc/issues/163), and in attempt 2, a rerun of that job alone, the phone browser
+  test, which lost a typed `é` as in [#188](https://github.com/michielvha/vh-adlc/issues/188) and
+  [#243](https://github.com/michielvha/vh-adlc/issues/243). This change touches nothing under `plugins/remote-gui` or
+  `tests/remote-gui`. The same job passed on the four earlier heads and on main at
+  `96132de37d715e51ff88af76b9d39d61f1667c00`, and passing and failing runs used the same runner image and Chrome version.
+  Earlier heads passed in full: run 51247654023 at `fc78db50fd87cf286611b73a302b8651048a989f` and run 51230343881 at
+  `653581f8d94fec2f446edf5371c0f9c48c0b5c6a`. The run on the head that holds this text comes after it and decides.
 - What a Linux implementation reviewer can run, measured in that sandbox on working files from before the first
   commit of this branch, `53af538332d3905dc62489452e4a7d6bf3658e30`, so no commit names them exactly: `go vet`, and
   `go test` with `GOCACHE` under `/tmp` except packages whose tests start a local server. Of 22 test files in `loop` and
@@ -195,8 +206,45 @@ PROPOSAL: Add the exact commit SHAs for the pre-fix `/proc` check (`lines 59-61`
 - F-02: the claim about signing in is replaced by what OpenAI's documentation says, and what was not checked is listed.
 - F-03 and F-04: applied as proposed.
 
-This reviewer has not seen the fixes.
+### R-3
+
+Target: `6809e4b632d162b1c3744e549f13036ee6ca6892`, run by the workstream orchestrator and limited to R-2's findings, the
+changes since and the merge of main.
+Model: `gemini-4-neon-high`, named by the event log; the reply itself says `unknown`.
+Isolation: procedural. A private clone, left unchanged; 27 commands, on macOS. The reply is stored as returned, with home
+paths shortened to `~`.
+
+```text
+NO FINDINGS
+
+CHECKS RUN
+- `/Library/Developer/CommandLineTools/usr/bin/git rev-parse HEAD refs/review/main` -> `6809e4b632d162b1c3744e549f13036ee6ca6892` and `1dbe3ee738cc81034e299a0b9e1214b2a8e405a5`; `git status --short` clean.
+- `/Library/Developer/CommandLineTools/usr/bin/git merge-base cad897bf 1dbe3ee7` -> `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13` (matches recorded task base).
+- Merge preservation check on `e48c234dc961ac77f5abd0c26060a2d6dcd93c87` (parents `cad897bf` and `1dbe3ee7`): compared every file in `2bf96ed8..1dbe3ee7` against `e48c234d` and every file in `2bf96ed8..cad897bf` against `e48c234d`. Only `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json` differed from `1dbe3ee7` (`0.60.0` on `main`, `0.60.1` on the branch, resolved to `0.60.1` in both); no branch file differed between `cad897bf` and `e48c234d`.
+- `/Library/Developer/CommandLineTools/usr/bin/git diff --name-status 1dbe3ee738cc81034e299a0b9e1214b2a8e405a5 6809e4b632d162b1c3744e549f13036ee6ca6892` -> 12 files, matching the record's `Affected paths`.
+- `/Library/Developer/CommandLineTools/usr/bin/git diff --stat e48c234dc961ac77f5abd0c26060a2d6dcd93c87 6809e4b632d162b1c3744e549f13036ee6ca6892` -> only `docs/internal/maintenance/linux-review-sandbox.md` and `docs/internal/maintenance/linux-review-sandbox/route-check.txt`.
+- `bun test tests/vh-adlc/loop/owned-process.test.ts tests/vh-adlc/loop/repository-settings.test.ts --timeout 60000` -> exited 0; 10 pass, 6 skip, 0 fail (26 expect calls). Skips are the 6 `owned-process.test.ts` fixtures requiring child marker visibility / Linux PID namespace in this macOS sandbox.
+- `XDG_CONFIG_HOME=~/.local/share/vh-adlc/runs/tmp-linux-sandbox-6809e4b6/xdg-test bun test tests/vh-adlc/loop/repository-settings.test.ts --timeout 60000` (with a `loop.local.yaml` setting `roles.spec_reviewer.executable: /nonexistent/codex`, then removed) -> exited 0; 6 pass, 0 fail.
+- `bun test tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/loop/glossary.test.ts tests/vh-adlc/loop/model-free.test.ts --timeout 60000` -> exited 0; 33 pass, 0 fail.
+- `PATH=/Library/Developer/CommandLineTools/usr/bin:$PATH bun test tests/vh-adlc/check.test.ts --timeout 60000` -> exited 0; 132 pass, 0 fail.
+- `PATH=/Library/Developer/CommandLineTools/usr/bin:$PATH bun test tests/vh-adlc/bounded-spec-review.test.ts --timeout 60000` -> exited 0; 10 pass, 0 fail.
+- `bun -e` transpilation check of `docs/internal/maintenance/linux-review-sandbox/route-check.ts`, `Bun.spawnSync` missing-binary behavior (throws `ENOENT`, failing closed), and exact string comparison of all four `==== ... review:` argv lines in `docs/internal/maintenance/linux-review-sandbox/route-check.txt` against `loadLoopSettings(".", { overridePath: null })` -> all 4 matched `true`.
+- Shell check of `false & sleep 0.3; kill -0 $!` and missing-command backgrounding under `/bin/sh`, `/bin/bash`, `/bin/zsh` -> exited 0; none printed started.
+
+Could not check:
+- Linux runtime behavior (`unshare --mount-proc`, nested bubblewrap, `route-check.ts` with real Codex 0.167.2 / 0.179.0, and the 6 skipped `owned-process.test.ts` cleanup/namespace fixtures), because this host is macOS inside a sandbox.
+- macOS `sandbox-exec` nested boundary tests (`tests/vh-adlc/triage/owned-process.test.ts`) and the full test suite, because this session runs inside an outer sandbox without network access.
+- PR CI status for `6809e4b632d162b1c3744e549f13036ee6ca6892`, because there is no network access here.
+```
+
+After R-3, main at `96132de37d715e51ff88af76b9d39d61f1667c00` was merged in. It had taken plugin 0.60.1 with an update of the locked `vh-adlc`
+binary, so this change takes 0.60.2. In the reviewed files only that number changed, a statement that 0.60.1 is not enough
+was added to `loop-settings.md`, and one paragraph of the user guide was split in two because a "them" had lost its noun. The
+orchestrator compares that difference with R-3's target and with main instead of asking for another round. The Fedora
+runs were not repeated, because neither the reviewer's arguments, the route's code nor `route-check.ts` changed; the
+locked binary only reads the settings file there.
 
 ## State
 
-Third review pending, limited to R-2's findings and the merge of main.
+Review complete at R-3 with no findings, and at the orchestrator's comparison below it. The merge waits for the owner. The
+first real Codex review on Linux follows from 26 December 2026.
