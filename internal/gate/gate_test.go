@@ -654,12 +654,14 @@ func (f *fixture) accept(id, commit string) {
 	f.Row(id, rules.KindSpec, commit, "n/a", "n/a", "accepted by owner", "")
 }
 
-// renamed makes the accepted commit one that has the document at another path.
-func (f *fixture) renamed() {
+// renamed makes the accepted commit one that has the document at another path,
+// and returns that commit.
+func (f *fixture) renamed() string {
 	f.t.Helper()
-	f.acceptedWithout(func() { f.Git("mv", testrepo.FeaturePath, "docs/old.md") })
+	old := f.acceptedWithout(func() { f.Git("mv", testrepo.FeaturePath, "docs/old.md") })
 	f.Git("rm", "-q", "docs/old.md")
 	f.Commit("rename")
+	return old
 }
 
 // unfound makes the accepted commit one that has nothing like the document.
@@ -668,12 +670,13 @@ func (f *fixture) unfound() {
 	f.acceptedWithout(func() { f.Git("rm", "-q", testrepo.FeaturePath) })
 }
 
-func (f *fixture) acceptedWithout(change func()) {
+func (f *fixture) acceptedWithout(change func()) string {
 	f.t.Helper()
 	change()
 	old := f.Commit("without the document")[:7]
 	f.Edit("`"+f.X+"` | n/a", "`"+old+"` | n/a")
 	f.Commit("the document")
+	return old
 }
 
 func TestRevisionReviewed(t *testing.T) {
@@ -720,6 +723,22 @@ func TestRevisionReviewed(t *testing.T) {
 			f.reviewed("R-2", f.X)
 			f.accept("R-2", f.revise(testrepo.AC2, textB))
 		}, "read only that accepted text"},
+		// Git pairs the changed document with the other one, which held that text.
+		"two documents that moved at once": {func(f *fixture) {
+			old := f.acceptedWithout(func() {
+				f.Write("docs/other.md", strings.Replace(f.Text, testrepo.AC2, textB, 1))
+				f.Git("mv", testrepo.FeaturePath, "docs/old.md")
+			})
+			f.Edit("`"+f.X+"` | fable", "`"+old+"` | fable")
+			f.Git("rm", "-q", "docs/old.md", "docs/other.md")
+			f.Write("docs/moved.md", f.Text[:len(f.Text)/4])
+			f.accept("R-1", f.revise(testrepo.AC2, textB))
+		}, "no certain earlier name"},
+		"a review before the rename that read only the accepted text": {func(f *fixture) {
+			old := f.renamed()
+			f.reviewed("R-2", old)
+			f.accept("R-2", f.revise(testrepo.AC2, textB))
+		}, "read only that accepted text"},
 		"a renamed document that changed without a newer review": {func(f *fixture) {
 			f.renamed()
 			f.accept("R-1", f.revise(testrepo.AC2, textB))
@@ -728,12 +747,12 @@ func TestRevisionReviewed(t *testing.T) {
 			f.unfound()
 			f.reviewed("R-2", f.X)
 			f.accept("R-2", f.revise(testrepo.AC2, textB))
-		}, "Git finds no earlier name"},
+		}, "no certain earlier name"},
 		"no old name found, and the newer review is gone": {func(f *fixture) {
 			f.unfound()
 			f.reviewed("R-2", gone)
 			f.accept("R-2", f.X)
-		}, "Git finds no earlier name"},
+		}, "no certain earlier name"},
 		"an earlier accepted text that returns": {func(f *fixture) {
 			b := f.revise(testrepo.AC2, textB)
 			f.reviewed("R-2", b)
@@ -778,6 +797,24 @@ func TestRevisionReviewed(t *testing.T) {
 		},
 		"a renamed document with the same text": func(f *fixture) {
 			f.renamed()
+			f.accept("R-1", f.X)
+		},
+		"a rename while the findings are applied": func(f *fixture) {
+			f.Git("mv", testrepo.FeaturePath, "docs/old.md")
+			old := f.Commit("the old name")[:7]
+			f.Write("docs/old.md", strings.Replace(f.Text, testrepo.AC2, textB, 1))
+			reviewed := f.Commit("revise under the old name")[:7]
+			f.Git("rm", "-q", "docs/old.md")
+			f.Edit("`"+f.X+"` | n/a", "`"+old+"` | n/a")
+			c := f.revise(testrepo.AC2, textC)
+			f.reviewed("R-2", reviewed)
+			f.accept("R-2", c)
+		},
+		"a rename beside another document that was deleted, no feature document": func(f *fixture) {
+			f.Write("docs/note.md", "# A note\n")
+			f.renamed()
+			f.Git("rm", "-q", "docs/note.md")
+			f.Commit("remove the note")
 			f.accept("R-1", f.X)
 		},
 		"applied findings of a review after a rename": func(f *fixture) {

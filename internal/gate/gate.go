@@ -232,8 +232,24 @@ func (e *Evaluator) baselineAt(commit, path string) ([]byte, error) {
 	return doc.Baseline(raw, e.r), nil
 }
 
+// textAt returns the document's normative baseline at the commit, under its path
+// or the earlier name pathAt finds, or nil.
+func (e *Evaluator) textAt(commit string) ([]byte, error) {
+	text, err := e.baselineAt(commit, e.d.Path)
+	if err != nil || text != nil {
+		return text, err
+	}
+	path, err := e.pathAt(commit)
+	if err != nil || path == "" {
+		return nil, err
+	}
+	return e.baselineAt(commit, path)
+}
+
 // pathAt returns the path the document had at the commit, when Git finds that it
 // was renamed between that commit and the latest spec review or HEAD, or "".
+// Git pairs files by likeness, so when more than one feature document left its
+// path, the pair is not trusted.
 func (e *Evaluator) pathAt(commit string) (string, error) {
 	later := []string{"HEAD"}
 	if rv := e.d.LatestReview(rules.KindSpec); rv != nil {
@@ -246,15 +262,35 @@ func (e *Evaluator) pathAt(commit string) (string, error) {
 		}
 	}
 	for _, to := range later {
-		out, err := e.g.Run(e.ctx, "diff", "--find-renames", "-l0", "--diff-filter=R", "--name-status", "-z", commit, to)
+		out, err := e.g.Run(e.ctx, "diff", "--find-renames", "-l0", "--diff-filter=RD", "--name-status", "-z", commit, to)
 		if err != nil {
 			return "", fmt.Errorf("looking for an earlier name of %s: %w", e.d.Path, err)
 		}
-		// Each rename is its score, the old path and the new path.
-		for f := gitcmd.SplitZ(out); len(f) >= 3; f = f[3:] {
-			if f[2] == e.d.Path {
-				return f[1], nil
+		// A rename is its score, the old and the new path; a deletion is D and
+		// its path.
+		found, left := "", 0
+		for f := gitcmd.SplitZ(out); len(f) >= 2; {
+			old, n := f[1], 2
+			if f[0] != "D" && len(f) >= 3 {
+				n = 3
+				if f[2] == e.d.Path {
+					found = old
+				}
 			}
+			f = f[n:]
+			if !strings.HasSuffix(old, ".md") {
+				continue
+			}
+			raw, err := e.g.Run(e.ctx, "show", commit+":"+old)
+			if err != nil {
+				return "", fmt.Errorf("reading %s at commit %s: %w", old, commit, err)
+			}
+			if doc.Parse(old, raw, e.r).Status != "" {
+				left++
+			}
+		}
+		if found != "" && left == 1 {
+			return found, nil
 		}
 	}
 	return "", nil
@@ -274,8 +310,8 @@ func (e *Evaluator) reviewToAccept() string {
 // revisionReviewed compares the document with the last acceptance of another
 // text. After such a change the latest spec review must be newer than the one
 // that acceptance names, and must have read a text other than the accepted one.
-// When the accepted commit does not have the document and Git finds no earlier
-// name, the review must have read exactly the current text.
+// When the accepted commit does not have the document and Git finds no certain
+// earlier name, the review must have read exactly the current text.
 func (e *Evaluator) revisionReviewed() (bool, string, error) {
 	current := e.d.Baseline()
 	var last *doc.Review
@@ -289,19 +325,8 @@ func (e *Evaluator) revisionReviewed() (bool, string, error) {
 		}
 		var text []byte
 		if why == "" {
-			if text, err = e.baselineAt(commit, e.d.Path); err != nil {
+			if text, err = e.textAt(commit); err != nil {
 				return false, "", err
-			}
-			if text == nil {
-				path, err := e.pathAt(commit)
-				if err != nil {
-					return false, "", err
-				}
-				if path != "" {
-					if text, err = e.baselineAt(commit, path); err != nil {
-						return false, "", err
-					}
-				}
 			}
 		}
 		// The text of a commit that is gone counts as another one.
@@ -311,7 +336,7 @@ func (e *Evaluator) revisionReviewed() (bool, string, error) {
 			if why != "" {
 				changed = fmt.Sprintf("the text accepted on %s cannot be read, because the commit %s %s", a.ID, a.Commit, why)
 			} else if unfound {
-				changed = fmt.Sprintf("the commit accepted on %s, %s, has no %s and Git finds no earlier name of it, so the document needs a new review of its current text", a.ID, a.RawCommit, e.d.Path)
+				changed = fmt.Sprintf("the commit accepted on %s, %s, has no %s and Git finds no certain earlier name of it, so the document needs a new review of its current text", a.ID, a.RawCommit, e.d.Path)
 			}
 		}
 	}
@@ -336,7 +361,7 @@ func (e *Evaluator) revisionReviewed() (bool, string, error) {
 	if why != "" {
 		return false, fmt.Sprintf("%s, and the commit %s of %s %s", changed, rv.Commit, rv.ID, why), nil
 	}
-	read, err := e.baselineAt(commit, e.d.Path)
+	read, err := e.textAt(commit)
 	if err != nil {
 		return false, "", err
 	}
