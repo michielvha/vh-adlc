@@ -22,6 +22,8 @@ var (
 	// checkboxLine starts with a pair of brackets around at most one character,
 	// with or without a list or heading marker; see checkbox.
 	checkboxLine = regexp.MustCompile(`^\s*((?:(?:[-*+]|\d+[.)]|#{1,6})\s*)?)\[\s*(\S?)\s*\](?:[^(\[:]|$)`)
+	// underline makes the text line above it a heading.
+	underline    = regexp.MustCompile(`^\s*(?:=+|-+)\s*$`)
 	linkLine     = regexp.MustCompile(`^ {0,3}\[(\S)\]:`)
 	indentedLine = regexp.MustCompile(`^(?: {2}| ?\t)`)
 	taskHeading  = regexp.MustCompile(`^#{3,6}(?:\s|$)`)
@@ -55,15 +57,25 @@ func (d *Doc) UnknownLines() []report.Finding {
 }
 
 // checkbox reports whether the line starts with a checkbox. A one-letter label
-// of a link the document defines is none, except x in a list or a heading,
-// which is a ticked box whatever the links are.
+// of a link the document defines is none, except x in a list, which is a ticked
+// box whatever the links are.
 func (d *Doc) checkbox(l string) bool {
 	m := checkboxLine.FindStringSubmatch(l)
 	if m == nil {
 		return false
 	}
 	label := strings.ToLower(m[2])
-	return label == "" || label == "x" && m[1] != "" || !d.links[label]
+	return label == "" || label == "x" && m[1] != "" && !strings.Contains(m[1], "#") || !d.links[label]
+}
+
+// underlined reports whether line i is text that an underline on the next line
+// makes a heading. An underline at the margin below an indented line, or below
+// a list item, a heading, a table row or a quotation, is a line across the page.
+func (d *Doc) underlined(i int) bool {
+	l := d.lines[i]
+	return d.open(i) && d.open(i+1) && !d.record[i+1] && underline.MatchString(d.lines[i+1]) &&
+		strings.TrimSpace(l) != "" && !structuredLine.MatchString(l) && !underline.MatchString(l) &&
+		indentedLine.MatchString(l) == indentedLine.MatchString(d.lines[i+1])
 }
 
 // unknownIn checks one section. allowed says whether a line has an allowed
@@ -85,9 +97,13 @@ func (d *Doc) unknownIn(section, forms string, allowed func(line string) (ok, it
 			owned = owned && indented
 			continue
 		}
+		heading := d.underlined(i)
 		ok, item := allowed(l)
-		if !ok && (box || structuredLine.MatchString(l) && (!indented || !owned)) {
+		if !ok && box || (heading || !ok && structuredLine.MatchString(l)) && (!indented || !owned) {
 			out = append(out, d.unknown(i, section, forms))
+		}
+		if heading {
+			i++ // the underline belongs to the heading
 		}
 		if !indented {
 			owned = item
@@ -129,7 +145,7 @@ func (d *Doc) unknownQuestions() []report.Finding {
 		below = below || question.MatchString(l)
 		return question.MatchString(l) || below && !headingLine.MatchString(l) && !d.checkbox(l), false
 	}) {
-		if f.Line != first+1 {
+		if len(out) == 0 || f.Line != out[0].Line {
 			out = append(out, f)
 		}
 	}

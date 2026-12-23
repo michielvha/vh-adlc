@@ -108,6 +108,22 @@ func TestLinesKnown(t *testing.T) {
 		}
 	}
 
+	// An underlined line is a heading. The finding is on its text.
+	for name, tt := range map[string]struct{ text, want string }{
+		"a heading underlined with =":        {after(criteriaEnd, "\nThe third criterion\n===================\n"), "The third criterion"},
+		"a heading underlined with -":        {after(tasksEnd, "\nT3 a task\n---\n"), "T3 a task"},
+		"a heading underlined with one dash": {after(criteriaEnd, "\nThe third criterion\n-\n"), "The third criterion"},
+		"an underlined question":             {questions("### Q1: Which?\n\nAnd which else?\n----\n"), "And which else?"},
+		"an underlined None":                 {questions("None.\n---\n"), "None."},
+		"an underlined line in the log":      {row("\nNotes\n-----\n"), "Notes"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := refused(t, tt.text); !slices.Equal(got, []string{tt.want}) {
+				t.Fatalf("refused %q, want only %q", got, tt.want)
+			}
+		})
+	}
+
 	t.Run("an empty Open Questions is refused at its heading", func(t *testing.T) {
 		if got := refused(t, edit(t, reviewed, noQuestions, "## Open Questions\n")); !slices.Equal(got, []string{"## Open Questions"}) {
 			t.Fatalf("refused %q", got)
@@ -125,6 +141,10 @@ func TestLinesKnown(t *testing.T) {
 		"a link that starts a line":       after(criteriaEnd, "\n[1](https://example.com) and [x][ref] are links.\n"),
 		"a one-letter link":               after(criteriaEnd, "\n[a] and\n[B] and\n[x] are links.\n\n[a]: https://example.com\n[b]: https://example.com\n [x]: https://example.com\n"),
 		"a one-letter link in a list":     questions("### Q1: Which?\n\n- [a] is a link.\n\n[a]: https://example.com\n"),
+		"a one-letter link in a heading":  after(tasksEnd, "\n### [x] linked\n\n[x]: https://example.com\n"),
+		"a line across the page":          after(criteriaEnd, "---\n\nText.\n\n---\n"),
+		"a rule below a wrapped item":     after(tasksEnd, "---\n"),
+		"an underlined line in an item":   after(criteriaEnd, "      Note\n      ----\n"),
 		"an empty heading in Tasks":       after(tasksEnd, "\n###\n"),
 		"text after None":                 questions("None. The owner answered both.\n\n**Q1:** Which?\n"),
 		"None with an exception":          questions("None, except which database?\n"),
