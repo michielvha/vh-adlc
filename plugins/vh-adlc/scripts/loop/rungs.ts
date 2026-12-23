@@ -12,7 +12,7 @@ export const RUNG_STAGES = ["task", "completion"] as const;
 export type RungStage = typeof RUNG_STAGES[number];
 export type Rung = { name: string; when: "always" | { paths: string[] }; stages: RungStage[]; command?: string; procedure?: string; skipped_pattern?: string; timeout_minutes?: number };
 export type RungState = "passed" | "failed" | "not run";
-export type RungResult = { name: string; state: RungState; reason: string; commit: string; exit_code?: number; skipped?: string[]; timed_out?: true; output?: string };
+export type RungResult = { name: string; state: RungState; reason: string; commit: string; exit_code?: number; skipped?: string[]; timed_out?: true; output?: string; uncommitted?: true };
 
 function git(repo: string, args: string[]): string {
   const run = Bun.spawnSync(["git", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
@@ -49,8 +49,23 @@ export function deferredRungs(settings: LoopSettings, paths: string[], stage: Ru
   return applicableRungs(settings, paths, "completion").filter(rung => !rung.stages.includes("task"));
 }
 
-export async function runRungs(repo: string, rungs: Rung[], options: { timeoutMs?: number } = {}): Promise<RungResult[]> {
+/** Every staged, unstaged or untracked path in the worktree; ignored files do not count. */
+export function uncommittedPaths(repo: string): string[] {
+  return statusEntries(repo, ["--untracked-files=all"]).map(entry => entry.path);
+}
+
+/**
+ * Runs the rungs in the worktree and reports them for its HEAD. With `committedOnly`, the completion stage,
+ * uncommitted work stops every rung, written procedures included: a check of files that are in no commit
+ * says nothing about the commit being pushed or delivered.
+ */
+export async function runRungs(repo: string, rungs: Rung[], options: { timeoutMs?: number; committedOnly?: boolean } = {}): Promise<RungResult[]> {
   const commit = git(repo, ["rev-parse", "HEAD"]).trim();
+  const dirty = options.committedOnly ? uncommittedPaths(repo) : [];
+  if (dirty.length) {
+    const named = dirty.slice(0, 5).join(", ") + (dirty.length > 5 ? ` and ${dirty.length - 5} more` : "");
+    return rungs.map(rung => ({ name: rung.name, state: "not run", uncommitted: true, reason: `uncommitted changes would not be part of ${commit.slice(0, 7)}: ${named}; commit or remove them and run the stage again`, commit }));
+  }
   const results: RungResult[] = [];
   for (const rung of rungs) {
     if (rung.procedure !== undefined) { results.push({ name: rung.name, state: "not run", reason: "a written procedure; record its result", commit }); continue; }
@@ -85,7 +100,7 @@ export function mayAdvance(results: RungResult[], options: { head: string; decla
   if (!options.declared) return { advance: true, lookup: "agents-md", blocking: [] };
   const allowed = new Set(options.allowances ?? []);
   const blocking = results.filter(result => {
-    if (result.commit !== options.head) return true;
+    if (result.commit !== options.head || result.uncommitted) return true;
     if (result.state === "passed") return false;
     if (result.state === "failed") return true;
     if (result.skipped?.length) return !result.skipped.every(sub => allowed.has(`${result.name}/${sub}`));

@@ -25,7 +25,7 @@ import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } fr
 import { reviewBoundaryAvailable, runReviewRoute, unreadableRepository } from "./review-route";
 import { contextReport, loopContext, type LoopContext } from "./procedure";
 import { cacheReviewPages, docsCache } from "./pages";
-import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, type RungStage } from "./rungs";
+import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, uncommittedPaths, type RungStage } from "./rungs";
 import { ciReport, conventionSupportsSkipPaths, deliveryVerdict, repositoryVisibility, skipMarker } from "./delivery";
 import { claim, isolation } from "./claim";
 import { mergeEligibility } from "./merge";
@@ -196,23 +196,25 @@ export async function main(argv: string[]): Promise<number> {
     // Each --record holds one record or several joined by ";". A ";" splits only where another
     // <rung>=passed|failed: follows, so a record's own text may contain one.
     const recorded = records(options.record);
-    const results = options.run === "true" ? (await runRungs(repo, applicable)).map(({ output, ...rest }) => {
+    const results = options.run === "true" ? (await runRungs(repo, applicable, { committedOnly: stage === "completion" })).map(({ output, ...rest }) => {
       const record = recorded.get(rest.name);
       const procedure = applicable.find(rung => rung.name === rest.name)?.procedure !== undefined;
-      return { ...rest, ...(record && procedure ? record : {}), output_tail: output?.slice(-2000) };
+      return { ...rest, ...(record && procedure && !rest.uncommitted ? record : {}), output_tail: output?.slice(-2000) };
     }) : [];
     // After a merge the checks must have run at that merge itself: results from any other checkout
     // (a later repair on the default branch, say) block rather than stand in for it.
     const head = execFileSync("git", ["rev-parse", "--verify", `${options.merge ?? "HEAD"}^{commit}`], { cwd: repo }).toString().trim();
     const verdict = options.run === "true" ? mayAdvance(results, { head, declared, allowances: options.allow ? options.allow.split(",") : [] })
       : { advance: !declared, lookup: declared ? "rungs" : "agents-md", blocking: applicable.map(r => r.name) };
+    // A task's checks may run before its commit, so the report names what that commit still has to hold.
+    const uncommitted = stage === "task" ? { uncommitted: uncommittedPaths(repo) } : {};
     // Every declared rung is reported; one held back for the completion stage, or whose path condition does
     // not hold, is listed as not run with that reason, and takes no part in the verdict above.
     const report = options.run === "true" ? settings.verification_rungs.map(rung => results.find(result => result.name === rung.name) ?? {
       name: rung.name, state: "not run" as const, commit: head,
       reason: deferred.includes(rung.name) ? "it runs at the completion stage only"
         : `its path condition does not hold for this feature (${rung.when === "always" ? "always" : rung.when.paths.join(", ")})` }) : [];
-    console.log(JSON.stringify({ declared, stage, range: delta.range, paths: delta.paths, applicable: applicable.map(r => r.name), deferred, results: report, ...verdict }));
+    console.log(JSON.stringify({ declared, stage, range: delta.range, paths: delta.paths, applicable: applicable.map(r => r.name), deferred, results: report, ...uncommitted, ...verdict }));
     return verdict.advance ? 0 : 3;
   }
   if (command === "review") {

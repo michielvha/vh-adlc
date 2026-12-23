@@ -140,6 +140,58 @@ describe("running rungs", () => {
   });
 });
 
+describe("uncommitted work", () => {
+  const cli = join(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts");
+  const declared = "schema_version: 1\nverification_rungs:\n  - name: unit\n    when: always\n    command: \"grep -q fixed state\"\n  - name: browser\n    when: always\n    procedure: Record the pass.\n";
+  function rungs(root: string, ...args: string[]) {
+    const run = Bun.spawnSync([process.execPath, cli, "rungs", "--repo", root, "--run", "true", "--record", "browser=passed:seen", ...args], { stdout: "pipe", stderr: "pipe",
+      env: { ...process.env, XDG_CONFIG_HOME: join(root, "..", "no-override") } });
+    return { code: run.exitCode, json: JSON.parse(run.stdout.toString()) };
+  }
+  function broken() {
+    const { root } = feature(declared);
+    write(root, { state: "broken\n", ".gitignore": "*.log\n" });
+    commitAll(root, "broken state");
+    return root;
+  }
+
+  test("a completion-stage rung does not pass on an uncommitted fix, whatever is recorded or allowed", () => {
+    const root = broken();
+    write(root, { state: "fixed\n" });
+    const { code, json } = rungs(root, "--base", "main", "--allow", "unit,browser");
+    expect([code, json.advance, json.blocking]).toEqual([3, false, ["unit", "browser"]]);
+    for (const result of json.results) { expect(result.state).toBe("not run"); expect(result.reason).toContain("uncommitted changes"); expect(result.reason).toContain("state"); }
+    commitAll(root, "fix");
+    expect(rungs(root, "--base", "main")).toMatchObject({ code: 0, json: { advance: true } });
+  });
+
+  test("an untracked or staged file stops the completion stage and an ignored one does not", () => {
+    const root = broken();
+    write(root, { state: "fixed\n" }); commitAll(root, "fix");
+    write(root, { "run.log": "x\n" });
+    expect(rungs(root, "--base", "main").json.advance).toBe(true);
+    write(root, { "new.txt": "x\n" });
+    expect(rungs(root, "--base", "main").json.advance).toBe(false);
+    git(root, "add", "new.txt");
+    expect(rungs(root, "--base", "main").json.advance).toBe(false);
+  });
+
+  test("a delivery check does not pass on a repair that is only in the worktree", () => {
+    const root = broken();
+    git(root, "switch", "-q", "main"); git(root, "merge", "-q", "--no-ff", "-m", "merge feat/x", "feat/x");
+    write(root, { state: "fixed\n" });
+    expect(rungs(root, "--merge", git(root, "rev-parse", "HEAD"))).toMatchObject({ code: 3, json: { advance: false } });
+  });
+
+  test("the task stage runs before the commit and names what the commit must hold", () => {
+    const root = broken();
+    write(root, { state: "fixed\n" });
+    expect(rungs(root, "--base", "main", "--stage", "task")).toMatchObject({ code: 0, json: { advance: true, uncommitted: ["state"] } });
+    commitAll(root, "fix");
+    expect(rungs(root, "--base", "main", "--stage", "task").json.uncommitted).toEqual([]);
+  });
+});
+
 describe("landing", () => {
   test("with rungs or a watch declared, a feature lands by merge commit only", () => {
     const { root } = feature();

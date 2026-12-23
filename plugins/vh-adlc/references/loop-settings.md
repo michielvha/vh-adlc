@@ -57,7 +57,10 @@ Resume takes the route of the operation it continues.
 
 Before merge the feature delta is the branch against its merge base with the default branch, plus every
 uncommitted change; after merge it is the merge commit against its first parent. Every applicable rung
-must pass at the commit being pushed or delivered; a result recorded at another commit does not count. The
+must pass at the commit being pushed or delivered; a result recorded at another commit does not count. At
+the completion stage, a staged, unstaged or untracked file that Git does not ignore leaves every rung not run,
+recorded procedures included, and no allowance applies: commit or remove it first. The task stage still runs and
+lists such files under `uncommitted`; the task's commit must hold them. The
 one exemption is ship's completion commit: ship runs the completion stage just before its Gate step, and
 pushes the completion commit that follows without a second run when that commit changes only the feature
 document and the push happens in the same ship run. A retried or resumed push runs the completion stage
