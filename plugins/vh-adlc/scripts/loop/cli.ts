@@ -111,7 +111,7 @@ function scopeLines(scope?: ReviewScope): string {
 \`\`\`diff
 ${scope.diff.trimEnd()}
 \`\`\`
-`;
+${scope.reason ? `- Covered or pin files ${scope.reason}\n` : ""}`;
 }
 
 /** Written-procedure rung results from --record: one record, or several joined by ";". */
