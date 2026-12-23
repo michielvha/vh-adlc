@@ -28,10 +28,11 @@ type Answer = { exit: number; result: string; failing: string[]; data: Record<st
 /** One answer with everything that is compared, or why there is none. */
 export function read(raw: Raw): Answer | string {
   if (!raw.stdout.trim()) return `no output, exit ${raw.exit}`;
-  let report: { result?: unknown; data?: Record<string, unknown> | null; findings?: Finding[] };
+  let report: { result?: unknown; knowledge?: unknown; data?: Record<string, unknown> | null; findings?: Finding[] };
   try { report = JSON.parse(raw.stdout); } catch { return `output that is not JSON, exit ${raw.exit}`; }
   if (typeof report?.result !== "string") return `JSON without a result, exit ${raw.exit}`;
   if (!RESULTS.includes(report.result)) return `result ${report.result}, exit ${raw.exit}`;
+  if (!report.knowledge) return `the rules did not load, result ${report.result}, exit ${raw.exit}`;
   const { failing, ...rest } = report.data ?? {};
   return {
     exit: raw.exit, result: report.result, failing: (failing as string[] | undefined) ?? [],

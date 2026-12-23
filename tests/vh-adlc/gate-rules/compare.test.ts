@@ -21,7 +21,7 @@ for (const args of [["init", "-q", "-b", "main"], ["add", "-A"], ["-c", "user.na
 /** A stand-in for the binary: `special` handles one command on one document, and every other answer is a pass. */
 function binary(name: string, special = "") {
   const path = join(root, name);
-  writeFileSync(path, `#!/bin/sh\ncase "$*" in\n${special}\nesac\necho '{"result":"pass","data":{"failing":[]}}'\n`);
+  writeFileSync(path, `#!/bin/sh\ncase "$*" in\n${special}\nesac\necho '{"knowledge":{},"result":"pass","data":{"failing":[]}}'\n`);
   chmodSync(path, 0o755);
   return path;
 }
@@ -40,16 +40,16 @@ describe("gate-rules compare", () => {
 
   const gate = '"gate complete docs/specs/two.md"*)';
   for (const [name, special, exit, line] of [
-    ["a newly failing condition", `${gate} echo '{"result":"fail","data":{"failing":["tasks_done"]}}'; exit 1;;`, 1, "DIFFERS docs/specs/two.md gate complete: exit 0 -> 1; result pass -> fail; newly failing: tasks_done"],
-    ["another next action", `"next docs/specs/one.md"*) echo '{"result":"pass","data":{"action":"spec"}}'; exit 0;;`, 1, 'DIFFERS docs/specs/one.md next: action undefined -> "spec"'],
-    ["another exit code alone", `"lint docs/specs/one.md"*) echo '{"result":"pass","data":{"failing":[]}}'; exit 4;;`, 1, "DIFFERS docs/specs/one.md lint: exit 0 -> 4"],
-    ["another finding message", `${gate} echo '{"result":"pass","data":{"failing":[]},"findings":[{"code":"accepted","message":"new","path":"p","line":3}]}'; exit 0;;`, 1, "DIFFERS docs/specs/two.md gate complete: + accepted p:3 new"],
-    ["another next reason", `"next docs/specs/one.md"*) echo '{"result":"pass","data":{"reason":"why"}}'; exit 0;;`, 1, 'DIFFERS docs/specs/one.md next: reason undefined -> "why"'],
-    ["another review state", `"fresh docs/specs/one.md"*) echo '{"result":"pass","data":{"failing":[],"spec_review":{"stale":true}}}'; exit 0;;`, 1, 'DIFFERS docs/specs/one.md fresh: spec_review undefined -> {"stale":true}'],
+    ["a newly failing condition", `${gate} echo '{"knowledge":{},"result":"fail","data":{"failing":["tasks_done"]}}'; exit 1;;`, 1, "DIFFERS docs/specs/two.md gate complete: exit 0 -> 1; result pass -> fail; newly failing: tasks_done"],
+    ["another next action", `"next docs/specs/one.md"*) echo '{"knowledge":{},"result":"pass","data":{"action":"spec"}}'; exit 0;;`, 1, 'DIFFERS docs/specs/one.md next: action undefined -> "spec"'],
+    ["another exit code alone", `"lint docs/specs/one.md"*) echo '{"knowledge":{},"result":"pass","data":{"failing":[]}}'; exit 4;;`, 1, "DIFFERS docs/specs/one.md lint: exit 0 -> 4"],
+    ["another finding message", `${gate} echo '{"knowledge":{},"result":"pass","data":{"failing":[]},"findings":[{"code":"accepted","message":"new","path":"p","line":3}]}'; exit 0;;`, 1, "DIFFERS docs/specs/two.md gate complete: + accepted p:3 new"],
+    ["another next reason", `"next docs/specs/one.md"*) echo '{"knowledge":{},"result":"pass","data":{"reason":"why"}}'; exit 0;;`, 1, 'DIFFERS docs/specs/one.md next: reason undefined -> "why"'],
+    ["another review state", `"fresh docs/specs/one.md"*) echo '{"knowledge":{},"result":"pass","data":{"failing":[],"spec_review":{"stale":true}}}'; exit 0;;`, 1, 'DIFFERS docs/specs/one.md fresh: spec_review undefined -> {"stale":true}'],
     ["missing output", `${gate} exit 0;;`, 2, "INVALID docs/specs/two.md gate complete: new: no output, exit 0"],
     ["output that is not JSON", `${gate} echo oops; exit 0;;`, 2, "INVALID docs/specs/two.md gate complete: new: output that is not JSON, exit 0"],
-    ["JSON without a result", `${gate} echo '{}'; exit 0;;`, 2, "INVALID docs/specs/two.md gate complete: new: JSON without a result, exit 0"],
-    ["a document malformed on one side", `${gate} echo '{"result":"malformed","data":null}'; exit 3;;`, 2, "INVALID docs/specs/two.md gate complete: result pass -> malformed"],
+    ["JSON without a result", `${gate} echo '{"knowledge":{}}'; exit 0;;`, 2, "INVALID docs/specs/two.md gate complete: new: JSON without a result, exit 0"],
+    ["a document malformed on one side", `${gate} echo '{"knowledge":{},"result":"malformed","data":null}'; exit 3;;`, 2, "INVALID docs/specs/two.md gate complete: result pass -> malformed"],
   ] as const) {
     test(`fails on ${name}`, () => {
       const got = compare(binary(name.replaceAll(" ", "-"), special));
@@ -60,20 +60,33 @@ describe("gate-rules compare", () => {
 
   for (const result of ["error", "usage", "unreachable", "invalid-pin", "missing-page", "local-format"]) {
     test(`does not count a paired ${result} as a comparison`, () => {
-      const same = binary("paired-" + result, `"lint docs/specs/one.md"*) echo '{"result":"${result}","data":null}'; exit 4;;`);
+      const same = binary("paired-" + result, `"lint docs/specs/one.md"*) echo '{"knowledge":{},"result":"${result}","data":null}'; exit 4;;`);
       expect(compare(same, { before: same })).toMatchObject({
         exit: 2, out: `INVALID docs/specs/one.md lint: old: result ${result}, exit 4; new: result ${result}, exit 4\n2 documents, 12 commands: 0 differ, 1 cannot be compared\n`,
       });
     });
   }
 
+  test("does not count a pair whose rules page did not load", () => {
+    const same = binary("no-rules", `"lint docs/specs/one.md"*) echo '{"knowledge":null,"result":"malformed","data":null}'; exit 3;;`);
+    const why = "the rules did not load, result malformed, exit 3";
+    expect(compare(same, { before: same })).toMatchObject({
+      exit: 2, out: `INVALID docs/specs/one.md lint: old: ${why}; new: ${why}\n2 documents, 12 commands: 0 differ, 1 cannot be compared\n`,
+    });
+  });
+
+  test("compares a document that both sides call malformed", () => {
+    const same = binary("malformed", `"lint docs/specs/one.md"*) echo '{"knowledge":{},"result":"malformed","data":null}'; exit 3;;`);
+    expect(compare(same, { before: same }).exit).toBe(0);
+  });
+
   test("leaves out what follows from the pin and the commit alone", () => {
-    const other = binary("other-line", `*) echo '{"result":"pass","data":{"failing":[],"line":"docs abc","rule":9,"local_sha":"1","remote_sha":"2"}}'; exit 0;;`);
+    const other = binary("other-line", `*) echo '{"knowledge":{},"result":"pass","data":{"failing":[],"line":"docs abc","rule":9,"local_sha":"1","remote_sha":"2"}}'; exit 0;;`);
     expect(compare(other).exit).toBe(0);
   });
 
   test("runs each side on a clone that names its pin, and leaves the repository and no scratch behind", () => {
-    const reader = binary("reader", `*) grep -q ${OTHER} AGENTS.md && echo '{"result":"pass","data":{"action":"other"}}' && exit 0;;`);
+    const reader = binary("reader", `*) grep -q ${OTHER} AGENTS.md && echo '{"knowledge":{},"result":"pass","data":{"action":"other"}}' && exit 0;;`);
     const got = compare(reader, { before: reader, pin: OTHER });
     expect(got.err).toBe("");
     expect(got.exit).toBe(1);
