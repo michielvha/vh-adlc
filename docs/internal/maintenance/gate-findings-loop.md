@@ -21,7 +21,7 @@ the `rungs`, `cli`, `claim`, `merge`, `review-route` and `review-scope` tests un
 both plugin manifests and this record.
 
 Verification inputs: `plugins/vh-adlc/scripts/loop/git-paths.ts` and `plugins/vh-adlc/scripts/ownership/`.
-The version lines and `vh-adlc.lock.json` are not review inputs. The manifests hold the placeholder `0.999.0` until this branch is next to land; `check` runs again after that.
+The version lines and `vh-adlc.lock.json` are not review inputs. The plugin version is 0.60.6.
 
 Proposed change:
 
@@ -137,5 +137,7 @@ PROPOSAL: Strip only the leading ref prefix (`line.replace(/^(?:[0-9a-f]+\t)?ref
 ## State
 
 Locally complete. The third review's three findings are answered in this commit. No independent reviewer has read the
-final difference; the check of it is described under Reviews. Before it lands, main is merged in and the version
-placeholder is replaced.
+final difference; the check of it is described under Reviews. Main is merged in at
+`ea1b1205` with plugin version 0.60.6. That merge changed no script or test of this repair; it only added paragraphs of
+[#441](https://github.com/michielvha/vh-adlc/pull/441) and [#453](https://github.com/michielvha/vh-adlc/pull/453) to the
+two reference pages this repair also edits.

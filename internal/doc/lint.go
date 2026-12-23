@@ -139,6 +139,9 @@ func (d *Doc) lintReviews(r *rules.Rules) []report.Finding {
 			add(d.finding(rv.Line, report.CodeReviewSubsectionMissing, "review %s has no ### %s subsection with its records", rv.ID, rv.ID))
 			continue
 		}
+		if s.Cut != "" {
+			add(d.finding(s.Line, report.CodeReviewRecordsMalformed, "review %s may not be complete: %s", rv.ID, s.Cut))
+		}
 		switch rv.Kind {
 		case rules.KindSpec:
 			recs := r.SpecRecords(s.Lines)
