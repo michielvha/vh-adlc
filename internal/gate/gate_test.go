@@ -561,3 +561,40 @@ func TestNewerAcceptanceDecides(t *testing.T) {
 		expect(t, f, "planned", "accepted")
 	})
 }
+
+// TestReviewHeadingOutsideTheLogHidesNothing covers a heading shaped like a
+// stored review in a section above the Review Log. What stands below it is
+// document text, so an open criterion and an open task still count.
+func TestReviewHeadingOutsideTheLogHidesNothing(t *testing.T) {
+	for _, section := range []string{"## Acceptance Criteria\n", "## Tasks\n", "## Test Plan\n"} {
+		t.Run(strings.TrimSpace(section), func(t *testing.T) {
+			text := strings.Replace(testrepo.File("docs/conforming.md"), section, section+"\n### R-1\n", 1)
+			f := plannedFrom(t, text)
+			d := doc.Parse(testrepo.FeaturePath, []byte(f.Text), f.r)
+			if len(d.Criteria) != 2 || len(d.Tasks) != 2 || len(d.Subsections) != 1 || len(d.Shape) != 0 {
+				t.Fatalf("criteria %+v, tasks %+v, reviews %+v, shape %+v", d.Criteria, d.Tasks, d.Subsections, d.Shape)
+			}
+			expect(t, f, "planned")
+			data, _, _ := f.gate("complete")
+			if !slices.Contains(data.Failing, "all_met") {
+				t.Fatalf("complete fails on %q, want all_met among them for two open criteria", data.Failing)
+			}
+		})
+	}
+}
+
+// TestReviewTableAboveTheLogIsNotRead covers an example table with the Review
+// Log's header in an earlier section. The rows below the heading decide.
+func TestReviewTableAboveTheLogIsNotRead(t *testing.T) {
+	for _, heading := range []string{"", "### R-999\n\n"} {
+		t.Run("heading "+strings.TrimSpace(heading), func(t *testing.T) {
+			f := planned(t)
+			header := "| " + strings.Join(f.r.ReviewLogColumns, " | ") + " |\n|" + strings.Repeat(" --- |", len(f.r.ReviewLogColumns)) + "\n"
+			f.Text = strings.Replace(f.Text, "## Test Plan\n", "## Test Plan\n\n"+heading+header+"\n", 1)
+			d := doc.Parse(testrepo.FeaturePath, []byte(f.Text), f.r)
+			if len(d.Reviews) == 0 || len(d.Shape) != 0 {
+				t.Fatalf("reviews %+v, shape %+v", d.Reviews, d.Shape)
+			}
+		})
+	}
+}

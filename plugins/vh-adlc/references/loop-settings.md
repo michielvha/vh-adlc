@@ -5,6 +5,11 @@ The optional `.vh-adlc/loop.yaml` is data, schema_version 1, written as block YA
 `triage-settings.md`: a settings file under another suffix fails and names `.vh-adlc/loop.yaml`. With
 no settings file, every loop role keeps the host default and no binary is needed.
 
+Settings read at a commit, for a review or a merge check, come from that commit's own files. Their paths must then match
+the commit's exact letter case on every host, the settings file's own path included. A path the commit has only in
+another letter case is refused, with both spellings in the reason. This comes before the check on the suffix, so a
+leftover such as `.vh-adlc/loop.YML` is refused for its letter case.
+
 ## Terms
 
 | Term | Meaning |
