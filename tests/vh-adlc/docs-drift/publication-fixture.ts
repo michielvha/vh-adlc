@@ -26,6 +26,8 @@ export function publicationFixture(roots: string[], options: { owned_resources?:
   const repo = join(root, "source"), artifacts = join(root, "artifacts"), parent = join(root, "objects"), evidence = join(root, "evidence");
   for (const path of [repo, artifacts, parent, evidence]) mkdirSync(path, { mode: 0o700 });
   readGit(repo, "init", "--template=", "-b", "main");
+  // Automatic maintenance would change files under .git while a test walks or copies this repository.
+  readGit(repo, "config", "maintenance.auto", "false");
   writeFileSync(join(repo, "README.md"), "Synthetic publisher fixture\n");
   mkdirSync(join(repo, ".vh-adlc"));
   const configured = settingsFixture(), publisher = options.publisher;
