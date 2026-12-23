@@ -110,8 +110,15 @@ every merge keeps needing separate owner approval.
 | `contract_verified_merge.classes[].rungs` | At least one declared verification rung. Each must pass at the exact PR head, whatever its path condition says; no allowance applies. |
 | `contract_verified_merge.owner_gated_paths` | Optional globs that always need the owner, even inside a class: security-sensitive code, a CI system outside `.github/workflows/`, release configuration. |
 
-Gate paths need the owner whatever the settings say: `.vh-adlc/**`, `.github/workflows/**`, every
-`AGENTS.md` and `CLAUDE.md`, the project procedure and every instruction file.
+Gate paths need the owner whatever the settings say:
+
+- `.vh-adlc/**`, `.github/workflows/**`, the project procedure and every declared instruction file;
+- agent instructions: every `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md` and `GEMINI.md`, plus
+  `.github/copilot-instructions.md` and `.github/instructions/**`;
+- agent configuration in any directory: `.claude`, `.codex`, `.cursor`, `.gemini` and `.agents`, and `.mcp.json`;
+- Git hooks in any `.githooks` or `.husky` directory, and `CODEOWNERS` in the root, `.github` or `docs`.
+
+`scripts/loop/gate-paths.ts` holds the list. Declare anything else that needs the owner in `owner_gated_paths`.
 
 ```yaml
 contract_verified_merge:

@@ -77,7 +77,7 @@ operator confirms are:
 These always come back to you, whatever a repository declares: open-ended features, spec acceptance,
 tags, releases and deployments, security-sensitive changes, destructive operations, and any change to the
 gates themselves. The gates are the loop settings, the project procedure, `AGENTS.md`, `CLAUDE.md`,
-other instruction files, rung commands, CI workflows and branch protection.
+other agent instruction and configuration files, Git hooks, code owners, rung commands, CI workflows and branch protection.
 
 [Configuring a repository](../user-guides/configuring-a-repository.md#allow-contract-verified-merges)
 shows the settings block.

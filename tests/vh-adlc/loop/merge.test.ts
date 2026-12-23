@@ -105,6 +105,14 @@ describe("which paths a class covers", () => {
     const gated = classifyPaths(settings, { ...policy, classes: [{ ...policy.classes[0]!, paths: ["**"] }] }, "provider-acceptance", [".vh-adlc/loop.yaml", "AGENTS.md", "sub/CLAUDE.md", ".github/workflows/ci.yml"]);
     expect(gated.gate).toEqual([".vh-adlc/loop.yaml", "AGENTS.md", "sub/CLAUDE.md", ".github/workflows/ci.yml"]);
   });
+  test("agent instructions, agent configuration, Git hooks and code owners are gates in a class that covers every path", () => {
+    const wide = { ...policy, classes: [{ ...policy.classes[0]!, paths: ["**"] }] };
+    const gates = [".github/copilot-instructions.md", ".github/instructions/go.instructions.md", "GEMINI.md", "sub/AGENTS.override.md", ".mcp.json",
+      ".claude/commands/x.md", "sub/.claude/settings.json", ".claude", ".codex/config.toml", ".cursor/rules/a.mdc", ".gemini/settings.json", ".agents/skills/x/SKILL.md",
+      ".githooks/pre-commit", ".husky/pre-push", "CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".vh-adlc"];
+    expect(classifyPaths(settings, wide, "provider-acceptance", gates).gate).toEqual(gates);
+    expect(classifyPaths(settings, wide, "provider-acceptance", ["docs/claude/x.md", "src/agents/x.ts", "docs/AGENTS-guide.md", ".github/ISSUE_TEMPLATE/bug.md"]).blocking).toEqual([]);
+  });
   test("the project procedure and instruction files are gates too", () => {
     const withProcedure = loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": `${settingsText}project_procedure: docs/procedure.md\ninstruction_files: [CONTRIBUTING.md]\n`, "docs/procedure.md": "p\n", "CONTRIBUTING.md": "c\n" }), { overridePath: null });
     const wide = { ...policy, classes: [{ ...policy.classes[0]!, paths: ["**"] }] };

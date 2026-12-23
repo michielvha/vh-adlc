@@ -8,12 +8,10 @@
 import { loadLoopSettingsAt, type LoopSettings } from "./settings";
 import { runRungs, type RungResult } from "./rungs";
 import { diffPaths, statusEntries } from "./git-paths";
+import { GATE_PATHS } from "./gate-paths";
 
 export type MergeClass = { name: string; contract: string; paths: string[]; rungs: string[] };
 export type ContractVerifiedMerge = { classes: MergeClass[]; owner_gated_paths: string[] };
-
-/** Paths that hold the gates themselves: a change to any of them always needs the owner. */
-export const GATE_PATHS = [".vh-adlc/**", ".github/workflows/**", "AGENTS.md", "CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.md"];
 
 /** What the operator confirms before relying on a mechanically eligible result. */
 export const SEMANTIC_CHECKS = [
