@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Built with green CI. The owner accepted the recorded scenario runs for AC-08 to AC-10 on 2026-12-22; an independent rerun is tracked."
+status: complete
+status_description: "Two criteria met; the owner accepted recorded runs for the other three, with an independent rerun tracked in issue 434."
 issue: https://github.com/michielvha/vh-adlc/issues/199
 branch: feat/follow-up-verdicts
 goal: "After a feature merges, an explicit ship request records every follow-up verdict: dropped entries without a question, and the rest after one answer that also covers recording when no issue is filed."
