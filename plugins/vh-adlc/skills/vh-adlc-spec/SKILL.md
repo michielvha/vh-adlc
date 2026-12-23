@@ -55,7 +55,7 @@ This operation's loop role and route come from `.vh-adlc/loop.yaml` through
 host default. Before acting, run `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names: the repository's instruction
 files and its project procedure, whose local rules apply alongside this procedure. If its `plugin.stale` is true, stop before any write and report its `warning`: the session runs an older plugin than the host has installed. If it reports `plugin.binary_warning`, run only the binary `scripts/ensure-vh-adlc.sh` prints, never a `vh-adlc` found on PATH. A spec review also passes the declared lenses to the reviewer. A reviewer role's `command` route runs through `bun scripts/loop/cli.ts review` in place
 of the host dispatch described below, as `references/review-protocol.md` (Routes) describes: a `ready`
-outcome is stored like a host reviewer's records, and a `pending` outcome leaves the review pending. A
+outcome is stored like a host reviewer's records and checked against the file it names, and a `pending` outcome leaves the review pending. A
 `host` route that names a model dispatches with it as a requested model.
 
 ## Issue labels
@@ -154,7 +154,7 @@ rates one blocking, and you never request a second review on your own.
    dispatch is impossible, write the handoff and leave the review pending.
 3. Apply the model eligibility rules in `references/review-protocol.md` before storing anything, as in step 3 of
    the older steps below. Store the records under the next `### R-<n>` with a Review Log row at X, then run
-   `vh-adlc review check` against the same text. A reply that holds a `SEVERITY: blocking` record is a reviewer
+   `vh-adlc review check` as `references/review-protocol.md` (Records) describes. A reply that holds a `SEVERITY: blocking` record is a reviewer
    error: store nothing and dispatch once more; a second such reply goes to the owner.
 4. Apply the findings you agree with as one revision commit. First list the behaviors the design touches and
    every test, scenario and fixture the criteria and Test Plan name, and walk each finding through all of them.
@@ -202,7 +202,8 @@ the spec is now in draft.
    recorded as `unknown` with model identity explicitly not attested. Never infer its ID from the main
    session. If the protocol leaves the review pending, store nothing. Otherwise store the records
    after the header under the next `### R-<n>`, with a Review Log row at X naming the reported model,
-   before changing anything. Then run `vh-adlc review check` against the same text.
+   before changing anything. Then run `vh-adlc review check` as
+   `references/review-protocol.md` (Records) describes.
 4. Check the [drift re-review limit](#drift-re-reviews) and the convergence trigger before applying
    findings. The trigger fires when this pass and the spec review before it both have blocking
    findings, and this pass has at least as many: count the `SEVERITY: blocking` records under each

@@ -1,6 +1,7 @@
 // The loop entry: route lookup and a command-route review run end to end through the CLI.
 import { afterAll, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { pagesStub } from "./pages-stub";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -29,7 +30,9 @@ function repo(files: Record<string, string>) {
 function cli(...args: string[]) { return cliWith({}, ...args); }
 function cliWith(env: Record<string, string>, ...args: string[]) {
   const run = Bun.spawnSync([process.execPath, CLI, ...args], { stdout: "pipe", stderr: "pipe", env: { ...process.env, XDG_CONFIG_HOME: join(tmpdir(), "vh-loop-cli-no-override"), ...env }, timeout: 60_000 });
-  return { code: run.exitCode, json: JSON.parse(run.stdout.toString() || "{}") };
+  const json = JSON.parse(run.stdout.toString() || "{}");
+  if (json.records_file) made.push(dirname(json.records_file));
+  return { code: run.exitCode, json };
 }
 
 describe("route", () => {
@@ -68,6 +71,25 @@ describe("review", () => {
       "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
     expect(run.code).toBe(0);
     expect(run.json).toMatchObject({ role: "spec_reviewer", status: "ready", model: "gpt-6.1-sol", target: commit, records: "NO FINDINGS\n" });
+    // review check compares the document with this file, which the command wrote and not the agent that stores the review.
+    expect(readFileSync(run.json.records_file, "utf8")).toBe(run.json.records);
+    expect(run.json.records_sha256).toBe(createHash("sha256").update("NO FINDINGS\n").digest("hex"));
+    expect(statSync(run.json.records_file).mode & 0o777).toBe(0o400);
+  });
+
+  test("a failed write leaves no directory behind", async () => {
+    const { savedRecords } = await import("../../../plugins/vh-adlc/scripts/loop/cli");
+    let file = "";
+    expect(savedRecords("NO FINDINGS\n", path => { file = path; throw Error("no space left on device"); })).toEqual({ records_file_error: expect.stringContaining("no space left") });
+    expect([file !== "", existsSync(dirname(file))]).toEqual([true, false]);
+  });
+
+  test("records that cannot be saved to a file are reported without losing the review", async () => {
+    const { savedRecords } = await import("../../../plugins/vh-adlc/scripts/loop/cli");
+    const before = process.env.TMPDIR;
+    process.env.TMPDIR = join(tmpdir(), "vh-loop-cli-no-such-directory");
+    try { expect(savedRecords("NO FINDINGS\n")).toEqual({ records_file_error: expect.stringContaining("could not be saved") }); }
+    finally { if (before === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = before; }
   });
 });
 
@@ -166,7 +188,7 @@ describe("claim", () => {
     made.push(remoteDir);
     const remote = join(remoteDir, "r.git");
     git(remoteDir, "init", "-q", "--bare", "-b", "main", remote);
-    const { root } = repo({ "docs/specs/f.md": "---\nstatus: planned\nstatus_description: \"Accepted.\"\nissue: null\ngoal: \"g\"\n---\n# F\n" });
+    const { root } = repo({ "docs/specs/f.md": `---\nstatus: planned\nstatus_description: "Accepted."\nissue: null\ngoal: "g"\ncovers: []\n---\n# F\n` });
     git(root, "remote", "add", "origin", remote); git(root, "push", "-q", "origin", "main");
     const host = join(realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-host-"))), "wt");
     made.push(dirname(host));
@@ -176,6 +198,88 @@ describe("claim", () => {
     expect(run.json).toMatchObject({ status: "claimed", branch: "feat/f" });
     expect(git(host, "show", "HEAD:docs/specs/f.md")).toContain("status: in-progress\nstatus_description: \"Claimed on feat/f.\"\nissue: null\nbranch: feat/f\n");
     expect(git(remote, "log", "-1", "--format=%s", "main")).toBe("docs(specs): claim f [skip ci]");
+  });
+});
+
+describe("claiming an unusual frontmatter", () => {
+  const field = { goal: "goal: \"g\"\n", covers: "covers:\n  - src/\n" };
+  function attempt(front: string, branch = "feat/new", prepare: (root: string, remote: string) => void = () => {}) {
+    const remoteDir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-remote-")));
+    made.push(remoteDir);
+    const remote = join(remoteDir, "r.git"), text = `---\n${front}---\n# F\n`;
+    git(remoteDir, "init", "-q", "--bare", "-b", "main", remote);
+    const { root } = repo({ "docs/specs/f.md": text });
+    git(root, "remote", "add", "origin", remote); git(root, "push", "-q", "origin", "main");
+    prepare(root, remote);
+    const tip = git(remote, "rev-parse", "main");
+    const run = cli("claim", "--repo", root, "--document", "docs/specs/f.md", "--feature-branch", branch, "--default-branch", "main",
+      "--status-description", "Claimed: on feat/new.", "--message", "docs(specs): claim f");
+    const claimed = readFileSync(join(root, "docs/specs/f.md"), "utf8");
+    return { run, root, text, claimed, moved: git(remote, "rev-parse", "main") !== tip, status: git(root, "status", "--porcelain") };
+  }
+  const refusedUntouched = (result: ReturnType<typeof attempt>, reason: string) => {
+    expect([result.run.code, result.run.json.status]).toEqual([3, "refused"]);
+    expect(result.run.json.reason).toContain(reason);
+    expect([result.claimed, result.moved, result.status]).toEqual([result.text, false, ""]);
+  };
+  const rest = `${field.goal}${field.covers}`, said = 'status_description: "Claimed: on feat/new."\n';
+
+  // Each claimed frontmatter is given in full, so a lost or changed line anywhere shows.
+  const accepted: Record<string, [string, string]> = {
+    "an issue without a value": [`status: planned\nstatus_description: "x"\nissue:\n${rest}`, `status: in-progress\n${said}branch: feat/new\nissue:\n${rest}`],
+    "a quoted status": [`status: "planned"\nstatus_description: 'it''s x'\nissue: null\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "a # inside the description": [`status: planned\nstatus_description: "x # not a comment"\nissue: null\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "a plain description": [`status: planned\nstatus_description: Accepted at a:b, built next.\nissue: null\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "an issue followed by a blank line": [`status: planned\nstatus_description: (waiting)\nissue: a\n\n  b\n${rest}`, `status: in-progress\n${said}branch: feat/new\nissue: a\n\n  b\n${rest}`],
+    "an empty quoted branch": [`status: planned\nstatus_description: "x"\nissue: null\nbranch: ""\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "other quoted fields with quotes and comments": [`status: planned\nstatus_description: "x"\nissue: null\nnote: "say \\"hi\\"" # why\nother: 'it''s' \n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\nnote: "say \\"hi\\"" # why\nother: 'it''s' \n${rest}`],
+    "an empty branch field": [`status: planned\nstatus_description: "x"\nissue: null\nbranch:\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "the same branch already named": [`status: planned\nstatus_description: "x"\nissue: null\nbranch: feat/new\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "comments and folded values in other fields": [`status: planned\n# keep\nstatus_description: "x"\nissue: >\n  a # b\n\n  c\n${rest}`, `status: in-progress\n# keep\n${said}branch: feat/new\nissue: >\n  a # b\n\n  c\n${rest}`],
+  };
+  for (const [name, [front, after]] of Object.entries(accepted)) test(`${name} is claimed and every other line stays`, () => {
+    const result = attempt(front);
+    expect(result.run.json).toMatchObject({ status: "claimed" });
+    expect(result.claimed).toBe(`---\n${after}---\n# F\n`);
+  });
+
+  const refused: Record<string, [string, string]> = {
+    "another branch already named": [`status: planned\nstatus_description: "x"\nissue: null\nbranch: feat/old\n${rest}`, "line 5"],
+    "a status that is not planned": [`status: draft\nstatus_description: "x"\nissue: null\n${rest}`, "not a planned feature document"],
+    "a quoted key": [`"status": planned\nstatus_description: "x"\nissue: null\n${rest}`, "line 2"],
+    "an escaped second branch key": [`status: planned\nstatus_description: "x"\nbranch: feat/new\n"br\\u0061nch": feat/new\n${rest}`, "line 5"],
+    "an anchored second branch key": [`status: planned\nstatus_description: "x"\nbranch: feat/new\n&a branch: feat/new\n${rest}`, "line 5"],
+    "a folded description": [`status: planned\nstatus_description: >\n  Accepted.\nissue: null\n${rest}`, "line 3"],
+    "a description quoted over two lines": [`status: planned\nstatus_description: "first\n  second" # note\nissue: null\n${rest}`, "line 3"],
+    "a plain description over two lines": [`status: planned\nstatus_description: first\n\n  second\nissue: null\n${rest}`, "line 3"],
+    "a comment on the status": [`status: planned # accepted\nstatus_description: "x"\nissue: null\n${rest}`, "line 2"],
+    "a comment under the description": [`status: planned\nstatus_description: "x"\n  # keep\nissue: null\n${rest}`, "line 3"],
+    "a description below a comment": [`status: planned\nstatus_description:\n# note\n  Accepted by owner.\nissue: null\n${rest}`, "line 3"],
+    "a branch below a comment": [`status: planned\nstatus_description: "x"\nbranch:\n# note\n  feat/old\n${rest}`, "line 4"],
+    "a branch named null": [`status: planned\nstatus_description: "x"\nbranch: "null"\n${rest}`, "line 4"],
+    "a quoted text that holds a field name at the start of a line": [`status: planned\nstatus_description: "x"\ngoal: "one\nbranch: feat/new\nend"\n${field.covers}`, "line 4"],
+    "a field given twice": [`status: planned\nstatus_description: "x"\nbranch: feat/new\nbranch : feat/new\n${rest}`, "branch stands twice"],
+    "a control character": [`status: planned\nstatus_description: "x"\nissue: null\ngoal: "a\x01b"\n${field.covers}`, "control character"],
+    "CRLF line ends": [`status: planned\r\nstatus_description: "x"\r\n${rest}`, "CRLF"],
+  };
+  for (const [name, [front, reason]] of Object.entries(refused)) test(`${name} is refused before anything is written`, () => refusedUntouched(attempt(front), reason));
+
+  const simple = `status: planned\nstatus_description: "x"\nissue: null\n${rest}`;
+  for (const branch of ["feat/..bad", "feat bad", "feat/x.lock", "@{-1}"]) test(`the branch ${branch} is refused and nothing is pushed`, () =>
+    refusedUntouched(attempt(simple, branch), "not a valid branch name"));
+  test("the default branch is refused as a feature branch", () => refusedUntouched(attempt(simple, "main"), "already exists"));
+  for (const [existing, wanted] of [["feat", "feat/x"], ["feat/x/y", "feat/x"], ["feat", "FEAT/x"], ["feat/x", "Feat/X"], ["feat/x", "feat/x"], ["foo/refs/heads/bar", "foo/refs/heads/bar"], ["foo/refs/heads/bar", "foo/refs/heads/bar/baz"]] as const) {
+    test(`${wanted} is refused beside the local branch ${existing}`, () =>
+      refusedUntouched(attempt(simple, wanted, root => { git(root, "branch", existing); }), existing));
+    test(`${wanted} is refused beside ${existing}, which only origin has`, () =>
+      refusedUntouched(attempt(simple, wanted, (root, remote) => { git(remote, "branch", existing); }), existing));
+  }
+  test("a branch named like the end of an existing one is claimed", () =>
+    expect(attempt(simple, "bar", root => { git(root, "branch", "foo/refs/heads/bar"); }).run.json).toMatchObject({ status: "claimed", branch: "bar" }));
+  for (const branch of ["true", "No", "null"]) test(`the branch ${branch} is written as text`, () => {
+    const result = attempt(simple, branch);
+    expect(result.run.json).toMatchObject({ status: "claimed", branch });
+    expect(result.claimed).toContain(`\nbranch: "${branch}"\n`);
   });
 });
 

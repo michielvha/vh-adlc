@@ -55,8 +55,8 @@ function isGate(settings: LoopSettings, path: string): boolean {
 /**
  * Classifies a delta's paths against one class. Pure, so the policy is testable without Git.
  * `blocking` names every reason the class does not cover the delta; empty means the paths qualify. `links` are the
- * paths the delta makes a link or a submodule, or where it points a link elsewhere: other files now answer to the paths
- * below them, so each is a gate wherever it is.
+ * paths that are a symlink or a submodule before or after the delta: they decide which files answer to the paths below
+ * them, so each is a gate wherever it is.
  */
 export function classifyPaths(settings: LoopSettings, policy: ContractVerifiedMerge, className: string, paths: string[], links: string[] = []) {
   const selected = policy.classes.find(item => item.name === className);
@@ -108,12 +108,12 @@ export async function mergeEligibility(repo: string, options: { base: string; he
   const named = selected.rungs.map(name => settings.verification_rungs.find(rung => rung.name === name)!);
   // Paths that need the owner are reported before any check runs, so a long suite is not spent on a change that cannot qualify.
   if (classified.blocking.length) return { ...base, class: selected.name, contract: selected.contract, eligible: false, results: [], blocking: classified.blocking, reason: "the change touches paths this class does not cover" };
-  const results = (await runRungs(repo, named, { timeoutMs: options.timeoutMs })).map(({ output: _output, ...rest }) => {
+  const results = (await runRungs(repo, named, { timeoutMs: options.timeoutMs, committedOnly: true })).map(({ output: _output, ...rest }) => {
     const record = options.records?.get(rest.name);
-    return named.find(rung => rung.name === rest.name)?.procedure !== undefined && record ? { ...rest, ...record } : rest;
+    return named.find(rung => rung.name === rest.name)?.procedure !== undefined && record && !rest.off_commit ? { ...rest, ...record } : rest;
   });
   // Unlike delivery, no allowance applies: a check that did not pass leaves the decision with the owner.
-  const blocking = results.filter(result => result.state !== "passed" || result.commit !== head).map(result => `rung ${result.name}: ${result.state}`);
+  const blocking = results.filter(result => result.state !== "passed" || result.off_commit || result.commit !== head).map(result => `rung ${result.name}: ${result.state}`);
   return { ...base, class: selected.name, contract: selected.contract, eligible: blocking.length === 0, results, blocking,
     reason: blocking.length ? "a required check did not pass at this head" : "every changed path is inside the class and every named check passed at this head; confirm the semantic checks before merging" };
 }

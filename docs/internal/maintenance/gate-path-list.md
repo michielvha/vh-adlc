@@ -15,8 +15,8 @@ onboarding files a delivery may skip CI for, stay the same three. No settings fi
 A repository without a `contract_verified_merge` block sees no difference; the delivery check and the rung selection read
 their paths as before.
 
-Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`. Main was merged in at `a5ca4264`, so `git diff a5ca4264 HEAD` shows this
-change alone.
+Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`. Main was merged in several times, last at `193ed0fb`, so
+`git diff 193ed0fb HEAD` shows this change alone.
 
 Affected paths:
 

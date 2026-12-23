@@ -143,7 +143,9 @@ describe("the command route's prompt carries the scope", () => {
     const pages = pagesStub("abc");
     const run = Bun.spawnSync([process.execPath, CLI, "review", "--repo", root, "--document", DOC, "--commit", x, "--kind", "spec", "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def"],
       { stdout: "pipe", stderr: "pipe", env: { ...process.env, XDG_CONFIG_HOME: join(tmpdir(), "vh-loop-scope-no-override"), ...pages.env }, timeout: 60_000 });
-    expect(JSON.parse(run.stdout.toString())).toMatchObject({ status: "ready" });
+    const outcome = JSON.parse(run.stdout.toString());
+    if (outcome.records_file) made.push(dirname(outcome.records_file));
+    expect(outcome).toMatchObject({ status: "ready" });
     const prompt = readFileSync(seen, "utf8");
     expect(prompt).toContain(`Scope: scoped re-review since the previous spec review at ${first}`);
     expect(prompt).toContain("+The command prints hello and waves.");
