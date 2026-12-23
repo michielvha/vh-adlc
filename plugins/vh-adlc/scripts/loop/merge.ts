@@ -7,7 +7,7 @@
 // operator's to confirm; this check reports them and never decides them.
 import { loadLoopSettingsAt, type LoopSettings } from "./settings";
 import { runRungs, type RungResult } from "./rungs";
-import { diffLinks, statusEntries } from "./git-paths";
+import { mergePaths, statusEntries } from "./git-paths";
 import { GATE_PATHS, foldCase, gated } from "./gate-paths";
 import { posix } from "node:path";
 
@@ -95,7 +95,7 @@ export async function mergeEligibility(repo: string, options: { base: string; he
   if (expected !== head) return { ...empty, eligible: false, opted_in: true, blocking: ["head mismatch"], reason: `the checkout is at ${head}, not the PR head ${expected}` };
   const dirty = statusEntries(repo, ["--untracked-files=all"]).map(entry => entry.path);
   if (dirty.length) return { ...empty, eligible: false, opted_in: true, blocking: ["uncommitted changes"], reason: `uncommitted changes are not part of the PR head: ${dirty.join(", ")}` };
-  const delta = diffLinks(repo, git(repo, ["merge-base", policyRef, "HEAD"]).trim(), "HEAD");
+  const delta = mergePaths(repo, policyRef, head);
   const classified = classifyPaths(settings, policy, options.className, delta.paths, delta.links);
   const base = { head, policy_ref: policyRef, paths: delta.paths, gate_paths: classified.gate, owner_gated_paths: classified.ownerGated,
     outside_class: classified.outside, semantic_checks: SEMANTIC_CHECKS, opted_in: true };

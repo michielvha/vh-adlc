@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { loadLoopSettings } from "../../../plugins/vh-adlc/scripts/loop/settings";
 import { classifyPaths, mergeEligibility } from "../../../plugins/vh-adlc/scripts/loop/merge";
+import { diffPaths, mergePaths } from "../../../plugins/vh-adlc/scripts/loop/git-paths";
 
 const made: string[] = [];
 afterAll(() => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
@@ -217,38 +218,102 @@ describe("merge eligibility at the exact head", () => {
 
 describe("links and submodules in a PR", () => {
   const every = settingsText.replace('paths: ["internal/**", "docs/resources/**", "go.mod", "go.sum"]', 'paths: ["**"]');
-  /** A PR over a default branch that holds an ordinary link, a gate file and some directories. */
-  async function pr(change: (root: string) => void) {
+  /** Puts a submodule at `path`, checked out at a new commit of its own, so the working tree stays clean. */
+  function submodule(root: string, path = "vendor/x") {
+    const at = join(root, path);
+    mkdirSync(at, { recursive: true });
+    git(at, "init", "-q"); git(at, "commit", "-q", "--allow-empty", "-m", "s");
+    git(root, "update-index", "--add", "--cacheinfo", `160000,${git(at, "rev-parse", "HEAD")},${path}`);
+  }
+  /** A default branch that holds a link, a submodule, a gate file and some directories. */
+  function links() {
     const root = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-merge-links-")));
     made.push(root);
     git(root, "init", "-q", "-b", "main");
     write(root, { ".vh-adlc/loop.yaml": every, ".claude/settings.json": "{}\n", "docs/a.md": "a\n", "other/a.md": "o\n", "lib/x.ts": "x\n" });
     symlinkSync("docs", join(root, "manual"));
+    submodule(root, "vendor/held");
     commitAll(root, "base");
     git(root, "switch", "-q", "-c", "feat/x");
-    change(root);
-    const head = commitAll(root, "change");
-    const { eligible, gate_paths, blocking } = await mergeEligibility(root, { base: "main", head, className: "provider-acceptance" });
+    return root;
+  }
+  async function decision(root: string) {
+    const { eligible, gate_paths, blocking } = await mergeEligibility(root, { base: "main", head: git(root, "rev-parse", "HEAD"), className: "provider-acceptance" });
     return { eligible, gate_paths, blocking };
   }
-  const needs = (path: string) => ({ eligible: false, gate_paths: [path], blocking: [`link or submodule ${path}`] });
+  async function pr(change: (root: string) => void) { const root = links(); change(root); commitAll(root, "change"); return decision(root); }
+  const needs = (...paths: string[]) => ({ eligible: false, gate_paths: paths, blocking: paths.map(path => `link or submodule ${path}`) });
   test("a new link needs the owner, and so does one that takes the place of a file or a directory", async () => {
     expect(await pr(root => symlinkSync("docs", join(root, "guide")))).toEqual(needs("guide"));
     expect(await pr(root => { rmSync(join(root, "lib/x.ts")); symlinkSync("../docs/a.md", join(root, "lib/x.ts")); })).toEqual(needs("lib/x.ts"));
     expect(await pr(root => { rmSync(join(root, "docs"), { recursive: true }); symlinkSync("other", join(root, "docs")); })).toEqual(needs("docs"));
   });
-  test("a link that is renamed or points elsewhere needs the owner", async () => {
-    expect(await pr(root => renameSync(join(root, "manual"), join(root, "handbook")))).toEqual(needs("handbook"));
+  test("a link that is renamed, points elsewhere, is removed or becomes a file needs the owner", async () => {
+    expect(await pr(root => renameSync(join(root, "manual"), join(root, "handbook")))).toEqual(needs("handbook", "manual"));
     expect(await pr(root => { rmSync(join(root, "manual")); symlinkSync("other", join(root, "manual")); })).toEqual(needs("manual"));
+    expect(await pr(root => rmSync(join(root, "manual")))).toEqual(needs("manual"));
+    expect(await pr(root => { rmSync(join(root, "manual")); write(root, { manual: "text\n" }); })).toEqual(needs("manual"));
   });
-  test("a new submodule needs the owner", async () => {
-    const submodule = (root: string) => { git(root, "update-index", "--add", "--cacheinfo", `160000,${git(root, "rev-parse", "HEAD")},vendor/x`); mkdirSync(join(root, "vendor/x"), { recursive: true }); git(join(root, "vendor/x"), "init", "-q"); git(join(root, "vendor/x"), "commit", "-q", "--allow-empty", "-m", "s"); };
-    expect(await pr(submodule)).toEqual(needs("vendor/x"));
+  test("a submodule that is new, moves to another commit, is removed or becomes a file needs the owner", async () => {
+    expect(await pr(root => submodule(root))).toEqual(needs("vendor/x"));
+    expect(await pr(root => { git(join(root, "vendor/held"), "commit", "-q", "--allow-empty", "-m", "next"); })).toEqual(needs("vendor/held"));
+    expect(await pr(root => rmSync(join(root, "vendor/held"), { recursive: true }))).toEqual(needs("vendor/held"));
+    expect(await pr(root => { rmSync(join(root, "vendor/held"), { recursive: true }); write(root, { "vendor/held": "text\n" }); })).toEqual(needs("vendor/held"));
   });
   test("a directory of gate files replaced by a plain file is caught through the files it loses", async () => {
     expect(await pr(root => { rmSync(join(root, ".claude"), { recursive: true }); writeFileSync(join(root, ".claude"), "x"); })).toEqual({ eligible: false, gate_paths: [".claude/settings.json"], blocking: ["gate path .claude/settings.json"] });
   });
-  test("ordinary changes, and removing a link, stay ordinary", async () => {
-    expect(await pr(root => { rmSync(join(root, "manual")); write(root, { "docs/a.md": "b\n", "lib/y.ts": "y\n" }); })).toEqual({ eligible: true, gate_paths: [], blocking: [] });
+  test("ordinary changes stay ordinary beside a link and a submodule the PR leaves alone", async () => {
+    expect(await pr(root => write(root, { "docs/a.md": "b\n", "lib/y.ts": "y\n" }))).toEqual({ eligible: true, gate_paths: [], blocking: [] });
+  });
+  test("the decision is the same whatever Git settings the repository or its .gitmodules hold", async () => {
+    const ignoring = links();
+    submodule(ignoring); write(ignoring, { "docs/a.md": "b\n" }); commitAll(ignoring, "change");
+    git(ignoring, "config", "diff.ignoreSubmodules", "all");
+    expect(await decision(ignoring)).toEqual(needs("vendor/x"));
+
+    const declared = links();
+    git(declared, "switch", "-q", "main");
+    write(declared, { ".gitmodules": '[submodule "x"]\n\tpath = vendor/x\n\turl = ./x\n\tignore = all\n' }); commitAll(declared, "declare");
+    git(declared, "switch", "-q", "-C", "feat/x");
+    submodule(declared); write(declared, { "docs/a.md": "b\n" }); commitAll(declared, "change");
+    expect(await decision(declared)).toEqual(needs("vendor/x"));
+  });
+  test("every changed path is listed from the root, in a directory with diff.relative set too", () => {
+    const root = links(), lib = join(root, "lib");
+    symlinkSync("docs", join(root, "guide")); write(root, { "lib/x.ts": "y\n" }); commitAll(root, "change");
+    git(root, "config", "diff.relative", "true");
+    expect(mergePaths(lib, "main", "HEAD")).toEqual({ paths: ["guide", "lib/x.ts"], links: ["guide"] });
+    expect(diffPaths(lib, "main", "HEAD")).toEqual(["guide", "lib/x.ts"]);
+  });
+  test("a replacement object does not change the decision", async () => {
+    const root = links();
+    symlinkSync("docs", join(root, "guide")); write(root, { "docs/a.md": "b\n" }); commitAll(root, "change");
+    const tree = git(root, "rev-parse", "HEAD^{tree}");
+    git(root, "rm", "-q", "--cached", "guide");
+    const without = git(root, "write-tree");
+    git(root, "read-tree", tree);
+    git(root, "replace", tree, without);
+    // With the replacement in force Git compares the checkout with the other tree, so only the index can keep it clean.
+    writeFileSync(join(root, ".git/info/exclude"), "guide\n");
+    git(root, "read-tree", without);
+    expect(git(root, "status", "--porcelain")).toBe("");
+    expect(await decision(root)).toEqual(needs("guide"));
+  });
+  test("a change that shows against only one of several merge bases needs the owner", async () => {
+    const root = links();
+    symlinkSync("docs", join(root, "guide")); write(root, { "AGENTS.md": "a\n" });
+    const a = commitAll(root, "a");
+    git(root, "switch", "-q", "main"); write(root, { "GEMINI.md": "b\n" });
+    const b = commitAll(root, "b");
+    // Each side merges the other, and main takes all three out again. Against a only GEMINI.md shows, against b only the others.
+    git(root, "merge", "-q", "--no-edit", a);
+    for (const path of ["guide", "AGENTS.md", "GEMINI.md"]) rmSync(join(root, path));
+    commitAll(root, "undo");
+    git(root, "switch", "-q", "feat/x"); git(root, "merge", "-q", "--no-edit", b);
+    write(root, { "lib/x.ts": "z\n" }); commitAll(root, "change");
+    expect(git(root, "merge-base", "--all", "main", "HEAD").split("\n").sort()).toEqual([a, b].sort());
+    const { eligible, gate_paths } = await decision(root);
+    expect([eligible, gate_paths.sort()]).toEqual([false, ["AGENTS.md", "GEMINI.md", "guide"]]);
   });
 });

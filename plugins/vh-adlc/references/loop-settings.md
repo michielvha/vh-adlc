@@ -123,9 +123,12 @@ Gate paths need the owner whatever the settings say:
 These and `owner_gated_paths` match in any letter case. In `owner_gated_paths` a leading `./` or `/` is ignored, and a
 trailing `/` covers everything below; without it, `deploy` names only that path.
 
-A symlink the PR adds or points elsewhere, and a submodule it adds, needs the owner wherever it is, because other files
-then answer to the paths below it. A harmless new link waits for the owner too. Two changes are not seen: one to the
-file an existing link points to, when that file is no gate path itself, and one inside a submodule that already existed.
+Every symlink and submodule the PR adds, changes, moves or removes needs the owner, wherever it is and whatever takes its
+place, because it decides which files answer to the paths below it. So a submodule update waits for the owner, a bot's
+included, and so does a harmless link. The links and submodules a PR leaves alone cost nothing.
+
+One change is not seen: a PR that adds or changes files where an existing link points, or below it. Such a file counts
+under its own path only, so add that path to `owner_gated_paths` when the link leads there from a protected one.
 
 `scripts/loop/gate-paths.ts` holds the list. Declare anything else that needs the owner in `owner_gated_paths`.
 
