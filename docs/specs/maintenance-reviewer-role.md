@@ -189,7 +189,17 @@ run inside itself exited 0 on the owner's Fedora host on 2026-12-22.
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `tests/vh-adlc/loop/settings.test.ts` - `maintenance review` resolves to `maintenance_reviewer`, on `host` without a model unless the entry says otherwise; validation and the per-user executable apply; fails because the operation and role are unknown (AC-01, AC-02)
+- [ ] T2 `plugins/vh-adlc/scripts/loop/settings.ts` - the role joins both role lists and the operation maps to it; T1 and the existing settings tests pass (AC-01, AC-02)
+- [ ] T3 `tests/vh-adlc/loop/cli.test.ts` - `review --kind maintenance` prints a host route and starts nothing, a stub CLI's saved prompt holds the maintenance instructions and each dispatch value but not `# vh-adlc reviewer`, and a call without `--outcome` starts nothing; fails because the kind is refused (AC-01, AC-03)
+- [ ] T4 `plugins/vh-adlc/scripts/loop/cli.ts` - the kind, `--outcome` and the maintenance prompt; T3 passes (AC-01, AC-03)
+- [ ] T5 `tests/vh-adlc/loop/review-route.test.ts` - the maintenance replies the Test Plan lists for AC-04 and the private clone; the incomplete and mixed replies fail because they come back `ready` (AC-04)
+- [ ] T6 `plugins/vh-adlc/scripts/loop/review-route.ts` - a maintenance reply is `ready` only as complete finding records or `NO FINDINGS`; T5 passes (AC-04)
+- [ ] T7 `tests/vh-adlc/loop/cli.test.ts` - with one stub CLI committed and another in an uncommitted edit, `review --kind maintenance` starts the committed one; passes, and fails when the route is read from the working tree (AC-02)
+- [ ] T8 `plugins/vh-adlc/references/loop-settings.md`, `docs/reference/agents-and-roles.md`, `docs/user-guides/configuring-a-repository.md` - the role, its default, the minimum plugin version, the upgrade order and the network limit; `glossary.test.ts`, `discovery.test.ts` and `check.test.ts` pass (AC-05)
+- [ ] T9 `plugins/vh-adlc/references/lifecycle.md`, `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/references/maintenance-review.md` - bounded maintenance reads the route before it dispatches, with the two cases that stay pending; `discovery.test.ts` passes (AC-05)
+- [ ] T10 `tests/vh-adlc/evidence/maintenance-review-route/run.sh` - one command builds the scratch repository, runs the review and checks the pass conditions; with a stub CLI it accepts a finding that names the extra file and rejects `NO FINDINGS` (AC-06)
+- [ ] T11 `tests/vh-adlc/evidence/maintenance-review-route/` - the script's outcome from one real Codex review on macOS and one on Linux, at the same code commit (AC-06)
 
 ## Open Questions
 
