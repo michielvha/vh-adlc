@@ -20,7 +20,7 @@ Affected paths: `plugins/vh-adlc/scripts/loop/rungs.ts`, `plugins/vh-adlc/script
 
 Verification inputs: `plugins/vh-adlc/scripts/loop/git-paths.ts`, `plugins/vh-adlc/scripts/loop/merge.ts` and
 `plugins/vh-adlc/scripts/ownership/`. The version lines and `vh-adlc.lock.json` are not review inputs. The
-manifests hold the placeholder `0.0.0` until this branch is next to land; `check` runs again after that.
+manifests hold the placeholder `0.999.0` until this branch is next to land; `check` runs again after that.
 
 Proposed change:
 
