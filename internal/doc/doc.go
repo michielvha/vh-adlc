@@ -629,11 +629,24 @@ func (d *Doc) LatestReview(kind string) *Review {
 			continue
 		}
 		unread = nil
-		if latest == nil || compareReviews(r.ID, latest.ID) >= 0 {
+		if latest == nil || CompareReviews(r.ID, latest.ID) >= 0 {
 			latest = r
 		}
 	}
 	return cmp.Or(unread, latest)
+}
+
+// Acceptances returns the acceptance rows by the number of the review they
+// name, and then by row.
+func (d *Doc) Acceptances() []*Review {
+	var out []*Review
+	for i := range d.Reviews {
+		if d.Reviews[i].Acceptance {
+			out = append(out, &d.Reviews[i])
+		}
+	}
+	slices.SortStableFunc(out, func(a, b *Review) int { return CompareReviews(a.ID, b.ID) })
+	return out
 }
 
 // LatestAcceptance returns the acceptance of the review with the highest
@@ -641,17 +654,14 @@ func (d *Doc) LatestReview(kind string) *Review {
 // Review numbers are never reused, so a newer acceptance counts wherever its
 // row stands in the table.
 func (d *Doc) LatestAcceptance() *Review {
-	var latest *Review
-	for i := range d.Reviews {
-		if r := &d.Reviews[i]; r.Acceptance && (latest == nil || compareReviews(r.ID, latest.ID) >= 0) {
-			latest = r
-		}
+	if all := d.Acceptances(); len(all) > 0 {
+		return all[len(all)-1]
 	}
-	return latest
+	return nil
 }
 
-// compareReviews orders two review IDs by number, of any length.
-func compareReviews(a, b string) int {
+// CompareReviews orders two review IDs by number, of any length.
+func CompareReviews(a, b string) int {
 	number := func(id string) string { return strings.TrimLeft(id, "R-0") }
 	x, y := number(a), number(b)
 	return cmp.Or(cmp.Compare(len(x), len(y)), cmp.Compare(x, y))

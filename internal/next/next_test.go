@@ -14,7 +14,12 @@ func conforming() string { return testrepo.File("docs/conforming.md") }
 
 func answer(t *testing.T, f *testrepo.Feature) *Data {
 	t.Helper()
-	r, err := rules.Parse([]byte(testrepo.Standard()))
+	return answerFrom(t, f, testrepo.Standard())
+}
+
+func answerFrom(t *testing.T, f *testrepo.Feature, page string) *Data {
+	t.Helper()
+	r, err := rules.Parse([]byte(page))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,4 +169,52 @@ func TestResume(t *testing.T) {
 			t.Fatalf("next = %+v", got)
 		}
 	})
+}
+
+// TestStrictRules covers the next rules that the strict page adds.
+func TestStrictRules(t *testing.T) {
+	const revised = "The second end state, revised."
+	for name, tt := range map[string]struct {
+		build  func(t *testing.T) *testrepo.Feature
+		action string
+		reason string
+	}{
+		"a revision without a newer review": {func(t *testing.T) *testrepo.Feature {
+			f := testrepo.Planned(t, conforming())
+			f.Edit(testrepo.AC2, revised)
+			f.Commit("revise")
+			return f
+		}, "spec review", "no newer spec review"},
+		"a reviewed revision without an acceptance": {func(t *testing.T) *testrepo.Feature {
+			f := testrepo.Planned(t, conforming())
+			f.Edit(testrepo.AC2, revised)
+			f.Row("R-2", "spec", f.Commit("revise")[:7], "fable", "procedural", "Review.", "NO FINDINGS")
+			return f
+		}, "owner acceptance", "the latest spec review, R-2, read `"},
+		"an open task below a review heading": {func(t *testing.T) *testrepo.Feature {
+			f := testrepo.Complete(t)
+			f.Edit("## Tasks\n", "## Tasks\n\n### R-999\n")
+			return f
+		}, "implement", "tasks_open"},
+		"nothing delivered": {func(t *testing.T) *testrepo.Feature {
+			f := testrepo.Complete(t)
+			tasksDone(f)
+			f.Edit("- [x] AC-01: ", "- [ ] AC-01: ")
+			f.Edit("      Evidence: go test, abc1234, passed, none\n", "      Residual: #42\n")
+			f.Edit("- [x] AC-02: ", "- [ ] AC-02: ")
+			f.Edit("      Evidence: manual, abc1234, passed, none\n", "      Residual: #43\n")
+			return f
+		}, "owner decision", "criterion_met"},
+		"ready to ship": {func(t *testing.T) *testrepo.Feature {
+			f := testrepo.Complete(t)
+			tasksDone(f)
+			return f
+		}, "ship", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := answerFrom(t, tt.build(t), testrepo.StandardStrict()); got.Action != tt.action || !strings.Contains(got.Reason, tt.reason) {
+				t.Fatalf("next = %+v, want %q with %q", got, tt.action, tt.reason)
+			}
+		})
+	}
 }

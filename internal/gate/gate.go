@@ -122,12 +122,22 @@ func (e *Evaluator) eval(cond string) (bool, string, error) {
 			why = fmt.Sprintf("spec review %s may not be complete: %s", rv.ID, s.Cut)
 		}
 		return e.specClean(rv), why, nil
+	case "revision_reviewed":
+		return e.revisionReviewed()
 	case "accepted":
 		return e.accepted()
 	case "tasks_populated":
 		return len(d.Tasks) > 0, "no line matches task_line", nil
 	case "tasks_open":
 		return slices.ContainsFunc(d.Tasks, func(t doc.Task) bool { return !t.Ticked }), "every task is ticked", nil
+	case "tasks_done":
+		var open []string
+		for _, t := range d.Tasks {
+			if !t.Ticked {
+				open = append(open, t.ID)
+			}
+		}
+		return len(open) == 0, "unticked: " + strings.Join(open, ", "), nil
 	case "on_feature_branch_if_set":
 		if d.Branch == "" {
 			return true, "", nil
@@ -145,6 +155,8 @@ func (e *Evaluator) eval(cond string) (bool, string, error) {
 			}
 		}
 		return len(open) == 0, "not ticked with evidence or residualised: " + strings.Join(open, ", "), nil
+	case "criterion_met":
+		return e.criterionMet()
 	case "impl_review_clean":
 		return e.implClean()
 	case "feature_tree_clean":
@@ -171,7 +183,7 @@ func (e *Evaluator) specClean(rv *doc.Review) bool {
 func (e *Evaluator) accepted() (bool, string, error) {
 	a := e.d.LatestAcceptance()
 	if a == nil {
-		return false, "there is no acceptance row", nil
+		return false, "there is no acceptance row" + e.reviewToAccept(), nil
 	}
 	rv := e.d.ReviewByID(a.ID)
 	if rv == nil || rv.Kind != rules.KindSpec || !e.specClean(rv) {
@@ -197,14 +209,117 @@ func (e *Evaluator) accepted() (bool, string, error) {
 	if why != "" {
 		return false, fmt.Sprintf("the accepted commit %s %s", a.Commit, why), nil
 	}
-	raw, err := e.g.Run(e.ctx, "show", commit+":"+e.d.Path)
-	if err != nil && gitcmd.ExitCode(err) < 0 {
-		return false, "", fmt.Errorf("reading %s at the accepted commit %s: %w", e.d.Path, a.Commit, err)
+	text, err := e.baselineAt(commit)
+	if err != nil {
+		return false, "", err
 	}
-	if err != nil || !bytes.Equal(doc.Baseline(raw, e.r), e.d.Baseline()) {
-		return false, fmt.Sprintf("the normative baseline changed since the accepted commit %s", a.Commit), nil
+	if text == nil || !bytes.Equal(text, e.d.Baseline()) {
+		return false, fmt.Sprintf("the normative baseline changed since the accepted commit %s", a.Commit) + e.reviewToAccept(), nil
 	}
 	return true, "", nil
+}
+
+// baselineAt returns the document's normative baseline at the commit, or nil
+// when the document does not exist there.
+func (e *Evaluator) baselineAt(commit string) ([]byte, error) {
+	raw, err := e.g.Run(e.ctx, "show", commit+":"+e.d.Path)
+	if err != nil && gitcmd.ExitCode(err) < 0 {
+		return nil, fmt.Errorf("reading %s at commit %s: %w", e.d.Path, commit, err)
+	}
+	if err != nil {
+		return nil, nil
+	}
+	return doc.Baseline(raw, e.r), nil
+}
+
+// reviewToAccept names the latest spec review and the commit it read, so the
+// owner can compare that text with the one offered for acceptance.
+func (e *Evaluator) reviewToAccept() string {
+	rv := e.d.LatestReview(rules.KindSpec)
+	if rv == nil {
+		return ""
+	}
+	return fmt.Sprintf("; the latest spec review, %s, read %s", rv.ID, rv.RawCommit)
+}
+
+// revisionReviewed compares the document with the last acceptance of another
+// text. After such a change the latest spec review must be newer than the one
+// that acceptance names, and must have read a text other than the accepted one.
+func (e *Evaluator) revisionReviewed() (bool, string, error) {
+	current := e.d.Baseline()
+	var last *doc.Review
+	var accepted []byte
+	for _, a := range e.d.Acceptances() {
+		commit, why, err := fresh.ResolveCommit(e.ctx, e.g, a.Commit)
+		if err != nil {
+			return false, "", err
+		}
+		var text []byte
+		if why == "" {
+			if text, err = e.baselineAt(commit); err != nil {
+				return false, "", err
+			}
+		}
+		// A text that cannot be read, because its commit is gone, counts as
+		// another one.
+		if text == nil || !bytes.Equal(text, current) {
+			last, accepted = a, text
+		}
+	}
+	if last == nil {
+		return true, "", nil
+	}
+	changed := fmt.Sprintf("the text differs from the one accepted on %s at %s", last.ID, last.RawCommit)
+	rv := e.d.LatestReview(rules.KindSpec)
+	if rv == nil || doc.CompareReviews(rv.ID, last.ID) <= 0 {
+		return false, changed + ", and no newer spec review has read the change", nil
+	}
+	if rv.Dirty {
+		return false, fmt.Sprintf("%s, and %s reviewed uncommitted work (%s)", changed, rv.ID, rv.RawCommit), nil
+	}
+	commit, why, err := fresh.ResolveCommit(e.ctx, e.g, rv.Commit)
+	if err != nil {
+		return false, "", err
+	}
+	// The number of a review whose commit is gone is the only evidence left.
+	if why == fresh.CommitMissing {
+		return true, "", nil
+	}
+	if why != "" {
+		return false, fmt.Sprintf("%s, and the commit %s of %s %s", changed, rv.Commit, rv.ID, why), nil
+	}
+	read, err := e.baselineAt(commit)
+	if err != nil {
+		return false, "", err
+	}
+	if read == nil {
+		return false, fmt.Sprintf("%s, and the document does not exist at %s, which %s names", changed, rv.RawCommit, rv.ID), nil
+	}
+	if bytes.Equal(read, accepted) {
+		return false, fmt.Sprintf("%s, and %s read only that accepted text", changed, rv.ID), nil
+	}
+	return true, "", nil
+}
+
+// criterionMet reports whether one criterion is both ticked with evidence and
+// met in the latest implementation review.
+func (e *Evaluator) criterionMet() (bool, string, error) {
+	const why = "no criterion is both ticked with evidence and met in the latest implementation review"
+	rv := e.d.LatestReview(rules.KindImplementation)
+	if rv == nil {
+		return false, why, nil
+	}
+	s := e.d.SubsectionFor(rv.ID)
+	if s == nil {
+		return false, why, nil
+	}
+	recs, _ := e.r.ImplRecords(s.Lines)
+	for _, c := range e.d.Criteria {
+		if c.Ticked && c.Evidence && slices.ContainsFunc(recs, func(r rules.ImplRecord) bool { return r.ID == c.ID && r.Verdict == rules.VerdictMet }) {
+			return true, "", nil
+		}
+	}
+	return false, why, nil
 }
 
 func (e *Evaluator) implClean() (bool, string, error) {
