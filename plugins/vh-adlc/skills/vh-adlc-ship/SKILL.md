@@ -52,7 +52,9 @@ files and its project procedure, whose local rules apply alongside this procedur
 written-procedure rung, then runs
 `bun scripts/loop/cli.ts rungs --repo <dir> --base <default branch> --stage completion --run true`, passing each
 performed procedure rung's result with `--record <rung>=passed|failed:<what was observed>`, and sets `complete`
-and pushes only when that run may advance. The Gate step's completion commit changes only the feature
+and pushes only when that run may advance. The completion stage needs a clean worktree: a written-procedure rung
+keeps its evidence out of the worktree until the stage has run, and unrelated dirty work is never committed or
+removed to get there; run the stage in a clean worktree instead. The Gate step's completion commit changes only the feature
 document; ship pushes it without a second run when it is the only commit after the verified one and the push
 happens in the same ship run that observed the completion stage advance. Before a retried or resumed push, or
 after any other commit, ship runs the completion stage again at the head. A blocked run pushes nothing and

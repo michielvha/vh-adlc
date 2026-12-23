@@ -102,7 +102,7 @@ export async function mergeEligibility(repo: string, options: { base: string; he
   const named = selected.rungs.map(name => settings.verification_rungs.find(rung => rung.name === name)!);
   // Paths that need the owner are reported before any check runs, so a long suite is not spent on a change that cannot qualify.
   if (classified.blocking.length) return { ...base, class: selected.name, contract: selected.contract, eligible: false, results: [], blocking: classified.blocking, reason: "the change touches paths this class does not cover" };
-  const results = (await runRungs(repo, named, { timeoutMs: options.timeoutMs })).map(({ output: _output, ...rest }) => {
+  const results = (await runRungs(repo, named, { timeoutMs: options.timeoutMs, committedOnly: true })).map(({ output: _output, ...rest }) => {
     const record = options.records?.get(rest.name);
     return named.find(rung => rung.name === rest.name)?.procedure !== undefined && record ? { ...rest, ...record } : rest;
   });

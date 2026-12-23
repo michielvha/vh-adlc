@@ -151,9 +151,13 @@ format, so this is where format gets checked.
   }
   // Stored records are compared with the file the review command wrote (michielvha/vh-adlc#438, F-07).
   if (name === "review") removeApproved("isolation (`procedural` unless the host is verified to enforce the reviewer's restrictions). ",
-    "Run\n   `vh-adlc review check <doc> --review R-<n> --returned <file>` and quote its result. On a command route\n   `<file>` is the outcome's `records_file`, unchanged. On a host route, save the returned text to a scratch\n   file outside the repository before you store it, and use that file.",
+    "Check\n   them with `vh-adlc review check` as `references/review-protocol.md` (Records) describes, and quote its result.",
     "\n3. For every criterion",
     "Save the\n   stored text to a scratch file outside the repository and run\n   `vh-adlc review check <doc> --review R-<n> --returned <file>`. Quote its result.");
+  if (name === "spec") {
+    removeApproved("with a Review Log row at X, then run\n   `vh-adlc review check` ", "as `references/review-protocol.md` (Records) describes", ". A reply that holds", "against the same text");
+    removeApproved("before changing anything. Then run `vh-adlc review check` ", "as\n   `references/review-protocol.md` (Records) describes.", "\n4. Check the", "against the same text.");
+  }
   // The native harness feature check (michielvha/vh-adlc#369) adds one sentence beside the harm statement.
   const nativeCheck: Record<string, string> = {
     spec: "\n  When the design would give an agent harness a capability, record the native feature check that section\n  describes and, for a fallback, the supported harnesses that lack the feature and how the fallback is\n  retired.",

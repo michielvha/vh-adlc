@@ -20,7 +20,7 @@
 // previous spec review, the document diff since it, and whether the pass is full and why. Output is one
 // JSON object on stdout.
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } from "./settings";
@@ -29,7 +29,7 @@ import { contextReport, loopContext, type LoopContext } from "./procedure";
 import { cacheReviewPages, docsCache } from "./pages";
 import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, uncommittedPaths, type RungStage } from "./rungs";
 import { ciReport, conventionSupportsSkipPaths, deliveryVerdict, repositoryVisibility, skipMarker } from "./delivery";
-import { claim, claimedDocument, isolation } from "./claim";
+import { claim, claimedDocument, claimLint, isolation } from "./claim";
 import { mergeEligibility } from "./merge";
 import { diffPaths, rangePaths } from "./git-paths";
 import { reviewScope, type ReviewScope } from "./review-scope";
@@ -130,12 +130,17 @@ function records(value: string | undefined): Map<string, { state: "passed" | "fa
  * with this file and not with a copy made from the document. A failed write is reported with the review,
  * which is not lost for it.
  */
-export function savedRecords(records: string): { records_file: string; records_sha256: string } | { records_file_error: string } {
+export function savedRecords(records: string, write = (file: string, text: string) => writeFileSync(file, text, { mode: 0o400, flag: "wx" })): { records_file: string; records_sha256: string } | { records_file_error: string } {
+  let directory: string | undefined;
   try {
-    const file = join(mkdtempSync(join(tmpdir(), "vh-adlc-review-records-")), "records.txt");
-    writeFileSync(file, records, { mode: 0o400, flag: "wx" });
+    directory = mkdtempSync(join(tmpdir(), "vh-adlc-review-records-"));
+    const file = join(directory, "records.txt");
+    write(file, records);
     return { records_file: file, records_sha256: createHash("sha256").update(records).digest("hex") };
-  } catch (error) { return { records_file_error: `the records could not be saved to a file: ${(error as Error).message}` }; }
+  } catch (error) {
+    if (directory) rmSync(directory, { recursive: true, force: true });
+    return { records_file_error: `the records could not be saved to a file: ${(error as Error).message}` };
+  }
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -169,7 +174,10 @@ export async function main(argv: string[]): Promise<number> {
     const result = await claim(repo, { document, featureBranch, defaultBranch: need(options, "default-branch"), message: need(options, "message"),
       client: options.client, noPush: options["no-push"] === "true",
       ownedBranches: options.owned ? options.owned.split(",") : [],
-      check: root => { try { claimedDocument(readFileSync(join(root, document), "utf8"), { featureBranch, description }); return undefined; } catch (error) { return (error as Error).message; } },
+      check: root => {
+        try { return claimLint(root, document, claimedDocument(readFileSync(join(root, document), "utf8"), { featureBranch, description })); }
+        catch (error) { return (error as Error).message; }
+      },
       edit: root => {
         const path = join(root, document);
         writeFileSync(path, claimedDocument(readFileSync(path, "utf8"), { featureBranch, description }));

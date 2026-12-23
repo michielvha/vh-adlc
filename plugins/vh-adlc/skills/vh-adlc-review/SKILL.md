@@ -71,10 +71,8 @@ commit X, the repository directory, the document, the docs revision, the binary 
    When the protocol leaves the review pending, store nothing: report the pending handoff and stop.
 2. Otherwise store the returned text after its `MODEL:` line, byte for byte, under the next `### R-<n>`,
    with a Review Log row at X recording the kind, the model that valid header names and the
-   isolation (`procedural` unless the host is verified to enforce the reviewer's restrictions). Run
-   `vh-adlc review check <doc> --review R-<n> --returned <file>` and quote its result. On a command route
-   `<file>` is the outcome's `records_file`, unchanged. On a host route, save the returned text to a scratch
-   file outside the repository before you store it, and use that file.
+   isolation (`procedural` unless the host is verified to enforce the reviewer's restrictions). Check
+   them with `vh-adlc review check` as `references/review-protocol.md` (Records) describes, and quote its result.
 3. For every criterion the review did not return as `met`, untick it and add an evidence line naming
    `R-<n>` and the verdict. Leave a criterion it returned as `met` as it is, with its own evidence line.
 4. Run `vh-adlc lint <doc>`, edit the commit message and the Review Log outcome with

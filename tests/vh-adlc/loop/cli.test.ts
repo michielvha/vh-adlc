@@ -2,6 +2,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { FEATURE_BODY } from "../feature-document";
 import { pagesStub } from "./pages-stub";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -75,6 +76,13 @@ describe("review", () => {
     expect(readFileSync(run.json.records_file, "utf8")).toBe(run.json.records);
     expect(run.json.records_sha256).toBe(createHash("sha256").update("NO FINDINGS\n").digest("hex"));
     expect(statSync(run.json.records_file).mode & 0o777).toBe(0o400);
+  });
+
+  test("a failed write leaves no directory behind", async () => {
+    const { savedRecords } = await import("../../../plugins/vh-adlc/scripts/loop/cli");
+    let file = "";
+    expect(savedRecords("NO FINDINGS\n", path => { file = path; throw Error("no space left on device"); })).toEqual({ records_file_error: expect.stringContaining("no space left") });
+    expect([file !== "", existsSync(dirname(file))]).toEqual([true, false]);
   });
 
   test("records that cannot be saved to a file are reported without losing the review", async () => {
@@ -181,7 +189,7 @@ describe("claim", () => {
     made.push(remoteDir);
     const remote = join(remoteDir, "r.git");
     git(remoteDir, "init", "-q", "--bare", "-b", "main", remote);
-    const { root } = repo({ "docs/specs/f.md": "---\nstatus: planned\nstatus_description: \"Accepted.\"\nissue: null\ngoal: \"g\"\n---\n# F\n" });
+    const { root } = repo({ "docs/specs/f.md": `---\nstatus: planned\nstatus_description: "Accepted."\nissue: null\ngoal: "g"\ncovers: []\n---\n${FEATURE_BODY}` });
     git(root, "remote", "add", "origin", remote); git(root, "push", "-q", "origin", "main");
     const host = join(realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-host-"))), "wt");
     made.push(dirname(host));
@@ -196,15 +204,15 @@ describe("claim", () => {
 
 describe("claiming an unusual frontmatter", () => {
   const field = { goal: "goal: \"g\"\n", covers: "covers:\n  - src/\n" };
-  function attempt(front: string) {
+  function attempt(front: string, branch = "feat/new", eol = "\n") {
     const remoteDir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-remote-")));
     made.push(remoteDir);
-    const remote = join(remoteDir, "r.git"), text = `---\n${front}---\n# F\n`;
+    const remote = join(remoteDir, "r.git"), text = `---\n${front}---\n${FEATURE_BODY}`.replaceAll("\n", eol);
     git(remoteDir, "init", "-q", "--bare", "-b", "main", remote);
     const { root } = repo({ "docs/specs/f.md": text });
     git(root, "remote", "add", "origin", remote); git(root, "push", "-q", "origin", "main");
     const tip = git(remote, "rev-parse", "main");
-    const run = cli("claim", "--repo", root, "--document", "docs/specs/f.md", "--feature-branch", "feat/new", "--default-branch", "main",
+    const run = cli("claim", "--repo", root, "--document", "docs/specs/f.md", "--feature-branch", branch, "--default-branch", "main",
       "--status-description", "Claimed: on feat/new.", "--message", "docs(specs): claim f");
     const claimed = readFileSync(join(root, "docs/specs/f.md"), "utf8");
     return { run, root, text, claimed, moved: git(remote, "rev-parse", "main") !== tip, status: git(root, "status", "--porcelain"),
@@ -214,15 +222,18 @@ describe("claiming an unusual frontmatter", () => {
   const accepted: Record<string, string> = {
     "a folded description": `status: planned\nstatus_description: >\n  Accepted by\n  the owner.\nissue: null\n${field.goal}${field.covers}`,
     "an issue without a value": `status: planned\nstatus_description: "x"\nissue:\n${field.goal}${field.covers}`,
-    "no issue field": `status: planned\nstatus_description: "x"\n${field.goal}${field.covers}`,
     "a quoted status": `status: "planned"\nstatus_description: "x"\nissue: null\n${field.goal}${field.covers}`,
     "a comment after the status": `status: planned # accepted\nstatus_description: "x"\nissue: null\n${field.goal}${field.covers}`,
+    "a comment below the description": `status: planned\nstatus_description: "x" # accepted\n  # keep this note\nissue: null\n${field.goal}${field.covers}`,
+    "a # inside the description": `status: planned\nstatus_description: "x # not a comment"\nissue: null\n${field.goal}${field.covers}`,
     "an empty branch field": `status: planned\nstatus_description: "x"\nissue: null\nbranch:\n${field.goal}${field.covers}`,
     "the same branch already named": `status: planned\nstatus_description: "x"\nissue: null\nbranch: feat/new\n${field.goal}${field.covers}`,
   };
   for (const [name, front] of Object.entries(accepted)) test(`${name} is claimed and still reads as the same document`, () => {
     const result = attempt(front);
     expect(result.run.json).toMatchObject({ status: "claimed" });
+    if (name.includes("comment")) expect(result.claimed).toContain("# accepted\n");
+    if (name.includes("below")) expect(result.claimed).toContain("\n  # keep this note\n");
     const { issue: _issue, ...fields } = result.front();
     expect(fields).toEqual({ status: "in-progress", status_description: "Claimed: on feat/new.", branch: "feat/new", goal: "g", covers: ["src/"] });
   });
@@ -230,8 +241,14 @@ describe("claiming an unusual frontmatter", () => {
   const refused: Record<string, [string, string]> = {
     "another branch already named": [`status: planned\nstatus_description: "x"\nissue: null\nbranch: feat/old\n${field.goal}`, "feat/old"],
     "a status that is not planned": [`status: draft\nstatus_description: "x"\nissue: null\n${field.goal}`, "not a planned feature document"],
-    "a quoted key the edit cannot replace": [`"status": planned\nstatus_description: "x"\nissue: null\n${field.goal}`, "cannot be written"],
-    "a frontmatter that is not valid YAML": [`status: planned\nstatus_description: "a\nb"\nissue: null\n${field.goal}`, "not valid YAML"],
+    "a quoted key the edit cannot replace": [`"status": planned\nstatus_description: "x"\nissue: null\n${field.goal}`, "cannot replace the field status"],
+    "no issue field": [`status: planned\nstatus_description: "x"\n${field.goal}${field.covers}`, "\"issue\" is required"],
+    "a frontmatter that is not valid YAML": [`status: planned\nstatus_description: "x"\nissue: null\ngoal: "g\n${field.covers}`, "as YAML"],
+    "a description with a blank line": [`status: planned\nstatus_description: |\n  First.\n\n  Second.\nissue: null\n${field.goal}${field.covers}`, "blank line"],
+    "a comment inside a longer value": [`status: planned\nstatus_description: > # note\n  First.\nissue: null\n${field.goal}${field.covers}`, "comment"],
+    "a field given twice": [`status: planned\nstatus_description: "x"\nissue: null\nbranch: feat/old\nbranch: feat/new\n${field.goal}${field.covers}`, "branch more than once"],
+    "a value only the binary rejects": [`status: planned\nstatus_description: "x"\nissue: null\ngoal: "a\x01b"\n${field.covers}`, "vh-adlc lint answers malformed"],
+    "a document lint fails": [`status: planned\nstatus_description: "x"\nissue: null\n${field.goal}covers:\n  - "src/**/[x.go"\n`, "vh-adlc lint answers fail"],
   };
   for (const [name, [front, reason]] of Object.entries(refused)) test(`${name} is refused before anything is written`, () => {
     const result = attempt(front);
@@ -239,6 +256,45 @@ describe("claiming an unusual frontmatter", () => {
     expect(result.run.json.status).toBe("refused");
     expect(result.run.json.reason).toContain(reason);
     expect([result.claimed, result.moved, result.status, git(result.root, "branch", "--list", "feat/new")]).toEqual([result.text, false, "", ""]);
+  });
+});
+
+describe("claiming an unusual branch", () => {
+  const front = `status: planned\nstatus_description: "x"\nissue: null\ngoal: "g"\ncovers: []\n`;
+  function attempt(branch: string, prepare: (root: string) => void = () => {}, eol = "\n") {
+    const remoteDir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-remote-")));
+    made.push(remoteDir);
+    const remote = join(remoteDir, "r.git");
+    git(remoteDir, "init", "-q", "--bare", "-b", "main", remote);
+    const { root } = repo({ "docs/specs/f.md": `---\n${front}---\n${FEATURE_BODY}`.replaceAll("\n", eol) });
+    git(root, "remote", "add", "origin", remote); git(root, "push", "-q", "origin", "main");
+    prepare(root);
+    const tip = git(remote, "rev-parse", "main");
+    const run = cli("claim", "--repo", root, "--document", "docs/specs/f.md", "--feature-branch", branch, "--default-branch", "main",
+      "--status-description", "Claimed.", "--message", "docs(specs): claim f");
+    return { run, root, moved: git(remote, "rev-parse", "main") !== tip, status: git(root, "status", "--porcelain") };
+  }
+  for (const branch of ["feat/..bad", "feat bad", "-x", "feat/x.lock", "@{-1}", "", "main"]) test(`${JSON.stringify(branch)} is refused and nothing is pushed`, () => {
+    const result = attempt(branch);
+    expect([result.run.code === 0, result.moved, result.status]).toEqual([false, false, ""]);
+    if (branch) expect(result.run.json.status).toBe("refused");
+  });
+  test("a branch Git cannot hold beside an existing one is refused and nothing is pushed", () => {
+    const result = attempt("feat/x", root => { git(root, "branch", "feat"); });
+    expect(result.run.json).toMatchObject({ status: "refused" });
+    expect(result.run.json.reason).toContain("beside the existing branch feat");
+    expect(result.moved).toBe(false);
+  });
+  for (const branch of ["true", "No", "null"]) test(`the branch ${branch} is written as text`, () => {
+    const result = attempt(branch);
+    expect(result.run.json).toMatchObject({ status: "claimed", branch });
+    expect(git(result.root, "show", "HEAD:docs/specs/f.md")).toContain(`\nbranch: "${branch}"\n`);
+  });
+  test("a document with CRLF line ends is refused with that reason", () => {
+    const result = attempt("feat/x", undefined, "\r\n");
+    expect(result.run.json).toMatchObject({ status: "refused" });
+    expect(result.run.json.reason).toContain("CRLF");
+    expect(result.moved).toBe(false);
   });
 });
 

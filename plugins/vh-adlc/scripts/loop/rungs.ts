@@ -57,42 +57,49 @@ export function uncommittedPaths(repo: string): string[] {
 /**
  * Runs the rungs in the worktree and reports them for its HEAD. With `committedOnly`, the completion stage,
  * uncommitted work stops every rung, written procedures included: a check of files that are in no commit
- * says nothing about the commit being pushed or delivered.
+ * says nothing about the commit being pushed or delivered. A command that leaves such work behind blocks too,
+ * and so do the rungs after it.
  */
 export async function runRungs(repo: string, rungs: Rung[], options: { timeoutMs?: number; committedOnly?: boolean } = {}): Promise<RungResult[]> {
   const commit = git(repo, ["rev-parse", "HEAD"]).trim();
-  const dirty = options.committedOnly ? uncommittedPaths(repo) : [];
-  if (dirty.length) {
-    const named = dirty.slice(0, 5).join(", ") + (dirty.length > 5 ? ` and ${dirty.length - 5} more` : "");
-    return rungs.map(rung => ({ name: rung.name, state: "not run", uncommitted: true, reason: `uncommitted changes would not be part of ${commit.slice(0, 7)}: ${named}; commit or remove them and run the stage again`, commit }));
-  }
+  const dirty = () => {
+    const paths = options.committedOnly ? uncommittedPaths(repo) : [];
+    return paths.length ? `${paths.slice(0, 5).join(", ")}${paths.length > 5 ? ` and ${paths.length - 5} more` : ""}. Commit or undo only what this feature or its checks changed. When any of it is other work, leave it alone and run the stage in a clean worktree at this commit` : "";
+  };
   const results: RungResult[] = [];
+  let left = dirty();
   for (const rung of rungs) {
-    if (rung.procedure !== undefined) { results.push({ name: rung.name, state: "not run", reason: "a written procedure; record its result", commit }); continue; }
-    // A rung's declared limit wins over the run's; without either, a command gets an hour.
-    const limit = rung.timeout_minutes !== undefined ? rung.timeout_minutes * 60_000 : options.timeoutMs ?? 60 * 60_000;
-    const child = Bun.spawn(["bash", "-c", rung.command!], { cwd: repo, stdout: "pipe", stderr: "pipe", stdin: "ignore", detached: true });
-    let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } }, limit);
-    const [stdout, stderr, exit] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-    clearTimeout(timer);
-    const output = `${stdout}${stderr}`;
-    if (timedOut) {
-      const seconds = limit / 1000;
-      // A timeout is a check that could not finish, not a failed one: it blocks like any rung that did not run.
-      results.push({ name: rung.name, state: "not run", timed_out: true, reason: `timed out: stopped at its time limit of ${seconds >= 60 ? `${Math.round(seconds / 60)} min` : `${seconds} s`}; raise timeout_minutes for this rung if the check needs longer`, commit, output });
-      continue;
-    }
-    if (exit === 126 || exit === 127) { results.push({ name: rung.name, state: "not run", reason: "the command could not run", commit, exit_code: exit, output }); continue; }
-    if (exit !== 0) { results.push({ name: rung.name, state: "failed", reason: `exit ${exit}`, commit, exit_code: exit, output }); continue; }
-    const skipped = rung.skipped_pattern ? output.split("\n").flatMap(line => {
-      const match = new RegExp(rung.skipped_pattern!).exec(line.replace(/\x1b\[[0-9;]*m/g, ""));
-      return match ? [(match[1] ?? match[0]).trim()] : [];
-    }).flatMap(entry => entry.split(/;\s*/)).filter(Boolean) : [];
-    if (skipped.length) { results.push({ name: rung.name, state: "not run", reason: "exit 0 with skipped mandatory subchecks", commit, exit_code: 0, skipped, output }); continue; }
-    results.push({ name: rung.name, state: "passed", reason: "exit 0", commit, exit_code: 0, output });
+    if (left) { results.push({ name: rung.name, state: "not run", uncommitted: true, reason: `uncommitted changes are not part of ${commit.slice(0, 7)}: ${left}`, commit }); continue; }
+    const result = await runRung(repo, rung, commit, options.timeoutMs);
+    if (rung.command !== undefined) left = dirty();
+    results.push(left ? { ...result, state: result.state === "passed" ? "not run" : result.state, uncommitted: true, reason: `${result.reason}, and the command left uncommitted changes: ${left}` } : result);
   }
   return results;
+}
+
+async function runRung(repo: string, rung: Rung, commit: string, timeoutMs?: number): Promise<RungResult> {
+  if (rung.procedure !== undefined) { return { name: rung.name, state: "not run", reason: "a written procedure; record its result", commit }; }
+  // A rung's declared limit wins over the run's; without either, a command gets an hour.
+  const limit = rung.timeout_minutes !== undefined ? rung.timeout_minutes * 60_000 : timeoutMs ?? 60 * 60_000;
+  const child = Bun.spawn(["bash", "-c", rung.command!], { cwd: repo, stdout: "pipe", stderr: "pipe", stdin: "ignore", detached: true });
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } }, limit);
+  const [stdout, stderr, exit] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+  clearTimeout(timer);
+  const output = `${stdout}${stderr}`;
+  if (timedOut) {
+    const seconds = limit / 1000;
+    // A timeout is a check that could not finish, not a failed one: it blocks like any rung that did not run.
+    return { name: rung.name, state: "not run", timed_out: true, reason: `timed out: stopped at its time limit of ${seconds >= 60 ? `${Math.round(seconds / 60)} min` : `${seconds} s`}; raise timeout_minutes for this rung if the check needs longer`, commit, output };
+  }
+  if (exit === 126 || exit === 127) { return { name: rung.name, state: "not run", reason: "the command could not run", commit, exit_code: exit, output }; }
+  if (exit !== 0) { return { name: rung.name, state: "failed", reason: `exit ${exit}`, commit, exit_code: exit, output }; }
+  const skipped = rung.skipped_pattern ? output.split("\n").flatMap(line => {
+    const match = new RegExp(rung.skipped_pattern!).exec(line.replace(/\x1b\[[0-9;]*m/g, ""));
+    return match ? [(match[1] ?? match[0]).trim()] : [];
+  }).flatMap(entry => entry.split(/;\s*/)).filter(Boolean) : [];
+  if (skipped.length) { return { name: rung.name, state: "not run", reason: "exit 0 with skipped mandatory subchecks", commit, exit_code: 0, skipped, output }; }
+  return { name: rung.name, state: "passed", reason: "exit 0", commit, exit_code: 0, output };
 }
 
 /** Whether the results let the stage advance at `head`: a task tick, or a push, completion or delivery. */
