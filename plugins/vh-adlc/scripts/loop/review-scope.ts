@@ -21,15 +21,16 @@ function git(repo: string, ...args: string[]): { code: number; out: string } {
   return { code: run.exitCode ?? -1, out: run.stdout.toString() };
 }
 
-/** Spec review rows that are not acceptances, in document order, with their commit cell. */
+/** The commit cells of the spec reviews that are not acceptances, highest review number first; of equal numbers, the last row first. */
 function specRows(text: string): string[] {
   const start = text.search(/^## Review Log\s*$/m);
   if (start < 0) return [];
-  return text.slice(start).split("\n").flatMap((line) => {
+  const rows = text.slice(start).split("\n").flatMap((line) => {
     const cells = line.split("|").map((cell) => cell.trim());
     if (cells.length < 8 || !/^R-\d+$/.test(cells[2]) || cells[3] !== "spec" || cells[7] === "accepted by owner") return [];
-    return [cells[4].replace(/`/g, "")];
+    return [{ review: BigInt(cells[2].slice(2)), commit: cells[4].replace(/`/g, "") }];
   });
+  return rows.reverse().sort((a, b) => (a.review < b.review ? 1 : a.review > b.review ? -1 : 0)).map((row) => row.commit);
 }
 
 function covers(text: string): string[] {
@@ -93,7 +94,7 @@ export function reviewScope(repo: string, document: string, commit: string): Rev
   const limits = reviewLimits(at.out);
   const full = (reason: string): ReviewScope => ({ previous: "", diff: "", full: true, reason, limits });
   let previous = "";
-  for (const cell of specRows(at.out).reverse()) {
+  for (const cell of specRows(at.out)) {
     // A +dirty row reviewed uncommitted work and never counts as a previous review.
     if (!/^[0-9a-f]{7,40}$/.test(cell)) continue;
     const resolved = git(repo, "rev-parse", "--verify", "--quiet", `${cell}^{commit}`);

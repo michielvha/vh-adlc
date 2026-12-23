@@ -87,6 +87,23 @@ describe("review-scope", () => {
     expect([s.full, s.previous]).toEqual([false, first]);
   });
 
+  test("takes the highest review number that is an ancestor, whatever the order of the rows", () => {
+    const { root, first } = reviewed();
+    const second = commit(root, { [DOC]: doc("The command prints hello twice.", [row("R-1", first)], RECORD) }, "second");
+    git(root, "switch", "-q", "-c", "elsewhere");
+    const other = commit(root, { "notes.md": "x\n" }, "elsewhere");
+    git(root, "switch", "-q", "main");
+    for (const rows of [
+      [row("R-10", second), row("R-9", first)],
+      [row("R-9", first), row("R-10", second)],
+      [row("R-11", other), row("R-10", second), row("R-9", first)],
+      [row(`R-1${"0".repeat(30)}`, second), row("R-99999999999999999999", first)],
+    ]) {
+      const x = commit(root, { [DOC]: doc("The command prints hello thrice.", rows, RECORD) }, "revise");
+      expect(scope(root, x).previous).toBe(second);
+    }
+  });
+
   test("is a full pass with no previous spec review", () => {
     const { root, first } = reviewed();
     const s = scope(root, first);
