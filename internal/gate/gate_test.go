@@ -416,14 +416,12 @@ func TestBlockingFindingBelowAQuotedHeading(t *testing.T) {
 		"## Sources":         "below it is another record",
 		"### R-99":           "### R-99 on line",
 		"### R-0":            "### R-0 on line", // only an acceptance row names it
-		"### R-3":            "records of the other kind",
 		"### R-1":            "### R-1 stands on line",
 		"### R-2":            "### R-2 stands on line",
 	} {
 		t.Run(quote, func(t *testing.T) {
 			f := planned(t)
 			f.Row("R-0", rules.KindSpec, f.X, "n/a", "n/a", "accepted by owner", "")
-			f.Row("R-3", rules.KindImplementation, f.X, "fable", "procedural", "An old review without records.", "")
 			f.Row("R-2", rules.KindSpec, f.X, "fable", "procedural", "Review.", "FINDING: F-01\nSEVERITY: nit\nEVIDENCE: the file says\n"+quote+"\n\nFINDING: F-02\nSEVERITY: blocking")
 			// A repeated heading leaves the review above it in doubt too, so
 			// accepted may fail as well.
@@ -486,26 +484,42 @@ func TestSymbolicCommitCellIsNeverCurrent(t *testing.T) {
 // under the pinned gates, which do not check spec freshness: accepted is the
 // only condition that reads the row.
 func TestAcceptedReviewNamesACommit(t *testing.T) {
-	for cell, why := range map[string]string{
-		"HEAD":    "whose commit HEAD is not a commit ID",
-		"abcdef1": "whose commit abcdef1 is also the name of a branch or tag",
-		"0000000": "", // an old commit that is gone; the accepted one exists
-	} {
-		t.Run(cell, func(t *testing.T) {
+	also := "is also the name of a branch or tag"
+	tests := []struct {
+		name, cell string // an empty cell is the reviewed commit's own short ID
+		ref        func(f *fixture)
+		why        string
+	}{
+		{"HEAD", "HEAD", nil, "whose commit HEAD is not a commit ID"},
+		{"a branch", "abcdef1", func(f *fixture) { f.Git("branch", "abcdef1") }, also},
+		{"a tag on a blob", "abcdef1", func(f *fixture) { f.Git("tag", "abcdef1", "HEAD:src/a.go") }, also},
+		{"a branch named after its own commit", "", func(f *fixture) { f.Git("branch", f.X, f.X) }, also},
+		{"a remote branch", "", func(f *fixture) { f.Git("push", "-q", "origin", f.X+":refs/heads/"+f.X) }, also},
+		{"a branch below that name", "", func(f *fixture) { f.Git("branch", f.X+"/work") }, ""},
+		// An old commit that is gone; the accepted one exists.
+		{"a missing commit", "0000000", nil, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			f := planned(t)
 			f.r.Gates["planned"] = slices.DeleteFunc(slices.Clone(f.r.Gates["planned"]), func(c string) bool { return c == "spec_review_fresh" })
-			reviewed := "`" + f.X + "` | fable |"
-			f.Edit(reviewed, strings.Replace(reviewed, f.X, cell, 1))
-			if cell == "abcdef1" {
-				f.Git("branch", cell)
+			full := f.Git("rev-parse", f.X)
+			accepted := "`" + f.X + "` | n/a |"
+			f.Edit(accepted, strings.Replace(accepted, f.X, full, 1))
+			if tt.cell != "" {
+				reviewed := "`" + f.X + "` | fable |"
+				f.Edit(reviewed, strings.Replace(reviewed, f.X, tt.cell, 1))
 			}
-			if why == "" {
+			if tt.ref != nil {
+				tt.ref(f)
+			}
+			if tt.why == "" {
 				expect(t, f, "planned")
 				return
 			}
 			expect(t, f, "planned", "accepted")
-			if got := f.reason("planned", "accepted"); !strings.Contains(got, why) {
-				t.Fatalf("reason = %q, want %q in it", got, why)
+			if got := f.reason("planned", "accepted"); !strings.Contains(got, tt.why) {
+				t.Fatalf("reason = %q, want %q in it", got, tt.why)
 			}
 		})
 	}

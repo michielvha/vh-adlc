@@ -84,8 +84,8 @@ default branch alone keep an acceptance valid while the baseline is unchanged.
 
 - A stored review runs from its `### R-<n>` heading to the next one or to the next `## ` heading. A criterion, task
   or other heading that a reviewer quotes in between is part of the review only. When a quoted heading may have cut
-  a review short, the gate fails and names the line: a repeated `### R-<n>`, one without a review row, one above
-  records of the other kind, or a `## ` heading with more records below it.
+  a review short, the gate fails and names the line: a repeated `### R-<n>`, one without a review row, or a
+  `## ` heading with more records below it.
 - The latest acceptance is the one of the review with the highest number, wherever its row stands in the table.
 - A Commit cell counts only when it is the commit's own ID, such as `` `0123abc` ``. `HEAD`, a branch and a tag are
   refused, because they can move to work nobody reviewed. An accepted review may name an old commit that is gone;

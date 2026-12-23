@@ -159,18 +159,22 @@ var commitID = regexp.MustCompile(`^[0-9a-f]{4,64}$`)
 
 // ResolveCommit returns the full ID of the commit a Review Log cell names, or
 // why the cell names none, as the end of a sentence about it. Only the commit's
-// own ID counts: HEAD, a branch or a tag can move to work nobody reviewed, and
-// Git reads a branch or tag spelled like an ID before the commit with that ID.
+// own ID counts: HEAD, a branch or a tag can move to work nobody reviewed. A
+// name that is also a branch or tag is refused whatever it points to now.
 // A Git failure that says nothing about the commit is an error.
 func ResolveCommit(ctx context.Context, g gitcmd.Git, id string) (sha, why string, err error) {
 	if !commitID.MatchString(id) {
 		return "", "is not a commit ID; a branch, a tag or HEAD can move", nil
 	}
+	refs, err := g.Output(ctx, "for-each-ref", "--format=%(refname)", "refs/heads/"+id, "refs/tags/"+id, "refs/remotes/*/"+id)
+	if err != nil {
+		return "", "", fmt.Errorf("looking for a branch or tag named %s: %w", id, err)
+	}
+	if slices.ContainsFunc(strings.Fields(refs), func(ref string) bool { return strings.HasSuffix(ref, "/"+id) }) {
+		return "", "is also the name of a branch or tag, which can move; use the full commit ID", nil
+	}
 	sha, err = g.Output(ctx, "rev-parse", "--verify", "-q", "--end-of-options", id+"^{commit}")
 	if err == nil {
-		if !strings.HasPrefix(sha, id) {
-			return "", "is also the name of a branch or tag, which Git reads first; use the full commit ID", nil
-		}
 		return sha, "", nil
 	}
 	if gitcmd.ExitCode(err) < 0 {

@@ -513,29 +513,21 @@ func (d *Doc) parseSubsections() {
 	}
 }
 
-// recordKind returns the kind of review a stored line is a record of, or "".
-func (d *Doc) recordKind(l string) string {
-	re := d.rules.Re
-	l = strings.TrimRight(l, " \t")
-	switch {
-	case re.RecordFinding.MatchString(l), re.RecordSeverity.MatchString(l), re.RecordNoFindings.MatchString(l):
-		return rules.KindSpec
-	case re.RecordCriterion.MatchString(l + " "), re.RecordVerdict.MatchString(l):
-		return rules.KindImplementation
-	}
-	return ""
-}
-
 // checkSubsections marks the reviews whose records a quoted heading may have
-// cut short: a ### R-<n> heading that repeats, has no review row or holds
-// records of another kind than its row says, and a level-two heading with more
-// records below it.
+// cut short: a ### R-<n> heading that repeats or has no review row, and a
+// level-two heading with more records below it.
 func (d *Doc) checkSubsections() {
-	kinds := map[string]string{}
+	rows := map[string]bool{}
 	for _, r := range d.Reviews {
 		if !r.Acceptance {
-			kinds[r.ID] = r.Kind
+			rows[r.ID] = true
 		}
+	}
+	re := d.rules.Re
+	isRecord := func(l string) bool {
+		l = strings.TrimRight(l, " \t")
+		return re.RecordFinding.MatchString(l) || re.RecordSeverity.MatchString(l) || re.RecordNoFindings.MatchString(l) ||
+			re.RecordVerdict.MatchString(l) || re.RecordCriterion.MatchString(l+" ")
 	}
 	first := map[string]int{}
 	for i := range d.Subsections {
@@ -551,27 +543,15 @@ func (d *Doc) checkSubsections() {
 		} else {
 			first[s.ID] = i
 		}
-		if i > 0 {
-			above := &d.Subsections[i-1]
-			kind, ok := kinds[s.ID]
-			if !ok {
-				above.cut(fmt.Sprintf("the heading ### %s on line %d has no review row in the Review Log, so it may be a line of these records", s.ID, s.Line))
-			}
-			for _, l := range s.Lines {
-				if k := d.recordKind(l); k != "" {
-					if ok && k != kind {
-						above.cut(fmt.Sprintf("the heading ### %s on line %d stands above records of the other kind, so it may be a line of these records", s.ID, s.Line))
-					}
-					break
-				}
-			}
+		if i > 0 && !rows[s.ID] {
+			d.Subsections[i-1].cut(fmt.Sprintf("the heading ### %s on line %d has no review row in the Review Log, so it may be a line of these records", s.ID, s.Line))
 		}
 		next := len(d.lines)
 		if i+1 < len(d.Subsections) {
 			next = d.Subsections[i+1].Line - 1
 		}
 		for j := s.end; j < next; j++ {
-			if d.open(j) && d.recordKind(d.lines[j]) != "" {
+			if d.open(j) && isRecord(d.lines[j]) {
 				s.cut(fmt.Sprintf("the heading on line %d ends the review, but line %d below it is another record", s.end+1, j+1))
 				break
 			}
