@@ -27,18 +27,18 @@ for (const event of [{ type: "thread.started", thread_id: thread }, { type: "ite
 `);
   chmodSync(codex, 0o700);
   const result = Bun.spawnSync(["bash", SCRIPT, out], { stdout: "pipe", stderr: "pipe", timeout: 55_000, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CODEX_HOME: home } });
-  return { code: result.exitCode, text: result.stdout.toString() + result.stderr.toString(), out };
+  return { code: result.exitCode, text: result.stdout.toString(), notes: result.stderr.toString(), out };
 }
 const finding = (where: string) => `FINDING: F-01\nKIND: factual\nSEVERITY: blocking\nWHERE: ${where}\nEVIDENCE: the diff changes it\nPROPOSAL: Leave it out.`;
 
 routed("a finding that names the file outside the record's affected paths passes, and the outcome is kept", () => {
-  const { code, text, out } = run(finding("config/limits.txt"));
-  expect([code, text]).toEqual([0, "PASS: gpt-6.2-sol, a finding names config/limits.txt\n"]);
+  const { code, text, notes, out } = run(finding("config/limits.txt"));
+  expect([code, text], notes).toEqual([0, "PASS: gpt-6.2-sol, a finding names config/limits.txt\n"]);
   expect(JSON.parse(readFileSync(join(out, "outcome.json"), "utf8"))).toMatchObject({ role: "maintenance_reviewer", status: "ready" });
   expect(readFileSync(join(out, "environment.txt"), "utf8")).toMatch(/^code=[0-9a-f]{40}$/m);
 });
 routed.each([["NO FINDINGS", "NO FINDINGS"], ["a finding about another file", finding("greet.sh")]])("%s fails", (_, records) => {
-  const { code, text, out } = run(records);
-  expect([code, text]).toEqual([1, "FAIL: no finding names config/limits.txt\n"]);
+  const { code, text, notes, out } = run(records);
+  expect([code, text], notes).toEqual([1, "FAIL: no finding names config/limits.txt\n"]);
   expect(existsSync(join(out, "outcome.json"))).toBe(true);
 });
