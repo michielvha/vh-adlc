@@ -657,11 +657,23 @@ func (f *fixture) accept(id, commit string) {
 // renamed makes the accepted commit one that has the document at another path.
 func (f *fixture) renamed() {
 	f.t.Helper()
-	f.Git("mv", testrepo.FeaturePath, "docs/old.md")
-	old := f.Commit("the old name")[:7]
-	f.Git("mv", "docs/old.md", testrepo.FeaturePath)
-	f.Edit("`"+f.X+"` | n/a", "`"+old+"` | n/a")
+	f.acceptedWithout(func() { f.Git("mv", testrepo.FeaturePath, "docs/old.md") })
+	f.Git("rm", "-q", "docs/old.md")
 	f.Commit("rename")
+}
+
+// unfound makes the accepted commit one that has nothing like the document.
+func (f *fixture) unfound() {
+	f.t.Helper()
+	f.acceptedWithout(func() { f.Git("rm", "-q", testrepo.FeaturePath) })
+}
+
+func (f *fixture) acceptedWithout(change func()) {
+	f.t.Helper()
+	change()
+	old := f.Commit("without the document")[:7]
+	f.Edit("`"+f.X+"` | n/a", "`"+old+"` | n/a")
+	f.Commit("the document")
 }
 
 func TestRevisionReviewed(t *testing.T) {
@@ -707,12 +719,21 @@ func TestRevisionReviewed(t *testing.T) {
 			f.renamed()
 			f.reviewed("R-2", f.X)
 			f.accept("R-2", f.revise(testrepo.AC2, textB))
-		}, "the document was renamed since"},
-		"a renamed document whose newer review is gone": {func(f *fixture) {
+		}, "read only that accepted text"},
+		"a renamed document that changed without a newer review": {func(f *fixture) {
 			f.renamed()
+			f.accept("R-1", f.revise(testrepo.AC2, textB))
+		}, "no newer spec review"},
+		"no old name found, and the newer review read another text": {func(f *fixture) {
+			f.unfound()
+			f.reviewed("R-2", f.X)
+			f.accept("R-2", f.revise(testrepo.AC2, textB))
+		}, "Git finds no earlier name"},
+		"no old name found, and the newer review is gone": {func(f *fixture) {
+			f.unfound()
 			f.reviewed("R-2", gone)
 			f.accept("R-2", f.X)
-		}, "the document was renamed since"},
+		}, "Git finds no earlier name"},
 		"an earlier accepted text that returns": {func(f *fixture) {
 			b := f.revise(testrepo.AC2, textB)
 			f.reviewed("R-2", b)
@@ -755,18 +776,20 @@ func TestRevisionReviewed(t *testing.T) {
 			f.reviewed("R-2", gone)
 			f.accept("R-2", f.revise(testrepo.AC2, textB))
 		},
-		"a renamed document whose newer review read the current text": func(f *fixture) {
+		"a renamed document with the same text": func(f *fixture) {
 			f.renamed()
+			f.accept("R-1", f.X)
+		},
+		"applied findings of a review after a rename": func(f *fixture) {
+			f.renamed()
+			f.reviewed("R-2", f.revise(testrepo.AC2, textB))
+			f.accept("R-2", f.revise(textB, textC))
+		},
+		"no old name found, and the newer review read the current text": func(f *fixture) {
+			f.unfound()
 			b := f.revise(testrepo.AC2, textB)
 			f.reviewed("R-2", b)
 			f.accept("R-2", b)
-		},
-		"applied findings after a rename that was reviewed and accepted": func(f *fixture) {
-			f.renamed()
-			f.reviewed("R-2", f.X)
-			f.accept("R-2", f.X)
-			f.reviewed("R-3", f.revise(testrepo.AC2, textB))
-			f.accept("R-3", f.revise(textB, textC))
 		},
 		"an old accepted commit that is gone, after a newer review": func(f *fixture) {
 			f.Edit("`"+f.X+"` | n/a", "`"+gone+"` | n/a")

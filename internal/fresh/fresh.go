@@ -174,8 +174,12 @@ func ResolveCommit(ctx context.Context, g gitcmd.Git, id string) (sha, why strin
 		return "", "is also the name of a branch or tag, which can move; use the full commit ID", nil
 	}
 	sha, err = g.Output(ctx, "rev-parse", "--verify", "-q", "--end-of-options", id+"^{commit}")
-	if err == nil {
+	if err == nil && strings.HasPrefix(sha, id) {
 		return sha, "", nil
+	}
+	if err == nil {
+		// Git followed an annotated tag, whose own ID the cell names.
+		return "", "is not a commit but a tag", nil
 	}
 	if gitcmd.ExitCode(err) < 0 {
 		return "", "", fmt.Errorf("resolving %s: %w", id, err)
