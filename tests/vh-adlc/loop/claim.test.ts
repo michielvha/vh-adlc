@@ -33,7 +33,7 @@ function setup(state: "detached" | "owned" | "unrelated", settings = "schema_ver
   else git(primary, "worktree", "add", "-q", "-b", state === "owned" ? "session-wt" : "someone-else", host, "origin/main");
   return { remote, primary, host };
 }
-const edit = (root: string) => writeFileSync(join(root, DOC), "---\nstatus: in-progress\nbranch: feat/f\n---\n# F\n");
+const edit = () => "---\nstatus: in-progress\nbranch: feat/f\n---\n# F\n";
 const request = (owned: string[] = []) => ({ document: DOC, featureBranch: "feat/f", defaultBranch: "main", ownedBranches: owned, message: "docs(specs): claim f [skip ci]", edit });
 function state(root: string) {
   return { head: git(root, "rev-parse", "HEAD"), branch: git(root, "branch", "--show-current"), branches: git(root, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads"),
@@ -80,6 +80,16 @@ describe("claiming", () => {
     const before = state(host);
     expect((await claim(host, request())).status).toBe("refused");
     expect(state(host)).toEqual(before);
+  });
+
+  test("an edit made while the claim runs is kept, and the claim is refused", async () => {
+    const { remote, host } = setup("detached");
+    const tip = git(remote, "rev-parse", "main");
+    const result = await claim(host, { ...request(), beforeWrite: () => writeFileSync(join(host, DOC), "---\nstatus: planned\n---\n# F, edited\n") });
+    expect(result).toMatchObject({ status: "refused" });
+    if (result.status === "refused") expect(result.reason).toContain("changed while it was being claimed");
+    expect(readFileSync(join(host, DOC), "utf8")).toContain("# F, edited");
+    expect([git(remote, "rev-parse", "main"), git(host, "rev-parse", "HEAD")]).toEqual([tip, tip]);
   });
 
   test("a rejected push keeps the local claim commit, creates no feature branch and reports the claim pending", async () => {

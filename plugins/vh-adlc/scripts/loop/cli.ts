@@ -29,7 +29,7 @@ import { contextReport, loopContext, type LoopContext } from "./procedure";
 import { cacheReviewPages, docsCache } from "./pages";
 import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, uncommittedPaths, type RungStage } from "./rungs";
 import { ciReport, conventionSupportsSkipPaths, deliveryVerdict, repositoryVisibility, skipMarker } from "./delivery";
-import { claim, claimedDocument, claimLint, isolation } from "./claim";
+import { claim, claimedDocument, isolation } from "./claim";
 import { mergeEligibility } from "./merge";
 import { diffPaths, rangePaths } from "./git-paths";
 import { reviewScope, type ReviewScope } from "./review-scope";
@@ -174,14 +174,7 @@ export async function main(argv: string[]): Promise<number> {
     const result = await claim(repo, { document, featureBranch, defaultBranch: need(options, "default-branch"), message: need(options, "message"),
       client: options.client, noPush: options["no-push"] === "true",
       ownedBranches: options.owned ? options.owned.split(",") : [],
-      check: root => {
-        try { return claimLint(root, document, claimedDocument(readFileSync(join(root, document), "utf8"), { featureBranch, description })); }
-        catch (error) { return (error as Error).message; }
-      },
-      edit: root => {
-        const path = join(root, document);
-        writeFileSync(path, claimedDocument(readFileSync(path, "utf8"), { featureBranch, description }));
-      } });
+      edit: text => claimedDocument(text, { featureBranch, description }) });
     console.log(JSON.stringify(result)); return result.status === "claimed" ? 0 : 3;
   }
   if (command === "ci") {
@@ -217,7 +210,7 @@ export async function main(argv: string[]): Promise<number> {
     const results = options.run === "true" ? (await runRungs(repo, applicable, { committedOnly: stage === "completion" })).map(({ output, ...rest }) => {
       const record = recorded.get(rest.name);
       const procedure = applicable.find(rung => rung.name === rest.name)?.procedure !== undefined;
-      return { ...rest, ...(record && procedure && !rest.uncommitted ? record : {}), output_tail: output?.slice(-2000) };
+      return { ...rest, ...(record && procedure && !rest.off_commit ? record : {}), output_tail: output?.slice(-2000) };
     }) : [];
     // After a merge the checks must have run at that merge itself: results from any other checkout
     // (a later repair on the default branch, say) block rather than stand in for it.

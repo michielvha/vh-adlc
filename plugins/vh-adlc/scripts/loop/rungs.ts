@@ -12,7 +12,7 @@ export const RUNG_STAGES = ["task", "completion"] as const;
 export type RungStage = typeof RUNG_STAGES[number];
 export type Rung = { name: string; when: "always" | { paths: string[] }; stages: RungStage[]; command?: string; procedure?: string; skipped_pattern?: string; timeout_minutes?: number };
 export type RungState = "passed" | "failed" | "not run";
-export type RungResult = { name: string; state: RungState; reason: string; commit: string; exit_code?: number; skipped?: string[]; timed_out?: true; output?: string; uncommitted?: true };
+export type RungResult = { name: string; state: RungState; reason: string; commit: string; exit_code?: number; skipped?: string[]; timed_out?: true; output?: string; off_commit?: true };
 
 function git(repo: string, args: string[]): string {
   const run = Bun.spawnSync(["git", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
@@ -55,24 +55,26 @@ export function uncommittedPaths(repo: string): string[] {
 }
 
 /**
- * Runs the rungs in the worktree and reports them for its HEAD. With `committedOnly`, the completion stage,
- * uncommitted work stops every rung, written procedures included: a check of files that are in no commit
- * says nothing about the commit being pushed or delivered. A command that leaves such work behind blocks too,
- * and so do the rungs after it.
+ * Runs the rungs in the worktree and reports them for its HEAD. With `committedOnly`, the completion stage and
+ * merge eligibility, the worktree must hold exactly that commit before and after every command: otherwise what
+ * was checked says nothing about the commit being pushed, delivered or merged. The command that moved away from
+ * it blocks, and so do the rungs after it, written procedures included.
  */
 export async function runRungs(repo: string, rungs: Rung[], options: { timeoutMs?: number; committedOnly?: boolean } = {}): Promise<RungResult[]> {
   const commit = git(repo, ["rev-parse", "HEAD"]).trim();
-  const dirty = () => {
-    const paths = options.committedOnly ? uncommittedPaths(repo) : [];
-    return paths.length ? `${paths.slice(0, 5).join(", ")}${paths.length > 5 ? ` and ${paths.length - 5} more` : ""}. Commit or undo only what this feature or its checks changed. When any of it is other work, leave it alone and run the stage in a clean worktree at this commit` : "";
+  const drift = () => {
+    if (!options.committedOnly) return "";
+    const head = git(repo, ["rev-parse", "HEAD"]).trim(), paths = uncommittedPaths(repo);
+    if (head !== commit) return `HEAD is at ${head.slice(0, 7)} and not at ${commit.slice(0, 7)}. A check may not switch commits`;
+    return paths.length ? `uncommitted changes are not part of ${commit.slice(0, 7)}: ${paths.slice(0, 5).join(", ")}${paths.length > 5 ? ` and ${paths.length - 5} more` : ""}. Commit or undo only what this feature or its checks changed. When any of it is other work, leave it alone and run the stage in a clean worktree at this commit. A report a check generates goes outside the checkout or to an ignored path` : "";
   };
   const results: RungResult[] = [];
-  let left = dirty();
+  let off = drift();
   for (const rung of rungs) {
-    if (left) { results.push({ name: rung.name, state: "not run", uncommitted: true, reason: `uncommitted changes are not part of ${commit.slice(0, 7)}: ${left}`, commit }); continue; }
+    if (off) { results.push({ name: rung.name, state: "not run", off_commit: true, reason: off, commit }); continue; }
     const result = await runRung(repo, rung, commit, options.timeoutMs);
-    if (rung.command !== undefined) left = dirty();
-    results.push(left ? { ...result, state: result.state === "passed" ? "not run" : result.state, uncommitted: true, reason: `${result.reason}, and the command left uncommitted changes: ${left}` } : result);
+    if (rung.command !== undefined) off = drift();
+    results.push(off ? { ...result, state: result.state === "passed" ? "not run" : result.state, off_commit: true, reason: `${result.reason}, but after the command ${off}` } : result);
   }
   return results;
 }
@@ -107,7 +109,7 @@ export function mayAdvance(results: RungResult[], options: { head: string; decla
   if (!options.declared) return { advance: true, lookup: "agents-md", blocking: [] };
   const allowed = new Set(options.allowances ?? []);
   const blocking = results.filter(result => {
-    if (result.commit !== options.head || result.uncommitted) return true;
+    if (result.commit !== options.head || result.off_commit) return true;
     if (result.state === "passed") return false;
     if (result.state === "failed") return true;
     if (result.skipped?.length) return !result.skipped.every(sub => allowed.has(`${result.name}/${sub}`));

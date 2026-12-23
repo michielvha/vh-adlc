@@ -104,10 +104,10 @@ export async function mergeEligibility(repo: string, options: { base: string; he
   if (classified.blocking.length) return { ...base, class: selected.name, contract: selected.contract, eligible: false, results: [], blocking: classified.blocking, reason: "the change touches paths this class does not cover" };
   const results = (await runRungs(repo, named, { timeoutMs: options.timeoutMs, committedOnly: true })).map(({ output: _output, ...rest }) => {
     const record = options.records?.get(rest.name);
-    return named.find(rung => rung.name === rest.name)?.procedure !== undefined && record ? { ...rest, ...record } : rest;
+    return named.find(rung => rung.name === rest.name)?.procedure !== undefined && record && !rest.off_commit ? { ...rest, ...record } : rest;
   });
   // Unlike delivery, no allowance applies: a check that did not pass leaves the decision with the owner.
-  const blocking = results.filter(result => result.state !== "passed" || result.commit !== head).map(result => `rung ${result.name}: ${result.state}`);
+  const blocking = results.filter(result => result.state !== "passed" || result.off_commit || result.commit !== head).map(result => `rung ${result.name}: ${result.state}`);
   return { ...base, class: selected.name, contract: selected.contract, eligible: blocking.length === 0, results, blocking,
     reason: blocking.length ? "a required check did not pass at this head" : "every changed path is inside the class and every named check passed at this head; confirm the semantic checks before merging" };
 }

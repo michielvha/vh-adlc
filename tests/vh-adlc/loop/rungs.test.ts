@@ -182,7 +182,16 @@ describe("uncommitted work", () => {
     const { code, json } = rungs(root, "--base", "main", "--allow", "first,second");
     expect([code, json.advance, json.blocking]).toEqual([3, false, ["first", "second"]]);
     expect(json.results.map((r: { state: string }) => r.state)).toEqual(["not run", "not run"]);
-    expect(json.results[0].reason).toContain("left uncommitted changes: state");
+    expect(json.results[0].reason).toContain("uncommitted changes are not part of");
+  });
+
+  test("a rung that switches commits blocks, even when a later rung would switch back", () => {
+    const { root } = feature("schema_version: 1\nverification_rungs:\n  - name: setup\n    when: always\n    command: \"git switch -q --detach fixture\"\n  - name: check\n    when: always\n    command: \"grep -q fixed state\"\n  - name: teardown\n    when: always\n    command: \"git switch -q feat/x\"\n");
+    git(root, "switch", "-q", "-c", "fixture"); write(root, { state: "fixed\n" }); commitAll(root, "fixture");
+    git(root, "switch", "-q", "feat/x"); write(root, { state: "broken\n" }); commitAll(root, "broken state");
+    const { code, json } = rungs(root, "--base", "main", "--allow", "setup,check,teardown");
+    expect([code, json.advance, json.blocking]).toEqual([3, false, ["setup", "check", "teardown"]]);
+    expect(json.results[0].reason).toContain("HEAD is at");
   });
 
   test("the reason never tells the operator to commit or remove other work", () => {
@@ -191,6 +200,7 @@ describe("uncommitted work", () => {
     const reason = rungs(root, "--base", "main").json.results[0].reason;
     expect(reason).toContain("only what this feature or its checks changed");
     expect(reason).toContain("leave it alone");
+    expect(reason).toContain("outside the checkout or to an ignored path");
   });
 
   test("a delivery check does not pass on a repair that is only in the worktree", () => {

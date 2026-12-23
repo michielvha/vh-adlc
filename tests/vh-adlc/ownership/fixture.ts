@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { FEATURE_BODY } from "../feature-document";
 import { gitEnvironment } from "../../../plugins/vh-adlc/scripts/git-read";
 
 export const REF = "refs/heads/vh-adlc/work-ownership";
@@ -49,7 +48,7 @@ exec "$verb" "$VH_FIXTURE_GIT/team/$remote.git"
   mkdirSync(join(seed, "docs/specs"), { recursive: true });
   mkdirSync(join(seed, ".vh-adlc"));
   writeFileSync(join(seed, "AGENTS.md"), "Feature documents: docs/specs/\n");
-  writeFileSync(join(seed, SPEC), `---\nstatus: planned\nstatus_description: "Accepted."\nissue: https://fixture.test/team/project/issues/42\ngoal: "g"\ncovers:\n  - src/\n---\n${FEATURE_BODY}`);
+  writeFileSync(join(seed, SPEC), "---\nstatus: planned\nissue: https://fixture.test/team/project/issues/42\n---\n# Example\n");
   git(seed, env, "add", "-A");
   git(seed, env, "commit", "-qm", "fixture: initial feature");
   git(seed, env, "remote", "add", "origin", URL);

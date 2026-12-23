@@ -16,13 +16,12 @@ Affected paths: `plugins/vh-adlc/scripts/loop/rungs.ts`, `plugins/vh-adlc/script
 `plugins/vh-adlc/scripts/loop/cli.ts`, `plugins/vh-adlc/scripts/loop/merge.ts`,
 `plugins/vh-adlc/references/loop-settings.md`, `plugins/vh-adlc/references/review-protocol.md`, the review,
 spec and ship skills, `.vh-adlc/cleanup.yaml` with its test `internal/clean/manifest_test.go`,
-the `rungs`, `cli`, `review-route` and `review-scope` tests under `tests/vh-adlc/loop/`,
-`tests/vh-adlc/ownership/adapter.test.ts` and its fixture, `tests/vh-adlc/feature-document.ts`, `tests/vh-adlc/direct-operation-compatibility.test.ts`, the
-version in both plugin manifests and this record.
+the `rungs`, `cli`, `claim`, `merge`, `review-route` and `review-scope` tests under `tests/vh-adlc/loop/`,
+`tests/vh-adlc/ownership/adapter.test.ts`, `tests/vh-adlc/direct-operation-compatibility.test.ts`, the version in
+both plugin manifests and this record.
 
-Verification inputs: `plugins/vh-adlc/scripts/loop/git-paths.ts`, `plugins/vh-adlc/scripts/ensure-vh-adlc.sh`
-and `plugins/vh-adlc/scripts/ownership/`. The version lines and `vh-adlc.lock.json` are not review inputs. The
-manifests hold the placeholder `0.999.0` until this branch is next to land; `check` runs again after that.
+Verification inputs: `plugins/vh-adlc/scripts/loop/git-paths.ts` and `plugins/vh-adlc/scripts/ownership/`.
+The version lines and `vh-adlc.lock.json` are not review inputs. The manifests hold the placeholder `0.999.0` until this branch is next to land; `check` runs again after that.
 
 Proposed change:
 
@@ -30,15 +29,19 @@ Proposed change:
   temporary directory and returns `records_file` and `records_sha256`. The review and spec skills point to
   `review-protocol.md`, which says to pass that file to `review check`. When the file cannot be written, its
   directory is removed and the outcome says so in `records_file_error`.
-- F-08: at the completion stage, before and after a merge, a staged, unstaged or untracked file that Git does
-  not ignore leaves every rung `not run`, and the reason names the files. A command that leaves such a file
-  behind blocks too, and the rungs after it do not run. A recorded procedure result or an `--allow` does not
-  change that. The reason says to leave other people's work alone. `merge-eligibility` gets the same check
-  after each command. The task stage reports such files under `uncommitted`.
-- F-10: the claim first refuses a feature branch that Git could not create. It then replaces whole frontmatter
-  fields and keeps their comments. The result must read back with only `status`, `status_description` and
-  `branch` changed, and the locked binary's `lint` must pass on it. Otherwise the claim is refused with exit 3
-  before the writer reservation. A status other than `planned` used to end in exit 2.
+- F-08: at the completion stage, before and after a merge, the worktree must hold exactly the commit being checked,
+  before and after every command. A staged, unstaged or untracked file that Git does not ignore, or a moved `HEAD`,
+  leaves that rung and the ones after it `not run`, with the reason. A recorded procedure result or an `--allow`
+  does not change that. The reason says to leave other people's work alone and where to send a generated report.
+  `merge-eligibility` applies the same check, and a recorded procedure no longer covers it up. The task stage
+  reports uncommitted files under `uncommitted`.
+- F-10: the claim edits `status`, `status_description` and `branch` only where each stands at most once, on one line,
+  as a plain or quoted value without a comment. For any other form of them, a top-level line that is no
+  `field: value`, a control character or CRLF line ends, it refuses and names the line. It reads no YAML and does
+  not judge the other fields. The document is read once, and it must still hold the same bytes just before the
+  write. Before anything is reserved, the branch name must be valid and must not match a branch on `origin` or a
+  local one, exactly or as a parent or child, whatever the letter case. A refusal ends in exit 3; a status other
+  than `planned` used to end in exit 2.
 
 Limits:
 
@@ -46,12 +49,11 @@ Limits:
   The digest is not stored in the document, and `review check` does not compare it.
 - A run that dies leaves the records directory behind. `vh-adlc clean` removes it in this repository, because
   its manifest now declares the glob. Adopters without that rule keep it.
-- The claim refuses CRLF line ends, a field given twice, and a blank line or a comment inside a value it would
-  have to replace or step over. The reason names the cause.
-- For the `lint` check the edited document stands in the worktree for a moment, and the original is put back. A
-  process killed in that moment leaves an uncommitted edit.
-- The claim needs the locked binary and the pinned convention page. Without them it is refused.
-- The claim does not run `gate in-progress`. The implement skill runs it first.
+- The claim does not find a fault in another field, such as invalid YAML there. `vh-adlc lint` and the
+  `in-progress` gate do, and the implement skill runs the gate first.
+- When the document changes during the claim, the reservation made just before stays with this session.
+- An edit saved in the instant between the last comparison and the write, or before the commit, is not seen.
+- A command that moves away from the commit and back within one rung is not seen.
 
 Required checks: Each regression test fails on the task base and passes with the change. The focused suites
 below pass. CI passes on the exact head. One independent review covers the exact commit.
@@ -64,20 +66,31 @@ record.
 
 - First round, the tests of `c343a29c51dbf223a8a214d185bfb552687840fd` on the task base source: 51 pass, 16 fail.
   The 16 are its regression tests: two for F-07, four for F-08 and ten for F-10.
-- Second round, the tests of this commit on `c343a29c51dbf223a8a214d185bfb552687840fd`: 22 failed. They cover the
-  review's R-02 and R-04 to R-08: the leftover directory, the wording, a rung that writes files, lost comments,
-  branch names, repeated fields, a value only the binary rejects, and a refused claim in a repository with
-  reservations.
-- With the change, 566 pass, 0 fail in `tests/vh-adlc/` on `loop/cli`, `loop/rungs`, `loop/claim`, `loop/merge`,
+- Second round, the tests of `5ad42a55cea14847eae24a0d1002dce41fb9df17` on `c343a29c51dbf223a8a214d185bfb552687840fd`:
+  22 failed.
+- Third round, the tests of this commit on `5ad42a55cea14847eae24a0d1002dce41fb9df17`: 87 pass, 36 fail. Among the
+  failures are the branch names that only `origin` has or that differ in letter case, a rung that switches commits,
+  a procedure recorded after a rung that left files, and the wording for generated reports. The claim cases on
+  the frontmatter fail there for another reason: the `lint` step refuses their short documents. The edit
+  function of that commit was therefore called directly. It accepted a second branch key that was escaped or
+  anchored, dropped a comment on a second line and kept a line of a folded value as a comment. The function in
+  this commit refuses all four and names the line. The test for an edit made during the claim uses a new test
+  seam and was not run there.
+- With the change, 578 pass, 0 fail in `tests/vh-adlc/` on `loop/cli`, `loop/rungs`, `loop/claim`, `loop/merge`,
   `loop/review-route`, `loop/review-scope`, `ownership/`, `check`, `direct-operation-compatibility`,
   `bounded-spec-review`, `proportional-review`, `criterion-verdict-review` and `seo`. `TestOwnManifest` in
   `internal/clean` passes.
+- The claim's edit was tried on all 77 documents in `docs/specs/` as if each were planned. It refuses none and changes
+  no other line. The two that are planned now are `maintenance-reviewer-role.md` and `retro-report-quality.md`.
 
 ## Reviews
 
-An independent review ran at `c343a29c51dbf223a8a214d185bfb552687840fd` and returned seven should-fix findings and
-one nit, F-01 to F-08 in its own numbering, written R-01 to R-08 here. This commit answers all eight. It is not a
-review of this commit.
+Two independent reviews ran on earlier commits, and neither is a review of this one:
+
+- At `c343a29c51dbf223a8a214d185bfb552687840fd`: seven should-fix findings and one nit.
+- At `5ad42a55cea14847eae24a0d1002dce41fb9df17`: one blocking finding, six should-fix findings and one nit. The blocking
+  one came from the `lint` step the first round had added to the claim, which could overwrite an edit made
+  meanwhile. This commit removes that step, makes the claim simpler and answers all eight.
 
 ## State
 
