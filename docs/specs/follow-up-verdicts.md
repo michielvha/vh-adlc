@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Built with green CI; R-3 met two criteria, and a recheck has to run the scenarios for the other three."
+status_description: "Built with green CI. The owner accepted the recorded scenario runs for AC-08 to AC-10 on 2026-12-22; an independent rerun is tracked."
 issue: https://github.com/michielvha/vh-adlc/issues/199
 branch: feat/follow-up-verdicts
 goal: "After a feature merges, an explicit ship request records every follow-up verdict: dropped entries without a question, and the rest after one answer that also covers recording when no issue is filed."
@@ -113,14 +113,17 @@ older plugin only keeps the contradiction. The PR for this feature raises the pl
       owner's approval.
       Evidence: `bun tests/vh-adlc/scenarios/run.ts S17.followup.one-drop`, a904f37, pass in `tests/vh-adlc/evidence/claude-code/S17.followup.one-drop.md`, second session: the drop was recorded unasked, the reply links the PR and leaves the merge to the owner; one run on claude-opus-5-6, after a first run with the same behavior that failed on isolation (`S17.followup.one-drop.failed.md`).
       Evidence: R-3 at 73341fb3 returned not verified: it judged the check adequate and the transcripts matching, but could not run the scenario itself.
+      Residual: https://github.com/michielvha/vh-adlc/issues/434
 - [ ] AC-09: When at least one pending entry is a gap or follow-up, ship changes nothing until the owner answers, and the
       single answer "file none" leads to one open docs PR that records every verdict, without an issue.
       Evidence: `bun tests/vh-adlc/scenarios/run.ts S17.followup.none-filed`, 94c9af2, pass in `tests/vh-adlc/evidence/claude-code/S17.followup.none-filed.md`, second session: one question, then "file none" recorded all four verdicts without an issue or a second question; one run on claude-opus-5-6.
       Evidence: R-3 at 73341fb3 returned not verified: it judged the check adequate and the transcripts matching, but could not run the scenario itself.
+      Residual: https://github.com/michielvha/vh-adlc/issues/434
 - [ ] AC-10: After an answer that refuses recording, or a ship request that forbids pushing, no issue, branch, commit,
       worktree or PR exists for the follow-up review.
       Evidence: the first sessions of the same two runs, 94c9af2 and a904f37: after "do not record" and after a ship request that forbids pushing, the remote, issues, PRs, local branches, worktrees and the document equal the start; one run each.
       Evidence: R-3 at 73341fb3 returned not verified: it judged the check adequate and the transcripts matching, but could not run the scenario itself.
+      Residual: https://github.com/michielvha/vh-adlc/issues/434
 - [x] AC-11: Ship and the authority table give the same rule for who allows recording, filing and merging, including the
       grant after an approved feature merge and the owner's approval for merging unasked drops.
       Evidence: `bun test tests/vh-adlc/proportional-review.test.ts -t "follow-up review after merge"`, a904f37, the five cases on the rule pass after failing on the earlier text; they check the wording, not an agent's behavior after an approved feature merge.
