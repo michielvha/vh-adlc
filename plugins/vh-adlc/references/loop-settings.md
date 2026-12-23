@@ -204,8 +204,8 @@ developer_instructions="Inspect the repository with shell commands before you an
 ```
 
 In the `argv` it also covers a prompt written by hand and run with the same arguments. With
-`model_attestation: codex-session`, the route leaves a review pending when no command the reviewer ran
-returned output.
+`model_attestation: codex-session`, the route leaves a review pending unless a command that names the document's file
+ended with exit 0 and returned text.
 
 The route's boundary limits different things on each host, so the sandbox Codex needs differs too:
 

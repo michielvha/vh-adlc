@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pidNamespaceAvailable, resolvedPath, runOwnedClient, seatbeltAvailable } from "../triage/owned-process";
 import { nulRecords, statusEntries } from "./git-paths";
 import { readablePage } from "./pages";
@@ -321,16 +321,22 @@ function substitute(argv: string[], values: Record<string, string>): string[] {
   return argv.map(part => part.replace(/\{(model|prompt|prompt_file|export_dir)\}/g, (_, name: string) => values[name] ?? ""));
 }
 
-/** What Codex's `--json` stream tells: its thread, the final agent message, and whether a command returned text. */
-function codexStream(stdout: string): { thread?: string; reply: string; read: boolean } {
+/**
+ * What Codex's `--json` stream tells: its thread, the final agent message, and whether the reviewer read the
+ * document. It did when a command that names the document's file ended with exit 0 and returned text. In 36 of 36
+ * recorded reviews with commands one did; a failed command or one such as `pwd` says nothing about the document.
+ */
+function codexStream(stdout: string, document = ""): { thread?: string; reply: string; read: boolean } {
   let thread: string | undefined, reply = "", read = false;
+  const file = basename(document);
   for (const line of stdout.split("\n")) {
-    let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; aggregated_output?: unknown } } | null;
+    let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; command?: unknown; exit_code?: unknown; aggregated_output?: unknown } } | null;
     try { event = JSON.parse(line); } catch { continue; }
     if (!event) continue;
     if (event.type === "thread.started" && event.thread_id) thread = event.thread_id;
     if (event.type === "item.completed" && event.item?.type === "agent_message" && typeof event.item.text === "string") reply = event.item.text;
-    if (event.type === "item.completed" && event.item?.type === "command_execution" && typeof event.item.aggregated_output === "string" && event.item.aggregated_output) read = true;
+    const { type, command, exit_code: exit, aggregated_output: output } = event.type === "item.completed" ? event.item ?? {} : {};
+    if (type === "command_execution" && exit === 0 && typeof command === "string" && command.includes(file) && typeof output === "string" && output) read = true;
   }
   return { thread, reply, read };
 }
@@ -346,11 +352,11 @@ function regularFile(path: string): string {
 
 /**
  * Codex's `--json` stream names the thread; its session log under `$HOME/.codex/sessions` records the
- * model that served it. Returns the reply text (the final agent message), the attested model and whether any
- * of the reviewer's commands returned output.
+ * model that served it. Returns the reply text (the final agent message), the attested model and whether the
+ * reviewer read `document`.
  */
-export function codexSession(stdout: string, home: string, codexHome?: string): { reply: string; read: boolean; model?: string; thread?: string; error?: string } {
-  const { thread, reply, read } = codexStream(stdout);
+export function codexSession(stdout: string, home: string, codexHome?: string, document?: string): { reply: string; read: boolean; model?: string; thread?: string; error?: string } {
+  const { thread, reply, read } = codexStream(stdout, document);
   if (!thread || !/^[0-9a-f-]{16,}$/i.test(thread)) return { reply, read, error: "the Codex stream named no thread id, so the served model cannot be attested" };
   // Codex keeps its sessions under CODEX_HOME when that is set, else under ~/.codex.
   const sessions = codexHome ? join(codexHome, "sessions") : join(home, ".codex", "sessions");
@@ -560,8 +566,8 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     if (result.timed_out) return { status: "pending", reason: "the reviewer command timed out", reply };
     if (result.exit_code !== 0) return { status: "pending", reason: `the reviewer command failed with exit ${result.exit_code}`, reply, exit_code: result.exit_code };
     // The session log is opened only now, so nothing about it can keep a cleanup or worktree failure from being reported.
-    const attestation = attested ? codexSession(raw, reviewerHome, request.env?.CODEX_HOME ?? process.env.CODEX_HOME) : undefined;
-    // The served model comes first, then whether the reviewer read anything, and only then what it replied.
+    const attestation = attested ? codexSession(raw, reviewerHome, request.env?.CODEX_HOME ?? process.env.CODEX_HOME, request.document) : undefined;
+    // The served model comes first, then whether the reviewer read the document, and only then what it replied.
     if (attestation) {
       if (attestation.error || !attestation.model) return { status: "pending", reason: `model attestation failed: ${attestation.error ?? "no model"}`, reply };
       if (!modelMatches(request.route.model, attestation.model)) return { status: "pending", reason: `model attestation found ${attestation.model}, not the requested ${request.route.model}`, reply };
@@ -569,7 +575,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     // Codex can end its turn on a first message that no command backs, or get no output from any command (#378).
     // Such a reply is not a review, whatever it says: not even NO FINDINGS or a missing page.
     if (attestation && !attestation.read)
-      return { status: "pending", reason: "the reviewer read nothing: no command it ran returned output; run the review again", reply };
+      return { status: "pending", reason: `the reviewer did not read ${request.document}: no successful command that names the file returned text; run the review again`, reply };
     const parsed = parseReply(reply, request.pagesDir);
     if ("error" in parsed) {
       // A model can stop on a page it never tried to read (#378), so the claim holds only when the route cannot read it either.

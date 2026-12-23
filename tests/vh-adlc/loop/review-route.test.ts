@@ -286,8 +286,8 @@ describe("file-only spec reviews read the committed export", () => {
 });
 
 describe("model attestation through the Codex session log", () => {
-  const command = (type: "item.started" | "item.completed", output: string) => JSON.stringify({ type, item: { id: "c", type: "command_execution",
-    command: "cat AGENTS.md", aggregated_output: output, exit_code: type === "item.started" ? null : 0, status: type === "item.started" ? "in_progress" : "completed" } });
+  const command = (type: "item.started" | "item.completed", output: string, text = "sed -n 1,200p docs/specs/feature.md", exit = 0) => JSON.stringify({ type, item: { id: "c", type: "command_execution",
+    command: text, aggregated_output: output, exit_code: type === "item.started" ? null : exit, status: type === "item.started" ? "in_progress" : "completed" } });
   const READ = [command("item.started", ""), command("item.completed", "committed instructions")];
   /**
    * A Codex-style stub: prints a JSON stream with a thread id, the reviewer's commands and the reply as the final
@@ -336,9 +336,17 @@ printf '%s\\n' '{"type":"turn.completed"}'
   });
 
   test("only text a completed command returned counts as reading", () => {
-    const read = (output: unknown) => codexSession(JSON.stringify({ type: "item.completed", item: { type: "command_execution", aggregated_output: output } }), homeDir()).read;
+    const read = (output: unknown) => codexSession(JSON.stringify({ type: "item.completed", item: { type: "command_execution", command: "cat docs/specs/feature.md", exit_code: 0, aggregated_output: output } }), homeDir(), undefined, "docs/specs/feature.md").read;
     for (const output of [undefined, null, "", 1, true, {}, ["text"]]) expect([output, read(output)]).toEqual([output, false]);
     expect(read("text")).toBe(true);
+  });
+
+  test("only a successful command that names the reviewed document counts as reading it", () => {
+    const read = (text: unknown, exit: unknown) => codexSession(JSON.stringify({ type: "item.completed", item: { type: "command_execution", command: text, exit_code: exit, aggregated_output: "text" } }), homeDir(), undefined, "docs/specs/feature.md").read;
+    for (const text of ["cat docs/specs/feature.md", "/bin/zsh -lc 'cd docs/specs && nl -ba feature.md | head -40'", "git show HEAD:docs/specs/feature.md"]) expect([text, read(text, 0)]).toEqual([text, true]);
+    // The findings the first guard let through: a failed read of the first page, and a command that reads nothing.
+    for (const [text, exit] of [["cat /nope/feature-documents.md", 1], ["cat docs/specs/feature.md", 1], ["cat docs/specs/feature.md", null], ["pwd", 0], ["cat AGENTS.md", 0], [undefined, 0], [["cat"], 0]] as const)
+      expect([text, exit, read(text, exit)]).toEqual([text, exit, false]);
   });
 
   // A FIFO would block a plain read for good, so this test also ends only when the log is never waited on.
@@ -357,7 +365,7 @@ printf '%s\\n' '{"type":"turn.completed"}'
   // Each reply below also fails every later check, so losing or reordering a check changes the reason.
   for (const [name, model, commands, body, expected] of [
     ["the served model, before anything else", "gpt-5.3-codex", [], "PAGE NOT CACHED: README.md", "model attestation found gpt-5.3-codex"],
-    ["whether the reviewer read anything, before its reply", "gpt-6.1-sol", [], "PAGE NOT CACHED: README.md", "read nothing"],
+    ["whether the reviewer read anything, before its reply", "gpt-6.1-sol", [], "PAGE NOT CACHED: README.md", "did not read"],
     ["the reply, once the model and the reading are settled", "gpt-6.1-sol", READ, "PAGE NOT CACHED: README.md", "page not cached: README.md"],
   ] as const)
     routed(`the route checks ${name}`, async () => {
@@ -483,11 +491,13 @@ printf '%s\\n' '{"type":"turn.completed"}'
     ["ran no command", []],
     ["started a command that never completed", [command("item.started", "")]],
     ["got no output from any command", [command("item.started", ""), command("item.completed", "")]],
+    ["only failed to open a page", [command("item.completed", "No such file or directory", "cat /nope/feature-documents.md", 1)]],
+    ["never opened the document", [command("item.completed", "committed instructions", "cat AGENTS.md")]],
   ] as const) for (const body of ["NO FINDINGS", "PAGE NOT CACHED: conventions/feature-documents.md"])
     routed(`a Codex reviewer that ${name} leaves "${body}" pending`, async () => {
       const { root, commit } = repository(), home = homeDir();
       const script = codex(`MODEL: unknown\nTARGET: ${commit}\n\n${body}`, "gpt-6.1-sol", home, true, [...commands]);
-      pending(await attested(root, commit, script, home), "read nothing");
+      pending(await attested(root, commit, script, home), "did not read docs/specs/feature.md");
     });
 });
 
