@@ -24,7 +24,7 @@ jobs:
       pull-requests: read
       statuses: read
     steps:
-      # The App token, unlike GITHUB_TOKEN, starts CI on the pushed branch and may merge the PR.
+      # The App token, unlike GITHUB_TOKEN, starts CI on the PR it opens and may merge it.
       - id: token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
@@ -55,7 +55,7 @@ jobs:
           pr=$(gh pr create --base main --head "$branch" --title "chore(vh-adlc): lock the $VERSION binary" \
             --body "Automated by .github/workflows/lock.yml: v$VERSION changed the binary. checksums.txt is signed by the release key and every archive matches it. Merges itself when CI passes.")
           head=$(git rev-parse HEAD)
-          printf 'url=%s\nhead=%s\nbranch=%s\n' "$pr" "$head" "$branch" >> "$GITHUB_OUTPUT"
+          printf 'url=%s\nhead=%s\n' "$pr" "$head" >> "$GITHUB_OUTPUT"
       # The installation token expires after one hour. Use the job token for polling.
       - name: Wait for pull request checks
         if: steps.lock.outputs.changed == 'true'
@@ -63,11 +63,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ steps.pull.outputs.url }}
           PR_HEAD: ${{ steps.pull.outputs.head }}
-          PR_BRANCH: ${{ steps.pull.outputs.branch }}
         run: |
           for _ in $(seq 30); do
-            run=$(gh run list --workflow ci.yml --branch "$PR_BRANCH" --commit "$PR_HEAD" \
-              --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            run=$(bash scripts/release/pull-request-run.sh "$PR" "$PR_HEAD")
             if [ -n "$run" ]; then
               gh run watch "$run" --exit-status
               gh pr checks "$PR" --watch --fail-fast
@@ -75,7 +73,7 @@ jobs:
             fi
             sleep 20
           done
-          echo 'The lock branch CI run did not start within ten minutes.' >&2
+          echo 'The CI run of the lock PR did not start within ten minutes.' >&2
           exit 1
       - id: merge-token
         if: steps.lock.outputs.changed == 'true'

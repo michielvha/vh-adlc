@@ -15,14 +15,26 @@ function probingAllowed(): boolean {
   const child = Bun.spawn(["sleep", "2"], { detached: true, stdout: "ignore", stderr: "ignore" });
   try { process.kill(-child.pid, 0); return true; } catch { return false; } finally { try { process.kill(-child.pid, "SIGKILL"); } catch { /* gone */ } }
 }
-/** The marker scan needs to read this host's own children's environments (some sandboxes hide /proc). */
-function markerVisible(): boolean {
+/**
+ * The marker scan needs to read this host's own children's environments (some sandboxes hide /proc). A child that has
+ * just started can still have an empty environment for some milliseconds, so the probe looks again until `wait_ms`.
+ */
+async function markerVisible(argv = ["sleep", "10"], owner = true, wait_ms = 2_000): Promise<boolean> {
   const marker = `probe-${crypto.randomUUID()}`;
-  const child = Bun.spawn(["sleep", "2"], { env: { ...process.env, VH_ADLC_OWNED_PROCESS: marker }, stdout: "ignore", stderr: "ignore" });
-  try { return markedProcesses(marker).includes(child.pid); } finally { child.kill("SIGKILL"); }
+  const child = Bun.spawn(argv.map((part) => part.replace("{marker}", marker)), { env: { ...process.env, ...(owner ? { VH_ADLC_OWNED_PROCESS: marker } : {}) }, stdout: "ignore", stderr: "ignore" });
+  const end = Date.now() + wait_ms;
+  try {
+    do {
+      if (markedProcesses(marker).includes(child.pid)) return true;
+      // macOS never lists a marked process, so there is nothing to wait for.
+      if (process.platform === "darwin") return false;
+      await Bun.sleep(10);
+    } while (Date.now() < end);
+    return false;
+  } finally { child.kill("SIGKILL"); }
 }
 const groupAvailable = probingAllowed();
-const markerAvailable = groupAvailable ? markerVisible() : undefined;
+const markerAvailable = groupAvailable ? await markerVisible() : undefined;
 const namespaceAvailable = markerAvailable ? pidNamespaceAvailable() : undefined;
 const confirmable = markerAvailable ? test : test.skip;
 const namespaced = namespaceAvailable ? test : test.skip;
@@ -40,6 +52,19 @@ if (!namespaceAvailable) {
     console.warn(diagnostic);
   }
 }
+
+describe("the marker probe", () => {
+  // The process gets its marker only when the shell replaces itself, which makes the late start certain.
+  confirmable("waits for a child whose environment comes late", async () => {
+    expect(await markerVisible(["sh", "-c", "sleep 0.3; VH_ADLC_OWNED_PROCESS={marker} exec sleep 10"], false)).toBe(true);
+  });
+
+  confirmable("gives up on a child that never carries the marker", async () => {
+    const start = Date.now();
+    expect(await markerVisible(["sleep", "10"], false, 200)).toBe(false);
+    expect(Date.now() - start).toBeLessThan(5_000);
+  });
+});
 
 describe("cleanup", () => {
   confirmable("a successful client leaves nothing running and cleanup is confirmed", async () => {
