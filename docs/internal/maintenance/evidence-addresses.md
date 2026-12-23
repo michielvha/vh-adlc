@@ -59,14 +59,20 @@ two in the macOS transcript. No message showed a value. After the change all fou
 The script that edited the six transcripts first checked that all fifteen matched their recorded digests. It replaced
 three occurrences in each file. The macOS transcript had two and the spec one. Every transcript line still parses as JSON.
 
-No tracked file holds a SHA-256, SHA-1 or MD5 hash of the macOS transcript, compressed or unpacked. Its Git blob appears
+Before the note, no tracked file held a SHA-256, SHA-1 or MD5 hash of the macOS transcript, compressed or unpacked. Its Git blob appears
 only in the two snapshots named above.
 
-GATE_RESULT
+Lint, `fresh` and the complete gate ran with vh-adlc 0.74.1 before and after the edits of item 2, on the edited spec,
+`macos-review-boundary.md` and `spec-review-convergence.md`. All nine results are the same, and eight reports are
+identical. `fresh` for the edited spec lists one more changed path, the new note beside the transcript, because that
+spec covers all of `tests/vh-adlc/`. The edit of the spec itself changes no line of a report. Before and after, lint
+passes and the complete gate fails on review freshness and the feature branch, and for the edited spec also on
+acceptance.
 
 CI run [51222088827](https://github.com/michielvha/vh-adlc/actions/runs/51222088827) at
 `748dbb08d9cdf50f22cc6978466fd795c149e04b`: `checker` failed once and passed on a rerun of the same commit. The failed
-test is in `tests/vh-adlc/loop/cli.test.ts` and uses no file of this change. ISSUE_REF
+test is in `tests/vh-adlc/loop/cli.test.ts` and uses no file of this change. It is
+[#450](https://github.com/michielvha/vh-adlc/issues/450).
 
 CI run [51234412437](https://github.com/michielvha/vh-adlc/actions/runs/51234412437) at
 `f0a5fcaa96af7de90495fdc2536b6bff6c622c1a`, before items 2 and 3 were extended, passed every job.
