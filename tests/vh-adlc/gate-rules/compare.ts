@@ -16,16 +16,28 @@ import { PIN_BRIDGES } from "../../../plugins/vh-adlc/scripts/loop/review-scope"
 
 export const COMMANDS = [["gate", "planned"], ["gate", "in-progress"], ["gate", "complete"], ["lint"], ["next"], ["fresh"]];
 
-type Raw = { exit: number; stdout: string };
-type Answer = { exit: number; result: string; failing: string[]; action: string };
+/** The results a document's answer can have. Any other, such as error or missing-page, says nothing about the document. */
+const RESULTS = ["pass", "fail", "answered", "malformed"];
+/** Data that follows from the pin or the commit alone, not from what the document holds. */
+const LEFT_OUT = ["line", "rule", "local_sha", "remote_sha"];
 
-/** The parts of one answer that are compared, or why it is no answer. */
+type Raw = { exit: number; stdout: string };
+type Finding = { code?: string; path?: string; line?: number; message?: string };
+type Answer = { exit: number; result: string; failing: string[]; data: Record<string, unknown>; findings: string[] };
+
+/** One answer with everything that is compared, or why there is none. */
 export function read(raw: Raw): Answer | string {
   if (!raw.stdout.trim()) return `no output, exit ${raw.exit}`;
-  let report: { result?: unknown; data?: { failing?: string[]; action?: string } | null };
+  let report: { result?: unknown; data?: Record<string, unknown> | null; findings?: Finding[] };
   try { report = JSON.parse(raw.stdout); } catch { return `output that is not JSON, exit ${raw.exit}`; }
   if (typeof report?.result !== "string") return `JSON without a result, exit ${raw.exit}`;
-  return { exit: raw.exit, result: report.result, failing: report.data?.failing ?? [], action: report.data?.action ?? "" };
+  if (!RESULTS.includes(report.result)) return `result ${report.result}, exit ${raw.exit}`;
+  const { failing, ...rest } = report.data ?? {};
+  return {
+    exit: raw.exit, result: report.result, failing: (failing as string[] | undefined) ?? [],
+    data: Object.fromEntries(Object.entries(rest).filter(([key]) => !LEFT_OUT.includes(key))),
+    findings: (report.findings ?? []).map((item) => `${item.code} ${item.path}:${item.line} ${item.message}`),
+  };
 }
 
 /** What differs between two answers. `invalid` means they cannot be compared, so the run proves nothing. */
@@ -35,10 +47,17 @@ export function difference(before: Raw, after: Raw): { invalid: boolean; text: s
     return { invalid: true, text: [typeof a === "string" ? `old: ${a}` : "", typeof b === "string" ? `new: ${b}` : ""].filter(Boolean).join("; ") };
   }
   if ((a.result === "malformed") !== (b.result === "malformed")) return { invalid: true, text: `result ${a.result} -> ${b.result}` };
-  const parts = (["exit", "result", "action"] as const).filter((key) => a[key] !== b[key]).map((key) => `${key} ${a[key]} -> ${b[key]}`);
-  const added = b.failing.filter((name) => !a.failing.includes(name)), gone = a.failing.filter((name) => !b.failing.includes(name));
-  if (added.length) parts.push(`newly failing: ${added.join(", ")}`);
-  if (gone.length) parts.push(`no longer failing: ${gone.join(", ")}`);
+  const parts = (["exit", "result"] as const).filter((key) => a[key] !== b[key]).map((key) => `${key} ${a[key]} -> ${b[key]}`);
+  const only = (left: string[], right: string[]) => left.filter((item) => !right.includes(item));
+  if (only(b.failing, a.failing).length) parts.push(`newly failing: ${only(b.failing, a.failing).join(", ")}`);
+  if (only(a.failing, b.failing).length) parts.push(`no longer failing: ${only(a.failing, b.failing).join(", ")}`);
+  for (const key of new Set([...Object.keys(a.data), ...Object.keys(b.data)])) {
+    const was = JSON.stringify(a.data[key]), is = JSON.stringify(b.data[key]);
+    if (was !== is) parts.push(`${key} ${was} -> ${is}`);
+  }
+  parts.push(...only(a.findings, b.findings).map((item) => `- ${item}`), ...only(b.findings, a.findings).map((item) => `+ ${item}`));
+  // The same findings or conditions in another order or number differ too.
+  if (!parts.length && JSON.stringify(a) !== JSON.stringify(b)) parts.push("the order or number of findings or conditions");
   return parts.length ? { invalid: false, text: parts.join("; ") } : null;
 }
 

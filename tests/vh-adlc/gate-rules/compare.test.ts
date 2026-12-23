@@ -41,8 +41,11 @@ describe("gate-rules compare", () => {
   const gate = '"gate complete docs/specs/two.md"*)';
   for (const [name, special, exit, line] of [
     ["a newly failing condition", `${gate} echo '{"result":"fail","data":{"failing":["tasks_done"]}}'; exit 1;;`, 1, "DIFFERS docs/specs/two.md gate complete: exit 0 -> 1; result pass -> fail; newly failing: tasks_done"],
-    ["another next action", `"next docs/specs/one.md"*) echo '{"result":"pass","data":{"action":"spec"}}'; exit 0;;`, 1, "DIFFERS docs/specs/one.md next: action  -> spec"],
-    ["another exit code alone", `"lint docs/specs/one.md"*) echo '{"result":"pass","data":null}'; exit 4;;`, 1, "DIFFERS docs/specs/one.md lint: exit 0 -> 4"],
+    ["another next action", `"next docs/specs/one.md"*) echo '{"result":"pass","data":{"action":"spec"}}'; exit 0;;`, 1, 'DIFFERS docs/specs/one.md next: action undefined -> "spec"'],
+    ["another exit code alone", `"lint docs/specs/one.md"*) echo '{"result":"pass","data":{"failing":[]}}'; exit 4;;`, 1, "DIFFERS docs/specs/one.md lint: exit 0 -> 4"],
+    ["another finding message", `${gate} echo '{"result":"pass","data":{"failing":[]},"findings":[{"code":"accepted","message":"new","path":"p","line":3}]}'; exit 0;;`, 1, "DIFFERS docs/specs/two.md gate complete: + accepted p:3 new"],
+    ["another next reason", `"next docs/specs/one.md"*) echo '{"result":"pass","data":{"reason":"why"}}'; exit 0;;`, 1, 'DIFFERS docs/specs/one.md next: reason undefined -> "why"'],
+    ["another review state", `"fresh docs/specs/one.md"*) echo '{"result":"pass","data":{"failing":[],"spec_review":{"stale":true}}}'; exit 0;;`, 1, 'DIFFERS docs/specs/one.md fresh: spec_review undefined -> {"stale":true}'],
     ["missing output", `${gate} exit 0;;`, 2, "INVALID docs/specs/two.md gate complete: new: no output, exit 0"],
     ["output that is not JSON", `${gate} echo oops; exit 0;;`, 2, "INVALID docs/specs/two.md gate complete: new: output that is not JSON, exit 0"],
     ["JSON without a result", `${gate} echo '{}'; exit 0;;`, 2, "INVALID docs/specs/two.md gate complete: new: JSON without a result, exit 0"],
@@ -55,15 +58,30 @@ describe("gate-rules compare", () => {
     });
   }
 
+  for (const result of ["error", "usage", "unreachable", "invalid-pin", "missing-page", "local-format"]) {
+    test(`does not count a paired ${result} as a comparison`, () => {
+      const same = binary("paired-" + result, `"lint docs/specs/one.md"*) echo '{"result":"${result}","data":null}'; exit 4;;`);
+      expect(compare(same, { before: same })).toMatchObject({
+        exit: 2, out: `INVALID docs/specs/one.md lint: old: result ${result}, exit 4; new: result ${result}, exit 4\n2 documents, 12 commands: 0 differ, 1 cannot be compared\n`,
+      });
+    });
+  }
+
+  test("leaves out what follows from the pin and the commit alone", () => {
+    const other = binary("other-line", `*) echo '{"result":"pass","data":{"failing":[],"line":"docs abc","rule":9,"local_sha":"1","remote_sha":"2"}}'; exit 0;;`);
+    expect(compare(other).exit).toBe(0);
+  });
+
   test("runs each side on a clone that names its pin, and leaves the repository and no scratch behind", () => {
     const reader = binary("reader", `*) grep -q ${OTHER} AGENTS.md && echo '{"result":"pass","data":{"action":"other"}}' && exit 0;;`);
     const got = compare(reader, { before: reader, pin: OTHER });
     expect(got.err).toBe("");
     expect(got.exit).toBe(1);
-    expect(got.out).toContain("DIFFERS docs/specs/one.md next: action  -> other");
+    expect(got.out).toContain('DIFFERS docs/specs/one.md next: action undefined -> "other"');
     expect(got.out).toEndWith("2 documents, 12 commands: 12 differ, 0 cannot be compared\n");
     expect(Bun.spawnSync(["git", "-C", repo, "status", "--porcelain"]).stdout.toString()).toBe("");
-    expect(readdirSync(join(root, "tmp"))).toEqual([]);
+    // macOS tools keep a cache file of their own in the temporary directory.
+    expect(readdirSync(join(root, "tmp")).filter((name) => name.startsWith("vh-"))).toEqual([]);
   });
 
   test("refuses a run without a full pin or without a document", () => {
