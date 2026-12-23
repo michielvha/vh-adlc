@@ -7,24 +7,27 @@ version workflow. The [release workflow](../../.github/workflows/release.yml)
 publishes through the shared Go release workflow. Their pinned revisions and
 [GoReleaser configuration](../../.goreleaser.yml) define the release behavior.
 
-Every branch push runs **CI**: the Go CI action plus the Linux and macOS plugin
-checks. A PR shows those checks on its head commit; there is no separate PR run.
-When every check passes, CI calls the shared GitVersion workflow:
+**CI** is the Go CI action plus the Linux and macOS plugin checks. It runs on every pull request, on every push to
+`main`, and by hand on any branch (`gh workflow run ci.yml --ref <branch>`). A branch without a PR gets no run, so open a
+draft PR to have it checked. On a PR, the run checks the exact head commit, not GitHub's merge of it with `main`. A PR
+that conflicts with `main` gets no run until the conflict is resolved.
 
-| Branch | GitVersion |
+When every check passes, CI calls the shared GitVersion workflow in these runs. On `main` it does so only when the shipped
+product changed since the last stable tag:
+
+| Run | GitVersion |
 | --- | --- |
 | `main` | Pushes the exact stable tag when the version is new |
-| Feature branch with an open `release:preview` PR at this commit | Pushes the exact prerelease tag |
-| Any other feature branch | Calculates the version only |
+| By hand, on a branch with an open `release:preview` PR at this commit | Pushes the exact prerelease tag |
+| By hand, on any other branch | Calculates the version only |
 
-A writer adds `release:preview` once; every later push to that PR gets a
-prerelease until the label is removed or the PR closes. Adding the label reruns
-CI on the branch, so the current head gets a prerelease without a new push.
-Fork PRs do not run this workflow.
+A pull request run never calls it, because its ref is GitHub's merge ref and GitVersion needs the real branch. A writer
+adds `release:preview` once. The [preview workflow](../../.github/workflows/preview.yml) then starts the run on the branch,
+and again at every later push to that PR, until the label is removed or the PR closes. Such a PR has two CI runs for each
+push. Two pushes get no prerelease of their own: one that leaves the PR in conflict with `main`, because no workflow runs on
+it, and one that a later push overtakes before its run is started, because the branch run then takes the newer commit. PRs from forks get the checks without any secret, and never a prerelease.
 
-CI runs on the branch rather than the PR merge ref, so GitVersion sees the real
-branch and its configuration decides the version. Only the exact tag push starts
-the shared Go CI and release workflow, which builds, signs and publishes.
+Only the exact tag push starts the shared Go CI and release workflow, which builds, signs and publishes.
 
 Automated tagging uses the reusable `michielvha-repo-write` GitHub App, installed
 on the owner's repositories. Each tagging job requests a short-lived token for
