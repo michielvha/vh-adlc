@@ -12,7 +12,7 @@ and in password fields. The workstream orchestrator approved this on 2026-12-23,
 Why this is maintenance: it restores an existing promise. AC-11 of the [mobile spec](../../specs/remote-gui-mobile.md)
 says that each committed character reaches the remote field as ordinary keys. Today a letter outside the US keyboard map
 is sometimes lost the first time, and after about 17 different ones new ones stop arriving. What the viewer sends, the
-permissions and the existing output fields stay the same.
+permissions and the output of every command stay the same.
 
 Preserved contract: each character is still one key press and one release, so the phone test stays unchanged. Letters
 outside the 68 behave as before. A session still starts when the letters can't be prepared.
@@ -23,7 +23,7 @@ Affected paths:
 
 - `plugins/remote-gui/internal/xclip/`: `letters.go`, `letters_test.go` and the package comment in `xclip.go`
 - `plugins/remote-gui/internal/browser/`: `browser.go`, `letters_test.go` and `lifecycle_test.go`
-- `plugins/remote-gui/internal/state/state.go` and `plugins/remote-gui/internal/session/session.go`
+- `plugins/remote-gui/internal/state/state.go`
 - `plugins/remote-gui/README.md` and `plugins/remote-gui/skills/remote-gui/SKILL.md`
 - the remote-gui version in both plugin manifests and `tests/remote-gui/package.test.ts`: 0.6.3
 - this record
@@ -39,8 +39,9 @@ key.
 - **All or nothing.** The map is read back after writing. If a write failed or any other key changed, the original keys
   are written back and checked, over a new connection if needed. If that check fails too, this start attempt fails and
   the existing retry begins again with a new display.
-- **Visible problems.** remote-gui keeps no log, so a problem goes into the session record. `status` shows it as a new
-  optional field, `typing_diagnostic`. It is not an error: the session keeps today's typing for the missing letters.
+- **Problems.** remote-gui keeps no log, so a problem goes into the private session record, as `typing_diagnostic` in
+  `state.json`. No command shows it, because a new output field would change a public interface. It is not an error: the
+  session keeps today's typing for the missing letters.
 
 Limits: other scripts and emoji keep the occasional first-time loss and the limit of about 17 per session, and the viewer
 doesn't show when that limit is reached. A 35th candidate, keycode 201 (`XF86TouchpadOff`), is left out: its second
@@ -57,13 +58,13 @@ Required checks:
 The cause, and the comparison with today's typing, are on
 [the issue](https://github.com/michielvha/vh-adlc/issues/243#issuecomment-7979187521).
 
-The browser test doesn't use the 50 ms delay from that investigation. The delay needs a relay between Chromium and the X
+The 50 ms delay from that investigation is not in CI. It needs a relay between Chromium and the X
 server, and remote-gui recognises its own browser windows by the process that is connected to the X server. That would
-then be the relay. The test checks the cause instead: typing the 68 characters in a normal and a password field must
+then be the relay. The browser test checks the cause instead: typing the 68 characters in a normal and a password field must
 leave the key map unchanged. With today's typing it fails on every run, because the map changes and the letters stop
 after the 17th.
 
-2026-12-23, at `7643b2d2f903ee824a78be49491ebe69917cffe2`: `ubuntu:26.04` in Docker on an arm64 Mac, Chrome
+2026-12-23, at `ca6c002d2f97f3499bdcb56db550a7b3213c3454`: `ubuntu:26.04` in Docker on an arm64 Mac, Chrome
 159.0.8154.112, x11vnc 0.9.17, with the amd64 platform check removed. The new tests ran in ten separate processes per
 package, built with `go test -race -c` and run with `-test.run 'Letters|ChooseKeys'`:
 
@@ -103,8 +104,7 @@ Broken versions, each with `go test -count=1 -run 'Letters|ChooseKeys' -v`, shor
     --- FAIL: TestAddLetters_FailureLeavesAUsableSession/original_map_back (0.00s)
 ```
 
-The unchanged `tests/remote-gui/mobile.e2e.test.js` passed 10 of 10 in the same container on the same source, just
-before it was committed.
+The unchanged `tests/remote-gui/mobile.e2e.test.js` passed 10 of 10 at the same commit.
 
 ## Reviews
 
