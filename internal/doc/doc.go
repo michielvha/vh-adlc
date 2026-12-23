@@ -19,7 +19,8 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// sectionReviewLog is the schema-1 section below which reviews are stored.
+// sectionReviewLog is the schema-1 section that holds the review table and the
+// stored reviews. The name is fixed: a rules page cannot rename it.
 const sectionReviewLog = "Review Log"
 
 // sectionOpenQuestions is the schema-1 section the no_open_questions
@@ -418,7 +419,7 @@ func cells(line string) []string {
 }
 
 func (d *Doc) parseTables() {
-	r := d.rules
+	r, log := d.rules, d.reviewLogStart()
 	for i := d.body; i < len(d.lines); i++ {
 		if !d.open(i) || !strings.HasPrefix(d.lines[i], "|") {
 			continue
@@ -437,7 +438,7 @@ func (d *Doc) parseTables() {
 		if d.TestPlan == nil && !d.record[start] && slices.Equal(t.Header, r.TestPlan.Columns) {
 			d.TestPlan = t
 		}
-		if d.ReviewLog == nil && !d.record[start] && slices.Equal(t.Header, r.ReviewLogColumns) {
+		if d.ReviewLog == nil && start >= log && !d.record[start] && slices.Equal(t.Header, r.ReviewLogColumns) {
 			d.ReviewLog = t
 		}
 	}
@@ -496,17 +497,24 @@ func (d *Doc) reviewHeading(i int) string {
 	return ""
 }
 
+// reviewLogStart returns the line index of the Review Log heading, or the
+// number of lines when the document has none.
+func (d *Doc) reviewLogStart() int {
+	for i := d.body; i < len(d.lines); i++ {
+		if name, ok := strings.CutPrefix(d.lines[i], "## "); ok && d.open(i) && strings.TrimSpace(name) == sectionReviewLog {
+			return i
+		}
+	}
+	return len(d.lines)
+}
+
 // parseSubsections finds the ### R-<n> subsections below the Review Log
 // heading; above it, such a heading is ordinary text that hides nothing. One
 // ends only at the next one, at a level-two heading or at the end of the
 // document, because a stored record may hold any other line that starts with #.
 func (d *Doc) parseSubsections() {
 	d.record = make([]bool, len(d.lines))
-	log := d.body
-	for log < len(d.lines) && (!d.open(log) || strings.TrimSpace(strings.TrimPrefix(d.lines[log], "## ")) != sectionReviewLog || !strings.HasPrefix(d.lines[log], "## ")) {
-		log++
-	}
-	for i := log; i < len(d.lines); i++ {
+	for i := d.reviewLogStart(); i < len(d.lines); i++ {
 		id := d.reviewHeading(i)
 		if id == "" {
 			continue

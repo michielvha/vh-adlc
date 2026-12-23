@@ -17,15 +17,19 @@ Affected paths: `internal/doc/doc.go`, `internal/gate/gate_test.go` and this rec
 Verification inputs: `internal/rules`, `internal/testrepo`, `go.mod`, `go.sum`, `.golangci.yml` and the feature
 documents under `docs/specs/`.
 
-Proposed change: `parseSubsections` starts at the `## Review Log` heading. The section name is fixed in the binary, as
-Open Questions already is, and every standard page requires it.
+Proposed change: Stored reviews and the review table are both read from the `## Review Log` heading on. The section name
+is fixed in the binary, as Open Questions already is.
 
-Limit: Below a level-two heading that a stored review quotes, reviews are still found, because the search runs from the
-Review Log to the end of the document.
+Limits:
 
-Required checks: The new test fails on the task base and passes with the change. `go vet ./...`, `golangci-lint run` and
-`go mod tidy -diff` are clean. `go test ./...` fails no test that passes on main. The gate, lint, next and fresh results
-of every document in `docs/specs/` are the same with both binaries. One independent review covers the exact commit.
+- Below a level-two heading that a stored review quotes, reviews are still found, because the search runs from the
+  Review Log to the end of the document.
+- A conventions page that gives the section another name is not supported: the reviews of its documents are not found.
+  No published page does that.
+
+Required checks: Each new test fails on the task base and passes with the change. `go vet ./...`, `golangci-lint run` and `go mod tidy -diff` are clean. `go test ./...` fails no test that passes
+on main. The gate, lint, next and fresh results of every document in `docs/specs/` are the same with both binaries. One
+independent review covers the exact commit.
 
 ## Evidence
 
@@ -37,6 +41,9 @@ record.
   #452 does not, because it no longer sees the criteria.
 - `TestReviewHeadingOutsideTheLogHidesNothing` puts such a heading in Acceptance Criteria, Tasks and Test Plan. All three
   cases fail on the task base and pass with the change.
+- `TestReviewTableAboveTheLogIsNotRead` puts an empty example table with the Review Log's header in an earlier section.
+  It fails on the task base and on `dde5151d`: the example was read instead of the real rows.
+- Every revision of the conventions page in `vhco-pro/docs` that has a rules block names the section Review Log.
 - `go test -count=1 ./...` fails the same 13 `clean` and `env` tests as main. Linux CI decides those.
 - `go vet ./...`, `golangci-lint run` and `go mod tidy -diff` are clean.
 - All 77 documents in `docs/specs/` give identical results and findings with both binaries in 462 runs of `gate`, `lint`,
@@ -44,6 +51,11 @@ record.
 
 ## Reviews
 
+An independent review by gpt-6.2-sol ran at `dde5151d04cc257c536409c180c34cda2fc3194d`: two should-fix findings. An
+example table with the Review Log's header above the log was read instead of the real rows, and rules that name the
+section differently lost their stored reviews. The next commit repairs the first, with a test, and states the second as
+a limit. The orchestrating session compares that commit with the two findings; no second review runs.
+
 ## State
 
-Review pending: the source is ready and no independent review has run.
+Reviewed at `dde5151d`; the answer to the two findings awaits that comparison.

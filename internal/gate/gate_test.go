@@ -582,3 +582,19 @@ func TestReviewHeadingOutsideTheLogHidesNothing(t *testing.T) {
 		})
 	}
 }
+
+// TestReviewTableAboveTheLogIsNotRead covers an example table with the Review
+// Log's header in an earlier section. The rows below the heading decide.
+func TestReviewTableAboveTheLogIsNotRead(t *testing.T) {
+	for _, heading := range []string{"", "### R-999\n\n"} {
+		t.Run("heading "+strings.TrimSpace(heading), func(t *testing.T) {
+			f := planned(t)
+			header := "| " + strings.Join(f.r.ReviewLogColumns, " | ") + " |\n|" + strings.Repeat(" --- |", len(f.r.ReviewLogColumns)) + "\n"
+			f.Text = strings.Replace(f.Text, "## Test Plan\n", "## Test Plan\n\n"+heading+header+"\n", 1)
+			d := doc.Parse(testrepo.FeaturePath, []byte(f.Text), f.r)
+			if len(d.Reviews) == 0 || len(d.Shape) != 0 {
+				t.Fatalf("reviews %+v, shape %+v", d.Reviews, d.Shape)
+			}
+		})
+	}
+}
