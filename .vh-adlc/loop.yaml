@@ -3,9 +3,10 @@ schema_version: 1
 # On macOS the route's own sandbox-exec boundary limits writes, and Codex's sandbox cannot start inside it. On every
 # other system Codex's sandbox does: read-only for a spec review, whose export is read-only already, and workspace-write
 # for an implementation review. There Codex reads neither the user's configuration and rules nor the reviewed commit's
-# .codex directory, so they cannot widen it. A Linux host needs plugin 0.60.1 or later; with an older one the review ends
-# pending. references/loop-settings.md says what each host does not limit. The developer_instructions argument keeps
-# Codex from ending its turn on a first message before it has read anything (#378).
+# .codex directory, so they cannot widen it. A model provider or reasoning effort set there does not apply on Linux
+# either. A Linux host needs plugin 0.60.1 or later; with an older one the review ends pending.
+# references/loop-settings.md says what each host does not limit. The developer_instructions argument keeps Codex from
+# ending its turn on a first message before it has read anything (#378).
 roles:
   spec_reviewer:
     route: command

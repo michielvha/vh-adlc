@@ -227,14 +227,15 @@ and MCP servers, and a `.codex` directory in the reviewed commit. A route that r
 
 | Argument | What it does |
 | --- | --- |
-| `--ignore-user-config` | Codex does not read the user's `config.toml`, so no setting, profile, MCP server or plugin there applies. The user's trust in a directory is kept there too, and without it Codex does not load the reviewed commit's `.codex` directory. Sign-in still works. A model provider or reasoning effort set there no longer applies either; pass it with `-c`. |
+| `--ignore-user-config` | Codex does not read the user's `config.toml`, so no setting, profile, MCP server or plugin there applies. The user's trust in a directory is kept there too, and without it Codex does not load the reviewed commit's `.codex` directory. OpenAI's documentation says that authentication still uses `CODEX_HOME`. Other settings there, such as the model provider, the reasoning effort and where credentials are stored, no longer apply either. One the whole repository needs goes into the committed `argv` with `-c`; `loop.local.yaml` takes no arguments, so a single user's own setting has no place on Linux. |
 | `--ignore-rules` | Codex reads no command rules, the user's or the commit's. |
 
 The three `-c` values in the example below, for approvals, network and writable directories, repeat Codex's own defaults
 once the user's configuration is ignored. They state what the route relies on; they do not replace the two arguments above.
 
 These were checked with Codex 0.167.2 and 0.179.0. The sandbox covers the commands Codex runs; Codex itself and its web
-search run outside it. Configuration an administrator installs for the whole system was not checked. A check that needs
+search run outside it. Not checked: hooks, skills and `AGENTS.md` files in the user's Codex directory, configuration an administrator
+installs for the whole system, and signing in with a real model under these arguments. A check that needs
 the network, a local server or a cache under the home directory fails in the Linux sandbox; for Go, set `GOCACHE` to a
 directory under `/tmp`.
 

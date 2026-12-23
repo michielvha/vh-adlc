@@ -172,7 +172,9 @@ roles:
   [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#claiming-and-isolation) says what
   each host limits and has an `argv` that serves both.
 - On Linux the route needs plugin 0.60.1 or later for Codex's sandbox, and unprivileged user namespaces that
-  may mount their own `/proc`. Ubuntu 23.10 and later restrict them through
+  may mount their own `/proc`. Give Codex `--ignore-user-config` and `--ignore-rules` there too, so that a user's
+  configuration can't widen its sandbox. Settings from the user's `config.toml`, such as the model provider or the
+  reasoning effort, then apply on macOS only. Ubuntu 23.10 and later restrict them through
   AppArmor; allow them, for example with
   `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 - `review_scratch` lists directories a reviewer may write to without leaving the review pending, such as
