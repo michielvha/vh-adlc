@@ -54,8 +54,8 @@ test("a finding names the file and line, never the value", () => {
 test.each([
   ["another user at github.com", ["person", "github.com"].join("@")],
   ["a credential in a GitHub URL", ["https://x-access-token:v1.abcdef1234567890", "github.com/o/r.git"].join("@")],
-  ["a URL-encoded address", ADDRESS.replace("@", "%40")],
-  ["a JSON-escaped address", ADDRESS.replace("@", "\\u0040")],
+  ["a URL-encoded address", ADDRESS.replaceAll("@", "%40")],
+  ["a JSON-escaped address", ADDRESS.replaceAll("@", "\\u0040")],
 ])("%s is found", (_, value) => {
   expect(personalData("a", `{"v":"${value}"}`)).toEqual(["a:1: address outside the allowlist"]);
 });

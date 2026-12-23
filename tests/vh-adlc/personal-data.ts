@@ -9,7 +9,7 @@ const ADDRESS = /[A-Za-z0-9._%+-]+(?:@|%40|\\+u0040)[A-Za-z0-9-]+(?:\.[A-Za-z0-9
 const TOKENS =
   /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}\b|AIza[A-Za-z0-9_-]{35}|ya29\.[A-Za-z0-9_-]{20,}|xox[abeoprs]-[A-Za-z0-9-]{10,}|npm_[A-Za-z0-9]{36}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 
-const isPrivate = (address: string) => !ALLOWED.some((allowed) => allowed.test(address.replace(/%40|\\+u0040/, "@").toLowerCase()));
+const isPrivate = (address: string) => !ALLOWED.some((allowed) => allowed.test(address.replace(/%40|\\+u0040/g, "@").toLowerCase()));
 
 export const addresses = (text: string): string[] => text.match(ADDRESS) ?? [];
 
