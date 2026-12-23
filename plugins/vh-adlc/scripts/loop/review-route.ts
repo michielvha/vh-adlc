@@ -270,6 +270,27 @@ function isRecords(body: string): boolean {
   return lines.length === 1 && lines[0]!.replace(/[ \t]+$/, "") === "NO FINDINGS";
 }
 
+const FINDING_FIELDS = ["FINDING", "KIND", "SEVERITY", "WHERE", "EVIDENCE", "PROPOSAL"];
+const FINDING_VALUES: Record<string, RegExp> = { FINDING: /^F-\d+$/, KIND: /^(?:factual|judgement)$/, SEVERITY: /^(?:blocking|should-fix|nit)$/ };
+/**
+ * Whether a body is exactly NO FINDINGS or a list of complete finding records: the six fields in order, each with a
+ * value, and the listed values where there are any. Only the last three fields may run over several lines. Nothing
+ * checks a maintenance record after this, unlike a feature document's.
+ */
+export function completeFindings(body: string): boolean {
+  const lines = body.split(/\r?\n/).filter(text => !BLANK_LINE.test(text)).map(text => text.trimEnd());
+  if (lines.length === 1 && lines[0] === "NO FINDINGS") return true;
+  const fields: [string, string][] = [];
+  for (const line of lines) {
+    const field = /^(FINDING|KIND|SEVERITY|WHERE|EVIDENCE|PROPOSAL|CRITERION|VERDICT):[ \t]*(.*)$/.exec(line), last = fields.at(-1);
+    if (field) fields.push([field[1]!, field[2]!]);
+    else if (!last || FINDING_VALUES[last[0]] || line === "NO FINDINGS") return false;
+    else last[1] += line;
+  }
+  return fields.length > 0 && fields.length % FINDING_FIELDS.length === 0
+    && fields.every(([name, value], index) => name === FINDING_FIELDS[index % FINDING_FIELDS.length] && value.trim() !== "" && (FINDING_VALUES[name]?.test(value) ?? true));
+}
+
 /**
  * A reviewer that cannot read a convention page from the cache stops on its own line; that is a pending
  * review for the dispatcher, never a record. The marker line is matched leniently: any case and spacing,
@@ -582,6 +603,8 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
       model = attestation.model;
     } else if (!modelMatches(request.route.model, parsed.model)) return { status: "pending", reason: `the reviewer reported model ${parsed.model}, not the requested ${request.route.model}`, reply };
     if (!commit.startsWith(parsed.target)) return { status: "pending", reason: `the reviewer reported target ${parsed.target}, not ${commit}`, reply };
+    if (request.kind === "maintenance" && !completeFindings(parsed.records))
+      return { status: "pending", reason: "a maintenance review returns complete finding records or NO FINDINGS, and this reply holds something else", reply };
     // Under the advisory convention a spec reviewer never rates a finding blocking, so such a record is a
     // reviewer error with nothing to store; under an older convention it is a record like any other.
     if (request.kind === "spec" && request.convention?.includes(ADVISORY_SENTENCE) && /^SEVERITY: blocking[ \t]*\r?$/m.test(parsed.records))
