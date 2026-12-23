@@ -674,7 +674,7 @@ func TestRevisionReviewed(t *testing.T) {
 		"an accepted commit that is gone": {func(f *fixture) {
 			f.Edit("`"+f.X+"` | n/a", "`"+gone+"` | n/a")
 			f.accept("R-1", f.X)
-		}, "accepted on R-1 at `" + gone},
+		}, "accepted on R-1 cannot be read, because the commit " + gone},
 		"a newer review of uncommitted work": {func(f *fixture) {
 			b := f.revise(testrepo.AC2, textB)
 			f.reviewed("R-2", f.X+"+dirty")

@@ -249,6 +249,7 @@ func (e *Evaluator) revisionReviewed() (bool, string, error) {
 	current := e.d.Baseline()
 	var last *doc.Review
 	var accepted []byte
+	var changed string
 	for _, a := range e.d.Acceptances() {
 		commit, why, err := fresh.ResolveCommit(e.ctx, e.g, a.Commit)
 		if err != nil {
@@ -264,15 +265,18 @@ func (e *Evaluator) revisionReviewed() (bool, string, error) {
 		// another one.
 		if text == nil || !bytes.Equal(text, current) {
 			last, accepted = a, text
+			changed = fmt.Sprintf("the text differs from the one accepted on %s at %s", a.ID, a.RawCommit)
+			if why != "" {
+				changed = fmt.Sprintf("the text accepted on %s cannot be read, because the commit %s %s", a.ID, a.Commit, why)
+			}
 		}
 	}
 	if last == nil {
 		return true, "", nil
 	}
-	changed := fmt.Sprintf("the text differs from the one accepted on %s at %s", last.ID, last.RawCommit)
 	rv := e.d.LatestReview(rules.KindSpec)
 	if rv == nil || doc.CompareReviews(rv.ID, last.ID) <= 0 {
-		return false, changed + ", and no newer spec review has read the change", nil
+		return false, changed + ", and there is no newer spec review", nil
 	}
 	if rv.Dirty {
 		return false, fmt.Sprintf("%s, and %s reviewed uncommitted work (%s)", changed, rv.ID, rv.RawCommit), nil
