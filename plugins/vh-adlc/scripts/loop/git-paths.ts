@@ -30,6 +30,20 @@ export function diffPaths(repo: string, from: string, to: string): string[] {
   return nulRecords(repo, ["diff", "--no-renames", "--name-only", "-z", from, to]);
 }
 
+/**
+ * Paths changed between two commits, as `diffPaths` gives them, and those of them that are a link now, or a submodule
+ * that was none before.
+ */
+export function diffLinks(repo: string, from: string, to: string): { paths: string[]; links: string[] } {
+  const records = nulRecords(repo, ["diff", "--raw", "--no-renames", "--no-abbrev", "-z", from, to]), paths: string[] = [], links: string[] = [];
+  for (let i = 0; i + 1 < records.length; i += 2) {
+    const [before, after] = records[i]!.slice(1).split(" "), path = records[i + 1]!;
+    paths.push(path);
+    if (after === "120000" || after === "160000" && before !== "160000") links.push(path);
+  }
+  return { paths, links };
+}
+
 /** Every path any commit in `range` touched, merges and rename sources included, so a change reverted later in the range still counts. */
 export function rangePaths(repo: string, range: string): string[] {
   // One read per commit: `git log -z` separates commits with a newline that a filename may also start with.

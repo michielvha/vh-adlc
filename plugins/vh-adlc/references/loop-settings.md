@@ -120,10 +120,12 @@ Gate paths need the owner whatever the settings say:
 - Git hooks in any `.githooks` or `.husky` directory, every `.gitattributes`, and `.gitmodules`;
 - `CODEOWNERS` in the root, `.github` or `docs`.
 
-These and `owner_gated_paths` match in any letter case. The directories a gate path goes through, such as `.github`,
-count as well when the change replaces the directory itself; other files in them do not. An `owner_gated_paths`
-pattern that starts with `!` gets no such directories, so name what needs the owner instead of excluding the rest. A
-leading `./` or `/` is ignored, and a trailing `/` covers everything below; without either, `deploy` names only that path.
+These and `owner_gated_paths` match in any letter case. In `owner_gated_paths` a leading `./` or `/` is ignored, and a
+trailing `/` covers everything below; without it, `deploy` names only that path.
+
+A symlink the PR adds or points elsewhere, and a submodule it adds, needs the owner wherever it is, because other files
+then answer to the paths below it. A harmless new link waits for the owner too. Two changes are not seen: one to the
+file an existing link points to, when that file is no gate path itself, and one inside a submodule that already existed.
 
 `scripts/loop/gate-paths.ts` holds the list. Declare anything else that needs the owner in `owner_gated_paths`.
 
