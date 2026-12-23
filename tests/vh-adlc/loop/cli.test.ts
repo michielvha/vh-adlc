@@ -216,6 +216,41 @@ describe("implementation re-check", () => {
   });
 });
 
+describe("maintenance review", () => {
+  const RECORD = "docs/internal/maintenance/fix.md";
+  function setup(route: (stub: string) => string, extra: Record<string, string> = {}) {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-maintenance-")));
+    made.push(dir);
+    const stub = join(dir, "reviewer.sh"), seen = join(dir, "prompt.txt");
+    writeFileSync(stub, `#!/bin/bash\nprintf '%s' "$2" > ${seen}\nprintf 'MODEL: %s\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$1" "$(git rev-parse HEAD)"\n`);
+    chmodSync(stub, 0o700);
+    return { stub, seen, ...repo({ [RECORD]: "# Maintenance: fix\n", ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n${route(stub)}`, ...extra }) };
+  }
+  const command = (role: string) => (stub: string) => `  ${role}:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n`;
+  const review = (root: string, commit: string, ...more: string[]) => cliWith(STUB.env, "review", "--repo", root, "--document", RECORD, "--commit", commit, "--kind", "maintenance",
+    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", ...more);
+
+  test("prints the host route and starts nothing when only the implementation reviewer has a command route", () => {
+    const { root, commit, seen } = setup(command("implementation_reviewer"));
+    expect(review(root, commit)).toEqual({ code: 0, json: { status: "host", role: "maintenance_reviewer", route: "host" } });
+    expect(existsSync(seen)).toBe(false);
+  });
+  test("gives the configured CLI the maintenance instructions and each dispatch value, and nothing for feature reviews", () => {
+    const { root, commit, seen } = setup(stub => `${command("maintenance_reviewer")(stub)}instruction_files: [AGENTS.md]\nlenses:\n  - name: spec-lens\n    check: c\n    severity: nit\n`, { "AGENTS.md": "rules\n" });
+    expect(review(root, commit, "--outcome", "Fix the greeting.").json).toMatchObject({ role: "maintenance_reviewer", status: "ready", target: commit, records: "NO FINDINGS\n" });
+    const prompt = readFileSync(seen, "utf8"), references = resolve(import.meta.dir, "../../../plugins/vh-adlc/references");
+    expect(prompt).toContain(readFileSync(join(references, "maintenance-review.md"), "utf8").trim());
+    for (const value of [`Maintenance record: ${RECORD}`, `Commit: ${commit}`, "Authorized outcome: Fix the greeting.", "docs revision: abc", references, `TARGET: ${commit}`, "PAGE NOT CACHED: <page>", "AGENTS.md"])
+      expect(prompt).toContain(value);
+    for (const other of ["# vh-adlc reviewer", "spec-lens", "- Scope:", "- Review kind:"]) expect(prompt).not.toContain(other);
+  });
+  test("starts nothing without an authorized outcome", () => {
+    const { root, commit, seen } = setup(command("maintenance_reviewer"));
+    for (const more of [[], ["--outcome", " "]]) expect(review(root, commit, ...more)).toMatchObject({ code: 2, json: { status: "error", reason: "missing --outcome" } });
+    expect(existsSync(seen)).toBe(false);
+  });
+});
+
 describe("recorded procedure rungs", () => {
   test("a procedure rung's recorded result at the head counts through the CLI", () => {
     const { root } = repo({ ".vh-adlc/loop.yaml": "schema_version: 1\nverification_rungs:\n  - name: unit\n    when: always\n    command: \"true\"\n  - name: browser\n    when: always\n    procedure: Record the browser pass.\n" });
