@@ -150,6 +150,10 @@ func (c *computer) add(code, path, format string, a ...any) {
 	c.findings = append(c.findings, report.Finding{Code: code, Message: fmt.Sprintf(format, a...), Path: path})
 }
 
+// CommitMissing is ResolveCommit's reason for an ID no commit here has, as
+// after a squash merge or in a clone without the old branch.
+const CommitMissing = "does not exist in this repository"
+
 // commitID matches an abbreviated or full commit ID.
 var commitID = regexp.MustCompile(`^[0-9a-f]{4,64}$`)
 
@@ -179,7 +183,7 @@ func ResolveCommit(ctx context.Context, g gitcmd.Git, id string) (sha, why strin
 	if len(strings.Fields(matches)) > 1 {
 		return "", "is short for more than one object; use the full commit ID", nil
 	}
-	return "", "does not exist in this repository", nil
+	return "", CommitMissing, nil
 }
 
 // state answers one review's freshness. A non-empty base, the default

@@ -174,6 +174,13 @@ func (e *Evaluator) accepted() (bool, string, error) {
 	if rv.Dirty {
 		return false, fmt.Sprintf("the acceptance names %s, which reviewed uncommitted work (%s); review and accept a commit", rv.ID, rv.RawCommit), nil
 	}
+	// A missing reviewed commit is tolerated: old branches disappear, and the
+	// accepted commit below still has to exist and hold the current text.
+	if _, why, err := fresh.ResolveCommit(e.ctx, e.g, rv.Commit); err != nil {
+		return false, "", err
+	} else if why != "" && why != fresh.CommitMissing {
+		return false, fmt.Sprintf("the acceptance names %s, whose commit %s %s", rv.ID, rv.Commit, why), nil
+	}
 	if a.Dirty {
 		return false, fmt.Sprintf("the acceptance names uncommitted work (%s), and only a commit can be accepted", a.RawCommit), nil
 	}

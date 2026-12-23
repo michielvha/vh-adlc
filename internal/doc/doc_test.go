@@ -368,3 +368,14 @@ func TestRepeatedUnnamedSection(t *testing.T) {
 		t.Fatalf("a Test Plan quoted in a record was read: %+v", d.Shape)
 	}
 }
+
+// TestReviewLogQuotedInARecord covers a document without a Review Log table
+// whose stored record quotes one: the quoted rows are not the log.
+func TestReviewLogQuotedInARecord(t *testing.T) {
+	r := standardRules(t)
+	c := conforming()
+	c = c[:strings.LastIndex(c, logHeader)] + "### R-1\n\n" + logHeader + "| 2026-01-01 | R-1 | spec | `0123abc` | fable | procedural | Review. |\n"
+	if d := Parse("docs/f.md", []byte(c), r); !slices.Contains(codes(d.Shape), report.CodeReviewLogHeader) {
+		t.Fatalf("shape = %+v, want %s", d.Shape, report.CodeReviewLogHeader)
+	}
+}
