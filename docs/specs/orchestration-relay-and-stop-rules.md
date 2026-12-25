@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft, revised once after advisory spec review R-1; one owner question open."
+status: planned
+status_description: "Accepted by the owner on 2026-12-25 with Q1 answered C; tasks written. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "An orchestrator's workstream no longer loses turns to a forwarded result the receiver already had, a message that contradicts a brief, a session stopped by a limit that nobody reports, an acceptance nobody is sure who records, or a running-session count that admits one too many."
 covers:
@@ -42,11 +42,12 @@ you once about a stopped one; the orchestrator tells it to continue only after y
 the cause gone. Where the host can schedule a wake-up, the orchestrator keeps one scheduled for its next
 pass. The running-session limit counts occupied slots.
 
-The acceptance question is yours, and it is the one open question. I recommend that the session that heard
-you records it: the orchestrator commits the acceptance row for a document that is not claimed yet, with
-your words in the commit message, and changes no status; a relayed answer never lets a worker write that
-row; for a claimed feature you accept in its owning session. That is how the largest adopter's workstream
-runs today, and it needs no change to the shared conventions.
+On who records an acceptance you gave in the orchestrator's session, you decided on 2026-12-25: "accept
+orchestration relay and stop rules at 22a581b2 with Q1: C". The session that heard you records it. The
+orchestrator commits the acceptance row for a document that is not claimed yet, with your words in the
+commit message, and changes no status; a relayed answer never lets a worker write that row; for a claimed
+feature you accept in its owning session. S-02 and S-97 in Design are written for that answer and stand as
+they are. It needs no change to the shared conventions, and it settles #191.
 
 What this leaves unsolved: a stop is noticed at the next status pass that succeeds, and a wake-up helps
 only where the host offers one, it was registered before the turn was cut off, and the scheduled turn is
@@ -288,21 +289,28 @@ These criteria are about the text of the procedures. None claims that a session 
 
 ## Tasks
 
-None yet; written once the document is planned.
+Build order across the five loop features accepted on 2026-12-25, because several edit the same files. Two
+lanes can run side by side: withheld review records and then run records for implementation reviews (both
+edit `cli.ts`, the review protocol, the reviewer's instructions, the review skill, the reviews concept page
+and the pins); and the orchestration relay and stop rules and then combined checks (both edit the
+orchestration reference and its sentence checker). Landing documents can be built beside either lane; it
+shares only `references/authority.md`, the spec skill and `tests/vh-adlc/check.test.ts` with them, in other
+sections. Merge order: landing documents, orchestration rules, combined checks, withheld review records,
+run records. Every feature takes the next plugin version above the default branch when it merges it in, and
+`tests/vh-adlc/check.test.ts` is merged by hand each time.
+
+The owner answered Q1 with C, so S-02 and S-97 are built as Design gives them.
+
+- [ ] T1 `tests/vh-adlc/check.test.ts` - this document read last by `requiredSentences()`, its exact ID set, the exact-line and history checks for the twelve sentences, the updated S-20 regression, the archive-rules test with the former S-02 as a history fixture, the pinned authority row with the acceptance-row write, and the incident check expecting twenty rows with rows 18 to 20; they fail on the current reference (AC-01, AC-02, AC-04)
+- [ ] T2 `plugins/vh-adlc/references/orchestrate.md` - S-20, S-71, S-83 and S-84 replaced, with the explanation after S-84 and the `Running-session limit` field saying occupied slots; their checks of T1 pass (AC-01, AC-03)
+- [ ] T3 `plugins/vh-adlc/references/orchestrate.md` - S-90, S-91, S-93, S-94, S-95 and S-96 under their sections, and incident rows 18 to 20; their checks of T1 pass (AC-01, AC-04)
+- [ ] T4 `plugins/vh-adlc/references/orchestrate.md`, `plugins/vh-adlc/references/authority.md` - S-02 and S-97, and the orchestration row of the authority table with the same writes; the rest of T1 passes (AC-02)
+- [ ] T5 `docs/concepts/orchestration.md`, `tests/vh-adlc/check.test.ts` - the five points in the guide's own words, with the guide's pinned sections updated to the new text in the same commit; `bun test tests/vh-adlc/check.test.ts` passes (AC-05)
+- [ ] T6 `tests/vh-adlc/check.test.ts`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - the case that compares both manifests with the default branch's, seen failing first, then both manifests at the next version; the case passes (AC-06)
 
 ## Open Questions
 
-### Q1: When you accept a feature in the orchestrator's session, who writes the acceptance row?
-
-**Recommendation:** C. The session that heard you writes it, so nothing rests on a relayed message and no session has to be resumed to record a yes.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. The sub-session, on the relayed answer** | You answer once, in the orchestrator's session, for every feature | A sub-session records an acceptance it only read in a peer's message and a dated issue comment; a suspended one must be resumed to write a row; one sentence of the shared conventions changes, with a pin move |
-| **B. Only the owning session, on your own words** | The strictest record: every acceptance is typed where it is recorded | You visit each sub-session to accept, and a suspended one must be resumed first |
-| **C. The session that heard you** | You answer once for every document that is not claimed yet, and the orchestrator commits the row as soon as the document's writer entry allows; no conventions change | The orchestrator gains one write, the acceptance row of an unclaimed document; for a claimed feature you still accept in its owning session |
-
-**Why this is yours:** it decides what counts as your acceptance and who may record it.
+None.
 
 ## Review Log
 
