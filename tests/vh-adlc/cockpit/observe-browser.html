@@ -15,6 +15,7 @@
     <button id="switch">Switch to chat B</button>
     <button id="reconnect">Reconnect</button>
     <button id="expire">Expire connection</button>
+    <button id="refresh">Refresh snapshot</button>
   </nav>
   <main id="cockpit" class="cockpit"></main>
   <script type="module">
@@ -27,7 +28,7 @@
     const other = selection("chat-b-with-a-different-session-id", 2);
     let active = original;
     let data = snapshot(active);
-    const draw = (time = now) => renderObserve(root, observeSession(active, data, time));
+    const draw = (time = now) => renderObserve(root, observeSession(active, data, time), { now: time });
 
     document.querySelector("#switch").addEventListener("click", () => {
       active = other;
@@ -43,6 +44,7 @@
       draw();
     });
     document.querySelector("#expire").addEventListener("click", () => draw(active.expiresAt));
+    document.querySelector("#refresh").addEventListener("click", () => draw(now + 1_000));
     draw();
   </script>
 </body>
