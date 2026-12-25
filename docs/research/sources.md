@@ -200,3 +200,7 @@ The main adaptation for vh-adlc is to make important domain invariants explicit 
 ## Sources to recover
 
 - The external-skills screenshot discussed on 2026-12-05 led to a proposed [evidence check for hard-to-reverse spec decisions](https://github.com/michielvha/vh-adlc/issues/274). The [short link from the assessment](https://lnkd.in/ezVxJQ6P) was recovered. Its destination, the original post and the bundle ZIP remain unverified.
+
+## Actor ideas for workflow reliability
+
+Received 2026-12-21. Christian Koch's [What if every agent node were an actor?](https://gearflow.com/blog/what-if-every-agent-node-were-an-actor) supplies distributed-systems design ideas for durable requests, explicit execution states and interruption recovery. The [research and architecture review input](actor-workflow-reliability.md) includes the proposed flow diagram, source maturity, a mapping to existing ownership and dispatch behavior, and candidate failure exercises for [#353](https://github.com/michielvha/vh-adlc/issues/353). The owner selected the reliability principles for current spec work. AFP interoperability is deferred pending independent adoption and demonstrated compatibility.
