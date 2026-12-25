@@ -178,8 +178,36 @@ async function checkInPlace(browser, base, engine, viewport, artifactDir) {
       draw(current, { pinned: true });
       const keyed = { focused: document.activeElement === second, label: document.activeElement?.innerText };
       scratch.remove();
-      return { stale, pinned, keyed };
+
+      // Rows that could share a key must not pile up over repeated snapshots,
+      // and the loading placeholder must be gone once a snapshot is drawn.
+      const { renderLoading } = await import("/plugins/vh-adlc-cockpit/panel.js");
+      const repeat = document.createElement("main");
+      repeat.className = "cockpit";
+      document.body.append(repeat);
+      const twins = snapshot(selection());
+      twins.telemetry.planWindows = reading([
+        { name: "5-hour window", usedPercent: 20, resetAt: now + 3_600_000 },
+        { name: "7-day window", usedPercent: 41, resetAt: now + 3 * 86_400_000 },
+      ]);
+      twins.children = [
+        child("twin-a", { name: "Same name", state: "waiting-permission" }),
+        child("twin-b", { name: "Same name", state: "waiting-permission" }),
+      ];
+      renderLoading(repeat);
+      const count = (selector) => repeat.querySelectorAll(selector).length;
+      const plans = () => [...repeat.querySelectorAll(".reading dt")].filter((node) => node.innerText === "Plan window").length;
+      const rounds = [];
+      for (let round = 0; round < 3; round++) {
+        renderObserve(repeat, observeSession(selection(), twins, now), { now });
+        rounds.push({ skeletons: count(".skeleton"), headers: count("header"), plans: plans(), cards: count(".card"),
+          tree: count(".tree > li"), sections: count("section") });
+      }
+      repeat.remove();
+      return { stale, pinned, keyed, rounds };
     });
+    const settled = { skeletons: 0, headers: 1, plans: 2, cards: 2, tree: 2, sections: 5 };
+    assert.deepEqual(probe.rounds, [settled, settled, settled]);
     assert.match(probe.stale.headline, /Running · stale reading/);
     assert.match(probe.stale.context, /Used: Host telemetry · 4s ago/);
     assert.match(probe.stale.context, /Capacity: Estimated · Stale · Model table · 2m 0s ago/);

@@ -51,6 +51,8 @@ async function check(browser, expected, other) {
     await page.getByText(expected, { exact: true }).waitFor();
     assert.equal(await page.getByText(other, { exact: true }).count(), 0);
     await page.getByText("Pinned to this chat").waitFor();
+    assert.equal(await page.locator(".skeleton").count(), 0, "The loading placeholder should be gone once a snapshot is drawn.");
+    assert.equal(await page.locator("header").count(), 1);
     await page.getByText("Compact when idle · Unavailable").waitFor();
     await post("UserPromptSubmit", expected);
     await post("SubagentStart", expected, "fixture-child");

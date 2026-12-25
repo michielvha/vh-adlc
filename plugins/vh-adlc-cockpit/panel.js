@@ -138,14 +138,14 @@ function derive({ binding, telemetry, agents, policy }, now, pinned) {
   const asks = [];
   for (const agent of rows) {
     if (agent.state === "waiting-permission") {
-      asks.push({ tone: "attention", icon: "waiting-permission", target: agent.id,
+      asks.push({ key: `permission:${agent.id}`, tone: "attention", icon: "waiting-permission", target: agent.id,
         title: `${agent.name} is waiting for permission`,
         detail: pinned ? "Answer the request in the pinned chat." : "Answer the request in the chat." });
     }
   }
   for (const agent of rows) {
     if (agent.state === "failed") {
-      asks.push({ tone: "failed", icon: "failed", target: agent.id, title: `${agent.name} failed`,
+      asks.push({ key: `failed:${agent.id}`, tone: "failed", icon: "failed", target: agent.id, title: `${agent.name} failed`,
         detail: agent.elapsedMs === null ? "Timing unavailable." : `Ended ${clock.format(agent.endedAt)} after ${duration(agent.elapsedMs)}.` });
     }
   }
@@ -154,7 +154,7 @@ function derive({ binding, telemetry, agents, policy }, now, pinned) {
   const fresh = (metric) => metric?.status === "reported";
   const estimated = (...readings) => readings.some((metric) => metric.estimated) ? " (estimated)" : "";
   if (contextPercent !== null && contextPercent >= contextWarn && fresh(metrics.contextUsed) && fresh(metrics.contextCapacity)) {
-    asks.push({ tone: contextTone(contextPercent), icon: "waiting-permission",
+    asks.push({ key: "context", tone: contextTone(contextPercent), icon: "waiting-permission",
       title: `Context is ${number.format(Math.round(contextPercent))}% full${estimated(metrics.contextUsed, metrics.contextCapacity)}`,
       detail: manualRoute(policy.alternatives.find((option) => option.manual)?.manual ?? `${number.format(capacity - used)} tokens left.`, pinned) });
   }
@@ -199,7 +199,7 @@ function attentionView(data) {
   else {
     const list = h("ul", { class: "cards" });
     for (const item of data.asks) {
-      list.append(h("li", { class: "card", "data-tone": item.tone, "data-key": item.title }, icon(item.icon),
+      list.append(h("li", { class: "card", "data-tone": item.tone, "data-key": item.key }, icon(item.icon),
         h("div", {}, h("p", { class: "card-title" },
           item.target ? h("button", { type: "button", class: "card-link", "data-target": `agent-${item.target}` }, item.title) : item.title),
           h("small", {}, item.detail))));
@@ -276,8 +276,8 @@ function activityView(data) {
 
 // sources holds one line per reading behind the row, so a row built from two
 // readings never hides that one of them is estimated, stale or from elsewhere.
-function row(label, figure, extra, bar, metric, sources = [provenance(metric)]) {
-  return h("div", { class: "reading", "data-key": label, "data-missing": metric.status === "unavailable" },
+function row(label, figure, extra, bar, metric, sources = [provenance(metric)], key = label) {
+  return h("div", { class: "reading", "data-key": key, "data-missing": metric.status === "unavailable" },
     h("dt", {}, label),
     h("dd", {}, h("p", { class: "reading-value" }, h("span", { class: "figure" }, figure),
       extra ? h("span", { class: "metadata" }, extra) : null), bar,
@@ -317,7 +317,8 @@ function telemetryView(telemetry, data, now) {
     shown.add("planWindows");
     for (const { name, usedPercent, resetAt } of m.planWindows.value) {
       list.append(row("Plan window", `${name} · ${number.format(usedPercent)}% used`,
-        resetAt === null ? null : `resets ${date.format(resetAt)}`, meter(`${name} used`, usedPercent, "running"), m.planWindows));
+        resetAt === null ? null : `resets ${date.format(resetAt)}`, meter(`${name} used`, usedPercent, "running"), m.planWindows,
+        undefined, `plan:${name}`));
     }
   }
   // Readings the host did not send share a row when they share a source and a
@@ -377,19 +378,20 @@ function sync(a, b) {
 // Updates the live tree in place. Replacing every node on each snapshot drops
 // keyboard focus and resets scrolling once a second. A child with data-key
 // keeps its node wherever it moves, so a row stays focused when the row above
-// it leaves; other children are matched in order. Nodes that are no longer
-// wanted go first, because moving a focused node would blur it.
+// it leaves; other children are matched in order. Every live child is tracked,
+// keys that repeat included, so one that is not reused is always removed.
+// Unwanted nodes go first, because moving a focused node would blur it.
 function morph(from, to) {
   const keyed = new Map();
   const loose = [];
   for (const node of from.childNodes) {
-    if (node.dataset?.key !== undefined) keyed.set(node.dataset.key, node);
-    else loose.push(node);
+    const key = node.dataset?.key;
+    if (key === undefined) loose.push(node);
+    else keyed.set(key, [...(keyed.get(key) ?? []), node]);
   }
   const result = [...to.childNodes].map((b) => {
     const key = b.dataset?.key;
-    const a = key !== undefined ? keyed.get(key) : loose.shift();
-    if (key !== undefined) keyed.delete(key);
+    const a = key === undefined ? loose.shift() : keyed.get(key)?.shift();
     if (!a || a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) {
       if (a) a.remove();
       return b;
@@ -397,7 +399,7 @@ function morph(from, to) {
     sync(a, b);
     return a;
   });
-  for (const node of [...keyed.values(), ...loose]) node.remove();
+  for (const node of [...keyed.values()].flat().concat(loose)) node.remove();
   result.forEach((node, index) => {
     if (from.childNodes[index] !== node) from.insertBefore(node, from.childNodes[index] ?? null);
   });
@@ -411,25 +413,26 @@ function listen(root) {
   root.dataset.cockpitListening = "";
   root.addEventListener("click", (event) => {
     const id = event.target.closest?.("[data-target]")?.dataset.target;
-    const row = id ? document.getElementById(id) : null;
+    const row = id ? root.querySelector(`#${CSS.escape(id)}`) : null;
     if (!row) return;
     row.scrollIntoView({ block: "nearest" });
     row.focus();
   });
 }
 
-function bones(className, widths) {
-  return h("section", { class: `panel-section skeleton ${className}`, "data-key": "loading", "aria-hidden": "true" },
+function bones(key, className, widths) {
+  return h("section", { class: `panel-section skeleton ${className}`, "data-key": `loading:${key}`, "aria-hidden": "true" },
     widths.map((width) => h("span", { class: "bone", style: { width } })));
 }
 
 // Shown until the first snapshot arrives, in the outline of the loaded pane.
 export function renderLoading(root) {
   const next = document.createElement("div");
-  next.append(h("header", { class: "cockpit-header skeleton", "data-key": "loading" },
+  next.append(h("header", { class: "cockpit-header skeleton", "data-key": "loading:header" },
     h("h1", { class: "sr-only" }, "Session Cockpit"), h("p", { class: "sr-only", role: "status" }, "Loading session readings"),
     h("span", { class: "bone", style: { width: "9rem" } }), h("span", { class: "bone", style: { width: "14rem" } })),
-  bones("attention", ["8rem", "100%"]), bones("", ["6rem", "100%", "100%", "100%"]), bones("", ["8rem", "100%", "100%", "100%", "100%"]));
+  bones("attention", "attention", ["8rem", "100%"]), bones("agents", "", ["6rem", "100%", "100%", "100%"]),
+  bones("readings", "", ["8rem", "100%", "100%", "100%", "100%"]));
   morph(root, next);
 }
 
