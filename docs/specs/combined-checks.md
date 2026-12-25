@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft, revised once after advisory spec review R-1; waiting for the owner's acceptance."
+status_description: "Draft, revised after advisory spec review R-1 and once more for stacks and overlapping members; waiting for the owner's acceptance."
 issue: null
 goal: "Several reviewed changes that are not features can share one run of their remaining full checks on one combined branch and land together, and when that run fails the change behind the failure is found and left out without redoing the others' reviews."
 covers:
@@ -35,7 +35,8 @@ landed, and a conflict resolved by hand on the combined branch is code nobody re
 
 This feature writes the procedure down in four steps, in the lifecycle reference beside bounded
 maintenance. Admit: only changes that are not features, each with a current review of the exact head that
-is merged, and no two of them touching the same file. Build: one merge commit per member on a branch cut
+is merged; a stack of branches counts as one member. Members that change the same file are combined only
+after a reviewer has read the combined result for that overlap. Build: one merge commit per member on a branch cut
 from a pinned default-branch commit, with a conflict accepted only in a file the project procedure names
 as shared and settles by a fixed recipe. Verify or rebuild: the remaining full checks run once on the
 combined head; on a failure Git's first-parent bisect names the member, which is left out, and the checks
@@ -97,6 +98,9 @@ Measured at `740b8bba`, and reported by an adopter's operator for 2026-12-25:
   owner approves it" (`docs/internal/maintenance/batch-review-route.md`, Definition).
 - Reported: ten reviewed branches, about nineteen queued heavy jobs replaced by two runs, one conflicting
   file (shared changelog data), four failing tests from one branch, nine members landed.
+  Three of the ten were a stack, and several others changed the same handler and route files. The reviewer
+  that had cleared each member read the merged result of those files for dropped or doubled guards, lock
+  order and rules that disagree.
 - On Git 2.56.1, in a scratch repository with three member branches merged with `git merge --no-ff` onto a
   branch, the second member adding a file that makes a check script fail: `git bisect start --first-parent
   <head> <base>` followed by `git bisect run` stopped at the second member's merge commit, whose second
@@ -124,8 +128,7 @@ Out of scope, by name:
 - A helper script or command, and any change to the rung runner or the gates.
 - A forge merge queue and hosted CI.
 - Any authority. The procedure says which existing authority each step needs.
-- Not handled: two members that change the same file outside the shared files. They are not combined; one
-  of them waits for the next combined check or runs alone.
+- A new review of any member. The combination read looks only at files several members changed.
 - Not handled: a failure that bisect cannot pin on one member. The procedure then tries leaving members out
   one at a time, and when that does not settle it the combined check ends unresolved and its members run
   alone.
@@ -139,6 +142,8 @@ Out of scope, by name:
 | Term | Meaning |
 | --- | --- |
 | Member | A change that is not a feature, on its own branch, with a current independent review of its exact head that has no open finding, that has passed every check its repository requires of the change by itself |
+| Stack | Branches of which each contains the one before. A stack is one member, by its tip, when every branch in it has a current review of its own head with no open finding |
+| Combination read | An independent reviewer's read, through the repository's implementation review route, of the files that several members changed, as they stand at one exact combined head: whether a guard was dropped or doubled, whether lock order still holds, and whether rules now disagree. It is not a review of the members |
 | Remaining checks | The full checks the repository allows a combined run to supply for its members: every applicable completion-stage verification rung, or without rungs the commands its `AGENTS.md` names for a change before it lands |
 | Combined branch | A new branch cut from one pinned default-branch commit, holding one merge commit per member |
 | Shared file | A file the project procedure names as appended to by every change or as generated, together with a fixed recipe that settles a conflict in it and keeps every side's entries |
@@ -151,9 +156,11 @@ change may share one run of which checks.
 
 A change joins only as a member. Membership does not waive any check the repository requires of the change
 by itself, and it does not make the change complete: its remaining checks are the ones the combined run
-supplies. No two members change the same file outside the shared files, which `git diff --name-only` of
-each member against the pinned base shows before the build. A member whose head moves after admission
-leaves; it may join again with its new head once that head is reviewed.
+supplies. A stack joins as one member, by its tip. `git diff --name-only` of each member against the pinned
+base shows before the build which files outside the shared files several members change. Such members are
+combined only with a combination read of those files, made after the build; without one they are kept
+apart, and one of them waits for the next combined check or runs alone. A member whose head moves after
+admission leaves; it may join again with its new head once that head is reviewed.
 
 ### Build
 
@@ -184,9 +191,11 @@ left out. The combined branch holds merge commits and recorded recipe results, a
 goes onto the member's own branch, gets that member's review and enters through a new build.
 
 Before the checks run, the session reads what each merge brought in, `git diff <merge>^1 <merge>`, and
-compares its paths with the member's own. Anything a member's review did not see ends the build for that
-member. Where the repository requires a review of what lands, the combined head gets that review; the
-members' own reviews are not repeated.
+compares its paths with the member's own. A path no member's review saw ends the build for that member.
+For every file several members changed, it dispatches the combination read at the combined head and
+records the reviewer, that head, the files and the result. A read that finds the combination unsound names
+the member to leave out, and the build starts again without it. Where the repository requires a review of
+what lands, the combined head gets that review too; the members' own reviews are not repeated.
 
 An interrupted build is ended with `git merge --abort` in that worktree, and the build starts again on a
 new branch name.
@@ -214,7 +223,10 @@ A failure that does not repeat at the combined head is recorded as not repeated 
 run again in full; a rerun of only the failing checks never turns a failed run into a pass. Otherwise
 `--first-parent` makes the bisect step over the merge commits only, so the commit it ends on is one
 member's merge and its second parent is that member's head. The session builds again without that member,
-on a new branch from the same base, and runs the remaining checks in full at the new head. When the rebuilt
+on a new branch from the same base, and runs the remaining checks in full at the new head. A combination
+read stays valid for the rebuilt branch when the members it covered are all still in, with the same heads,
+and `git diff <read head> <new head> -- <those files>` prints nothing, or the reviewer confirms it; otherwise
+it is made again. When the rebuilt
 branch fails the same checks, the suspect was wrong: the session leaves members out one at a time, and when
 that does not settle it, it ends the combined check as unresolved and the members run alone.
 
@@ -238,7 +250,7 @@ The combined check has one record under the repository's maintenance location, w
 completed after the merge on the default branch. `references/maintenance-record.md` gains a short part that
 says it lists: the pinned base in full; each member with its branch, its reviewed head in full and where
 its review is stored, in merge order; each shared-file conflict with its recipe and the resulting change;
-each member left out and why; the checked combined head with the result of the remaining checks; and the
+each combination read with its reviewer, head, files and result; each member left out and why; the checked combined head with the result of the remaining checks; and the
 actual merge commit with the result of the checks run there. The same part says that a member's own record
 gains one line pointing at the combined record, as append-only bookkeeping, that the combined record is no
 review and replaces no member's record, and that its result is never quoted as a pass of a member's head.
@@ -270,11 +282,12 @@ land by itself, and without the owner's word or the `Combined checks` field noth
 - [ ] AC-03: Run as written when one member makes a check fail, the reference's second block reports that
       member's head, returns to the combined branch and leaves no bisect active; and a combined branch built
       again without that member passes the check.
-- [ ] AC-04: A reader who follows the section through a case with a member whose head moved, a conflict in
-      code, a failing member and a rebuild reaches the outcomes Design gives, and finds nothing in the section
+- [ ] AC-04: A reader who follows the section through a case with a stack, two members that change one file,
+      a member whose head moved, a conflict in code, a failing member and a rebuild reaches the outcomes
+      Design gives, and finds nothing in the section
       or the record part that lets a combined result count as a pass of a member's own head or lets a member
       land by itself.
-- [ ] AC-05: The maintenance record reference describes the combined record with the six items Design lists
+- [ ] AC-05: The maintenance record reference describes the combined record with the seven items Design lists
       and the pointer line in a member's record.
 - [ ] AC-06: The orchestration reference states S-98 exactly, on one line under Admission, and its project
       procedure list has the `Combined checks` field.
@@ -288,8 +301,8 @@ land by itself, and without the owner's word or the `Combined checks` field noth
 | AC-01 | A case in `tests/vh-adlc/check.test.ts` that finds the section in the reference, its four step headings in order, and two fenced `sh` blocks, the first holding a `git merge --no-ff` line and the second a `git bisect start --first-parent` line. It fails on the file at `740b8bba` and on a copy with a step heading removed |
 | AC-02 | `tests/vh-adlc/combined-checks.test.ts` extracts the first block from the reference and runs it with `bash -eu` in a temporary clone of a bare repository with a default branch and three member branches that each add one file, as `tests/vh-adlc/docs-drift/authority.test.ts` runs a reference block. Expect exit 0; three commits on the combined branch's first-parent history above the base; for each, `HEAD^2` of that merge equal to the member's head; and `git for-each-ref` for the member branches unchanged. A second run in a clone with an untracked file expects a nonzero exit and no combined branch |
 | AC-03 | The same file runs the second block on the branch AC-02 built, where the second member's file makes a check script exit 1. Expect the printed suspect equal to the second member's head, the current branch equal to the combined branch, no `BISECT_LOG` in the Git directory, and a branch built with the first block from the first and third members passing the script. One more run with a check script that passes expects a nonzero exit and the message that the failure did not repeat |
-| AC-04 | A written walkthrough by the implementation reviewer, recorded in its evidence, on the reference at the reviewed commit. It reads the section and the record part for four cases and writes down the outcome the text leads to: a member whose branch gained a commit after admission (it leaves); a merge that conflicts in a source file (aborted, member left out); a combined run that fails in one member's tests (bisect, rebuild without it, full run again at the new head); and the same after the default branch moved (the result stays with the checked head). It fails when any outcome differs from Design, and when any sentence lets a combined result stand for a member's own head or lets a member be merged by itself |
-| AC-05 | A case in `tests/vh-adlc/check.test.ts` on the new part of `references/maintenance-record.md`: it names the pinned base, the members' reviewed heads, the conflicts with their recipe, the members left out, the checked combined head and the merge commit, and the pointer line. It fails on the file at `740b8bba` and on a copy that omits the checked combined head |
+| AC-04 | A written walkthrough by the implementation reviewer, recorded in its evidence, on the reference at the reviewed commit. It reads the section and the record part for six cases and writes down the outcome the text leads to: three branches of which each contains the one before (one member, by its tip); two members that change the same source file (combined only with a combination read at the combined head, and after a rebuild that read holds only while those files are unchanged); a member whose branch gained a commit after admission (it leaves); a merge that conflicts in a source file (aborted, member left out); a combined run that fails in one member's tests (bisect, rebuild without it, full run again at the new head); and the same after the default branch moved (the result stays with the checked head). It fails when any outcome differs from Design, and when any sentence lets a combined result stand for a member's own head or lets a member be merged by itself |
+| AC-05 | A case in `tests/vh-adlc/check.test.ts` on the new part of `references/maintenance-record.md`: it names the pinned base, the members' reviewed heads, the conflicts with their recipe, the combination reads, the members left out, the checked combined head and the merge commit, and the pointer line. It fails on the file at `740b8bba` and on a copy that omits the checked combined head |
 | AC-06 | In the same file: this document's list parsed by `sentencesFrom` holds exactly S-98 under the Admission marker; `misspelledSentences` returns none for it in the reference; a copy with S-98 moved under another heading, and one with it wrapped over two lines, each report it; and the project procedure list check expects one more field, `Combined checks` |
 | AC-07 | A case in the same file that reads both manifests, expects equal versions, and compares them with `git show origin/main:plugins/vh-adlc/plugin.json`, failing when that base cannot be read or the versions are equal |
 
