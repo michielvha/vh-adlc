@@ -23,11 +23,11 @@ export function head(view, d, pinned) {
   return node;
 }
 
-export function attention(d) {
+export function attention(d, title = "Needs attention") {
   const acts = d.attention.filter((item) => item.tone !== "neutral");
   const notes = d.attention.filter((item) => item.tone === "neutral");
   const node = h("section", { class: "a-attention", "aria-labelledby": "a-attention" },
-    h("h2", { id: "a-attention" }, acts.length ? `Needs attention · ${acts.length}` : "Needs attention"));
+    h("h2", { id: "a-attention" }, acts.length ? `${title} · ${acts.length}` : title));
   if (!acts.length) node.append(h("p", { class: "a-clear" }, icon("completed"), "Nothing needs you right now."));
   const list = h("ul", { class: "a-cards" });
   for (const item of acts) {

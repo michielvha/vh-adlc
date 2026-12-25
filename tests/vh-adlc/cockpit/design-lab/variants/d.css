@@ -22,3 +22,24 @@
   .d-ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .d-row:nth-child(2) { border-top: 0; padding-block-start: 0; }
 }
+
+/* Other chats that need you. */
+.o-others { min-height: 4.4rem; }
+.o-quiet { display: flex; gap: 0.5rem; align-items: baseline; color: var(--ink-2); }
+.o-quiet .icon { transform: translateY(0.12em); color: var(--ink-3); }
+.o-quiet[data-clear] .icon { color: var(--completed); }
+.o-list { display: grid; gap: 0.4rem; }
+.o-chat { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 0.6rem; align-items: start; padding: 0.5rem 0.65rem; border: 1px solid var(--line); border-inline-start: 3px solid var(--c); border-radius: 0.45rem; background: var(--surface); }
+.o-chat[data-tone="attention"] { background: var(--attention-bg); }
+.o-chat[data-tone="failed"] { background: var(--failed-bg); }
+.o-chat .icon { margin-block-start: 0.2rem; }
+.o-title { font-weight: 600; }
+.o-title a { display: inline-block; min-height: 1.5rem; }
+.o-chat small { color: var(--ink-2); }
+.o-chat .o-meta { color: var(--ink-3); }
+.o-chat[data-tone="attention"] .o-meta, .o-chat[data-tone="failed"] .o-meta { color: var(--ink-2); }
+.o-wait { font-weight: 600; color: var(--ink-2); }
+.o-more { margin-block-start: 0.4rem; font-size: 0.857rem; color: var(--ink-2); }
+@container (min-width: 52rem) {
+  .o-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

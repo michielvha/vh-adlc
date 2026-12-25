@@ -52,6 +52,10 @@ const iconPaths = {
     ["circle", { cx: 8, cy: 8, r: 5.8, fill: "none", stroke: "currentColor", "stroke-width": 1.6 }],
     ["path", { d: "M4 12 12 4", stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round" }],
   ],
+  question: [
+    ["path", { d: "M2 3.2h12v8H8.6L5 14v-2.8H2Z", fill: "currentColor" }],
+    ["path", { d: "M6.6 6.1a1.5 1.5 0 1 1 2 1.4c-.4.2-.6.4-.6.8M8 9.9v.1", fill: "none", stroke: "var(--icon-knockout)", "stroke-width": 1.2, "stroke-linecap": "round" }],
+  ],
   lock: [
     ["rect", { x: 3.5, y: 7, width: 9, height: 6.5, rx: 1.4, fill: "currentColor" }],
     ["path", { d: "M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7", fill: "none", stroke: "currentColor", "stroke-width": 1.6 }],

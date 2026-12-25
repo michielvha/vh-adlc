@@ -45,7 +45,36 @@ After reviewing A, B and C the owner asked for one variant that takes the best o
 | Source and age under every reading | B | |
 | Exact readings as ledger rows: model, tokens used of capacity, cache expiry time, cache read and cache written | C | |
 | Not included | C's history log | The owner found it repeats the timeline. |
-| Cut for scope | Alerts for plan windows | Plan windows are account-wide, so D lists them as readings and never raises them as something this chat needs. |
+
+### Second review: the account-wide part stays
+
+The owner then reversed the scope cut. Plan windows raise attention again near their limit, and D gained "Other chats that need you" directly under the headline: every other chat that waits on a person, with its title, why it waits and for how long, and a link to jump to it. It replaces glancing at the coloured dot in the chat list.
+
+| Part | Real or fixture in the lab |
+| --- | --- |
+| Everything about the current chat | Real: the shipped `observeSession` over fixture snapshots, as before. |
+| The other-chats list | Fixture. `others.js` holds the lab-only model (`observeOthers`) and view; `scenarios.js` supplies the chats. No adapter reports this today. |
+| Jump links | Codex entries use the real `codex://threads/<id>` form the launcher already parses. Claude entries use a placeholder `#jump-` link: no Claude desktop deep link to a chat was found. |
+
+What each host could supply, from reading its interfaces (nothing here was run against a live host):
+
+| | Claude Code desktop | Codex desktop |
+| --- | --- | --- |
+| List of other chats | No host call lists other sessions (mod API types of this build). The route is self-reporting: the cockpit mod runs in every chat and can write that chat's state to its own `$.store`, which is one file shared by all sessions. Only chats where the cockpit is loaded appear. | App Server `thread/list` returns threads with `name`, `preview`, `status` and `updatedAt` (schema of codex-cli 0.163.0). |
+| Permission wait | `classic.PermissionRequest`, already hooked for child agents. | `status.activeFlags: waitingOnApproval`. |
+| Question | The Notification hook or the question tool call. Not tried. | `status.activeFlags: waitingOnUserInput`. |
+| Failed | Turn abort or a failed stop hook. Not tried. | `status: systemError`. |
+| Finished and unread | `turn.complete` gives finished. No read-state signal was found, so "unread" cannot be known. | `thread/readState/changed` exists in the schema. |
+| Title | `session_title` on hook inputs. | `name`, else `preview`. |
+| Caveat | A chat that stops without a final write leaves a stale entry, so each entry needs an age and an expiry. | The cockpit's own App Server process reports `notLoaded` for threads the desktop holds, and the trial record already notes live activity is unavailable on that connection. The hooks event directory may be the working source. |
+
+What the spec would need, since it rules this out today:
+
+- **Scope**, last bullet: "Session Cockpit covers the conversation in front of the user. Repository-wide queues, cross-harness session inventory and workstream actions belong to the dashboard project." A same-harness, same-account list of chats waiting on a person would have to be carved out of that sentence, with the workstream dashboard (#259) keeping everything else.
+- **AC-01**: "isolates unrelated chat data" and its proof "shows no unrelated runs". Reword so a named, separate section may list other chats' title and wait reason, while telemetry, agents and policy stay bound to the current chat.
+- **Design, storage paragraph**: "Store only bound session identifiers, policy state, structured counters and outcomes" and "Prompts, transcripts ... stay with the harness". A stored title and a wait reason such as a command name are new stored fields and need a rule (plain text, bounded, cleared with the rest).
+- **A new criterion and proof** for the list: which states appear, ordering, stale entries, the jump, and that a chat never lists itself.
+- **Authorization**: the Codex read credential is scoped to one session ("ephemeral access scoped to that session"). A list across threads widens what that credential reads.
 
 ## Assumptions the owner should confirm
 

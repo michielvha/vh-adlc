@@ -4,17 +4,19 @@
 //   From B: the idle policy chooser and a source-and-age line under every reading.
 //   From C: exact ledger readings (tokens, cache read and written, expiry time).
 //           C's history log is left out: the agent rows already carry the timeline.
-// Scope rule from the owner: this is a per-session panel that extends what the
-// harness already shows. So account-wide plan windows are a reading, never an
-// alert, and nothing is drawn twice.
+// Added on the owner's second review: an account-wide "Other chats that need
+// you" list under the headline (fixture data in the lab, see others.js), and
+// plan windows raise attention again when near their limit.
 import { agents, attention } from "./a.js";
 import { policy } from "./b.js";
+import { observeOthers, othersView } from "../others.js";
 import {
-  clockExact, compact, contextTone, derive, duration, exact, h, hostName, icon, loadingLabel, meter, morph,
+  clockExact, contextTone, derive, duration, exact, h, hostName, icon, limits, loadingLabel, meter, morph,
   notice, percent, provenance, resetText, shortId, skeleton,
 } from "../shared.js";
 
 export const css = ["./tokens.css", "./variants/a.css", "./variants/b.css", "./variants/d.css"];
+export const usesOthers = true;
 
 function head(view, d, pinned) {
   const node = h("header", { class: "a-head", "data-state": d?.headline ?? "unknown" });
@@ -56,7 +58,7 @@ function session(view, d, now) {
   for (const window of m.planWindows.value ?? []) {
     list.append(row(window.name, `${percent(window.usedPercent)} used`,
       window.resetAt === null ? "reset time not reported" : `resets ${resetText(window.resetAt, now)}`,
-      meter(`${window.name} used`, window.usedPercent, "running"), m.planWindows));
+      meter(`${window.name} used`, window.usedPercent, window.usedPercent >= limits.planWarn ? "attention" : "running"), m.planWindows));
   }
   const node = h("section", { class: "d-session", "aria-labelledby": "d-session" }, h("h2", { id: "d-session" }, "Session"), list);
   if (d.missing.length) {
@@ -67,23 +69,21 @@ function session(view, d, now) {
   return node;
 }
 
-export function render(root, view, { now, pinned = false } = {}) {
+export function render(root, view, { now, pinned = false, others = null } = {}) {
   const next = document.createElement("div");
   if (!view) {
     // Keyed apart from the loaded sections, so the first snapshot replaces the
     // placeholders where they stand instead of sliding them down the pane.
     const part = (className, rows) => h("section", { class: className, "data-key": "loading" }, skeleton(rows));
     next.append(h("header", { class: "a-head", "data-key": "loading" }, skeleton(["9rem", "11rem"])), loadingLabel(),
-      part("a-attention", ["7rem", "100%"]), part("a-agents", ["6rem", "100%", "100%", "100%"]),
+      part("o-others", ["11rem", "100%"]), part("a-attention", ["7rem", "100%"]), part("a-agents", ["6rem", "100%", "100%", "100%"]),
       part("d-session", ["6rem", "100%", "100%", "100%", "100%"]));
   } else if (view.binding.status !== "bound") {
     next.append(head(view, null, pinned), notice(view.binding));
   } else {
-    const all = derive(view, now);
-    // Account-wide limits are not about this chat, so they never raise an alert here.
-    const d = { ...all, attention: all.attention.filter((item) => item.scope !== "account") };
-    next.append(head(view, d, pinned), attention(d), agents(d),
-      session(view, d, now), policy(view));
+    const d = derive(view, now);
+    next.append(head(view, d, pinned), othersView(observeOthers(others, view.binding.sessionId, now), view.binding.host),
+      attention(d, "This chat needs attention"), agents(d), session(view, d, now), policy(view));
   }
   morph(root, next);
 }

@@ -35,6 +35,16 @@ function claude(now, telemetry, children) {
   }, now);
 }
 
+// Other chats, as an adapter could report them. Fixture only: no adapter exists.
+function other(now, host, id, title, reason, sinceAgo, options = {}) {
+  return {
+    id, host, title, reason, since: t0 - sinceAgo, observedAt: now - 2_000,
+    href: host === "codex" ? `codex://threads/${id}` : `#jump-${id}`, ...options,
+  };
+}
+const claudeOthers = (chats) => (now) => ({ source: "Session Cockpit in each chat", chats: chats(now) });
+const codexOthers = (chats) => (now) => ({ source: "Codex App Server thread list", chats: chats(now) });
+
 const windows = (short, long) => [
   { name: "5-hour window", usedPercent: short, resetAt: t0 + 52 * minute },
   { name: "7-day window", usedPercent: long, resetAt: t0 + 3 * 24 * 60 * minute },
@@ -42,7 +52,16 @@ const windows = (short, long) => [
 
 export const scenarios = {
   busy: {
-    label: "Busy", hint: "Ten agents, two permission waits, one failure, context nearly full",
+    label: "Busy", hint: "Ten agents, two permission waits, one failure, context nearly full, six other chats waiting",
+    others: claudeOthers((now) => [
+      other(now, "claude", "7a1e", "Fix flaky launcher heartbeat test", "permission", 4 * minute, { detail: "Bash: make test-integration" }),
+      other(now, "claude", "9c40", "Spec: state upload fencing", "question", 11 * minute, { detail: "Which lock timeout should the spec name?" }),
+      other(now, "claude", "b3d2", "Upgrade golangci-lint across satellites", "failed", 26 * minute, { detail: "Turn ended with an error" }),
+      other(now, "claude", "e811", "Docs drift sweep for the Helm guide", "finished", 3 * minute),
+      other(now, "claude", "f2c9", "Review PR 1588 placement bounds", "finished", 52 * minute, { observedAt: t0 - 9 * minute, href: null }),
+      other(now, "codex", "019b2f4c-3333-7000-8000-3aa1c0de0003", "Triage backlog for the provider", "permission", 90_000, { detail: "Command approval" }),
+      other(now, "claude", "0d5c1f7e-8a41-4c7e-9b1e-5f2a9c3e77aa", "This chat must not list itself", "permission", 60_000),
+    ]),
     view: (now) => claude(now, {
       activity: read("running", now, turns),
       contextUsed: read(171_400, now), contextCapacity: read(200_000, now),
@@ -65,7 +84,8 @@ export const scenarios = {
     ]),
   },
   working: {
-    label: "Working", hint: "An ordinary turn with three agents and nothing to act on",
+    label: "Working", hint: "An ordinary turn with three agents; one other chat has finished",
+    others: claudeOthers((now) => [other(now, "claude", "e811", "Docs drift sweep for the Helm guide", "finished", 3 * minute)]),
     view: (now) => claude(now, {
       activity: read("running", now, turns),
       contextUsed: read(76_300, now), contextCapacity: read(200_000, now),
@@ -80,7 +100,8 @@ export const scenarios = {
     ]),
   },
   empty: {
-    label: "Idle, no agents", hint: "Empty state: a bound chat that has started no child agents",
+    label: "Idle, no agents", hint: "Empty state: a bound chat with no child agents, and no other chat waiting",
+    others: claudeOthers(() => []),
     view: (now) => claude(now, {
       activity: read("idle", now, turns),
       contextUsed: read(24_100, now), contextCapacity: read(200_000, now),
@@ -91,7 +112,11 @@ export const scenarios = {
     }, () => []),
   },
   codex: {
-    label: "Codex", hint: "What Codex reports today: model and activity only, pinned to its chat", pinned: true,
+    label: "Codex", hint: "What Codex reports today: model and activity only, pinned to its chat; two other threads waiting", pinned: true,
+    others: codexOthers((now) => [
+      other(now, "codex", "019b2f4c-1111-7000-8000-3aa1c0de0001", "Port TFE run permissions", "permission", 6 * minute, { detail: "Command approval" }),
+      other(now, "codex", "019b2f4c-2222-7000-8000-3aa1c0de0002", "Review cockpit policy metadata", "question", 2 * minute),
+    ]),
     view: (now) => {
       const binding = active("codex", "019b2f4c-6d1e-7a53-b0c4-2e8f51a7d9c3", now);
       return observeSession(binding, {
@@ -108,7 +133,7 @@ export const scenarios = {
     },
   },
   fixture: {
-    label: "Test fixture", hint: "The exact fixture of observe-browser.mjs: stale, estimated, missing and unknown readings",
+    label: "Test fixture", hint: "The exact fixture of observe-browser.mjs: stale, estimated, missing and unknown readings; other chats not reported",
     view: () => observeSession(selection(), snapshot(selection()), fixtureNow),
   },
   loading: { label: "Loading", hint: "Before the first snapshot arrives", view: () => null },

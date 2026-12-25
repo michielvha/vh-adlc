@@ -27,7 +27,9 @@ function draw() {
   else delete document.documentElement.dataset.motion;
   const scenario = Object.hasOwn(scenarios, hash.get("s")) ? scenarios[hash.get("s")] : scenarios.busy;
   const now = hash.get("live") === "1" ? t0 + Math.floor(performance.now() - loaded) : t0;
-  module.render(root, scenario.view(now), { now, pinned: scenario.pinned === true });
+  module.render(root, scenario.view(now), {
+    now, pinned: scenario.pinned === true, others: scenario.others ? scenario.others(now) : null,
+  });
   document.documentElement.dataset.ready = "";
 }
 
