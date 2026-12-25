@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft with the findings of spec review R-1 applied; waits for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-25; ready for task planning. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "A feature whose reviewed work reached the default branch through a merge commit can be completed from the default branch's tip, with each open criterion settled by the owner."
 covers:
@@ -57,8 +57,8 @@ One limit you should know: work the same feature merged after its landing commit
 other features' later work, so the closing check does not see it.
 
 The conventions say the current branch must equal the document's branch and that a feature has one pull
-request. Closing from a documentation branch needs two sentences there to change, which is the open question
-(Q1). Not included: continuing implementation after a merge, filing new issues, and features landed by
+request. Closing from a documentation branch needs two sentences there to change. The owner decided on
+2026-12-25 that it may: the conventions change and the pin move are part of this feature. Not included: continuing implementation after a merge, filing new issues, and features landed by
 fast-forward or squash.
 
 Nothing is built yet and the checks in the Test Plan are planned. An advisory read of the first draft found
@@ -367,18 +367,7 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: May a landed feature be closed from a documentation branch with a second pull request?
-
-**Recommendation:** A. It is the only way a merged feature can reach `complete` without pushing to the default
-branch, and the follow-up review already edits a merged document this way.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Yes, change the two convention sentences** | Merged features can be closed; the conventions say what the tool does | A conventions change and a pin move, and "one PR per feature" gains a named exception for the closing pull request |
-| **B. No, keep one pull request and one branch** | The conventions stay as they are | This feature cannot ship: a merged in-progress document stays in-progress, and the only remedy is completing before every merge |
-
-**Why this is yours:** it changes a rule in the shared conventions about where a feature document may be
-edited and how many pull requests a feature has.
+None.
 
 ## Review Log
 
@@ -424,4 +413,4 @@ PROPOSAL: In step 1, merge the fetched default branch into a reused `docs/close-
 - [git-rev-list documentation](https://git-scm.com/docs/git-rev-list): `--first-parent` and `--ancestry-path`,
   whose combination in one call does not give the landing commit, and whose intersection does.
 - [vhco-pro/docs at 6be2e061](https://github.com/vhco-pro/docs/tree/6be2e0614b4d69c778986319dc45a211855e3800):
-  `conventions/feature-documents.md` and `conventions/delivery.md`, for the two sentences Q1 changes.
+  `conventions/feature-documents.md` and `conventions/delivery.md`, for the two sentences the companion change edits.
