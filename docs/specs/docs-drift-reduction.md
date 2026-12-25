@@ -293,7 +293,22 @@ into the notes and points at the page with the actions.
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `tests/vh-adlc/docs-drift/scan-report.test.ts` - a recorded scan assessment from the helper at `6f671969` for the basic fixture, and failing tests for the new `report` files and for the six removed commands printing usage with exit 2; fail because `report` still runs the native pipeline (AC-01, AC-02)
+- [ ] T2 `plugins/vh-adlc/scripts/docs-drift/report.ts`, `plugins/vh-adlc/scripts/docs-drift/run-cli.ts`, `plugins/vh-adlc/scripts/docs-drift/run-directory.ts` - `report` renders `report.json` and `report.md` from the run directory, and the command list is `scan` and `report`; T1 passes (AC-01, AC-02)
+- [ ] T3 `tests/vh-adlc/docs-drift/settings.test.ts` - failing cases for each removed key, the older `schema_version` and a file with exactly the kept keys (AC-05)
+- [ ] T4 `plugins/vh-adlc/scripts/docs-drift/settings.ts`, `plugins/vh-adlc/examples/docs-drift/` - the kept keys, the raised `schema_version`, the refusal messages and the rewritten example; T3 passes (AC-05)
+- [ ] T5 `tests/vh-adlc/docs-truth/` - the two functions the docs-truth trial script imports from `docs-drift/bootstrap` move into its own directory; its typecheck passes (AC-11)
+- [ ] T6 `tests/vh-adlc/docs-drift/structure.test.ts` - failing tests: every file under the helper is reached from `cli.ts`, the directory holds at most 3,000 lines, no source starts a model client, writes to the forge or imports a journal, and every import of `scripts/docs-drift/` in the repository resolves (AC-03, AC-04, AC-11)
+- [ ] T7 `plugins/vh-adlc/scripts/docs-drift/`, `tests/vh-adlc/docs-drift/` - remove the trial and collector modules and their tests; `bun test tests/vh-adlc/docs-drift` passes (AC-03, AC-07)
+- [ ] T8 `plugins/vh-adlc/scripts/docs-drift/`, `tests/vh-adlc/docs-drift/` - remove publication, delivery, closure, resolve, protection and run approval with their tests, in a commit whose subject is `refactor(docs-drift): remove publish, resolve, resume and close (see compatibility)`; the suite passes (AC-03, AC-07, AC-08)
+- [ ] T9 `plugins/vh-adlc/scripts/docs-drift/`, `tests/vh-adlc/docs-drift/` - remove the native role launch, capture and transport, the hosted executor, the journal, the retained and recovery controllers and history with their tests; T6 passes (AC-03, AC-04, AC-07)
+- [ ] T10 `.github/workflows/ci.yml`, `plugins/vh-adlc/scripts/docs-drift/build-zip.ts` - the typecheck and package steps match the remaining files; the workflow's docs-drift steps pass locally (AC-07)
+- [ ] T11 `tests/vh-adlc/check.test.ts`, `tests/vh-adlc/lifecycle/docs-drift-intake-cases.ts` - failing text checks for the skill's four steps, the absence of removed commands and of `docs-drift-review.md` in references, skills and `docs/reference/`, the authority row, and intake cases for an audit only (AC-06, AC-10)
+- [ ] T12 `plugins/vh-adlc/skills/vh-adlc-docs-drift/SKILL.md`, `plugins/vh-adlc/references/docs-drift.md`, `plugins/vh-adlc/references/docs-drift-review.md`, `plugins/vh-adlc/references/review-protocol.md` - the skill and one reference describe scan, report and one pull request, and the review reference and its section are removed; their part of T11 passes (AC-06)
+- [ ] T13 `plugins/vh-adlc/references/authority.md` - the "Docs-drift correction" row replaces the scoped section; its part of T11 passes (AC-10)
+- [ ] T14 `plugins/vh-adlc/references/lifecycle.md`, `docs/reference/marketplace.md` - intake routes an audit only and the marketplace page drops the installed worker, reviewer and hosted entries; the rest of T11 passes (AC-06)
+- [ ] T15 `plugins/vh-adlc/references/docs-drift-settings.md`, `docs/reference/compatibility.md` - the kept and removed keys and the "Changed in this version" table with each operator action; read against the Breaking changes table (AC-08)
+- [ ] T16 `docs/user-guides/workflows.md`, `docs/reference/operations.md`, `plugins/vh-adlc/examples/docs-drift/README.md` - only the scan, report and pull request flow; read at the commit (AC-09)
 
 ## Open Questions
 
