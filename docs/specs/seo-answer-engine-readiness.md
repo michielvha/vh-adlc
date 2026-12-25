@@ -472,7 +472,18 @@ required, and a run may contact listed profile hosts. No action is needed unless
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `tests/vh-adlc/seo.test.ts` - failing static checks for the new request command, the eight probe tokens, the 90-day sentence, the agent's request sentence and the check-ID tables; `bun test tests/vh-adlc/seo.test.ts` fails on each new assertion (AC-01, AC-02, AC-08)
+- [ ] T2 `plugins/vh-adlc/references/seo.md` - Terminology rows, the evidence rules under Run output, the curl version stop, the header allowlist command with its end marker, checks H1 to H4 with crawler scope, and the two Search Console handoff items; the T1 assertions for AC-01 pass (AC-01, AC-07)
+- [ ] T3 `plugins/vh-adlc/references/seo.md` - the eight-token probe list, per-token outcomes, check R1 and the staleness rule; the T1 assertions for AC-02 pass (AC-02)
+- [ ] T4 `plugins/vh-adlc/references/seo.md` - the structured data rubric S1 to S7 with applicability and the FAQ note, replacing the type list; `bun test tests/vh-adlc/seo.test.ts` passes its S-table assertion (AC-03)
+- [ ] T5 `plugins/vh-adlc/references/seo.md`, `plugins/vh-adlc/agents/vh-adlc-seo.agent.md`, `plugins/vh-adlc/skills/vh-adlc-seo/SKILL.md` - the two adapter keys, the two request classes, the eligibility rules, profile request rules and checks P1 to P5, and the agent's request sentence; the T1 assertions for AC-08 pass (AC-04, AC-08)
+- [ ] T6 `plugins/vh-adlc/references/seo.md` - checks L1 and L2 with reuse, gaps and "Statements not verified", and the answer-readiness table A1 to A5 with the visible-text rule; `bun test tests/vh-adlc/seo.test.ts` passes its L and A table assertions (AC-05, AC-06)
+- [ ] T7 `tests/vh-adlc/seo-answer-engine/fixtures.ts`, `tests/vh-adlc/seo-answer-engine/expected.json` - the base and home-correct fixture sites, the profile origin, the boundary and variant adapters, and the generated expected rows; the static test that compares check IDs in the procedure with `expected.json` passes (AC-03, AC-04, AC-05, AC-06)
+- [ ] T8 `tests/vh-adlc/seo-answer-engine/grade.ts`, `tests/vh-adlc/seo-answer-engine/grade.test.ts` - the grader for rows, request logs, redaction, the transcript's tool record and file listings, with recorded correct and wrong run directories; `bun test tests/vh-adlc/seo-answer-engine/grade.test.ts` passes and rejects every wrong recording (AC-01, AC-03, AC-04, AC-06, AC-07, AC-08)
+- [ ] T9 `tests/vh-adlc/seo-answer-engine/run.ts` - the trial runner with two loopback servers, the curl shim and the dated plugin copies; `bun tests/vh-adlc/seo-answer-engine/run.ts base` completes and its grade passes (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08)
+- [ ] T10 `docs/reference/compatibility.md` - the remaining trials run and recorded with host, plugin version, date and result: `home-correct`, `profiles-boundary`, `no-profiles`, `no-names`, `old-curl`, `stale-table`, `fresh-table`, `robots-skip`; every recorded grade is a pass (AC-01, AC-02, AC-03, AC-04, AC-08)
+- [ ] T11 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for the allowlist, adapter keys, profile boundary, redaction, curl requirement and check groups, with the static assertions that require it; `bun test tests/vh-adlc/seo.test.ts` passes (AC-09)
+- [ ] T12 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - the next minor version with patch 0 in both manifests, and the changelog entry for the curl requirement and profile requests in the commit that the release notes read; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-09)
 
 ## Open Questions
 

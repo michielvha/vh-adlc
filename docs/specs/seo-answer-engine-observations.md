@@ -398,7 +398,16 @@ must not be disclosed, or add an authority limit that forbids search.
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `tests/vh-adlc/seo.test.ts` - failing static checks for the Search observations section, the untrusted-text sentence in the agent file, the four prompt templates and column list, the three export rows and the field table; `bun test tests/vh-adlc/seo.test.ts` fails on each new assertion (AC-01, AC-04, AC-05, AC-08)
+- [ ] T2 `plugins/vh-adlc/agents/vh-adlc-seo.agent.md`, `plugins/vh-adlc/references/seo.md` - the untrusted-text rule, Terminology rows and the Search observations section with outcomes, the name-match rule and the sample statement; the T1 assertions for AC-01 and AC-08 pass (AC-01, AC-02, AC-03, AC-08)
+- [ ] T3 `plugins/vh-adlc/references/seo.md`, `plugins/vh-adlc/skills/vh-adlc-seo/SKILL.md` - the prompt sheet rules and the three free-export paragraphs with their limits and the referrer-host examples; the T1 assertions for AC-04 and AC-05 pass (AC-04, AC-05)
+- [ ] T4 `plugins/vh-adlc/references/seo.md` - `observations.json` with its typed fields, the earlier-run selection, scope and matching rules, the `## Answer-engine visibility` section, the five dimensions, the `dimension` field and the three-step rating; the T1 field-table assertion passes (AC-06, AC-07, AC-09)
+- [ ] T5 `tests/vh-adlc/seo-observations/fixtures.ts`, `tests/vh-adlc/seo-observations/recorded/` - the fixture site and adapters, the export and filled-sheet fixture files, the four seeded earlier directories and the recorded transcripts, reports and observation files with `recorded/README.md`; `bun test tests/vh-adlc/seo-observations` finds every fixture it names (AC-03, AC-05, AC-07, AC-09)
+- [ ] T6 `tests/vh-adlc/seo-observations/grade.ts`, `tests/vh-adlc/seo-observations/grade.test.ts` - the grader for tool calls, outcomes, field validation, matching, scope, rating and dimensions; `bun test tests/vh-adlc/seo-observations/grade.test.ts` accepts each correct recording and rejects each wrong one (AC-01, AC-02, AC-03, AC-06, AC-07, AC-08, AC-09)
+- [ ] T7 `tests/vh-adlc/seo-observations/run.ts` - the trial runner with the loopback site, the denied-tool variant and the pre-seeded output location with before-and-after hashes; `bun tests/vh-adlc/seo-observations/run.ts search` completes and its grade passes (AC-01, AC-04, AC-06, AC-09)
+- [ ] T8 `docs/reference/compatibility.md` - the remaining trials run and recorded with host, plugin version, date and result: `cutoff`, `denied`, `query-only`, `exports`, `no-exports`, `compare`; every recorded grade is a pass (AC-01, AC-02, AC-04, AC-05, AC-06, AC-07, AC-08, AC-09)
+- [ ] T9 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for search observations, what is sent and how to keep a name out, the untrusted-text rule, the prompt sheet, the three exports, `observations.json` and the rating, with the static assertions that require it; `bun test tests/vh-adlc/seo.test.ts` passes (AC-10)
+- [ ] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - the next minor version with patch 0 in both manifests, and the changelog entry stating the new search default and its operator action in the commit that the release notes read; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-10)
 
 ## Open Questions
 
