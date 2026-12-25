@@ -72,6 +72,15 @@ async function check(browser, base, engine, viewport, artifactDir) {
       assert.ok(timelineBox.x > treeBox.x + treeBox.width, positions);
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    // Side by side the timeline hides its names, so each span must sit in the
+    // row of the agent it belongs to.
+    const rows = await page.evaluate(() => {
+      const read = (selector) => [...document.querySelectorAll(selector)]
+        .map((node) => [node.dataset.key, Math.round(node.getBoundingClientRect().top)]);
+      return { tree: read(".tree > li"), timeline: read(".timeline > li") };
+    });
+    assert.deepEqual(rows.timeline.map(([key]) => key), rows.tree.map(([key]) => key));
+    if (viewport.width >= 600) assert.deepEqual(rows.timeline, rows.tree);
 
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement?.id), "switch");
@@ -118,6 +127,28 @@ async function checkInPlace(browser, base, engine, viewport, artifactDir) {
     await cockpit.getByText("Session Cockpit policy checks · 2s ago").waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (artifactDir) await page.screenshot({ path: join(artifactDir, `${engine}-${viewport.width}-dark.png`), fullPage: true });
+
+    // An old activity reading never becomes an unqualified headline, and a
+    // context row built from two readings names the source and age of both.
+    const qualified = await page.evaluate(async () => {
+      const { observeSession } = await import("/plugins/vh-adlc-cockpit/claude/hooks/observe.js");
+      const { renderObserve } = await import("/plugins/vh-adlc-cockpit/panel.js");
+      const { now, reading, selection, snapshot } = await import("/tests/vh-adlc/cockpit/observe-fixture.js");
+      const data = snapshot(selection());
+      data.telemetry.activity = reading("running", { source: "At launch", observedAt: now - 300_000 });
+      data.telemetry.contextCapacity = reading(128_000, { source: "Model table", observedAt: now - 120_000, estimated: true });
+      data.children = [];
+      const scratch = document.createElement("main");
+      scratch.className = "cockpit";
+      document.body.append(scratch);
+      renderObserve(scratch, observeSession(selection(), data, now), { now });
+      const result = { headline: scratch.querySelector("h1").innerText, pane: scratch.innerText };
+      scratch.remove();
+      return result;
+    });
+    assert.match(qualified.headline, /Running · stale reading/);
+    assert.match(qualified.pane, /Used: Host telemetry · 4s ago/);
+    assert.match(qualified.pane, /Capacity: Estimated · Stale · Model table · 2m 0s ago/);
     console.log(`${engine} ${viewport.width}×${viewport.height}: in-place update kept focus and layout in the dark theme`);
   } finally {
     await page.close();
