@@ -319,7 +319,20 @@ are copied from real `gh pr view --json` and `gh issue view --json` output.
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `tests/vh-adlc/orchestrate/check.test.ts` - the fixture repository, the `gh` stand-in and failing cases for a clean five-entry ledger and for input errors and usage; fail because the command does not exist (AC-01, AC-08)
+- [ ] T2 `plugins/vh-adlc/scripts/orchestrate/cli.ts`, `plugins/vh-adlc/scripts/orchestrate/ledger.ts` - argument parsing, the ledger block reader and its validation, and the output shape with `clean`; T1 passes (AC-01, AC-08)
+- [ ] T3 `tests/vh-adlc/orchestrate/check.test.ts` - failing cases for the six forge findings, a failed read, `mergeable: UNKNOWN`, a URL of another repository and a pull request and issue with one number (AC-02, AC-06, AC-11)
+- [ ] T4 `plugins/vh-adlc/scripts/orchestrate/forge.ts` - the forge reads and their findings, with `unknown` for a failed read; T3 passes (AC-02, AC-06, AC-11)
+- [ ] T5 `tests/vh-adlc/orchestrate/check.test.ts`, `plugins/vh-adlc/scripts/orchestrate/cli.ts` - `no-report` and `owner-wait-old` at, below and above the default and given limits; the cases pass (AC-03)
+- [ ] T6 `tests/vh-adlc/orchestrate/check.test.ts` - failing cases for `ahead-of-upstream`, `no-upstream`, `upstream-gone`, `uncommitted`, `worktree-missing` and an unnamed worktree (AC-04)
+- [ ] T7 `plugins/vh-adlc/scripts/orchestrate/worktrees.ts` - the worktree reads through `gitEnvironment`; T6 passes (AC-04)
+- [ ] T8 `tests/vh-adlc/orchestrate/check.test.ts` - failing cases for the five session findings, an incomplete session file, another host's entry and no file, with `incomplete` and `skipped` (AC-05)
+- [ ] T9 `plugins/vh-adlc/scripts/orchestrate/sessions.ts`, `plugins/vh-adlc/scripts/orchestrate/cli.ts` - the session file reader, the session findings and the `incomplete` status; T8 passes (AC-05)
+- [ ] T10 `tests/vh-adlc/orchestrate/check.test.ts`, `plugins/vh-adlc/scripts/orchestrate/forge.ts` - `ledger-public` for a public repository's ledger issue and an issue URL in `--ledger-issue`; the cases pass (AC-12)
+- [ ] T11 `tests/vh-adlc/orchestrate/check.test.ts` - a run with findings on a dirty worktree leaves refs, worktrees, file and index hashes equal and only `view` calls in the stand-in's log (AC-07)
+- [ ] T12 `tests/vh-adlc/check.test.ts` - failing text checks for the ledger block, the step after the context call, the snapshot sentence and the fallback in `references/orchestrate.md`, and the command in the skill (AC-09)
+- [ ] T13 `plugins/vh-adlc/references/orchestrate.md`, `plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md` - the ledger block, the check step and its two rules; T12 passes (AC-09)
+- [ ] T14 `docs/concepts/orchestration.md`, `docs/reference/cli.md` - the block, the command, its three statuses and its limits, in a section for plugin commands; read against Design (AC-10)
 
 ## Open Questions
 
