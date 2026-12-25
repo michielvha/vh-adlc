@@ -1,7 +1,6 @@
 // The external command route for the two reviewer roles (references/loop-settings.md,
 // references/review-protocol.md). It runs a reviewer CLI on one exact commit and decides whether its
-// reply may be stored. A read-only spec review reads a read-only `git archive` export of the commit
-// and is launched from it; an implementation review runs in the owning worktree, which must be
+// reply may be stored. A read-only spec review reads a read-only export of the commit and is launched from it; an implementation review runs in the owning worktree, which must be
 // unchanged afterwards outside the declared scratch directories. Every outcome that is not `ready`
 // is `pending`: nothing is stored.
 import { createHash } from "node:crypto";
@@ -9,7 +8,8 @@ import { chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdi
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pidNamespaceAvailable, resolvedPath, runOwnedClient, seatbeltAvailable } from "../triage/owned-process";
-import { nulRecords, statusEntries } from "./git-paths";
+import { byteRecords, nulRecords, statusEntries } from "./git-paths";
+import { linkTargets, treeEntries, TreeIndex, writeEntries } from "./tree-export";
 import { readablePage } from "./pages";
 import { gitEnvironment, gitReadArguments, readGitWithEnvironment } from "../git-read";
 
@@ -95,15 +95,6 @@ function logicalEnvironment() {
     GIT_CONFIG_NOSYSTEM: process.env.GIT_CONFIG_NOSYSTEM };
 }
 function logicalGit(root: string, args: string[]): Buffer { return readGitWithEnvironment(root, args, logicalEnvironment()); }
-function byteRecords(bytes: Buffer): Buffer[] {
-  const records: Buffer[] = [];
-  for (let start = 0; start < bytes.length;) {
-    const end = bytes.indexOf(0, start);
-    if (end < 0) throw Error("Incomplete logical Git snapshot records");
-    records.push(bytes.subarray(start, end)); start = end + 1;
-  }
-  return records;
-}
 
 /** Hash resolved repository/worktree-local values in memory, preserving each key's multi-value order. */
 export function repositoryConfigurationDigest(root: string): string {
@@ -221,35 +212,18 @@ export function snapshot(root: string, scratch: string[], scope: "full" | "ownin
   };
 }
 
-/** Exports `commit` read-only. Fails when a committed symlink points outside the export. */
+/** Exports `commit` read-only, exactly as its tree has it. Fails when it can't, or when a committed symlink points outside the export. */
 export function exportCommit(repo: string, commit: string): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-adlc-review-export-")));
-  const archive = git(repo, ["archive", "--format=tar", commit]);
-  const tar = Bun.spawnSync(["tar", "-x", "-C", dir], { stdin: archive, stdout: "ignore", stderr: "pipe" });
-  if (tar.exitCode !== 0) throw Error("extracting the export failed");
-  const escaping: string[] = [];
-  const walk = (path: string) => {
-    for (const name of readdirSync(join(dir, path))) {
-      const child = path ? `${path}/${name}` : name, full = join(dir, child), info = lstatSync(full);
-      if (info.isSymbolicLink()) {
-        // Follow every intermediate link: a lexical check misses chains such as d/back -> .. with
-        // leak -> d/back/../outside.txt. A link whose destination cannot be resolved cannot be shown
-        // to stay inside, so it counts as escaping too.
-        let real: string | undefined;
-        try { real = realpathSync(full); } catch { real = undefined; }
-        const rel = real === undefined ? ".." : relative(dir, real);
-        if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) escaping.push(child);
-      } else if (info.isDirectory()) walk(child);
-    }
-  };
-  walk("");
-  writeFileSync(join(dir, ".vh-adlc-export"), `${commit}\n`);
-  Bun.spawnSync(["chmod", "-R", "a-w", dir]);
-  if (escaping.length) {
-    removeExport(dir);
-    throw Error(`the export holds a committed symlink that escapes it: ${escaping.join(", ")}`);
-  }
-  return dir;
+  try {
+    const entries = treeEntries(repo, commit), index = new TreeIndex(entries), targets = linkTargets(repo, entries);
+    // A link that leads nowhere can't be shown to stay inside, so it counts as escaping too.
+    const escaping = entries.filter(entry => entry.mode === "120000" && ["outside", "absent"].includes(index.follow(entry.path, targets).end));
+    if (escaping.length) throw Error(`the export holds a committed symlink that escapes it: ${escaping.map(entry => entry.path).join(", ")}`);
+    writeEntries(repo, entries, dir);
+    if (Bun.spawnSync(["chmod", "-R", "a-w", dir]).exitCode !== 0) throw Error("the export could not be made read-only");
+    return dir;
+  } catch (error) { removeExport(dir); throw error; }
 }
 export function removeExport(dir: string) {
   Bun.spawnSync(["chmod", "-R", "u+w", dir]);
@@ -321,18 +295,33 @@ function substitute(argv: string[], values: Record<string, string>): string[] {
   return argv.map(part => part.replace(/\{(model|prompt|prompt_file|export_dir)\}/g, (_, name: string) => values[name] ?? ""));
 }
 
-/** What Codex's `--json` stream tells: its thread, the final agent message, and whether a command returned text. */
-function codexStream(stdout: string): { thread?: string; reply: string; read: boolean } {
-  let thread: string | undefined, reply = "", read = false;
+/**
+ * Whether an output holds text of the document as committed: one line of 40 characters or more, or any line that is
+ * not blank when none is that long. A diff's `+` or a line number may stand before it. This does not prove that the
+ * whole document was read, or from which file the text came.
+ */
+function holdsDocument(outputs: string[], document: string): boolean {
+  const lines = document.split("\n").map(line => line.trimEnd()).filter(Boolean), long = lines.filter(line => line.length >= 40);
+  return (long.length ? long : lines).some(line => outputs.some(output => output.includes(line.trimStart())));
+}
+
+/**
+ * What Codex's `--json` stream tells: its thread, the final agent message, and whether the reviewer read the
+ * document. The commands that ended with exit 0 show that by the text they returned, however they got it.
+ */
+function codexStream(stdout: string, document = ""): { thread?: string; reply: string; read: boolean } {
+  let thread: string | undefined, reply = "";
+  const outputs: string[] = [];
   for (const line of stdout.split("\n")) {
-    let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; aggregated_output?: unknown } } | null;
+    let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; exit_code?: unknown; aggregated_output?: unknown } } | null;
     try { event = JSON.parse(line); } catch { continue; }
     if (!event) continue;
     if (event.type === "thread.started" && event.thread_id) thread = event.thread_id;
     if (event.type === "item.completed" && event.item?.type === "agent_message" && typeof event.item.text === "string") reply = event.item.text;
-    if (event.type === "item.completed" && event.item?.type === "command_execution" && typeof event.item.aggregated_output === "string" && event.item.aggregated_output) read = true;
+    const { type, exit_code: exit, aggregated_output: output } = event.type === "item.completed" ? event.item ?? {} : {};
+    if (type === "command_execution" && exit === 0 && typeof output === "string") outputs.push(output);
   }
-  return { thread, reply, read };
+  return { thread, reply, read: holdsDocument(outputs, document) };
 }
 
 /** The text of a regular file. A link is not followed, and a FIFO or device is refused without waiting on it. */
@@ -346,11 +335,11 @@ function regularFile(path: string): string {
 
 /**
  * Codex's `--json` stream names the thread; its session log under `$HOME/.codex/sessions` records the
- * model that served it. Returns the reply text (the final agent message), the attested model and whether any
- * of the reviewer's commands returned output.
+ * model that served it. Returns the reply text (the final agent message), the attested model and whether the
+ * reviewer read the document whose text is given.
  */
-export function codexSession(stdout: string, home: string, codexHome?: string): { reply: string; read: boolean; model?: string; thread?: string; error?: string } {
-  const { thread, reply, read } = codexStream(stdout);
+export function codexSession(stdout: string, home: string, codexHome?: string, document?: string): { reply: string; read: boolean; model?: string; thread?: string; error?: string } {
+  const { thread, reply, read } = codexStream(stdout, document);
   if (!thread || !/^[0-9a-f-]{16,}$/i.test(thread)) return { reply, read, error: "the Codex stream named no thread id, so the served model cannot be attested" };
   // Codex keeps its sessions under CODEX_HOME when that is set, else under ~/.codex.
   const sessions = codexHome ? join(codexHome, "sessions") : join(home, ".codex", "sessions");
@@ -407,7 +396,7 @@ export function modelMatches(requested: string, reported: string): boolean {
 }
 
 const NO_BOUNDARY = "no process boundary on this host keeps reviewer processes off the owning worktree after the review "
-  + "(a PID namespace through unshare on Linux, or a sandbox-exec write boundary on macOS, is required)";
+  + "(a PID namespace with its own /proc through unshare on Linux, or a sandbox-exec write boundary on macOS, is required)";
 
 /** Whether this host can enforce a Linux PID namespace or macOS sandbox-exec write boundary for command-route reviews. */
 export function reviewBoundaryAvailable(): boolean {
@@ -493,6 +482,12 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
   if (!directories) return { status: "pending", reason: unreadableRepository(repo) ?? "the repository's Git metadata changed; retry the review" };
   const { gitDir, commonDir } = directories;
   const commit = git(repo, ["rev-parse", "--verify", `${request.commit}^{commit}`]).toString().trim();
+  const attested = request.route.model_attestation === "codex-session";
+  let text = "";
+  if (attested) try { text = git(repo, ["show", `${commit}:${request.document}`]).toString(); } catch {
+    return { status: "pending", reason: `${request.document} does not exist at ${commit}` };
+  }
+  if (attested && !text.trim()) return { status: "pending", reason: `${request.document} holds no text at ${commit}, so there is nothing to review` };
   const work = realpathSync(mkdtempSync(join(tmpdir(), "vh-adlc-review-run-")));
   let exportDir: string | undefined, cloneDir: string | undefined;
   try {
@@ -546,7 +541,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     } catch (error) { return { status: "pending", reason: `the reviewer command could not start: ${(error as Error).message}` }; }
     const cleanup = request.cleanup ? await request.cleanup(result) : result;
     const raw = readFileSync(stdout, "utf8");
-    const attested = request.route.model_attestation === "codex-session", reply = attested ? codexStream(raw).reply : raw;
+    const reply = attested ? codexStream(raw).reply : raw;
     if (result.boundary === "marker") return { status: "pending", reason: NO_BOUNDARY, reply: readFileSync(stdout, "utf8") };
     if (!cleanup.confirmed) {
       const unattributed = result.unattributed === "unavailable" ? "this host's processes can't be listed"
@@ -560,8 +555,8 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     if (result.timed_out) return { status: "pending", reason: "the reviewer command timed out", reply };
     if (result.exit_code !== 0) return { status: "pending", reason: `the reviewer command failed with exit ${result.exit_code}`, reply, exit_code: result.exit_code };
     // The session log is opened only now, so nothing about it can keep a cleanup or worktree failure from being reported.
-    const attestation = attested ? codexSession(raw, reviewerHome, request.env?.CODEX_HOME ?? process.env.CODEX_HOME) : undefined;
-    // The served model comes first, then whether the reviewer read anything, and only then what it replied.
+    const attestation = attested ? codexSession(raw, reviewerHome, request.env?.CODEX_HOME ?? process.env.CODEX_HOME, text) : undefined;
+    // The served model comes first, then whether the reviewer read the document, and only then what it replied.
     if (attestation) {
       if (attestation.error || !attestation.model) return { status: "pending", reason: `model attestation failed: ${attestation.error ?? "no model"}`, reply };
       if (!modelMatches(request.route.model, attestation.model)) return { status: "pending", reason: `model attestation found ${attestation.model}, not the requested ${request.route.model}`, reply };
@@ -569,7 +564,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     // Codex can end its turn on a first message that no command backs, or get no output from any command (#378).
     // Such a reply is not a review, whatever it says: not even NO FINDINGS or a missing page.
     if (attestation && !attestation.read)
-      return { status: "pending", reason: "the reviewer read nothing: no command it ran returned output; run the review again", reply };
+      return { status: "pending", reason: `the route could not verify that the reviewer read ${request.document}: no successful command returned text of it; run the review again`, reply };
     const parsed = parseReply(reply, request.pagesDir);
     if ("error" in parsed) {
       // A model can stop on a page it never tried to read (#378), so the claim holds only when the route cannot read it either.

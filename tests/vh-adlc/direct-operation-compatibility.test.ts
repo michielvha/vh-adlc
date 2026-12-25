@@ -239,6 +239,15 @@ format, so this is where format gets checked.
     removeApproved("before the owner accepts it again. It ", "checks the earlier fixes and the diff\n`review-scope` computes, not the whole document again.", " Never ask for renewed", "covers the whole document, and its\ndispatch names the diff `review-scope` computes.");
     removeApproved("even if\nthe spec is now in draft.\n\n1. ", "Do [Before each review](#before-each-review), then commit the document; a review targets an exact\n   commit. Call it X. When `vh-adlc fresh` shows the", "\n   spec review stale", "Commit the document first; a review targets an exact commit. Call it X. When `vh-adlc fresh` shows the");
   }
+  // Stored records are compared with the file the review command wrote (michielvha/vh-adlc#438, F-07).
+  if (name === "review") removeApproved("isolation (`procedural` unless the host is verified to enforce the reviewer's restrictions). ",
+    "Check\n   them with `vh-adlc review check` as `references/review-protocol.md` (Records) describes, and quote its result.",
+    "\n3. For every criterion",
+    "Save the\n   stored text to a scratch file outside the repository and run\n   `vh-adlc review check <doc> --review R-<n> --returned <file>`. Quote its result.");
+  if (name === "spec") {
+    removeApproved("with a Review Log row at X, then run\n   `vh-adlc review check` ", "as `references/review-protocol.md` (Records) describes", ". A reply that holds", "against the same text");
+    removeApproved("before changing anything. Then run `vh-adlc review check` ", "as\n   `references/review-protocol.md` (Records) describes.", "\n4. Check the", "against the same text.");
+  }
   // The native harness feature check (michielvha/vh-adlc#369) adds one sentence beside the harm statement.
   const nativeCheck: Record<string, string> = {
     spec: "\n  When the design would give an agent harness a capability, record the native feature check that section\n  describes and, for a fallback, the supported harnesses that lack the feature and how the fallback is\n  retired.",

@@ -80,6 +80,19 @@ implementation review also goes stale when a `covers` path changes after it, wit
 clean merge, and a version bump in a file `.vh-adlc/fresh.yaml` declares, with nothing else changed. Changes on the
 default branch alone keep an acceptance valid while the baseline is unchanged.
 
+### What a gate reads in the document
+
+- A stored review runs from its `### R-<n>` heading to the next one or to the next `## ` heading. A criterion, task
+  or other heading that a reviewer quotes in between is part of the review only. When a quoted heading may have cut
+  a review short, the gate fails and names the line: a repeated `### R-<n>`, one without a review row, or a
+  `## ` heading with more records below it.
+- The latest acceptance is the one of the review with the highest number, wherever its row stands in the table.
+- A Commit cell counts only when it is the commit's own ID, such as `` `0123abc` ``. `HEAD`, a branch and a tag are
+  refused, because they can move to work nobody reviewed. An accepted review may name an old commit that is gone;
+  the accepted commit must exist.
+- A second section with the name of a required one makes the document `malformed`. So does a `# ` heading after the
+  first section, because the text under it would belong to no section that you accepted.
+
 ## What the binary prints
 
 A gate prints one JSON object. Its `data.line` goes into the commit body:

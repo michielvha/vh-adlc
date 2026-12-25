@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -149,6 +150,46 @@ func (c *computer) add(code, path, format string, a ...any) {
 	c.findings = append(c.findings, report.Finding{Code: code, Message: fmt.Sprintf(format, a...), Path: path})
 }
 
+// CommitMissing is ResolveCommit's reason for an ID no commit here has, as
+// after a squash merge or in a clone without the old branch.
+const CommitMissing = "does not exist in this repository"
+
+// commitID matches an abbreviated or full commit ID.
+var commitID = regexp.MustCompile(`^[0-9a-f]{4,64}$`)
+
+// ResolveCommit returns the full ID of the commit a Review Log cell names, or
+// why the cell names none, as the end of a sentence about it. Only the commit's
+// own ID counts: HEAD, a branch or a tag can move to work nobody reviewed. A
+// name that is also a branch or tag is refused whatever it points to now.
+// A Git failure that says nothing about the commit is an error.
+func ResolveCommit(ctx context.Context, g gitcmd.Git, id string) (sha, why string, err error) {
+	if !commitID.MatchString(id) {
+		return "", "is not a commit ID; a branch, a tag or HEAD can move", nil
+	}
+	refs, err := g.Output(ctx, "for-each-ref", "--format=%(refname)", "refs/heads/"+id, "refs/tags/"+id, "refs/remotes/*/"+id)
+	if err != nil {
+		return "", "", fmt.Errorf("looking for a branch or tag named %s: %w", id, err)
+	}
+	if slices.ContainsFunc(strings.Fields(refs), func(ref string) bool { return strings.HasSuffix(ref, "/"+id) }) {
+		return "", "is also the name of a branch or tag, which can move; use the full commit ID", nil
+	}
+	sha, err = g.Output(ctx, "rev-parse", "--verify", "-q", "--end-of-options", id+"^{commit}")
+	if err == nil {
+		return sha, "", nil
+	}
+	if gitcmd.ExitCode(err) < 0 {
+		return "", "", fmt.Errorf("resolving %s: %w", id, err)
+	}
+	matches, err := g.Output(ctx, "rev-parse", "--disambiguate="+id)
+	if err != nil {
+		return "", "", fmt.Errorf("looking up %s: %w", id, err)
+	}
+	if len(strings.Fields(matches)) > 1 {
+		return "", "is short for more than one object; use the full commit ID", nil
+	}
+	return "", CommitMissing, nil
+}
+
 // state answers one review's freshness. A non-empty base, the default
 // branch's commit, measures covered drift on the default branch since the
 // reviewed commit's merge base with it (spec reviews); an empty one measures
@@ -173,24 +214,24 @@ func (c *computer) state(kind, base string) (State, error) {
 		stale(report.CodeDirtyTarget, "it reviewed uncommitted work (%s), which never counts as current", rv.RawCommit)
 		return s, nil
 	}
-	if _, err := c.g.Run(c.ctx, "cat-file", "-e", rv.Commit+"^{commit}"); err != nil {
-		stale(report.CodeCommitUnreachable, "commit %s does not exist in this repository", rv.Commit)
+	reviewed, why, err := ResolveCommit(c.ctx, c.g, rv.Commit)
+	if err != nil {
+		return s, &Error{Code: report.CodeError, Message: err.Error()}
+	}
+	if why != "" {
+		stale(report.CodeCommitUnreachable, "commit %s %s", rv.Commit, why)
 		return s, nil
 	}
-	if _, err := c.g.Run(c.ctx, "merge-base", "--is-ancestor", rv.Commit, "HEAD"); err != nil {
+	if _, err := c.g.Run(c.ctx, "merge-base", "--is-ancestor", reviewed, "HEAD"); err != nil {
 		if gitcmd.ExitCode(err) != 1 {
 			return s, &Error{Code: report.CodeError, Message: fmt.Sprintf("checking whether %s is an ancestor of HEAD: %v", rv.Commit, err)}
 		}
 		stale(report.CodeCommitUnreachable, "commit %s is not an ancestor of HEAD, as after a squash merge", rv.Commit)
 		return s, nil
 	}
-	raw, err := c.g.Run(c.ctx, "show", rv.Commit+":"+c.d.Path)
+	raw, err := c.g.Run(c.ctx, "show", reviewed+":"+c.d.Path)
 	if err != nil || !bytes.Equal(doc.Baseline(raw, c.d.Rules()), c.base) {
 		stale(report.CodeBaselineChanged, "the normative baseline differs from the reviewed commit %s", rv.Commit)
-	}
-	reviewed, err := c.g.Output(c.ctx, "rev-parse", "--verify", rv.Commit+"^{commit}")
-	if err != nil {
-		return s, &Error{Code: report.CodeError, Message: fmt.Sprintf("resolving %s: %v", rv.Commit, err)}
 	}
 	from, to, current := reviewed, c.head, c.head
 	code, what := report.CodeCoveredChanged, "changed since the reviewed commit"

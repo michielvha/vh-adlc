@@ -1,6 +1,6 @@
 {
   "name": "paseo-hosts",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Onboard Linux servers as SSH-only Paseo daemons and link the macOS and Windows Paseo desktop apps to them.",
   "logo": "assets/icon.png",
   "author": { "name": "Michiel VH" }

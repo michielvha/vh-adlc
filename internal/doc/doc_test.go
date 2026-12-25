@@ -91,6 +91,9 @@ func TestShape(t *testing.T) {
 		{"unknown status", edit(t, c, "status: draft", "status: dreaming"), report.CodeStatusUnknown},
 		{"missing section", edit(t, c, "## Open Questions\n\nNone.\n", ""), report.CodeSectionMissing},
 		{"section order", edit(t, edit(t, c, "## Context\n\nWhy the fixture exists.\n\n", ""), "## Design\n", "## Design\n\n## Context\n\nWhy.\n"), report.CodeSectionOrder},
+		{"repeated section", edit(t, c, "## Tasks\n", "## Scope\n\nAlso billing.\n\n## Tasks\n"), report.CodeSectionOrder},
+		{"repeated section in another case", edit(t, c, "## Tasks\n", "## scope ##\n\nAlso billing.\n\n## Tasks\n"), report.CodeSectionOrder},
+		{"level-one heading after a section", edit(t, c, "## Tasks\n", "# Addendum\n\nAlso billing.\n\n## Tasks\n"), report.CodeSectionOrder},
 		{"no test plan header", edit(t, c, "| Criterion | Proof |", "| Criterion | Evidence |"), report.CodeTestPlanHeader},
 		{"no review log header", edit(t, c, "| Date | Review |", "| When | Review |"), report.CodeReviewLogHeader},
 	}
@@ -124,6 +127,7 @@ func TestLintCodes(t *testing.T) {
 		{"acceptance of unknown review", withReviews(t, c, specRow+strings.Replace(accept, "R-1", "R-2", 1), clean), report.CodeAcceptanceReviewUnknown},
 		{"subsection missing", withReviews(t, c, specRow, ""), report.CodeReviewSubsectionMissing},
 		{"records malformed", withReviews(t, c, specRow, "### R-1\n\nLooks fine to me.\n"), report.CodeReviewRecordsMalformed},
+		{"records below a quoted heading", withReviews(t, c, specRow, "### R-1\n\nFINDING: F-01\nSEVERITY: nit\n## Notes\nFINDING: F-02\nSEVERITY: blocking\n"), report.CodeReviewRecordsMalformed},
 		{"records mixed", withReviews(t, c, specRow, "### R-1\n\nFINDING: F-01\nSEVERITY: nit\n\nNO FINDINGS\n"), report.CodeReviewRecordsMixed},
 		{"duplicate review", withReviews(t, c, specRow+specRow, clean), report.CodeIDDuplicate},
 		{"implementation records malformed", withReviews(t, c, "| 2026-01-02 | R-2 | implementation | `0123abc` | fable | procedural | Review. |\n", "### R-2\n\nCRITERION: AC-01 The first end state, wrapped onto a second line.\nEVIDENCE: no verdict\n"), report.CodeReviewRecordsMalformed},
@@ -348,5 +352,30 @@ func TestMatchCoversDoubleStar(t *testing.T) {
 		if got := MatchCovers([]string{c.Pattern}, c.Path); got != c.Match {
 			t.Errorf("MatchCovers(%q, %q) = %v, want %v", c.Pattern, c.Path, got, c.Match)
 		}
+	}
+}
+
+// TestRepeatedUnnamedSection keeps a repeated section that the rules do not
+// name, and a test plan quoted in a stored record, out of the shape checks.
+func TestRepeatedUnnamedSection(t *testing.T) {
+	r := standardRules(t)
+	c := edit(t, conforming(), "## Tasks\n", "## Notes\n\nOne.\n\n## Notes\n\nTwo.\n\n## Tasks\n")
+	if d := Parse("docs/f.md", []byte(c), r); len(d.Shape) != 0 {
+		t.Fatalf("shape = %+v", d.Shape)
+	}
+	c = edit(t, conforming(), "| Criterion | Proof |", "| Criterion | Evidence |") + "\n### R-1\n\n| Criterion | Proof |\n| --- | --- |\n| AC-01, AC-02 | quoted |\n"
+	if d := Parse("docs/f.md", []byte(c), r); !slices.Contains(codes(d.Shape), report.CodeTestPlanHeader) {
+		t.Fatalf("a Test Plan quoted in a record was read: %+v", d.Shape)
+	}
+}
+
+// TestReviewLogQuotedInARecord covers a document without a Review Log table
+// whose stored record quotes one: the quoted rows are not the log.
+func TestReviewLogQuotedInARecord(t *testing.T) {
+	r := standardRules(t)
+	c := conforming()
+	c = c[:strings.LastIndex(c, logHeader)] + "### R-1\n\n" + logHeader + "| 2026-01-01 | R-1 | spec | `0123abc` | fable | procedural | Review. |\n"
+	if d := Parse("docs/f.md", []byte(c), r); !slices.Contains(codes(d.Shape), report.CodeReviewLogHeader) {
+		t.Fatalf("shape = %+v, want %s", d.Shape, report.CodeReviewLogHeader)
 	}
 }
