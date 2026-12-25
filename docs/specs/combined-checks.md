@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft, revised after advisory spec review R-1 and once more for stacks and overlapping members; waiting for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-25; tasks written. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "Several reviewed changes that are not features can share one run of their remaining full checks on one combined branch and land together, and when that run fails the change behind the failure is found and left out without redoing the others' reviews."
 covers:
@@ -308,7 +308,22 @@ land by itself, and without the owner's word or the `Combined checks` field noth
 
 ## Tasks
 
-None yet; written once the document is planned.
+Build order across the five loop features accepted on 2026-12-25, because several edit the same files. Two
+lanes can run side by side: withheld review records and then run records for implementation reviews (both
+edit `cli.ts`, the review protocol, the reviewer's instructions, the review skill, the reviews concept page
+and the pins); and the orchestration relay and stop rules and then combined checks (both edit the
+orchestration reference and its sentence checker). Landing documents can be built beside either lane; it
+shares only `references/authority.md`, the spec skill and `tests/vh-adlc/check.test.ts` with them, in other
+sections. Merge order: landing documents, orchestration rules, combined checks, withheld review records,
+run records. Every feature takes the next plugin version above the default branch when it merges it in, and
+`tests/vh-adlc/check.test.ts` is merged by hand each time.
+
+- [ ] T1 `tests/vh-adlc/combined-checks.test.ts` - failing cases that extract the two command blocks from the lifecycle reference and run them on a temporary clone: the build with three members, the refusal on an unclean checkout, the suspect for a failing member, the return to the combined branch with no bisect active, the rebuilt branch passing, and the message when the failure does not repeat; they fail because the section does not exist (AC-02, AC-03)
+- [ ] T2 `tests/vh-adlc/check.test.ts` - failing checks: the section's four step headings and two `sh` blocks, the record part's items and pointer line, this document's S-98 read by `requiredSentences()` with the exact-line, moved and wrapped cases, and one more field in the project procedure list (AC-01, AC-05, AC-06)
+- [ ] T3 `plugins/vh-adlc/references/lifecycle.md` - the Combined checks section with Admit, Build, Verify or rebuild and Land and the two command blocks as Design gives them; T1 and the section check of T2 pass (AC-01, AC-02, AC-03, AC-04)
+- [ ] T4 `plugins/vh-adlc/references/maintenance-record.md` - the part on the combined record with its seven items, the pointer line in a member's record and what the record is not; its check of T2 passes (AC-05)
+- [ ] T5 `plugins/vh-adlc/references/orchestrate.md` - S-98 under Admission and the `Combined checks` field of the project procedure list; the rest of T2 passes (AC-06)
+- [ ] T6 `tests/vh-adlc/check.test.ts`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - the case that compares both manifests with the default branch's, unless the orchestration rules feature already added it, then both manifests at the next version; the case passes (AC-07)
 
 ## Open Questions
 
