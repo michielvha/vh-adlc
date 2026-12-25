@@ -232,9 +232,10 @@ and, optionally, the other keys the release writes with it (`with`). A change to
 review current only when:
 
 - the version is a string at both commits and changed;
-- the file is otherwise byte for byte the same once the string values of the `version` and `with`
-  keys are blanked, so a reformatted file, a removed version or a new digest under the same version
-  still counts;
+- the file is otherwise byte for byte the same once the top-level `version` string and the string
+  values of the `with` keys, wherever they stand in the file, are blanked. A reformatted file, a
+  removed version or a new digest under the same version still counts, and so does a key named like
+  the version key below the top level, such as a dependency's version in a lock file;
 - both the reviewed commit's `fresh.yaml` and the current one list the entry. Adding an entry later
   grants an older review nothing, and removing one withdraws it.
 
