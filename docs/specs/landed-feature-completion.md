@@ -338,6 +338,37 @@ edited and how many pull requests a feature has.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `f2feb82` | claude-opus-5-5 | procedural | Advisory pass on the host reviewer, because the configured Codex route was unavailable: 4 should-fix. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, The landed comparison (step 3); Design, Compatibility; Test Plan row AC-01, AC-02, AC-03
+EVIDENCE: Step 3 says "The version-only exemption applies only to a path that step 2 did not count for a conflict". The current rule exempts more than that. At internal/fresh/fresh.go:263-271, `counted := slices.DeleteFunc(c.covered(off), ... slices.Contains(s.VersionOnly, p))` removes version-only paths from the off-merge list even when the merge reports a conflict on them. This repository declares plugins/vh-adlc/plugin.json and plugins/vh-adlc/.claude-plugin/plugin.json as version-only (.vh-adlc/fresh.yaml), and both sides of a merge bump them routinely. In a scratch clone, `git merge-tree --write-tree --no-messages --name-only ec000566 a80cda75^1` reports conflicts on exactly those two files. Built as written, a landed feature that bumped the plugin version is stale whenever the default branch also bumped it, which happens often here. That is stricter than today, so Compatibility's "No document that passes a gate today fails it afterwards" is also not established.
+PROPOSAL: Apply the version-only rule the same way the current code does: exclude a conflicted path when its R and L contents differ by a declared version field alone. Add a fixture with a version-only conflict to the AC-01 to AC-03 row, expecting `Stale` false.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Context, Background (gate complete bullet); Scope, Not handled (work after landing); Owner summary ("needs a new review the ordinary way")
+EVIDENCE: Background says that for version-only-freshness and context-freshness-hardening "Those two are the cases this feature can close as they stand", and the Owner summary says both "have every criterion met and reviewed". `git log --first-parent ee15e80f..5353e882^2` shows d88453b1 and f546d2ea after the R-4 review commit. Those commits change the covered files plugins/vh-adlc/scripts/loop/freshness.ts, settings.ts and tests/vh-adlc/loop/context-freshness.test.ts. For ec000566..a80cda75^2, f7640eff changes the covered file internal/gate/gate.go. Diffing the merge-tree of R and L's first parent against L lists those paths for both features (plus the plugin.json conflicts from F-01), so under this Design both stay stale with covered-changed. Their Review Log rows also say "7 met, 3 not met" and "7 met, 1 not met", which are settled by residuals, not met. There is a further gap: a new implementation review at the default-branch tip puts R on the first-parent history, so the feature is never landed and the branch check still fails. The only new review that works is one at the merged branch tip, L's second parent, and the document does not say so.
+PROPOSAL: Correct Background and the Owner summary to say that both features still need a new implementation review. State in Design how a feature with post-review commits gets that review: it must target the landing merge's second parent, not the default-branch tip. Add a criterion or a Test Plan case for that path, or record it as a stated limit.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, The branch condition; Design, Output; Scope, Out of scope (continuing implementation); Acceptance Criteria AC-04, AC-11
+EVIDENCE: "In the `complete` gate and in `next`, `on_feature_branch_if_set` holds for a landed feature." The next rules (feature-documents.md rules block) check that condition for draft, planned and in-progress before tasks, implement and spec. So for a landed in-progress document with an open task or an unsettled criterion, `next` in a default-branch checkout would now answer `implement` or `tasks` instead of today's `owner decision`. The AC-11 fixture "with one open" criterion is that case. That contradicts Scope: "Continuing implementation on a landed feature. Choosing a new branch for more work stays the owner's decision, as today." Only resume guards against it. Every other caller of `next` (implement, tasks, orchestrate) would act on the default-branch checkout.
+PROPOSAL: Relax the branch condition in `next` only when the answer that follows is `ship`. Otherwise keep `owner decision` for a landed document, with the landed commit in the reason. Add an `internal/next` case where one criterion is open and the expected answer is `owner decision`.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, The closing step in ship (steps 1, 2 and 6); Glossary, Closing checkout
+EVIDENCE: Step 6 says that after a partial delivery "a rerun finds the branch by step 1 and only opens the pull request". Step 1 reuses an existing `docs/close-<slug>` as it is. If the default branch has moved since the first run, D is no longer an ancestor of the reused branch's HEAD, and `git diff --name-only D HEAD` lists the default branch's new paths. So the worktree is not a closing checkout, `fresh` reports `landed` as `null`, and step 2 stops and blames a Scope limit that does not apply. The recovery path promised for the stated goal fails in an active repository.
+PROPOSAL: In step 1, merge the fetched default branch into a reused `docs/close-<slug>` without force before step 2, or define a closing checkout relative to the branch's merge base. Cover the rerun after the default branch moves in the AC-09 or AC-10 scenarios.
 
 ## Sources
 
