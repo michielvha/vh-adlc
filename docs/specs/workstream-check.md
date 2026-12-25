@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft, revised after an advisory read at 63fedc39; no review of record and no acceptance yet."
+status_description: "Draft with the findings of spec review R-1 applied; waits for the owner's acceptance."
 issue: null
 goal: "One read-only command reports, for the entries a workstream ledger holds, each recorded state that the forge, the local worktree or a supplied session list contradicts, and says which checks it could not make."
 covers:
@@ -57,8 +57,8 @@ so when it finds them in a public one.
 Adoption is per workstream. A workstream without the block keeps today's status pass.
 
 Nothing is built yet; the checks in the Test Plan are planned. An advisory read of the first draft led to
-dropping a listing of unnamed worktrees, to the `incomplete` result and to the privacy rule. No review of
-record has run. One question is open for you (Q1). Accepting
+dropping a listing of unnamed worktrees, to the `incomplete` result and to the privacy rule. One spec review
+of record (R-1) has run and its findings are applied. One question is open for you (Q1). Accepting
 this document authorises implementing it on a feature branch; merging and releasing stay separate.
 
 ### Background
@@ -172,12 +172,14 @@ it automatically.
 `bun scripts/orchestrate/cli.ts check --repo <checkout> (--ledger <file> | --ledger-issue <number>)
 [--sessions <file>] [--stale-after <minutes>] [--owner-wait-after <hours>] [--now <RFC 3339>]`
 
-- `--ledger` reads a file that holds the block or only its JSON. `--ledger-issue` reads that issue's body from
-  the repository's GitHub origin with one `gh issue view --json body` call.
-- `--sessions` names a JSON file `{ "complete": true | false, "sessions": [ { "id", "state", "since" } ] }`,
-  where `state` is `working`, `idle`, `pending`, `failed`, `archived` or `permission`. The orchestrator writes
-  it from its host's listing and sets `complete` to false when the listing may omit sessions, such as archived
-  ones or those of another profile.
+- `--ledger` reads a file that holds the block or only its JSON. `--ledger-issue` takes an issue number in the
+  repository's GitHub origin or a full issue URL in any repository, and reads its body with one
+  `gh issue view --json body` call.
+- `--sessions` names a JSON file `{ "host": "<host name>", "complete": true | false, "sessions": [ { "id",
+  "state", "since" } ] }`, where `state` is `working`, `idle`, `pending`, `failed`, `archived` or `permission`.
+  The orchestrator writes it from one host's listing, names that host, and sets `complete` to false when the
+  listing may omit sessions, such as archived ones or those of another profile. Session checks apply to an
+  entry whose `host` equals the file's `host`, or that has no `host`.
 - `--stale-after` defaults to 120, the status pass interval (`references/orchestrate.md:150`).
   `--owner-wait-after` defaults to 24. `--now` exists for tests.
 - `--help` and any bad flag print the usage with every flag, and name the flag that was wrong.
@@ -192,14 +194,16 @@ cannot be read. Each finding has `code`, `item` and `message`.
 | --- | --- |
 | `pr-merged` | The entry is not `finished` and its pull request is merged |
 | `pr-closed` | The entry is not `finished` and its pull request is closed without a merge |
-| `pr-conflicting` | The pull request is open and the forge reports `mergeable` as `CONFLICTING`. `UNKNOWN` gives an `unknown` finding, not a pass |
-| `pr-checks-failing` | The pull request is open and its `statusCheckRollup` holds a check run whose `conclusion` is `FAILURE`, `TIMED_OUT`, `CANCELLED` or `ACTION_REQUIRED`, or a status context whose `state` is `FAILURE` or `ERROR` |
+| `pr-conflicting` | The pull request's `state` is `OPEN` and the forge reports `mergeable` as `CONFLICTING`. For an open pull request `UNKNOWN` gives an `unknown` finding, not a pass. `mergeable` is not read for a merged or closed one |
+| `pr-checks-failing` | The pull request is open and its `statusCheckRollup` holds a completed check run whose `conclusion` is anything other than `SUCCESS`, `NEUTRAL` or `SKIPPED`, or a status context whose `state` is `FAILURE` or `ERROR` |
 | `blocker-cleared` | A `waiting_on` of kind `pr` names a merged pull request, or of kind `issue` a closed issue |
+| `blocker-closed` | A `waiting_on` of kind `pr` names a pull request that is closed without a merge, so the wait can never end as recorded |
 | `no-report` | The entry is `running` and `last_report` is older than `--stale-after` |
 | `owner-wait-old` | A `waiting_on` of kind `owner` is older than `--owner-wait-after` |
 | `ahead-of-upstream` | The entry is `suspended` or `finished`, its worktree is on this host, and its branch has commits its recorded upstream lacks. The message gives the count. Nothing is fetched |
 | `no-upstream` | The same entry's branch has no upstream configured |
-| `uncommitted` | The entry is `suspended` or `finished` and its worktree on this host has changed or untracked files. The message gives the count |
+| `upstream-gone` | The same entry's branch has an upstream configured whose ref no longer exists locally, as after the remote branch was deleted and pruned. The message gives the number of commits on the branch that the default branch's local tracking ref lacks |
+| `uncommitted` | The entry is `suspended` or `finished` and its worktree on this host has changed or untracked files. The message gives the number of files, with each untracked file counted |
 | `worktree-missing` | The entry names a worktree on this host that is not a registered worktree of the repository under `--repo`, and the entry is not `finished` |
 | `ledger-public` | The ledger was read from an issue of a public repository and an entry holds `host`, `session` or `worktree` |
 | `session-pending` | With `--sessions`: the entry's session has been `pending` for more than 10 minutes |
@@ -212,15 +216,19 @@ cannot be read. Each finding has `code`, `item` and `message`.
 A failed read never counts as clear, merged or done, as `references/orchestrate.md:182` requires: it produces
 an `unknown` finding for that entry and the other entries are still checked. A missing `gh`, a failed sign-in
 and a timeout are such failures. Without `--sessions`, the session checks are listed once under `skipped`; with
-a session file whose `complete` is false, `session-missing` is. An entry whose `host` is set and is not this
-machine's host name has its worktree checks listed under `skipped`. A repository whose origin is not on GitHub
+a session file whose `complete` is false, `session-missing` is. An entry whose `host` is set and differs from
+the session file's `host` has its session checks listed under `skipped` and gets no session finding. An entry
+whose `host` is set and is not this machine's host name has its worktree checks listed under `skipped`. A repository whose origin is not on GitHub
 has its forge checks listed under `skipped`.
 
 Forge reads use `gh pr view <number or URL> --repo <origin's owner/name> --json
 state,mergedAt,mergeable,statusCheckRollup` and `gh issue view` with `--json state`, one call per distinct
 pull request or issue, where a pull request and an issue with the same number are distinct. A URL names its
-own repository and is passed without `--repo`. Git reads are `git worktree list --porcelain`,
-`git status --porcelain` and `git rev-list --count @{upstream}..HEAD` in the entry's worktree, run through
+own repository and is passed without `--repo`. With `--ledger-issue`, one `gh repo view --json visibility`
+call reads whether the ledger's repository is public. Git reads are `git worktree list --porcelain`,
+`git status --porcelain --untracked-files=all`, `git rev-parse --verify --quiet @{upstream}` and
+`git rev-list --count` against the upstream, or against the default branch's tracking ref when the upstream
+is gone, in the entry's worktree, run through
 `gitEnvironment` in `plugins/vh-adlc/scripts/git-read.ts:41-63`, which clears the hook environment. None of
 them fetches. The command changes nothing in the repository, its refs, the worktrees' files or the forge. Two
 runs at once are independent. A ledger edited while the command runs is read once, at the start.
@@ -256,16 +264,18 @@ coordinator; this feature adds no second writer, wake-up or close-out path.
 
 - [ ] AC-01: For a ledger whose entries match the forge, Git and a complete session list, `check` prints
       `status: clean`, the number of entries checked, no finding and nothing skipped.
-- [ ] AC-02: `check` raises `pr-merged`, `pr-closed`, `pr-conflicting`, `pr-checks-failing` and
-      `blocker-cleared` for entries whose forge state is as the table in Design describes, and for no other
-      entry.
+- [ ] AC-02: `check` raises `pr-merged`, `pr-closed`, `pr-conflicting`, `pr-checks-failing`,
+      `blocker-cleared` and `blocker-closed` for entries whose forge state is as the table in Design describes,
+      and for no other entry.
 - [ ] AC-03: `check` raises `no-report` and `owner-wait-old` at the default limits and at limits given by flag.
 - [ ] AC-04: `check` raises `ahead-of-upstream` and `uncommitted` with the right counts for a suspended
-      entry's worktree, `no-upstream` for a branch without one and `worktree-missing` for a path that is not a
-      registered worktree, and raises nothing for a worktree no entry names.
+      entry's worktree, `no-upstream` for a branch without one, `upstream-gone` with its count for a branch
+      whose upstream ref was pruned, and `worktree-missing` for a path that is not a registered worktree, and
+      raises nothing for a worktree no entry names.
 - [ ] AC-05: With a complete session file, `check` raises each of the five session findings for the matching
-      state. With an incomplete one it does not raise `session-missing`. Without one it raises none. In the
-      last two cases the missing checks are under `skipped` and the status is not `clean`.
+      state. With an incomplete one it does not raise `session-missing`. For an entry on another host than the
+      session file's, and without a session file, it raises none. In the last three cases the missing checks
+      are under `skipped` and the status is not `clean`.
 - [ ] AC-06: When a forge read fails for one entry, or the forge reports mergeability as unknown, that entry
       gets an `unknown` finding, no entry is reported as merged or cleared because of the failure, and the
       remaining entries are checked. A ledger issue that cannot be read gives an input error and no `clean`.
@@ -292,18 +302,18 @@ are copied from real `gh pr view --json` and `gh issue view --json` output.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | `tests/vh-adlc/orchestrate/check.test.ts`: a five-entry ledger, one per state, with matching fixtures and a complete session file. Expect `clean`, `checked: 5`, empty `findings` and empty `skipped`, and one `view` call per pull request and issue in the stand-in's log |
-| AC-02 | The same file: one entry per forge finding, one open, mergeable, passing pull request, and one `waiting_on` whose pull request is still open. Expect exactly the five codes, each on its own entry |
+| AC-01 | `tests/vh-adlc/orchestrate/check.test.ts`: a five-entry ledger, one per state, with matching fixtures, a complete session file, and a finished entry whose merged pull request reports `mergeable: UNKNOWN`. Expect `clean`, `checked: 5`, empty `findings` and empty `skipped`, and one `view` call per pull request and issue in the stand-in's log |
+| AC-02 | The same file: one entry per forge finding, including a `waiting_on` pull request closed without a merge and a check run with conclusion `STARTUP_FAILURE`; one open, mergeable pull request whose checks are `SUCCESS`, `NEUTRAL` and `SKIPPED`; and one `waiting_on` whose pull request is still open. Expect exactly the six codes, each on its own entry |
 | AC-03 | The same file with `--now`: reports 119, 120 and 121 minutes old (no finding, no finding, `no-report`), owner waits 23, 24 and 25 hours old (the same pattern), then `--stale-after 30` with reports 30 and 31 minutes old and `--owner-wait-after 1` with waits 60 and 61 minutes old |
-| AC-04 | The same file: a suspended entry whose worktree is two commits ahead of its upstream and has three untracked files in one directory, a finished entry on a branch with no upstream, an entry whose path does not exist, and one extra registered worktree no entry names. Expect counts 2 and 3 in the messages, `no-upstream` and `worktree-missing` on their own entries, and no finding that names the extra worktree |
-| AC-05 | The same file: a complete session file with one session per state plus a `running` entry whose session is absent, and pending sessions 9 and 11 minutes old; the same file with `complete: false`; then no file. Expect the five codes, then the same without `session-missing` and with it under `skipped`, then none and status `incomplete` |
+| AC-04 | The same file: a suspended entry whose worktree is two commits ahead of its upstream and has three untracked files in one directory, a finished entry on a branch with no upstream, a finished entry whose upstream ref was deleted with `git update-ref -d` and whose branch has one commit the default branch lacks, an entry whose path does not exist, and one extra registered worktree no entry names. Expect counts 2 and 3 in the messages, `no-upstream`, `upstream-gone` with count 1 and `worktree-missing` on their own entries, and no finding that names the extra worktree |
+| AC-05 | The same file: a complete session file with one session per state plus a `running` entry whose session is absent, pending sessions 9 and 11 minutes old, and a `running` entry whose `host` is another machine; the same file with `complete: false`; then no file. Expect the five codes and no session finding for the other-host entry, whose session checks are under `skipped`; then the same without `session-missing` and with it under `skipped`; then none and status `incomplete` |
 | AC-06 | The same file: the stand-in exits 1 for one pull request, and returns `mergeable: UNKNOWN` for another. Expect one `unknown` each, no `pr-merged`, `pr-conflicting` or `blocker-cleared` for them, and the other entries' findings unchanged. With `--ledger-issue` and the stand-in failing the issue read, expect exit 2 |
 | AC-07 | The same file: `git for-each-ref`, `git worktree list --porcelain`, the hash of every file and of the index in every worktree, and the stand-in's call log, before and after a run with findings on a worktree that is already dirty. Expect all equal and only `view` calls in the log |
 | AC-08 | The same file, one case each: a body with no block (exit 2, a message that says how to add it); an entry with `stat` for `state` and a `waiting` entry with no `waiting_on` (exit 2, the entry's `item` and the field); `--ledgr` (exit 2, the flag named, usage printed); `--help` (exit 0, usage with the seven flags) |
 | AC-09 | The orchestration procedure checks in `tests/vh-adlc/check.test.ts` gain cases that require the block's info string, the step's place after the context call, the snapshot sentence and the fallback sentence in `references/orchestrate.md`, and the command in the orchestrate skill. They fail on the text at `6f671969` |
 | AC-10 | Reading `docs/concepts/orchestration.md` and `docs/reference/cli.md` against Design: every field, flag, status and each Scope limit appears with the same meaning |
 | AC-11 | `tests/vh-adlc/orchestrate/check.test.ts`: an entry whose `pr` is a URL of another repository, and a ledger with pull request 17 merged and issue 17 open as two blockers. Expect the stand-in's log to show the URL call without `--repo`, and `blocker-cleared` for the pull request only |
-| AC-12 | The same file: the stand-in answers `gh repo view --json visibility` with `PUBLIC` for a `--ledger-issue` run whose entry has a `worktree`. Expect `ledger-public`; with `PRIVATE`, none |
+| AC-12 | The same file: the stand-in answers `gh repo view --json visibility` with `PUBLIC` for a `--ledger-issue` run whose entry has a `worktree`. Expect `ledger-public`; with `PRIVATE`, none. One more case passes an issue URL of another repository to `--ledger-issue` and expects the stand-in's log to show that URL |
 
 ## Tasks
 
