@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-25; ready for task planning. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
+status: in-progress
+status_description: "Claimed for implementation on 2026-12-25; no task is done yet."
 issue: null
+branch: feat/landed-feature-completion
 goal: "A feature whose reviewed work reached the default branch through a merge commit can be completed from the default branch's tip, with each open criterion settled by the owner."
 covers:
   - internal/fresh/
