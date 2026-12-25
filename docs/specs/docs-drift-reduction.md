@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft with the findings of spec review R-1 applied; waits for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-25; tasks written. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "The docs-drift operation scans a documentation corpus, reports its candidates and leaves any correction to one ordinary pull request, with no publication, closure or recovery protocol of its own."
 covers:
