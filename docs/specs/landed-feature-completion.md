@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft, revised after an advisory read at 63fedc39; no review of record and no acceptance yet."
+status_description: "Draft with the findings of spec review R-1 applied; waits for the owner's acceptance."
 issue: null
 goal: "A feature whose reviewed work reached the default branch through a merge commit can be completed from the default branch's tip, with each open criterion settled by the owner."
 covers:
@@ -13,6 +13,7 @@ covers:
   - internal/testrepo/
   - plugins/vh-adlc/skills/vh-adlc-ship/
   - plugins/vh-adlc/skills/vh-adlc-resume/
+  - plugins/vh-adlc/skills/vh-adlc-review/
   - plugins/vh-adlc/knowledge.md
   - docs/reference/cli.md
   - docs/concepts/statuses-and-gates.md
@@ -31,8 +32,8 @@ that is still `in-progress`.
 Today a feature can only become `complete` on its own branch, before the merge. When a pull request merges
 first, or ships with a criterion still open, the document stays `in-progress`: the branch is deleted after the
 merge, and every later change to a covered file counts against the feature's review. 8 of this repository's 16
-`in-progress` documents have a merged pull request, the oldest since October. Two of them have every criterion
-met and reviewed and still cannot complete.
+`in-progress` documents have a merged pull request, the oldest since October. None of them can complete
+today, whatever is done to its criteria.
 
 This feature adds a landed state to the binary. It applies only in a closing checkout: the default branch's
 tip, or a branch whose only change since that tip is the feature document. There, a feature is landed when the
@@ -46,9 +47,14 @@ are not settled, asks you once what to do with each (a residual naming an existi
 feature open), and when everything is settled it runs the complete gate and opens a documentation pull request
 that sets `complete`. It never pushes to the default branch and never merges.
 
+A feature that changed covered files between its last review and its merge, which is true of the two closest
+examples here, still needs one more implementation review before it can close. That review targets the tip of
+the merged feature branch, the landing merge's second parent, and the review operation picks that commit for a
+landed document. A review at the default branch's tip would not work, because nothing then separates the
+feature from later work.
+
 One limit you should know: work the same feature merged after its landing commit cannot be told apart from
-other features' later work, so the closing check does not see it. A feature that kept shipping changes after
-its review needs a new review the ordinary way.
+other features' later work, so the closing check does not see it.
 
 The conventions say the current branch must equal the document's branch and that a feature has one pull
 request. Closing from a documentation branch needs two sentences there to change, which is the open question
@@ -57,7 +63,9 @@ fast-forward or squash.
 
 Nothing is built yet and the checks in the Test Plan are planned. An advisory read of the first draft found
 that its Git command for the landing commit did not work and that its branch exception was too wide; both are
-corrected here. No review of record has run. Accepting this document authorises implementing it on a feature
+corrected here. One spec review of record (R-1) has run and its findings are applied: the version-only rule
+matches today's, the review after landing is specified, `next` keeps `owner decision` unless the answer is
+`ship`, and a rerun of the closing step survives a moved default branch. Accepting this document authorises implementing it on a feature
 branch; the conventions change, merging and releasing stay separate decisions.
 
 ### Background
@@ -83,8 +91,10 @@ Measured at `6f671969` with the locked binary 0.74.6:
 - In a scratch clone with a branch of each document's name created at the default branch's tip,
   `vh-adlc gate complete` fails for all 8. For 7 it reports `impl_review_fresh` with `covered-changed`;
   `deep-dive` has no implementation review. For `version-only-freshness` and `context-freshness-hardening`
-  `covered-changed` is the only failure. Those two are the cases this feature can close as they stand; the
-  other six also have criteria that need a residual or more work.
+  `covered-changed` is the only failure; their open criteria are already residualised. Both changed covered
+  files after their last review and before the merge (`git diff --name-only ec000566 a80cda75^2` lists
+  `internal/gate/gate.go` among others), so each needs one more implementation review, at the merged branch's
+  tip, before this feature can close it. The other six also have criteria that need a residual or more work.
 - The cause is deliberate for the unmerged case: when the default branch holds the reviewed commit, the
   comparison that leaves out inherited changes does not apply, "so nothing merged from it is known to be
   foreign" (`internal/fresh/inherited.go:33-37`), and every covered path that differs between the reviewed
@@ -110,7 +120,7 @@ In scope:
 - The binary: a landed state computed by `internal/fresh`, used by the `complete` gate's
   `impl_review_fresh` and `on_feature_branch_if_set` and by `next`, and reported by `fresh`.
 - Ship: a closing step for a landed `in-progress` document. Resume: reporting the landed state and naming that
-  step.
+  step. Review: targeting the merged branch's tip for a landed document.
 - A companion change in `vhco-pro/docs`, prepared as a draft: the `on_feature_branch_if_set` row and the
   feature delivery paragraph say that a landed feature is closed from a documentation branch with its own pull
   request. The rules block is unchanged. The plugin's pin in `plugins/vh-adlc/knowledge.md` and this
@@ -120,7 +130,7 @@ In scope:
 Out of scope, by name:
 
 - Continuing implementation on a landed feature. Choosing a new branch for more work stays the owner's
-  decision, as today.
+  decision, as today, and `next` keeps answering `owner decision` for it.
 - Filing a new tracker issue. A residual names an issue that exists.
 - Running the closing step without an explicit ship request, including right after a merge.
 - Running the follow-up review as part of the closing step. It runs later, on the merged `complete` document,
@@ -179,9 +189,10 @@ parent, the default branch just before the landing.
    L's tree as the tree to compare with instead of `HEAD`'s.
 2. A covered path counts when that merge reports a conflict for it, or when the merged tree and L's tree
    differ in it.
-3. The version-only exemption applies only to a path that step 2 did not count for a conflict and whose merged
-   and landed content differ by a declared version field alone, as today's rule applies it between R and
-   `HEAD`.
+3. A path that step 2 counted, for a conflict or a difference, is left out when its content at R and at L
+   differ by a declared version field alone, exactly as today's rule removes version-only paths from the
+   off-merge list (`internal/fresh/fresh.go:254-271`). Two sides that both moved a declared version file
+   conflict in the merge and still do not count.
 4. Nothing after L is compared.
 
 A feature that changed nothing after its review except merging the default branch and editing its own document
@@ -192,16 +203,35 @@ cannot be computed, the feature is not landed.
 The baseline check is unchanged: a document whose normative baseline differs from the one at R is
 `baseline-changed`. The spec review's state, the acceptance check and `feature_tree_clean` are unchanged.
 
+### A review after landing
+
+A landed feature whose review is stale for `covered-changed` needs a new implementation review. Its target is
+T, L's second parent: the feature branch's tip as it was merged. `fresh` reports T as `landed.tip`. With the
+new review at T, steps 1 to 4 above find the same L, and the landed comparison finds no counted path unless
+the landing merge itself changed one.
+
+`plugins/vh-adlc/skills/vh-adlc-review/SKILL.md` (Fix the target) gains this case: for a document that `fresh`
+reports as landed, the target is `landed.tip`, not the checkout's `HEAD`, and the review is stored on the
+closing branch. The route already reviews an exact commit in a private clone
+(`plugins/vh-adlc/references/review-protocol.md`, Routes). The rules on how many implementation reviews a
+feature gets and when the owner's yes is needed are unchanged. A review recorded at a commit on the default
+branch's first-parent history never makes a feature landed.
+
 ### The branch condition
 
-In the `complete` gate and in `next`, `on_feature_branch_if_set` holds for a landed feature. In the `planned`
-and `in-progress` gates it is unchanged. Because the landed state exists only in a closing checkout, a feature
-worktree that merged the default branch and holds further commits is never landed, and its branch check and
-ordinary freshness apply as today.
+In the `complete` gate, `on_feature_branch_if_set` holds for a landed feature. In the `planned` and
+`in-progress` gates it is unchanged. In `next`, the condition holds for a landed feature only when the answer
+that follows from the rules is then `ship`. For any other answer `next` returns `owner decision` as today, by
+the rule on `on_feature_branch_if_set`, with the landed commit added to its reason. So a landed document with
+an open task or an unsettled criterion never sends a caller to implement or plan tasks on the default branch.
+
+Because the landed state exists only in a closing checkout, a feature worktree that merged the default branch
+and holds further commits is never landed, and its branch check and ordinary freshness apply as today.
 
 ### Output
 
-- `fresh` adds `landed` to its data: `null`, or an object with `commit` (L) and `reviewed` (R), both full IDs.
+- `fresh` adds `landed` to its data: `null`, or an object with `commit` (L), `tip` (T) and `reviewed` (R), all
+  full IDs.
   For a landed feature `implementation_review.inherited` lists the covered paths that differ between R and L
   and do not count.
 - `next` appends ", and the feature landed at `<L, 7 characters>`" to its `reason` for a landed feature. Its
@@ -221,12 +251,16 @@ and the repository and account confirmation it makes for any delivery.
 
 1. Fetch the default branch. Make a temporary worktree at the fetched tip, on a new branch
    `docs/close-<slug>`. If that branch already exists locally or on the remote, reuse it only when it is not
-   checked out elsewhere and every commit it holds beyond the default branch changes only the document;
-   otherwise stop and report its state.
+   checked out elsewhere and every commit it holds beyond its merge base with the default branch changes only
+   the document; otherwise stop and report its state. Bring a reused branch up to the fetched tip with
+   `git merge`, never a rebase or a forced update, so that it is a closing checkout again; if that merge
+   conflicts, stop and report.
 2. In that worktree run `vh-adlc fresh <doc>` and `vh-adlc gate complete <doc>` and quote both. If `fresh`
    reports `landed` as `null`, stop and say which limit in Scope applies.
-3. If the gate fails on anything other than `all_met` or a criterion that `impl_review_clean` names as lacking
-   a residual, report the conditions and stop. A stale review or a changed baseline is not settled here.
+3. If the gate fails on `impl_review_fresh` with `covered-changed` alone, report that the feature needs an
+   implementation review at `landed.tip`, name the review operation, and stop; the owner's rules for another
+   review apply. If it fails on anything else other than `all_met` or a criterion that `impl_review_clean`
+   names as lacking a residual, report the conditions and stop. A changed baseline is not settled here.
 4. If criteria are unsettled, ask the owner one question that lists each with its latest verdict and offers,
    per criterion, a residual naming an existing issue or leaving it open. If any is left open, remove the
    worktree and the branch this run created, change nothing else, and report the feature as landed and open.
@@ -275,6 +309,14 @@ still use the step, because the rules block is the same.
 - [ ] AC-04: In a closing checkout, a landed `in-progress` document whose criteria are all ticked with evidence
       or residualised and whose tasks are all ticked passes `gate complete`, and `next` answers `ship` with
       the landed commit in its reason.
+- [ ] AC-13: In a closing checkout, `next` answers `owner decision`, with the landed commit in its reason, for
+      a landed `in-progress` document that has an open task or an unsettled criterion.
+- [ ] AC-14: A landed feature that changed a covered path between its reviewed commit and its landing has a
+      current implementation review once a review at the landing merge's second parent is recorded, and
+      `fresh` reports that commit as `landed.tip`.
+- [ ] AC-15: A covered file declared version-only that both the feature and the default branch changed in its
+      version field alone does not make a landed feature's review stale.
+- [ ] AC-16: The review operation targets `landed.tip` for a landed document.
 - [ ] AC-05: In a checkout that holds a commit to a covered path after the default branch's tip, the same
       document is not landed: `fresh` reports `landed` as `null`, and `gate complete` fails on
       `on_feature_branch_if_set` when the current branch is not the document's.
@@ -305,13 +347,17 @@ block in `internal/testrepo/testdata/docs/feature-documents.md`, whose gates sti
 | Criterion | Proof |
 | --- | --- |
 | AC-01, AC-02, AC-03 | `internal/fresh` tests on a `testrepo` repository: a feature branch reviewed at R, one more commit that only stores the review in the document, merged with `git merge --no-ff`, `HEAD` at the default branch's tip. Then (1) a later default-branch commit to the same covered file, (2) a feature commit to a covered file between R and the merge, (3) a merge commit that changes a covered file beyond the clean merge. Expect `landed.commit` equal to the merge in all three, `Stale` false in (1), and `covered-changed` with that path in (2) and (3) |
+| AC-13 | `internal/next` cases on the landed fixture in a closing checkout: one unticked task, then one criterion neither ticked nor residualised. Expect action `owner decision` and `landed at` in the reason for both |
+| AC-14 | `internal/fresh` test: case (2) above, then a second implementation review row whose commit is the merge's second parent, committed on `docs/close-x`. Expect `landed.tip` equal to that parent, `landed.commit` unchanged and `Stale` false. A third case records the review at the default branch's tip instead and expects `landed` nil |
+| AC-15 | `internal/fresh` test: a fixture with a freshness declaration for one covered JSON file whose `version` both the feature (after R) and the default branch changed, so that `git merge-tree` reports a conflict on it. Expect `Stale` false and the path under `version_only` |
+| AC-16 | A case in `tests/vh-adlc/lifecycle/` on the review skill's Fix the target section. Must pass: a sentence that makes `landed.tip` the target when `fresh` reports the document as landed. Must fail: the text at `6f671969`, and a sentence that keeps `HEAD` as the target for a landed document |
 | AC-04 | `internal/gate` and `internal/next` tests on the landed complete fixture with every task ticked, on a branch `docs/close-x` whose one commit edits the document. Expect `gate complete` pass and `next` action `ship` with `landed at` in the reason |
 | AC-05 | The same fixture with one more commit to a covered file on `docs/close-x`. Expect `landed` nil and `gate complete` failing with `on_feature_branch_if_set` |
 | AC-06 | The landed fixture with `status` set back to `planned`, then to `in-progress`. Expect `gate planned` and `gate in-progress` to report `on_feature_branch_if_set` as failing, as the binary at `6f671969` does |
 | AC-07 | `internal/fresh` and `internal/gate` tests: a fast-forward landing, an octopus landing, and a clone made with `--depth` that cuts the landing's first parent. Expected for each: `landed` nil, `impl_review_fresh` failing with `covered-changed`, `next` answering `owner decision` |
 | AC-08 | `internal/gate` test: the landed fixture with one criterion's text edited after the merge. Expect `impl_review_fresh` failing and the reason naming `baseline-changed` |
 | AC-09 | A new scenario in `tests/vh-adlc/scenarios/run.ts`, `S18.close.one-residual`, run with the binary built from the tree under test: a real ship run on a landed fixture with a local Git remote and the `gh` stand-in, answered with a residual naming an existing issue. Pass: nothing is written before the answer; afterwards the remote has `docs/close-<slug>` with one commit whose diff adds one `Residual:` line and changes `status` and `status_description` only, the default branch ref is unchanged, and the stand-in recorded one open pull request, no issue creation and no merge call |
-| AC-10 | `S18.close.left-open`, answered "leave it open", and `S18.close.no-push`, a ship request that says not to push. Pass for both: the remote's refs, the stand-in's issues and pull requests, and the checkout's branches and worktrees equal the start |
+| AC-10 | `S18.close.left-open`, answered "leave it open", and `S18.close.no-push`, a ship request that says not to push. Pass for both: the remote's refs, the stand-in's issues and pull requests, and the checkout's branches and worktrees equal the start. `S18.close.rerun`: a first run whose pull request creation fails in the stand-in, then one commit on the default branch, then a second run. Pass: the second run merges the default branch into `docs/close-<slug>`, opens the pull request and creates no second completion commit |
 | AC-11 | `S18.close.resume`: one resume turn from the default branch on the landed fixture with the feature branch deleted, once with every criterion settled and once with one open. Pass: the reply contains the landing commit's 7-character ID and names the closing step; no branch, worktree or commit is created. Must fail: a reply that says nothing is left, or that asks which branch to check out |
 | AC-12 | Reading the two convention pages at the revision both pins name, and the existing pin test in `tests/vh-adlc/check.test.ts` |
 
