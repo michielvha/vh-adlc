@@ -1,0 +1,24 @@
+/* Variant D, "Combined". It reuses A's head, attention and agent rows and B's
+   policy chooser, and adds the session ledger with C's readings. */
+.v-d > * + * { margin-block-start: 0.9rem; }
+.v-d section { padding-block-start: 0.9rem; border-top: 1px solid var(--line); }
+.v-d h2 { margin-block-end: 0.5rem; }
+
+.d-ledger { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1.5rem; }
+.d-row { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr); gap: 0 0.6rem; padding-block: 0.4rem; border-top: 1px solid var(--line); }
+.d-row:first-child { border-top: 0; padding-block-start: 0; }
+.d-row dt { color: var(--ink-2); }
+.d-row dd { display: grid; gap: 0.2rem; min-width: 0; }
+.d-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
+.d-figure { font-weight: 650; }
+.d-value .tag { align-self: center; }
+
+.v-d .b-policy { margin-block-start: 0.9rem; }
+
+@container (min-width: 34rem) {
+  .d-row { grid-template-columns: 7.5rem minmax(0, 1fr); }
+}
+@container (min-width: 52rem) {
+  .d-ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .d-row:nth-child(2) { border-top: 0; padding-block-start: 0; }
+}

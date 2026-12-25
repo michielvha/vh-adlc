@@ -146,7 +146,7 @@ function timeline(d) {
   return node;
 }
 
-function policy(view) {
+export function policy(view) {
   const { policy: p } = view;
   const modes = h("ul", { class: "b-modes" },
     h("li", { class: "b-mode", "data-selected": "" }, icon("completed"), h("span", {}, p.selected), h("small", {}, "Selected")));

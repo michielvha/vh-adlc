@@ -182,7 +182,7 @@ export function derive(view, now) {
   }
   for (const window of metrics.planWindows?.value ?? []) {
     if (window.usedPercent >= limits.planWarn) {
-      attention.push({ tone: "attention", icon: "waiting-permission", title: `${window.name} is ${percent(window.usedPercent)} used`,
+      attention.push({ tone: "attention", icon: "waiting-permission", scope: "account", title: `${window.name} is ${percent(window.usedPercent)} used`,
         detail: window.resetAt === null ? "Reset time not reported." : `Resets ${resetText(window.resetAt, now)}.` });
     }
   }

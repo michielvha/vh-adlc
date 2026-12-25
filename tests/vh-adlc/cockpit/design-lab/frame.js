@@ -2,9 +2,9 @@
 // scenario, theme and clock so a state change updates the live tree in place.
 import { scenarios, t0 } from "./scenarios.js";
 
-const names = ["a", "b", "c", "current"];
+const names = ["d", "a", "b", "c", "current"];
 const variant = new URLSearchParams(location.search).get("v");
-const name = names.includes(variant) ? variant : "a";
+const name = names.includes(variant) ? variant : "d";
 const module = await import(`./variants/${name}.js`);
 for (const href of module.css) {
   const link = document.createElement("link");

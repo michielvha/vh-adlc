@@ -96,7 +96,7 @@ function outline(d) {
   return node;
 }
 
-function log(d) {
+export function log(d) {
   const events = [];
   for (const agent of d.agents) {
     if (agent.startedAt === null) continue;

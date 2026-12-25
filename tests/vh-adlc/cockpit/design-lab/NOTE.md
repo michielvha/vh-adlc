@@ -34,6 +34,19 @@ All three read the unchanged view model from `observeSession` and differ only in
 | Source and age | Tags on estimated or stale readings; the rest in a disclosure | Always visible under each tile | Always visible on every row |
 | Counts | Sentence plus a segmented bar | Agents tile with bar and legend | Sentence |
 
+## Variant D, the combined one
+
+After reviewing A, B and C the owner asked for one variant that takes the best of each, with the rule that the cockpit is a per-session panel that only extends what the harness already shows.
+
+| Part of D | Comes from | Notes |
+| --- | --- | --- |
+| Headline state, needs-attention list, agent rows that are tree node and timeline span at once | A | A's source disclosure is gone; every reading now carries its own source line. |
+| Idle policy chooser (Observe selected, Keep warm and Compact when idle locked) with reasons | B | Unchanged. |
+| Source and age under every reading | B | |
+| Exact readings as ledger rows: model, tokens used of capacity, cache expiry time, cache read and cache written | C | |
+| Not included | C's history log | The owner found it repeats the timeline. |
+| Cut for scope | Alerts for plan windows | Plan windows are account-wide, so D lists them as readings and never raises them as something this chat needs. |
+
 ## Assumptions the owner should confirm
 
 - Thresholds in `shared.js` (`limits`): context warns at 80% and turns critical at 95%, a plan window warns at 80%, cache expiry is mentioned under 2 minutes. The spec names none.
@@ -48,4 +61,4 @@ node tests/vh-adlc/cockpit/design-lab/contrast.mjs     # token contrast, both th
 COCKPIT_PLAYWRIGHT_CORE=<path to playwright> node tests/vh-adlc/cockpit/design-lab/shots.mjs
 ```
 
-`shots.mjs` writes screenshots of every variant, theme, state and width to `/tmp/cockpit-lab-shots` and fails on a console error, horizontal overflow at 320 pixels, layout shift during live ticks, lost focus or an animation under reduced motion.
+`shots.mjs` runs Chromium and Firefox. It writes screenshots of every variant, theme, state and width to `/tmp/cockpit-lab-shots` and fails on a console error, horizontal overflow at 320 pixels, layout shift during live ticks, lost focus or an animation under reduced motion.

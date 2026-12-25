@@ -1,13 +1,14 @@
 import { scenarios } from "./scenarios.js";
 
 const options = {
-  v: [["a", "A · Triage"], ["b", "B · Instruments"], ["c", "C · Ledger"], ["current", "Current"], ["all", "Compare all"]],
+  v: [["d", "D · Combined"], ["a", "A · Triage"], ["b", "B · Instruments"], ["c", "C · Ledger"], ["current", "Current"], ["all", "Compare all"]],
   s: Object.entries(scenarios).map(([key, scenario]) => [key, scenario.label]),
   w: [["320", "Narrow 320"], ["420", "Pane 420"], ["640", "Medium 640"], ["960", "Wide 960"]],
   t: [["dark", "Dark"], ["light", "Light"], ["system", "System"]],
 };
-const defaults = { v: "all", s: "busy", w: "420", t: "dark", live: "0", rm: "0" };
+const defaults = { v: "d", s: "busy", w: "420", t: "dark", live: "0", rm: "0" };
 const pitches = {
+  d: "Combined: A as the base, B's policy chooser and source lines, C's exact readings and history log. Session only.",
   a: "Triage: what needs you comes first, then one agent list that is tree and timeline at once.",
   b: "Instruments: four large readings with their source in view, tree beside a timeline with a time axis.",
   c: "Ledger: the densest form. Aligned rows, source and age on every row, history as an event log.",
@@ -44,7 +45,7 @@ function sync() {
   form.elements.rm.checked = current.rm === "1";
   hint.textContent = scenarios[current.s]?.hint ?? "";
 
-  const shown = current.v === "all" ? ["a", "b", "c", "current"] : [current.v];
+  const shown = current.v === "all" ? ["d", "a", "b", "c", "current"] : [current.v];
   const paneHash = `#s=${current.s}&t=${current.t}&live=${current.live}&rm=${current.rm}`;
   const existing = new Map([...stage.children].map((figure) => [figure.dataset.variant, figure]));
   for (const [name, figure] of existing) if (!shown.includes(name)) figure.remove();

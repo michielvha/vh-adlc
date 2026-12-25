@@ -9,7 +9,7 @@ import {
 
 export const css = ["./tokens.css", "./variants/a.css"];
 
-function head(view, d, pinned) {
+export function head(view, d, pinned) {
   const node = h("header", { class: "a-head", "data-state": d?.headline ?? "unknown" });
   node.append(h("h1", {}, h("span", { class: "sr-only" }, "Session Cockpit: "),
     d ? icon(d.headline) : icon("disconnected"), d ? d.headlineLabel : "Not connected"));
@@ -23,7 +23,7 @@ function head(view, d, pinned) {
   return node;
 }
 
-function attention(d) {
+export function attention(d) {
   const acts = d.attention.filter((item) => item.tone !== "neutral");
   const notes = d.attention.filter((item) => item.tone === "neutral");
   const node = h("section", { class: "a-attention", "aria-labelledby": "a-attention" },
@@ -43,7 +43,7 @@ function attention(d) {
   return node;
 }
 
-function agents(d) {
+export function agents(d) {
   const total = d.agents.length;
   const node = h("section", { class: "a-agents", "aria-labelledby": "a-agents" },
     h("div", { class: "a-section-head" }, h("h2", { id: "a-agents" }, `Agents · ${total}`),
