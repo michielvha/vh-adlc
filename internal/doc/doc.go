@@ -317,17 +317,17 @@ func (d *Doc) isContinuation(i int) bool {
 // heading, a table row or a quote.
 var blockLine = regexp.MustCompile(`^\s*(?:[-*+]\s|\d+[.)]\s|#|\||>)`)
 
-// indentOf returns the number of leading spaces and tabs of a line.
-func indentOf(l string) int { return len(l) - len(strings.TrimLeft(l, " \t")) }
+// indentOf returns the leading spaces and tabs of a line.
+func indentOf(l string) string { return l[:len(l)-len(strings.TrimLeft(l, " \t"))] }
 
 // annotationEnd returns the index after the annotation starting at line i:
-// that line and the plain wrapped lines below it, each indented at least as
-// deep as the annotation. A blank line, a fence, a block line or a shallower
-// line ends the annotation and is text of its section.
+// that line and the plain wrapped lines below it, each of which starts with
+// the annotation's own indentation. A blank line, a fence, a block line or a
+// line indented otherwise ends the annotation and is text of its section.
 func (d *Doc) annotationEnd(i int) int {
-	depth := indentOf(d.lines[i])
+	indent := indentOf(d.lines[i])
 	j := i + 1
-	for j < len(d.lines) && d.isContinuation(j) && indentOf(d.lines[j]) >= depth && !blockLine.MatchString(d.lines[j]) {
+	for j < len(d.lines) && d.isContinuation(j) && strings.HasPrefix(d.lines[j], indent) && !blockLine.MatchString(d.lines[j]) {
 		j++
 	}
 	return j

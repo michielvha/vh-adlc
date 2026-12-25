@@ -5,7 +5,7 @@
 Outcome: Two reading rules of the binary are stated more narrowly.
 
 1. An evidence or residual line is an annotation, left out of the accepted baseline, only when it stands
-   directly under a criterion, with the plain wrapped lines below it that are indented at least as deep. A blank
+   directly under a criterion, with the plain wrapped lines below it that start with the same indentation. A blank
    line, a code fence, a list item, a heading, a table row, a quote or a shallower line ends the annotation and is
    text. A line of the annotation's form anywhere else in a normative section is text of the baseline too.
 2. For a file declared in `.vh-adlc/fresh.yaml`, the version key is the member of that name at the top level.
@@ -90,7 +90,15 @@ should-fix items that were present before them:
 3. A repeated top-level version key was blanked at every occurrence. The third commit refuses such a file.
 4. The binary lock's declared `with` keys. Stated above as a limit for the owner.
 
-A short read of the third commit alone is pending.
+A short read of the third commit alone, by the same session at `703e1fb8`, ran the tests and its own probes. It
+found nothing in the version-key checks and one low item in the continuation rule: depth was counted in
+characters, so a tab counted as one space. The fourth commit compares the indentation itself: a continuing line
+starts with the annotation's exact leading whitespace.
+
+It also confirmed the limit stated above with examples. Plain wrapped text at the annotation's depth stays part
+of the annotation whatever it says, a sentence that reads like a requirement included. No pattern separates
+evidence from a requirement by its shape. Closing that would mean making a review stale when annotation text
+changes, which is a design decision and not part of this task.
 
 ## State
 

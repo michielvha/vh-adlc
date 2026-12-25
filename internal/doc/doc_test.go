@@ -257,12 +257,13 @@ func TestBaseline(t *testing.T) {
 		// An annotation is its own line and the plain wrapped lines below it.
 		// A list item, heading, table row or quote, or a line indented less
 		// than the annotation, ends it and is text.
-		"list item under evidence":      edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      - Also in scope now: everything else.\n"),
-		"heading under evidence":        edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      ### A new requirement\n"),
-		"table row under evidence":      edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      | AC-09 | another proof |\n"),
-		"quote under evidence":          edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      > the criterion no longer applies\n"),
-		"numbered item under evidence":  edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      1. a further requirement\n"),
-		"shallower line under evidence": edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n  The second end state no longer applies.\n"),
+		"list item under evidence":            edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      - Also in scope now: everything else.\n"),
+		"heading under evidence":              edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      ### A new requirement\n"),
+		"table row under evidence":            edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      | AC-09 | another proof |\n"),
+		"quote under evidence":                edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      > the criterion no longer applies\n"),
+		"numbered item under evidence":        edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      1. a further requirement\n"),
+		"shallower line under evidence":       edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n  The second end state no longer applies.\n"),
+		"space under a tab-indented evidence": edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n\tEvidence: ran it, abc1234, passed, none\n The second end state no longer applies.\n"),
 	}
 	for name, s := range differ {
 		if bytes.Equal(Baseline([]byte(s), r), base) {
