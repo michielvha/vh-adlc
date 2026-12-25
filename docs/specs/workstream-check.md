@@ -329,3 +329,55 @@ orchestrator can recover.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `f2feb82` | claude-opus-5-5 | procedural | Advisory pass on the host reviewer, because the configured Codex route was unavailable: 6 should-fix, 1 nit. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The command, Git reads and the `uncommitted` row); Test Plan row AC-04
+EVIDENCE: Design names the read as plain `git status --porcelain`, and the AC-04 row expects "three untracked files in one directory" to give a count of 3. In a scratch repository with sub/a, sub/b and sub/c untracked, `git status --porcelain` printed the single line `?? sub/`, and `git status --porcelain -uall` printed three lines. A correct implementation that uses the command Design names reports 1 and fails the AC-04 proof. This is a proof that a correct implementation fails, so it is listed first.
+PROPOSAL: Name `git status --porcelain --untracked-files=all` in Design and say the count is files, not lines. Otherwise, change the AC-04 fixture and expected count to match the default directory collapsing.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design (the `pr-conflicting` row and the `unknown` rule); Test Plan rows AC-01 and AC-06
+EVIDENCE: The row reads "The pull request is open and the forge reports `mergeable` as `CONFLICTING`. `UNKNOWN` gives an `unknown` finding, not a pass". GitHub usually reports `mergeable: UNKNOWN` for merged and closed pull requests. The first query after a push to an open one also often gets it, while GitHub is still computing. The sentence does not say whether the `UNKNOWN` rule applies only to open pull requests. The AC-01 fixtures are "copied from real `gh pr view --json` output" and include a finished entry with a merged pull request. Under one reading, that entry gets an `unknown` finding and AC-01 can never be `clean`. Under the other, it passes. Two implementers would build visibly different commands.
+PROPOSAL: State that mergeability is read, and `UNKNOWN` turns into an `unknown` finding, only when `state` is `OPEN`. Add a merged pull request that reports `UNKNOWN` to the AC-01 fixtures.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design (the `ahead-of-upstream` and `no-upstream` rows, Git reads); Acceptance Criteria AC-04
+EVIDENCE: `no-upstream` covers only "no upstream configured", and the count comes from `git rev-list --count @{upstream}..HEAD` with "Nothing is fetched". Finished entries stay in the block until their worktree is removed. After a merge, the forge commonly deletes the branch, and any `git fetch --prune` in the shared repository removes its remote-tracking ref for every worktree. The upstream is then still configured but gone, `@{upstream}` fails, and the document does not say which result follows: `unknown`, `no-upstream` or nothing. For finished entries this is the normal case, and it decides whether the 11-unpushed-commits case in Background is reported or turns into noise.
+PROPOSAL: Define the result for a configured upstream whose ref is gone, for example a distinct code or `no-upstream` with the reason in the message, and add that case to the AC-04 row.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design (the session rows, the `host` field, the skipped-check rules); Scope ("Not handled: worktrees on another host")
+EVIDENCE: The session file is written "from its host's listing", and the entry's `host` is the host "the session and worktree are on". Design skips only the worktree checks for an entry whose `host` is another machine. Under `session-missing`, "a `running` or `waiting` entry names a session the list does not hold". So every entry on another host gets a false `session-missing` whenever the local file says `complete: true`, and `session-archived` or `session-pending` may match the wrong host's ID. Some workstreams run sessions on several hosts.
+PROPOSAL: Give the session file a `host` and skip, listing under `skipped`, the session checks of any entry whose `host` differs. Add an other-host entry to the AC-05 row that expects no session finding.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design (the `blocker-cleared` row); Acceptance Criteria AC-02
+EVIDENCE: `blocker-cleared` fires only when a `waiting_on` of kind `pr` "names a merged pull request". `pr-closed` covers only the entry's own `pr`. A `waiting` entry whose blocking pull request was closed without a merge will never be unblocked, and no finding reports it: `owner-wait-old` covers only kind `owner`, and `no-report` covers only `running`. The goal is to report "each recorded state that the forge ... contradicts", and the harm is work that stalls unseen.
+PROPOSAL: Add a finding, or extend `pr-closed`, for a `waiting_on` pull request that is closed without a merge, and add that case to the AC-02 row.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (the `pr-checks-failing` row)
+EVIDENCE: The listed check-run conclusions are `FAILURE`, `TIMED_OUT`, `CANCELLED` and `ACTION_REQUIRED`. GitHub's CheckConclusionState also has `STARTUP_FAILURE`, which a workflow with an invalid file produces. A pull request whose checks never started then has no failing check in this list and passes silently, which is the "reviewed pull request sat unseen" harm the feature targets.
+PROPOSAL: Add `STARTUP_FAILURE` to the failing conclusions, or define failing as any completed conclusion other than `SUCCESS`, `NEUTRAL` or `SKIPPED`, and cover it in the AC-02 fixtures.
+
+FINDING: F-07
+KIND: judgement
+SEVERITY: nit
+WHERE: Design (The command, `--ledger-issue`; The ledger block, privacy paragraph); Context (Owner summary)
+EVIDENCE: `--ledger-issue` reads the issue "from the repository's GitHub origin", given only a number. The Owner summary says a ledger that keeps host fields "lives in a private repository". `references/orchestrate.md:175` lets the project or owner name any tracking issue. A ledger in a different, private repository can only be read through a hand-saved `--ledger` file, and the `gh repo view --json visibility` read that AC-12 relies on is not listed among Design's forge reads.
+PROPOSAL: Accept an issue URL in `--ledger-issue`, or add a stated limit that a ledger in another repository is passed with `--ledger`, and list the visibility read with the other forge reads.
