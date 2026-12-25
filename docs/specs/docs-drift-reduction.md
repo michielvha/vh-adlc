@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft; the owner decided on 2026-12-25 to cut docs-drift to scan, report and one pull request."
+status_description: "Draft with the findings of spec review R-1 applied; waits for the owner's acceptance."
 issue: null
 goal: "The docs-drift operation scans a documentation corpus, reports its candidates and leaves any correction to one ordinary pull request, with no publication, closure or recovery protocol of its own."
 covers:
@@ -11,6 +11,12 @@ covers:
   - plugins/vh-adlc/references/docs-drift-review.md
   - plugins/vh-adlc/references/review-protocol.md
   - plugins/vh-adlc/references/lifecycle.md
+  - plugins/vh-adlc/references/authority.md
+  - tests/vh-adlc/lifecycle/docs-drift-intake-cases.ts
+  - tests/vh-adlc/docs-truth/native-trial.ts
+  - tests/vh-adlc/git-read.test.ts
+  - internal/doc/covers_test.go
+  - docs/reference/marketplace.md
   - plugins/vh-adlc/examples/docs-drift/
   - tests/vh-adlc/docs-drift/
   - .github/workflows/ci.yml
@@ -35,7 +41,9 @@ lines, more than half of the plugin's scripts, and its tests take about nine ten
 only adopter has switched the hosted runs off and uses a local audit script instead.
 
 You decided on 2026-12-25 to cut it. After this feature the helper has two commands. `scan` runs the adopter's
-scanner on a clean source and writes the candidates. `report` turns them into the report. What follows is
+scanner on a clean source and writes the candidates. `report` is rewritten: today it launches the worker and
+reviewer processes and reports their assessment, and afterwards it only renders the scan's candidates from
+the run directory, with no credential, network or model. What follows is
 ordinary work: the session checks each candidate against the source, corrects what is wrong, and opens one
 pull request under the same authority, review and delivery rules as any other documentation change. Nothing
 launches other model processes, nothing proves or retries a delivery, and nothing closes other pull requests.
@@ -46,7 +54,10 @@ tests use. An adopter with a run in flight finishes or abandons it on the old pl
 upgrading. The settings file keeps only what `scan` and `report` read, and the three extra settings files are
 no longer read. Those are breaking changes and are recorded as such.
 
-Nothing is built yet and the checks in the Test Plan are planned. No review has run. Accepting this document
+Nothing is built yet and the checks in the Test Plan are planned. One spec review of record (R-1) has run and
+its findings are applied: the new report is defined, the settings keys are listed, the authority for the
+correction pull request has its own row, and the intake pages that route to the removed protocol are in
+scope. Accepting this document
 authorises implementing it on a feature branch; merging and releasing stay separate.
 
 ### Background
@@ -89,7 +100,18 @@ In scope:
 - The helper keeps `scan` and `report` and loses the other six commands and everything only they need.
 - The skill and its references describe scan, report and the ordinary pull request.
 - The trial and collector modules and their tests are removed.
-- The settings reference, the example, the user guide, the operations and compatibility pages.
+- `references/authority.md`: the section "Scoped docs-drift locations and effects" is replaced by one row for
+  a docs-drift correction.
+- `references/lifecycle.md`: the intake rows that route to resolve mode, to post-merge closure and to
+  publication and recovery, and the "Documentation drift intake" section, with the intake cases in
+  `tests/vh-adlc/lifecycle/docs-drift-intake-cases.ts`.
+- The settings reference, the example, the user guide, and the operations, compatibility and marketplace
+  pages.
+- Code outside the helper that depends on it keeps working: `tests/vh-adlc/git-read.test.ts` imports
+  `docs-drift/snapshot`, which stays; `internal/doc/covers_test.go` reads
+  `tests/vh-adlc/docs-drift/feature-covers.json`, which stays; `tests/vh-adlc/docs-truth/native-trial.ts`
+  imports two functions from `docs-drift/bootstrap`, which move into that trial script's own directory before
+  `bootstrap.ts` is removed.
 - The CI steps that typecheck and package the helper.
 
 Out of scope, by name:
@@ -115,12 +137,24 @@ Out of scope, by name:
 
 ### What the helper does
 
-`bun scripts/docs-drift/cli.ts scan --repo <checkout> --source <ref> --run-dir <dir>` runs the configured
-scanner against an exact clean source, as today, and writes the snapshot and the candidates into the run
-directory. `report --run-dir <dir>` writes the report from that directory. The two commands keep their current
-inputs and outputs for those stages, without the fields that describe publication, retained operations or
-recovery effects. Any other command name prints the usage, which names the two commands and each flag, and
-exits 2.
+`bun scripts/docs-drift/cli.ts scan --repo <checkout> --source <full commit> --run-dir <dir>` runs the
+configured scanner against an exact clean source, as today, and writes the snapshot and the scan assessment
+into the run directory. `--source` stays a full 40- or 64-character commit ID
+(`plugins/vh-adlc/scripts/docs-drift/run-cli.ts:59-62`). The scan assessment keeps its shape: `complete`,
+`diagnostics`, `documents`, `detectors`, `findings`, `suppressed_findings` and `stale_suppressions`, with each
+finding's `id`, `detector`, `severity`, `document`, `location` and `explanation`
+(`plugins/vh-adlc/scripts/docs-drift/scan.ts:14-18`, `:59-78`).
+
+`report --repo <checkout> --run-dir <dir>` is new code under the old name. Today it runs the native assessment
+and review pipeline (`plugins/vh-adlc/scripts/docs-drift/run-report.ts:16-59`). After this change it reads only
+the run directory and writes two files into it: `report.json`, which holds the source commit, the scan's
+`complete` flag, the detectors with their outcomes, the diagnostics, every finding with the six fields above,
+the count of suppressed findings and the stale suppressions; and `report.md`, which lists the same findings
+grouped by document, each with its detector, severity, location and explanation. A scan that is not complete
+gives a report that says so first. `report` needs no credential and makes no network call.
+
+Any other command name prints the usage, which names the two commands with `--repo`, `--source` and
+`--run-dir`, and exits 2.
 
 Neither command launches a model process, calls the forge to write, or keeps a journal. A run directory is
 plain output: a second `scan` into a directory that holds one is refused, and nothing else is remembered
@@ -157,12 +191,39 @@ commands does not pass.
 `references/review-protocol.md` (Documentation drift role review) with it. `references/docs-drift-settings.md`
 keeps the keys `scan` and `report` read and names the removed keys.
 
+### Authority and intake
+
+`references/authority.md` loses the section "Scoped docs-drift locations and effects" (from line 364), whose
+grants cover leases, receipts, trials and abandonment that no longer exist. Its table "What each action needs"
+gains one row, "Docs-drift correction": the owner's request for corrections, as opposed to a report-only
+request, authorises a clean assessment checkout or worktree, editing documentation on one owned branch,
+committing, pushing that branch and opening its one pull request. It authorises nothing on another branch, no
+edit outside the configured corpus and the generated files its generation commands rewrite, no closing of
+another pull request, and no merge, which keeps the Merge row.
+
+`references/lifecycle.md` routes a documentation-audit request to docs-drift for an audit only. Its rows for
+resolve mode, post-merge closure and "publication and recovery", and the resume-from-journal text in
+"Documentation drift intake", are removed; a request to consolidate or close documentation-audit pull requests
+is answered as ordinary pull request work. The intake cases follow. `docs/reference/marketplace.md` loses its
+description of the installed worker, reviewer and hosted entries.
+
 ### Settings
 
-`.vh-adlc/docs-drift.yaml` keeps the keys that select the scanner command, the corpus, the knowledge pages and
-the report's location. A file that still holds a removed key is refused with a message that names the key and
-says it was removed with the publication protocol. The preflight, successor and native-trial settings files
-are no longer read.
+The top-level keys today are listed in `plugins/vh-adlc/scripts/docs-drift/settings.ts:9-16`.
+
+Kept: `schema_version`, `protocol_version`, `repository`, `hostname`, `default_branch`, `roots`,
+`exclusions`, `suffixes`, `required_detectors`, `detector_inputs`, `detector_options`, `feedback_files`,
+`scanner`, `project_procedure`, `read_set`, `knowledge_pages`, `verification_commands` and
+`generation_commands`. The helper does not run the last two; `report.json` repeats them so the session knows
+what to run after a correction.
+
+Removed: `component_pin`, `component`, `credential_references`, `pr_discovery`, `publication`, `reports` with
+all its subkeys, `runtime_loader`, `clients`, `execution`, `legacy_proposals` and `trial`.
+
+`schema_version` rises by one. A file with the older number, or with a removed key, is refused with a message
+that names the number or the key and says it was removed with the publication protocol. The report has no
+configured location: it is written into the run directory. The preflight, successor and native-trial settings
+files are no longer read. The basic example's settings file is rewritten to the kept keys.
 
 ### Breaking changes
 
@@ -175,14 +236,18 @@ This is a 0.x product, so these are recorded, not migrated:
 | Removed settings keys are refused | Delete them from `.vh-adlc/docs-drift.yaml`, and delete the preflight, successor and native-trial files |
 | Retained run directories are not read | Keep or delete them; nothing depends on them |
 
-The entry is a "Changed in this version" section at the top of `references/docs-drift-settings.md`, a row in
-`docs/reference/compatibility.md`, and the subject of the commit that removes the commands, which the release
-notes are built from (`.goreleaser.yml:53-70`).
+The table, with its operator actions, is recorded as a "Changed in this version" section at the top of
+`references/docs-drift-settings.md` and as a row in `docs/reference/compatibility.md`. The release notes are
+built from commit subjects of the types `feat`, `fix`, `perf` and `refactor` only (`.goreleaser.yml:56-60`),
+so the commit that removes the commands has a subject of the form
+`refactor(docs-drift): remove publish, resolve, resume and close (see compatibility)`, which puts the removal
+into the notes and points at the page with the actions.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: `scan` on a fixture corpus writes the same candidates as before this change, and `report` on that
-      run directory writes a report that lists them.
+- [ ] AC-01: `scan` on a fixture corpus writes the same scan assessment as before this change, and `report` on
+      that run directory writes `report.json` and `report.md` that hold every finding with its six fields,
+      using no credential, network call or model.
 - [ ] AC-02: Each of `resolve`, `prepare`, `verify`, `publish`, `resume` and `close` prints the usage naming
       `scan` and `report` and exits 2, and writes nothing.
 - [ ] AC-03: Every TypeScript file under `plugins/vh-adlc/scripts/docs-drift/`, apart from the build and
@@ -190,17 +255,23 @@ notes are built from (`.goreleaser.yml:53-70`).
       3,000 lines of TypeScript.
 - [ ] AC-04: No file under `plugins/vh-adlc/scripts/docs-drift/` starts a model client, writes to the forge
       or appends to a journal.
-- [ ] AC-05: A settings file with a removed key is refused with a message that names the key, and one with
-      only kept keys is read as before.
+- [ ] AC-05: A settings file with any removed key Design lists, or with the older `schema_version`, is refused
+      with a message that names it, and a file with exactly the kept keys is read.
 - [ ] AC-06: The skill and `references/docs-drift.md` describe scan, report and one ordinary pull request
-      whose body lists each candidate's disposition, name no removed command, and
-      `references/docs-drift-review.md` and the docs-drift section of `references/review-protocol.md` are
-      gone.
+      whose body lists each candidate's disposition, `references/docs-drift-review.md` and the docs-drift
+      section of `references/review-protocol.md` are gone, and no page under `plugins/vh-adlc/references/`,
+      `plugins/vh-adlc/skills/` or `docs/reference/` names that file, resolve mode or a removed command as
+      something to run.
+- [ ] AC-10: `references/authority.md` has the "Docs-drift correction" row with the limits Design states and
+      no longer has the section "Scoped docs-drift locations and effects".
+- [ ] AC-11: `tests/vh-adlc/git-read.test.ts`, the Go test that reads `feature-covers.json` and the docs-truth
+      trial script's typecheck pass, and no file in the repository imports a module of
+      `scripts/docs-drift/` that no longer exists.
 - [ ] AC-07: The plugin checker suite passes, and no test under `tests/vh-adlc/docs-drift/` exercises a
       removed command or module.
 - [ ] AC-08: `references/docs-drift-settings.md` and `docs/reference/compatibility.md` state each breaking
-      change with its operator action, and the commit that removes the commands states the removal in its
-      subject.
+      change with its operator action, and the commit that removes the commands has a `refactor` subject that
+      names the removal and points to the compatibility page.
 - [ ] AC-09: The user guide, the operations page and the example show only the scan, report and pull request
       flow.
 
@@ -208,14 +279,16 @@ notes are built from (`.goreleaser.yml:53-70`).
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | A test in `tests/vh-adlc/docs-drift/` runs `scan` then `report` on the existing basic fixture and compares the candidate list with a copy recorded from the helper at `6f671969`, field by field for the fields both versions have |
+| AC-01 | A test in `tests/vh-adlc/docs-drift/` runs `scan` on the existing basic fixture and compares the whole scan assessment with a copy recorded from the helper at `6f671969`: every field of every finding, detector and document must be present and equal, and a missing field fails. It then runs `report` with an empty environment apart from `PATH` and `HOME`, with `gh` and the model clients replaced on `PATH` by stubs that fail and record calls, and expects both files, each finding's six fields in `report.json`, each finding's document and explanation in `report.md`, and no recorded call |
 | AC-02 | One case per removed command through `cli.ts`: exit code 2, usage text holding `scan` and `report`, and an empty run directory afterwards |
 | AC-03 | A test that walks imports from `cli.ts` and lists every `.ts` file it does not reach, expecting only `build-zip.ts` and files the typecheck script names, and counts lines, expecting at most 3,000 |
 | AC-04 | A test that searches the directory's sources. Must fail: a `Bun.spawn` or `spawnSync` whose command is `claude`, `codex`, `copilot` or comes from a role setting; a `gh` or HTTP call with a method other than `GET`; an import of a `journal` module. Must pass: the `git` reads and the scanner command that `scan` runs |
-| AC-05 | Settings tests: one file per removed key, expecting the key's name in the message, and the basic example's file, expecting a successful read |
-| AC-06 | A test over the skill and the reference. Must pass: the three steps of "What the skill does instead" in order. Must fail: any of the six removed command names as a command to run, the words "native role", "retained" or "recovery" as a step, and a reference to `docs-drift-review.md`. Plus `git ls-files` showing the removed reference is gone |
+| AC-05 | Settings tests: one file per removed key in Design's list and one with the older `schema_version`, each expecting that name in the message; and the rewritten basic example's file, which holds exactly the kept keys, expecting a successful read |
+| AC-06 | A test over the skill and the reference. Must pass: the four numbered steps of "What the skill does instead" in order (scope and setup; scan then report; check, correct and open one pull request; ordinary review). Must fail: a `cli.ts` call with any of the six removed command names, a step that launches a "native role", a step that reads or resumes a journal, and a reference to `docs-drift-review.md`. A second test searches every file under `plugins/vh-adlc/references/`, `plugins/vh-adlc/skills/` and `docs/reference/` for `docs-drift-review.md`, "resolve mode" and `docs-drift/cli.ts` followed by a removed command, expecting none. Plus `git ls-files` showing the removed reference is gone, and the updated intake cases passing |
+| AC-10 | A case in `tests/vh-adlc/check.test.ts`. Must pass: a table row named "Docs-drift correction" that names the owner's request for corrections, the one branch and the one pull request, and says merge keeps the Merge row. Must fail: the text at `6f671969`; a row that lets the operation merge or close another pull request; the heading "Scoped docs-drift locations and effects" |
+| AC-11 | `bun test tests/vh-adlc/git-read.test.ts`, `go test ./internal/doc/ -run Covers`, the typecheck of the docs-truth trial script, and a test that resolves every import of `scripts/docs-drift/` in the repository's `.ts` files and fails on one that does not exist |
 | AC-07 | `bun test tests/vh-adlc --parallel --timeout 60000` on the feature branch, and a test that fails when a file under `tests/vh-adlc/docs-drift/` imports a module that no longer exists or passes a removed command name to the CLI |
-| AC-08 | Reading the two pages at the reviewed commit against the Breaking changes table, and `git log --format=%s` on the feature branch |
+| AC-08 | Reading the two pages at the reviewed commit against the Breaking changes table, each row with its action; and `git log --format=%s` on the feature branch showing one subject that matches `^refactor\(docs-drift\): remove .*compatibility` |
 | AC-09 | Reading `docs/user-guides/workflows.md`, `docs/reference/operations.md` and `plugins/vh-adlc/examples/docs-drift/README.md` at the reviewed commit: no removed command, settings file or recovery step appears |
 
 ## Tasks
