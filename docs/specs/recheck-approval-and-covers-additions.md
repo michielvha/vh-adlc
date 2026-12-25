@@ -1,12 +1,13 @@
 ---
 status: draft
-status_description: "Draft; the owner decided on 2026-12-25 that both parts may be built."
+status_description: "Draft with the findings of spec review R-1 applied; waits for the owner's acceptance."
 issue: null
 goal: "A repository can declare once who approves a re-check implementation review, and adding a path to a feature's covers no longer voids its acceptance or its reviews."
 covers:
   - internal/doc/
   - internal/gate/
   - internal/fresh/
+  - internal/rules/
   - cmd/vh-adlc/
   - plugins/vh-adlc/scripts/loop/settings.ts
   - plugins/vh-adlc/scripts/loop/cli.ts
@@ -48,10 +49,15 @@ a newly covered file that changed since the review still makes that review stale
 still needs a review and your acceptance, as today.
 
 Part two changes one sentence of the shared conventions, which say that any change to `covers` is a revision,
-so it comes with a conventions change and a pin move. You decided on 2026-12-25 that both parts may be built.
+and adds one optional line to their rules block, so it comes with a conventions change and a pin move. The
+binary applies the new comparison only under a pin whose rules carry that line, so a repository on an older
+pin keeps today's behaviour. You decided on 2026-12-25 that both parts may be built.
 
-Nothing is built yet and the checks in the Test Plan are planned. No review has run. Accepting this document
-authorises implementing it on a feature branch; the conventions change, merging and releasing stay separate.
+Nothing is built yet and the checks in the Test Plan are planned. One spec review of record (R-1) has run and
+its findings are applied. Accepting this document authorises implementing it on a feature branch; the
+conventions change, merging and releasing stay separate. The last criterion, that the pins name the changed
+conventions, can only be met after you approve and merge that change in `vhco-pro/docs`, so the feature cannot
+reach `complete` before then.
 
 ### Background
 
@@ -94,8 +100,9 @@ In scope:
   skill, authority table and orchestration reference that use it.
 - The binary's comparison of `covers` in the `accepted` condition and in review freshness.
 - A companion change in `vhco-pro/docs`, prepared as a draft: the Sections paragraph and the `accepted` row say
-  that a `covers` list which only gained paths is not a revision. The rules block is unchanged. The plugin's
-  pin and this repository's pin move to it.
+  that a `covers` list which only gained paths is not a revision, and the rules block gains one optional key,
+  `additive_frontmatter: [covers]`. The plugin's pin and this repository's pin move to it after the owner
+  approves and merges that change.
 - The reviews and acceptance concept page.
 
 Out of scope, by name:
@@ -123,9 +130,13 @@ Out of scope, by name:
 `session`. A missing key means `owner`. Any other value is refused like other invalid settings
 (`plugins/vh-adlc/scripts/loop/settings.ts:70-71`).
 
-The value that applies is the one in the default branch's settings at its fetched tip, read the way the
-context command already reads settings at a commit, so a feature branch cannot grant itself the approval.
-`bun scripts/loop/cli.ts route --operation review` adds `recheck_approval` to its JSON with that value.
+The value that applies is the one in the default branch's settings at its fetched tip, read with
+`loadLoopSettingsAt` at that commit and never from the working tree, so a feature branch cannot grant itself
+the approval. `bun scripts/loop/cli.ts route --operation review` adds `recheck_approval` to its JSON with that
+value. The context command falls back to the local settings when it cannot reach the tip
+(`plugins/vh-adlc/scripts/loop/procedure.ts:16-38`); this value does not. When there is no `origin`, the
+default branch cannot be resolved, the fetch fails or times out, or the tip's settings cannot be read, `route`
+reports `recheck_approval: owner` and adds `recheck_approval_reason` with what failed.
 
 `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md` (Rounds under the advisory convention) replaces its third
 bullet. A third or later implementation review is dispatched without the owner's yes only when it is a
@@ -148,8 +159,16 @@ A session that cannot tell who the orchestrator is, or whose settings read fails
 
 ### Covers additions
 
-`internal/doc` gains a comparison of two baselines that is true when they are byte for byte equal, or when
-they are equal apart from the `covers` value and the newer list is a covers addition of the older one. The
+The rules block gains an optional key, `additive_frontmatter`, a list of normative frontmatter fields whose
+lists may grow without a revision. The conventions change sets it to `[covers]`. `internal/rules` reads it; a
+name that is not in `normative_frontmatter` is a rules error. A rules block without the key, which is every
+pin before the conventions change, gives today's byte comparison in every case, so the binary never applies a
+rule its pinned conventions do not state. An older binary ignores the key, because the rules are decoded
+without rejecting unknown keys (`internal/rules/rules.go:157`), and keeps today's comparison too.
+
+With the key present, `internal/doc` gains a comparison of two baselines that is true when they are byte for
+byte equal, or when they are equal apart from the `covers` value and the newer list is a covers addition of
+the older one. The
 `accepted` condition (`internal/gate/gate.go:198`) and the baseline check of both review states
 (`internal/fresh/fresh.go:232-234`) use it in place of the byte comparison, with the accepted or reviewed
 commit's document as the older side.
@@ -167,8 +186,10 @@ A list that lost an entry, or in which an entry changed, is a different baseline
 ### Compatibility
 
 The setting is optional and defaults to today's behaviour. The covers rule only turns some failing gates into
-passing ones, for documents whose `covers` grew; an older binary keeps failing them. The conventions change
-relaxes one sentence and needs no adopter action. Nothing breaks for an existing user.
+passing ones, for documents whose `covers` grew, and only under a pin whose rules carry
+`additive_frontmatter`. A newer binary with an older pin and an older binary with a newer pin both keep
+today's comparison. The conventions change relaxes one sentence and needs no adopter action. Nothing breaks
+for an existing user.
 
 ## Acceptance Criteria
 
@@ -176,14 +197,16 @@ relaxes one sentence and needs no adopter action. Nothing breaks for an existing
       other value, and the `route` output for the review operation carries the value from the default
       branch's settings, `owner` when the key is absent.
 - [ ] AC-02: A `recheck_approval` value that exists only on the feature branch does not change the `route`
-      output.
+      output, and when the default branch's settings cannot be read the output says `owner` with a reason.
+- [ ] AC-10: Under rules without `additive_frontmatter`, a covers addition fails `accepted` and makes the
+      reviews stale with `baseline-changed`, as the binary before this change does.
 - [ ] AC-03: The review skill lets a third or later implementation review run without the owner's yes only
       for a re-check under `session`, or under `orchestrator` with the orchestrator's approval, and names the
       approver in the Review Log row's outcome.
 - [ ] AC-04: The authority table has a row for the re-check with the three values, and the orchestration
       reference lists re-check approval under the orchestrator's decisions for the `orchestrator` value.
-- [ ] AC-05: A planned document whose `covers` gained one path after its acceptance passes `gate planned`
-      on `accepted`.
+- [ ] AC-05: Under rules with `additive_frontmatter: [covers]`, a planned document whose `covers` gained one
+      path after its acceptance passes `gate planned` on `accepted`.
 - [ ] AC-06: A planned document whose `covers` lost a path, or in which a path changed, fails `gate planned`
       on `accepted`.
 - [ ] AC-07: An implementation review stays current when `covers` gained a path whose file did not change
@@ -199,10 +222,11 @@ relaxes one sentence and needs no adopter action. Nothing breaks for an existing
 | Criterion | Proof |
 | --- | --- |
 | AC-01 | Cases in `tests/vh-adlc/loop/settings.test.ts`: each value, `nobody`, and no key; and a `cli.ts route --operation review` run in a repository whose default branch sets `orchestrator`, expecting that value in the JSON |
-| AC-02 | The same repository with the feature branch's settings changed to `session`: the `route` output still says `orchestrator` |
+| AC-02 | The same repository with the feature branch's settings changed to `session`: the `route` output still says `orchestrator`. Then the same checkout with `origin` removed, and with `origin` pointing at a path that does not exist: the output says `owner` and `recheck_approval_reason` is not empty |
+| AC-10 | The cases of the AC-05, AC-07 and AC-08 rows run again with rules parsed from the conventions page at `6be2e061`, which has no `additive_frontmatter`: expect `accepted` failing and `baseline-changed` for the covers addition. One `internal/rules` case expects an error for `additive_frontmatter: [goal]` |
 | AC-03 | A case in `tests/vh-adlc/check.test.ts` on the review skill's Rounds section. Must pass: the three conditions as Design states them and the two outcome texts. Must fail: the sentence at `6f671969`; a text that lets a full third review run without the owner; a text that accepts an orchestrator approval under `owner` |
 | AC-04 | A case in the same file that requires the row in `references/authority.md` and the sentence in `references/orchestrate.md`, and fails on the text at `6f671969` |
-| AC-05, AC-06 | `internal/gate` tests on the planned fixture, committed after the acceptance: one path appended to `covers`; the same paths reordered with one appended; one path removed; one path renamed. Expect pass, pass, fail on `accepted`, fail on `accepted` |
+| AC-05, AC-06 | `internal/gate` tests with rules that carry `additive_frontmatter: [covers]`, on the planned fixture, committed after the acceptance: one path appended to `covers`; the same paths reordered with one appended; one path removed; one path renamed. Expect pass, pass, fail on `accepted`, fail on `accepted` |
 | AC-07 | `internal/fresh` tests on the complete fixture: a path appended to `covers` whose file is unchanged since the review, then the same with one commit that changes that file. Expect `Stale` false with no `baseline-changed`, then `covered-changed` naming the path |
 | AC-08 | `internal/gate` and `internal/fresh` tests: a path appended to `covers` and one word changed in a criterion. Expect `accepted` failing and `baseline-changed` on both reviews |
 | AC-09 | Reading `conventions/feature-documents.md` at the revision both pins name and `docs/concepts/reviews-and-acceptance.md` at the reviewed commit, and the existing pin test in `tests/vh-adlc/check.test.ts` |
