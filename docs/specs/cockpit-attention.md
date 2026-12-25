@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised after spec review R-1; waits for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner at c1d45af2; waits for its task list. Builds on the Session Cockpit pane in PR 339."
 issue: https://github.com/michielvha/vh-adlc/issues/472
 goal: "From any chat's Session Cockpit, the user sees which of their other chats in the same harness are waiting on them, why and for how long, and can go to one, while everything else in the pane stays about the current chat."
 covers:
