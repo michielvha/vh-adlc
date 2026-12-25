@@ -261,3 +261,48 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `f2feb82` | claude-opus-5-5 | procedural | Advisory pass on the host reviewer, because the configured Codex route was unavailable: 5 should-fix, 1 nit. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria, Test Plan; Design, What a behind session does; frontmatter goal
+EVIDENCE: The goal says a behind session "keeps working and is told a newer version exists". The only telling path is "`references/loop-settings.md` ... says that an operation reports `plugin.note` once in its report", and Scope keeps every skill's sentence unchanged ("Every skill keeps its sentence about `plugin.stale`"). At f2feb825 every skill's context line reacts only to `plugin.stale` and `plugin.binary_warning` (for example `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:56`), and none tells the agent to read loop-settings.md beyond its Instruction freshness section. AC-07 checks only that loop-settings.md holds the two definitions. No criterion requires that an operation report `plugin.note`, and the AC-07 row ("a test requires both definitions in `references/loop-settings.md`") passes when no skill ever surfaces it. The orchestrator's "status pass table shows it as behind" is in Design but in no criterion either. The manual run that "shows the note" is tied to no criterion.
+PROPOSAL: Add a criterion and a package-check row that each context-reading skill (the nine cited) reports `plugin.note` when `plugin.behind` is true, or move that instruction into the skills, which means Scope's "every skill keeps its sentence" changes; and cover the orchestrator's status-table entry for a behind sub-session in AC-07.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, When a pull request raises the floor; Design, The floor file; AC-06
+EVIDENCE: The rule raises `floor` "to the plugin version that pull request sets", and the package check only requires the floor to be "not higher than the plugin version". In this repository a branch does not know its final version while it works: c343a29c "use a placeholder version the package checks accept" sets 0.999.0, and the real version is set in a late commit (217923db "set plugin version 0.60.8 ..."); parallel branches merge main repeatedly (157c377c, 275e7c19, 4e2d4bc5). If a fix branch writes floor 0.61.0 and another release takes 0.61.0 first, renumbering the fix to 0.62.0 while leaving the floor at 0.61.0 passes the package check, and a session on 0.61.0, which lacks the fix, is behind and keeps writing. That is the exact failure the goal exists to prevent, and nothing mechanical or written catches it.
+PROPOSAL: State in the rule and in `docs/internal/releasing.md` that the floor is set in the same commit that sets the final plugin version, and that any later renumbering moves a floor equal to the old version with it; consider making the package check require, when `session-floor.json` changed in the diff against main, that `floor` equals the plugin version.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, What a behind session does
+EVIDENCE: "If the host has removed that directory, the session's next script call fails. The skills' existing rule for an operation whose helper cannot run applies: stop, report that the running plugin's directory is gone, and restart the session." At f2feb825 no such general rule exists: `git grep -i "helper cannot run|cannot run|script.*fails|helper.*missing"` over `plugins/vh-adlc/skills` and `references/loop.md`, `loop-settings.md`, `authority.md` finds only operation-specific cases (clean.md "When the binary cannot run", retro's unreadable folder, implement/ship's "unreadable policy"). Behind sessions now live longer than today, so reaching a removed directory becomes more likely, and an agent without a rule may improvise, for example by running the installed newer plugin's script, which mixes versions mid-operation.
+PROPOSAL: Either add that rule (stop and report when the running plugin's own directory or a helper in it is missing, never substitute another version's script) to `references/loop-settings.md` with a criterion and a check, or drop the claim and state the case as a limit.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Background (harm statement and Native feature check); Context, Owner summary (Not included)
+EVIDENCE: The harm is the replacement cost: "a handoff, an archive, a fresh session that re-reads everything, and often an owner turn". The only rejected alternative is releasing less often. The document itself says "Claude Code can reload plugins inside a session, and a session that reloaded runs the installed version", and `AGENTS.md` (Native harness features) says "When a supported harness provides a native feature for something vh-adlc needs, use it." Changing the stale warning and the orchestrator's rule to reload in place, instead of suspend, archive and replace, would remove most of that cost without a floor file. The document lists reload under "Not included" but never says why it does not answer the harm, for example that an agent cannot trigger it itself or that it does not reach sub-sessions.
+PROPOSAL: In Background, weigh native reload as the simplest alternative: state what it cannot do for unattended sub-sessions and orchestrators, and why the floor is still needed, or adopt reload as the stale remedy and keep the floor only for the part reload cannot cover.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, When a pull request raises the floor (binary fix); Context, Owner summary
+EVIDENCE: "When the fix is in the binary, the floor is raised in a second pull request, after the lock commit has put the fixed binary into a plugin version, to that version." `docs/internal/releasing.md:50-57` says the lock workflow opens and auto-merges the `chore` PR once CI passes, so the release with the fixed binary ships with the old floor, and the floor only follows after a manual PR and another release. A user who installs in that window gets a plugin whose release does not stop sessions still running the defective binary, for a gate, authority or security fix, and those sessions keep writing until the user installs again. Today any version change stops them.
+PROPOSAL: Have the lock step apply the floor itself when the binary change asks for one (for example a marker the fix PR leaves that `lock-binary.sh` turns into `floor` = the version it bumps to), or state this window as a limit with its consequence.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Design, Glossary (Stale); Context, Owner summary; AC-07
+EVIDENCE: The Glossary defines stale as "differs from the installed one and is below its floor, or whose floor cannot be read", and the Owner summary says the command "reports `stale` only for a session below it". The Comparison's step 1 also makes an installed version older than the running one stale, and so does a version that is not three numbers. AC-07 requires the three pages to define stale "as the glossary does", so they would leave out the rollback case.
+PROPOSAL: Add "or whose installed plugin is older than the running one, or whose versions cannot be compared" to the Glossary's Stale entry and to the Owner summary sentence.
