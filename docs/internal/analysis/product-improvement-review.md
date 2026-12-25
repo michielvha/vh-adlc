@@ -53,10 +53,12 @@ Ranked by how much owner or maintainer time a fix returns:
 | 1 | A merged feature cannot reach `complete` | Gap between procedure and binary | [landed-feature-completion](../../specs/landed-feature-completion.md) |
 | 2 | Every plugin release stops every running session | Friction | [plugin-session-floor](../../specs/plugin-session-floor.md) |
 | 3 | The status pass is prose, and stalls go unseen for hours or days | Missing enforcement | [workstream-check](../../specs/workstream-check.md) |
-| 4 | Agents edit the feature document's structure by hand | Design simplification | [document-write-commands](../../specs/document-write-commands.md) |
-| 5 | docs-drift is more than half the plugin and has no active user | Design simplification | Owner decision first (Q5) |
+| 4 | Agents edit the feature document's structure by hand | Design simplification | [docs-drift-reduction](../../specs/docs-drift-reduction.md) | Docs-drift scans, reports and leaves corrections to one ordinary pull request |
+| [recheck-approval-and-covers-additions](../../specs/recheck-approval-and-covers-additions.md) | A repository declares who approves a re-check review, and a covers list that only grew keeps the acceptance |
+| [document-write-commands](../../specs/document-write-commands.md) |
+| 5 | docs-drift is more than half the plugin and has no active user | Design simplification | [docs-drift-reduction](../../specs/docs-drift-reduction.md) |
 | 6 | A criterion the reviewer cannot run becomes an owner question | Friction | Tracked: #373 |
-| 7 | Mechanical owner approvals repeat | Friction | Owner decision (Q6) |
+| 7 | Mechanical owner approvals repeat | Friction | [recheck-approval-and-covers-additions](../../specs/recheck-approval-and-covers-additions.md) |
 | 8 | A one-line gate change takes three repositories, and the test rules are not the shipped rules | Packaging | Small fixes listed |
 | 9 | Four journals, five settings loaders, five approval formats | Design simplification | After Q5 |
 | 10 | Helper CLIs give errors an agent cannot act on | Friction | Small fixes listed |
@@ -359,12 +361,12 @@ review of record or an acceptance yet.
 
 ## Questions for the owner
 
-- Q1 to Q4: accept, hold or change each of the four feature documents. Each document carries its own open
-  question where it has one.
-- Q5: docs-drift. Cut it to scan, report and one pull request, or freeze it and take it out of the default CI
-  run? The recommendation is the cut, as its own feature.
-- Q6: may the loop settings name who approves a re-check review, and may a `covers` change that only adds paths
-  keep the acceptance? The recommendation is yes to both, as one small feature.
+Answered on 2026-12-25:
+
+- Q1 to Q4: the owner accepted the first four feature documents, with the recommended answer to each open
+  question. They are `planned`.
+- Q5: docs-drift is cut to scan, report and one pull request. The feature document is drafted and reviewed.
+- Q6: yes to both. The feature document is drafted and reviewed.
 
 ## Fix list
 
