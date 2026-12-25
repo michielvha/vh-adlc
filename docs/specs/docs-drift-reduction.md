@@ -230,3 +230,69 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `7d52029` | claude-opus-5-5 | procedural | Advisory pass on the host reviewer, because the configured Codex route was unavailable: 6 should-fix, 3 nits. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, What the helper does; Context, Owner summary ("`report` turns them into the report"); AC-01
+EVIDENCE: The Design says "The two commands keep their current inputs and outputs for those stages, without the fields that describe publication, retained operations or recovery effects." Today's `report` does not render scan candidates. `plugins/vh-adlc/scripts/docs-drift/run-report.ts:16-59` ("Run the existing native assessment/review pipeline") requires `settings.component`, calls `verifyProductionPreflight`, reads a forge credential with `readNativeCredential` and runs `runAuditSession`. That function (`audit-session.ts:4-15`) launches the worker and reviewer roles (`buildNativeRoleInvocation`, `captureNativeRoleProcess`), and the report it writes is built from their assessment (`audit-report.ts:82 completeAuditReport(start, { worker_capture, reviewer_capture })`). Once model launch and transport are removed, today's report output and inputs cannot be kept. An implementer who follows "keep current outputs" has no defined content for the new report.
+PROPOSAL: State that `report` is rewritten as a renderer of the scan's candidates that reads only the run directory, with no credential, network or model. Name the Markdown and JSON fields it writes, for example the candidate path, detector and evidence, and drop "keep their current inputs and outputs" for `report`.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, What the skill does instead, step 3
+EVIDENCE: Step 3 opens the pull request "under the Merge and publication rows of `references/authority.md`". At 7d520293, the table in `plugins/vh-adlc/references/authority.md` under "What each action needs" has a `Merge` row but no publication row that covers committing documentation corrections to a branch and opening a PR outside a feature. The only PR rows are "Push the feature branch, create or update its PR" (an explicit ship request for a feature) and the maintenance and audit publication rows. The docs-drift grants that exist today are in "Scoped docs-drift locations and effects" (authority.md:364 onward), and they cover the removed lease, receipt, trial and abandonment effects. After this change, nothing would say what authorises the branch, the push and the PR the skill opens. The product profile puts users' repositories, branches and credentials at stake.
+PROPOSAL: Add `references/authority.md` to Scope and covers. Define one row for a docs-drift correction (who may edit, commit, push the branch and open the PR, and that merge keeps the Merge row), replace the "Scoped docs-drift locations and effects" section with it, and add a criterion that checks the row exists and that the old section is gone.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, In scope; AC-06; AC-09
+EVIDENCE: Pages outside the skill, its reference and the AC-09 pages still route to the removed protocol, and no criterion or scope line covers them. `plugins/vh-adlc/references/lifecycle.md:64` routes "selected stale documentation-audit PRs" to docs-drift "in audit or resolve mode" with a post-merge resolve entry. Line 75 sends "Docs-drift publication and recovery" to `docs-drift-review.md`. Lines 96-119 describe resume from the journal through `references/docs-drift-review.md`, the file this feature removes. `docs/reference/marketplace.md:139-153` describes the "installed worker/reviewer/forwarded entry, hosted advisory/history, paired migration and cutover/rollback". `tests/vh-adlc/lifecycle/docs-drift-intake-cases.ts` keeps `resolve` and `post-merge` intake cases. lifecycle.md is in covers, but no Design text or criterion says what changes there. The Scope's own limit says consolidating PRs is now handled by hand, which contradicts lifecycle.md:64.
+PROPOSAL: List lifecycle.md (intake rows and the Documentation drift intake section), marketplace.md and the lifecycle intake cases in Scope. Extend AC-06 or AC-09 so that no page under `plugins/vh-adlc/references/` or `docs/reference/` names `docs-drift-review.md`, resolve mode or a removed command.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, Settings; Breaking changes table; AC-05 and its Test Plan row
+EVIDENCE: The Design keeps "the keys that select the scanner command, the corpus, the knowledge pages and the report's location". The current top-level keys (`plugins/vh-adlc/scripts/docs-drift/settings.ts:9-16`) include `schema_version`, `protocol_version`, `repository`, `hostname`, `default_branch`, `required_detectors`, `detector_inputs`, `detector_options`, `feedback_files`, `project_procedure`, `verification_commands`, `generation_commands`, `read_set`, `knowledge_pages` and a `reports` object whose subkeys are mostly hosted history (`hosted`, `workflow_path`, `artifact_name_template`, `max_archive_bytes`, `local_history_roots`). No key holds a "report's location". The four categories leave many of these unassigned, so two implementers would refuse different keys in operators' files, and AC-05's "one with only kept keys is read as before" has no defined set. The Test Plan row also uses "the basic example's file", which today holds `publication`, `pr_discovery` and `component`.
+PROPOSAL: List the kept keys, including the `reports` subkeys and any schema_version change, and list the removed keys by name in the Design. Make AC-05 and the settings reference use those two lists.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Breaking changes; AC-08 and its Test Plan row
+EVIDENCE: The design relies on the commit subject for the release-notes entry: "the subject of the commit that removes the commands, which the release notes are built from (`.goreleaser.yml:53-70`)". That changelog config includes only subjects matching `^feat`, `^fix`, `^perf` or `^refactor` (`.goreleaser.yml:56-60`). AC-08 and `git log --format=%s` only check that the subject "states the removal", so a `chore(docs-drift): remove publish and recovery commands` subject passes and never reaches the release notes. The subject also carries no operator action, which the product profile requires in the changelog ("Record each breaking change and required operator action in the changelog").
+PROPOSAL: Require the removing commit's subject to use one of the included types, for example `refactor(docs-drift): ...`. Have the changelog entry also carry or link the operator actions, and make AC-08's proof check both.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Test Plan, AC-01 row
+EVIDENCE: The proof compares the candidates "field by field for the fields both versions have". An implementation that drops a candidate field, such as its evidence or detector, passes, because a field the new version lacks is outside the comparison. The Design allows only "the fields that describe publication, retained operations or recovery effects" to go.
+PROPOSAL: Compare every candidate field recorded at `6f671969` except an explicit, named list of removed publication, retained-operation and recovery fields, and fail on any other missing field.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: nit
+WHERE: Scope, Out of scope; AC-07
+EVIDENCE: Code outside `tests/vh-adlc/docs-drift/` depends on docs-drift files, and AC-07's import check does not reach it. `tests/vh-adlc/docs-truth/native-trial.ts:5` imports `computeComponentIdentity` and `inspectInstalledPayload` from `scripts/docs-drift/bootstrap`, the component binding that serves "provider execution or publication" (`run-cli.ts:108`). It is an explicit trial script, so neither `bun test` nor the docs-drift tsconfig include covers it, and removing those functions would break it silently while docs-truth is out of scope. `internal/doc/covers_test.go:11` reads `tests/vh-adlc/docs-drift/feature-covers.json`, and `tests/vh-adlc/git-read.test.ts:5` imports `docs-drift/snapshot`.
+PROPOSAL: Name these dependents in Scope and say they keep working, either by keeping the imported symbols and fixture or by moving them, and extend AC-07's check to every file in the repository that imports from `scripts/docs-drift/` or reads `tests/vh-adlc/docs-drift/`.
+
+FINDING: F-08
+KIND: judgement
+SEVERITY: nit
+WHERE: Test Plan, AC-06 row; Design, What the skill does instead
+EVIDENCE: The row requires "the three steps of 'What the skill does instead' in order", but that section lists four numbered items. Its must-fail words include "recovery" as a step, while the Design itself tells the reader to repeat an interrupted scan into a new directory, which a correct skill may present as the recovery step.
+PROPOSAL: Name the exact steps the test expects, and limit the must-fail pattern to the removed commands, journal and native roles rather than the word "recovery".
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Design, What the helper does
+EVIDENCE: The usage shown is `scan ... --source <ref>` and `report --run-dir <dir>`, and the same paragraph says both commands keep their current inputs. `run-cli.ts:59-62` today requires `--repo` for every command and accepts `--source` only as a full 40- or 64-hex commit ("Select a full immutable source commit."). AC-02's usage text names "each flag".
+PROPOSAL: Write `--source <full commit>` and either add `--repo` to `report` or state that `report` no longer takes it.
