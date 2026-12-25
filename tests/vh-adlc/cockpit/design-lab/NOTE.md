@@ -76,6 +76,10 @@ What the spec would need, since it rules this out today:
 - **A new criterion and proof** for the list: which states appear, ordering, stale entries, the jump, and that a chat never lists itself.
 - **Authorization**: the Codex read credential is scoped to one session ("ephemeral access scoped to that session"). A list across threads widens what that credential reads.
 
+### After the review: where the design went
+
+The owner split the work. The parts of D that the completed Session Cockpit feature already covers were built into the shipped `panel.js` and `panel.css` (the lab's "Current" pane now shows them). The other-chats list and the plan-window alert are specified in `docs/specs/cockpit-attention.md`, which names this lab as its design reference. Two differences between lab D and the shipped panel are deliberate: the shipped panel keeps tree and timeline as two regions that stack when narrow, because the completed feature's proof requires it, and it sets styles through the CSSOM, because the launcher's content security policy blocks the `style` attributes the lab uses.
+
 ## Assumptions the owner should confirm
 
 - Thresholds in `shared.js` (`limits`): context warns at 80% and turns critical at 95%, a plan window warns at 80%, cache expiry is mentioned under 2 minutes. The spec names none.

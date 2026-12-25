@@ -12,7 +12,7 @@ const pitches = {
   a: "Triage: what needs you comes first, then one agent list that is tree and timeline at once.",
   b: "Instruments: four large readings with their source in view, tree beside a timeline with a time axis.",
   c: "Ledger: the densest form. Aligned rows, source and age on every row, history as an event log.",
-  current: "The shipped panel.js and panel.css, unchanged. It has no light theme and no loading state.",
+  current: "The shipped panel.js and panel.css as redesigned for PR 339: D without the other-chats list and the plan-window alert.",
 };
 const form = document.querySelector("#controls");
 const stage = document.querySelector("#stage");
