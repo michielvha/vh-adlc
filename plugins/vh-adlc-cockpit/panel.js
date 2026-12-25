@@ -145,11 +145,16 @@ function derive({ binding, telemetry, agents, policy }, now) {
   if (stale.length) notes.push(`${stale.map((metric) => metric.label).join(", ")}: old reading`);
   if (counts.unknown) notes.push(counts.unknown === 1 ? "1 agent has no recent reading" : `${counts.unknown} agents have no recent reading`);
 
+  // The headline is the largest text on the pane, so it only states an
+  // activity the host reported recently. An old reading says that it is old.
   const needsYou = asks.some((item) => item.icon === "waiting-permission" && item.target);
+  const current = metrics.activity?.status === "reported";
+  const headline = needsYou ? "waiting-permission" : current ? activity : "unknown";
+  const headlineLabel = needsYou ? "Waiting for you"
+    : current ? activityLabels[activity]
+      : metrics.activity?.status === "stale" ? `${activityLabels[activity]} · stale reading` : "Activity unknown";
   return {
-    metrics, activity, used, capacity, contextPercent, cacheLeftMs, counts, rows, range, asks, notes,
-    headline: needsYou ? "waiting-permission" : activity,
-    headlineLabel: needsYou ? "Waiting for you" : activityLabels[activity],
+    metrics, activity, used, capacity, contextPercent, cacheLeftMs, counts, rows, range, asks, notes, headline, headlineLabel,
   };
 }
 
@@ -243,11 +248,14 @@ function activityView(data) {
   return h("div", { class: "activity" }, summary, layout);
 }
 
-function row(label, figure, extra, bar, metric) {
+// sources holds one line per reading behind the row, so a row built from two
+// readings never hides that one of them is estimated, stale or from elsewhere.
+function row(label, figure, extra, bar, metric, sources = [provenance(metric)]) {
   return h("div", { class: "reading", "data-key": label, "data-missing": metric.status === "unavailable" },
     h("dt", {}, label),
     h("dd", {}, h("p", { class: "reading-value" }, h("span", { class: "figure" }, figure),
-      extra ? h("span", { class: "metadata" }, extra) : null), bar, h("small", { class: "metadata" }, provenance(metric))));
+      extra ? h("span", { class: "metadata" }, extra) : null), bar,
+    sources.map((source) => h("small", { class: "metadata" }, source))));
 }
 
 function telemetryView(telemetry, data) {
@@ -264,7 +272,9 @@ function telemetryView(telemetry, data) {
   if (data.contextPercent !== null) {
     add(["contextUsed", "contextCapacity"], row("Context", `${number.format(Math.round(data.contextPercent))}% full`,
       `${number.format(data.used)} of ${number.format(data.capacity)} tokens`,
-      meter("Context used", data.contextPercent, contextTone(data.contextPercent)), m.contextUsed));
+      meter("Context used", data.contextPercent, contextTone(data.contextPercent)), m.contextUsed,
+      provenance(m.contextUsed) === provenance(m.contextCapacity) ? undefined
+        : [`Used: ${provenance(m.contextUsed)}`, `Capacity: ${provenance(m.contextCapacity)}`]));
   } else if (data.used !== null) {
     add(["contextUsed"], row("Context used", `${number.format(data.used)} tokens`, null, null, m.contextUsed));
   } else if (data.capacity !== null) {
@@ -304,7 +314,7 @@ function policyView(policy) {
     h("li", { class: "mode", "data-selected": true }, icon("completed"), h("span", {}, policy.selected), h("small", {}, "Selected")));
   const reasons = h("ul", { class: "alternatives" });
   for (const { name, reason, manual } of policy.alternatives) {
-    modes.append(h("li", { class: "mode", "data-key": name }, icon("lock"), h("span", {}, name), h("small", {}, "Locked")));
+    modes.append(h("li", { class: "mode", "data-key": name }, icon("lock"), h("span", {}, name), h("small", {}, "Unavailable")));
     reasons.append(h("li", { "data-key": name }, h("span", {}, `${name} · Unavailable`),
       h("small", { class: "metadata" }, reason), manual ? h("small", { class: "metadata" }, manual) : null));
   }
