@@ -1,43 +1,75 @@
 import { activityLabels } from "./observe.js";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
-const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const hosts = { codex: "Codex", claude: "Claude Code" };
+const svgNs = "http://www.w3.org/2000/svg";
 
-function el(tag, className, content) {
+// A reader meets states in this order: what needs a person comes first.
+const stateOrder = ["waiting-permission", "failed", "running", "waiting", "completed", "stopped", "unknown", "idle"];
+const terminal = ["completed", "failed", "stopped"];
+const contextWarn = 80;
+const contextFull = 95;
+const cacheSoonMs = 120_000;
+
+// The page is served with style-src 'self', so styles are set through the
+// CSSOM and never as a style attribute.
+function h(tag, attrs, ...children) {
   const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (content !== undefined) node.textContent = content;
+  for (const [name, value] of Object.entries(attrs ?? {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (name === "class") node.className = value;
+    else if (name === "style") for (const [property, text] of Object.entries(value)) node.style.setProperty(property, text);
+    else node.setAttribute(name, value === true ? "" : value);
+  }
+  node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
   return node;
+}
+
+const shapes = {
+  running: [["circle", { cx: 8, cy: 8, r: 4.5, class: "fill" }]],
+  idle: [["circle", { cx: 8, cy: 8, r: 4.5, class: "line" }]],
+  waiting: [["rect", { x: 4, y: 3.5, width: 2.75, height: 9, rx: 0.8, class: "fill" }],
+    ["rect", { x: 9.25, y: 3.5, width: 2.75, height: 9, rx: 0.8, class: "fill" }]],
+  "waiting-permission": [["path", { d: "M8 1.6 15 14H1L8 1.6Z", class: "fill" }],
+    ["path", { d: "M8 6.2v3.6M8 11.6v.2", class: "knockout" }]],
+  completed: [["path", { d: "M2.8 8.6 6.3 12 13.2 4.4", class: "line heavy" }]],
+  failed: [["path", { d: "M3.6 3.6 12.4 12.4M12.4 3.6 3.6 12.4", class: "line heavy" }]],
+  stopped: [["rect", { x: 3.5, y: 3.5, width: 9, height: 9, rx: 1.5, class: "fill" }]],
+  unknown: [["circle", { cx: 8, cy: 8, r: 5.6, class: "line dashed" }], ["path", { d: "M8 7.2v2.4M8 5.4v.2", class: "line" }]],
+  disconnected: [["circle", { cx: 8, cy: 8, r: 5.8, class: "line" }], ["path", { d: "M4 12 12 4", class: "line" }]],
+  lock: [["rect", { x: 3.5, y: 7, width: 9, height: 6.5, rx: 1.4, class: "fill" }],
+    ["path", { d: "M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7", class: "line" }]],
+};
+
+function icon(name) {
+  const svg = document.createElementNS(svgNs, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  for (const [tag, attrs] of shapes[name] ?? shapes.unknown) {
+    const shape = document.createElementNS(svgNs, tag);
+    for (const [key, value] of Object.entries(attrs)) shape.setAttribute(key, value);
+    svg.append(shape);
+  }
+  return svg;
+}
+
+// A state is an icon shape plus its words. Colour only repeats it.
+function stateTag(state) {
+  return h("span", { class: "state", "data-state": state }, icon(state), h("span", { class: "state-label" }, activityLabels[state]));
 }
 
 function duration(milliseconds) {
   if (milliseconds === null) return "Unknown";
-  const seconds = Math.floor(milliseconds / 1_000);
+  const seconds = Math.max(0, Math.floor(milliseconds / 1_000));
   if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-function section(title, id) {
-  const node = el("section", "panel-section");
-  const heading = el("h2", "", title);
-  heading.id = id;
-  node.setAttribute("aria-labelledby", id);
-  node.append(heading);
-  return node;
-}
-
-function metricValue(metric) {
-  if (metric.value === null) return "Unavailable";
-  if (metric.key === "cacheExpiry") return date.format(metric.value);
-  if (metric.unit === "tokens") return `${number.format(metric.value)} tokens`;
-  return metric.value;
-}
-
-function metricDetails(metric) {
+function provenance(metric) {
   const details = [];
   if (metric.estimated) details.push("Estimated");
   if (metric.status === "stale") details.push("Stale");
@@ -46,146 +78,296 @@ function metricDetails(metric) {
   return details.join(" · ");
 }
 
-function telemetryView(telemetry) {
-  const node = section("Session telemetry", "cockpit-telemetry");
-  const entries = el("dl", "telemetry");
-  for (const metric of telemetry) {
-    const entry = el("div", "metric");
-    const value = el("dd", "metric-value");
-    if (metric.key === "planWindows" && metric.value) {
-      const windows = el("ul", "windows");
-      for (const { name, usedPercent, resetAt } of metric.value) {
-        const row = el("li", "", `${name} · ${number.format(usedPercent)}% used`);
-        if (resetAt !== null) row.append(el("small", "", `Resets ${date.format(resetAt)}`));
-        windows.append(row);
-      }
-      value.append(windows);
-    } else {
-      value.append(el("span", "", metricValue(metric)));
+function section(title, id, className) {
+  const node = h("section", { class: `panel-section ${className}`, "aria-labelledby": id });
+  node.append(h("h2", { id }, title));
+  return node;
+}
+
+function meter(label, percent, tone) {
+  const value = Math.max(0, Math.min(100, percent));
+  return h("div", {
+    class: "meter", role: "meter", "aria-label": label, "data-tone": tone,
+    "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(value),
+  }, h("div", { class: "meter-fill", style: { width: `${value.toFixed(1)}%` } }));
+}
+
+function contextTone(percent) {
+  return percent >= contextFull ? "failed" : percent >= contextWarn ? "attention" : "running";
+}
+
+function derive({ binding, telemetry, agents, policy }, now) {
+  const metrics = Object.fromEntries(telemetry.map((metric) => [metric.key, metric]));
+  const activity = Object.keys(activityLabels).find((key) => activityLabels[key] === metrics.activity?.value) ?? "unknown";
+  const used = metrics.contextUsed?.value ?? null;
+  const capacity = metrics.contextCapacity?.value ?? null;
+  const contextPercent = used !== null && capacity ? used / capacity * 100 : null;
+  const cacheLeftMs = metrics.cacheExpiry?.value != null ? metrics.cacheExpiry.value - now : null;
+
+  const counts = {};
+  const depths = new Map([[binding.sessionId, -1]]);
+  const rows = agents.map((agent) => {
+    counts[agent.state] = (counts[agent.state] ?? 0) + 1;
+    const depth = (depths.get(agent.parentId) ?? -1) + 1;
+    depths.set(agent.id, depth);
+    return { ...agent, depth };
+  });
+  const timed = rows.filter((agent) => agent.elapsedMs !== null);
+  const range = timed.length ? {
+    start: Math.min(...timed.map((agent) => agent.startedAt)),
+    end: Math.max(...timed.map((agent) => agent.endedAt)),
+  } : null;
+
+  // Items that ask something of the reader, most urgent first, then notes.
+  const asks = [];
+  for (const agent of rows) {
+    if (agent.state === "waiting-permission") {
+      asks.push({ tone: "attention", icon: "waiting-permission", target: agent.id,
+        title: `${agent.name} is waiting for permission`, detail: "Answer the request in the chat." });
     }
-    value.append(el("small", "metadata", metricDetails(metric)));
-    if (metric.reason) value.append(el("small", "", metric.reason));
-    entry.append(el("dt", "", metric.label), value);
-    entries.append(entry);
   }
-  node.append(entries);
+  for (const agent of rows) {
+    if (agent.state === "failed") {
+      asks.push({ tone: "failed", icon: "failed", target: agent.id, title: `${agent.name} failed`,
+        detail: agent.elapsedMs === null ? "Timing unavailable." : `Ended ${clock.format(agent.endedAt)} after ${duration(agent.elapsedMs)}.` });
+    }
+  }
+  if (contextPercent !== null && contextPercent >= contextWarn) {
+    asks.push({ tone: contextTone(contextPercent), icon: "waiting-permission",
+      title: `Context is ${number.format(Math.round(contextPercent))}% full`,
+      detail: policy.alternatives.find((option) => option.manual)?.manual ?? `${number.format(capacity - used)} tokens left.` });
+  }
+  const notes = [];
+  if (cacheLeftMs !== null && cacheLeftMs < cacheSoonMs) {
+    notes.push(cacheLeftMs <= 0 ? "The prompt cache has expired" : `Prompt cache expires in ${duration(cacheLeftMs)}`);
+  }
+  const stale = telemetry.filter((metric) => metric.status === "stale");
+  if (stale.length) notes.push(`${stale.map((metric) => metric.label).join(", ")}: old reading`);
+  if (counts.unknown) notes.push(counts.unknown === 1 ? "1 agent has no recent reading" : `${counts.unknown} agents have no recent reading`);
+
+  const needsYou = asks.some((item) => item.icon === "waiting-permission" && item.target);
+  return {
+    metrics, activity, used, capacity, contextPercent, cacheLeftMs, counts, rows, range, asks, notes,
+    headline: needsYou ? "waiting-permission" : activity,
+    headlineLabel: needsYou ? "Waiting for you" : activityLabels[activity],
+  };
+}
+
+function headerView(binding, data, pinned) {
+  const node = h("header", { class: "cockpit-header", "data-state": data?.headline ?? "unknown" },
+    h("h1", {}, h("span", { class: "sr-only" }, "Session Cockpit: "),
+      icon(data ? data.headline : "disconnected"), data ? data.headlineLabel : "Not connected"));
+  if (data) {
+    const host = Object.hasOwn(hosts, binding.host) ? hosts[binding.host] : binding.host;
+    node.append(h("div", { class: "binding" }, h("span", {}, host), h("code", {}, binding.sessionId),
+      pinned ? h("span", { class: "tag" }, "Pinned to this chat") : null));
+  }
+  return node;
+}
+
+function attentionView(data) {
+  const title = data.asks.length ? `Needs attention · ${data.asks.length}` : "Needs attention";
+  const node = section(title, "cockpit-attention", "attention");
+  if (!data.asks.length) node.append(h("p", { class: "clear" }, icon("completed"), "Nothing needs you right now."));
+  else {
+    const list = h("ul", { class: "cards" });
+    for (const item of data.asks) {
+      list.append(h("li", { class: "card", "data-tone": item.tone, "data-key": item.title }, icon(item.icon),
+        h("div", {}, h("p", { class: "card-title" }, item.target ? h("a", { href: `#agent-${item.target}` }, item.title) : item.title),
+          h("small", {}, item.detail))));
+    }
+    node.append(list);
+  }
+  if (data.notes.length) {
+    node.append(h("ul", { class: "notes" }, data.notes.map((note) => h("li", { "data-key": note }, icon("unknown"), h("span", {}, note)))));
+  }
+  return node;
+}
+
+function spanStyle(agent, range) {
+  const total = Math.max(1, range.end - range.start);
+  return {
+    left: `${((agent.startedAt - range.start) / total * 100).toFixed(2)}%`,
+    width: `${(agent.elapsedMs / total * 100).toFixed(2)}%`,
+  };
+}
+
+// Tree and timeline are two regions with one row per agent in the same order.
+// Side by side their rows share a grid, so a span sits beside its agent.
+function activityView(data) {
+  const total = data.rows.length;
+  const summary = h("div", { class: "activity-summary" });
+  if (total) {
+    const bar = h("div", { class: "statebar", "aria-hidden": "true" });
+    const words = [];
+    for (const state of stateOrder) {
+      if (!data.counts[state]) continue;
+      bar.append(h("span", { "data-state": state, style: { "flex-grow": String(data.counts[state]) } }));
+      words.push(`${data.counts[state]} ${activityLabels[state].toLowerCase()}`);
+    }
+    summary.append(h("p", { class: "metadata" }, `${total} ${total === 1 ? "agent" : "agents"}: ${words.join(", ")}`), bar);
+  }
+
+  const tree = section("Agent tree", "cockpit-tree", "tree-region");
+  const timeline = section("Timeline", "cockpit-timeline", "timeline-region");
+  const layout = h("div", { class: "activity-layout", style: { "--rows": String(Math.max(1, total)) } }, tree, timeline);
+  if (!total) {
+    tree.append(h("p", { class: "metadata" }, "No confirmed child agents."));
+    timeline.append(h("p", { class: "metadata" }, "No child activity yet."));
+    return h("div", { class: "activity" }, layout);
+  }
+
+  const treeRows = h("ul", { class: "tree" });
+  const timelineRows = h("ul", { class: "timeline" });
+  for (const agent of data.rows) {
+    const depth = { "--depth": String(Math.min(agent.depth, 4)) };
+    treeRows.append(h("li", { id: `agent-${agent.id}`, "data-key": agent.id, style: depth },
+      h("div", { class: "agent-label" }, h("span", { class: "agent-name" }, agent.name), stateTag(agent.state)),
+      agent.reason ? h("small", { class: "metadata" }, agent.reason) : null));
+    const row = h("li", { class: "timeline-row", "data-key": agent.id, "data-state": agent.state },
+      h("span", { class: "timeline-name" }, agent.name));
+    if (agent.elapsedMs === null) {
+      row.append(h("div", { class: "track", "aria-hidden": "true" }), h("small", { class: "metadata" }, "Timing unavailable"));
+    } else {
+      row.append(
+        h("div", { class: "track", "aria-hidden": "true" },
+          h("div", { class: "span", "data-open": !terminal.includes(agent.state), style: spanStyle(agent, data.range) })),
+        h("small", { class: "metadata" },
+          h("span", { class: "timeline-clock" }, `${clock.format(agent.startedAt)} to ${clock.format(agent.endedAt)} · `),
+          duration(agent.elapsedMs)));
+    }
+    timelineRows.append(row);
+  }
+  tree.append(treeRows);
+  timeline.append(timelineRows);
+  return h("div", { class: "activity" }, summary, layout);
+}
+
+function row(label, figure, extra, bar, metric) {
+  return h("div", { class: "reading", "data-key": label, "data-missing": metric.status === "unavailable" },
+    h("dt", {}, label),
+    h("dd", {}, h("p", { class: "reading-value" }, h("span", { class: "figure" }, figure),
+      extra ? h("span", { class: "metadata" }, extra) : null), bar, h("small", { class: "metadata" }, provenance(metric))));
+}
+
+function telemetryView(telemetry, data) {
+  const node = section("Session telemetry", "cockpit-telemetry", "telemetry-region");
+  const list = h("dl", { class: "telemetry" });
+  const { metrics: m } = data;
+  const shown = new Set();
+  const add = (keys, element) => {
+    for (const key of keys) shown.add(key);
+    list.append(element);
+  };
+  if (m.model.value !== null) add(["model"], row("Model", m.model.value, null, null, m.model));
+  if (m.activity.value !== null) add(["activity"], row("Activity", m.activity.value, null, null, m.activity));
+  if (data.contextPercent !== null) {
+    add(["contextUsed", "contextCapacity"], row("Context", `${number.format(Math.round(data.contextPercent))}% full`,
+      `${number.format(data.used)} of ${number.format(data.capacity)} tokens`,
+      meter("Context used", data.contextPercent, contextTone(data.contextPercent)), m.contextUsed));
+  } else if (data.used !== null) {
+    add(["contextUsed"], row("Context used", `${number.format(data.used)} tokens`, null, null, m.contextUsed));
+  } else if (data.capacity !== null) {
+    add(["contextCapacity"], row("Context capacity", `${number.format(data.capacity)} tokens`, null, null, m.contextCapacity));
+  }
+  if (data.cacheLeftMs !== null) {
+    add(["cacheExpiry"], row("Cache expiry", data.cacheLeftMs > 0 ? `${duration(data.cacheLeftMs)} left` : "Expired",
+      `at ${clock.format(m.cacheExpiry.value)}`, null, m.cacheExpiry));
+  }
+  if (m.cacheRead.value !== null) add(["cacheRead"], row("Cache read", `${number.format(m.cacheRead.value)} tokens`, "last turn", null, m.cacheRead));
+  if (m.cacheWrite.value !== null) add(["cacheWrite"], row("Cache writes", `${number.format(m.cacheWrite.value)} tokens`, "last turn", null, m.cacheWrite));
+  if (m.planWindows.value !== null) {
+    shown.add("planWindows");
+    for (const { name, usedPercent, resetAt } of m.planWindows.value) {
+      list.append(row("Plan window", `${name} · ${number.format(usedPercent)}% used`,
+        resetAt === null ? null : `resets ${clock.format(resetAt)}`, meter(`${name} used`, usedPercent, "running"), m.planWindows));
+    }
+  }
+  // Readings the host did not send share a row when they share a source and a
+  // reason, so a host that reports little does not fill the pane with them.
+  const missing = new Map();
+  for (const metric of telemetry) {
+    if (shown.has(metric.key)) continue;
+    const key = `${provenance(metric)}\n${metric.reason}`;
+    missing.set(key, [...(missing.get(key) ?? []), metric]);
+  }
+  for (const group of missing.values()) {
+    list.append(row(group.map((metric) => metric.label).join(", "), "Unavailable", group[0].reason, null, group[0]));
+  }
+  node.append(list);
   return node;
 }
 
 function policyView(policy) {
-  const node = section("Idle policy", "cockpit-policy");
-  const summary = el("dl", "policy-summary");
-  for (const [label, value] of [
-    ["Selected", policy.selected],
-    ["Next action", policy.nextAction ?? "None scheduled"],
-    ["Last result", policy.lastResult ?? "No automatic actions"],
-  ]) {
-    const detail = el("div");
-    detail.append(el("dt", "", label), el("dd", "", value));
-    summary.append(detail);
-  }
-  const alternatives = el("ul", "alternatives");
+  const node = section("Idle policy", "cockpit-policy", "policy-region");
+  const modes = h("ul", { class: "modes" },
+    h("li", { class: "mode", "data-selected": true }, icon("completed"), h("span", {}, policy.selected), h("small", {}, "Selected")));
+  const reasons = h("ul", { class: "alternatives" });
   for (const { name, reason, manual } of policy.alternatives) {
-    const option = el("li");
-    option.append(el("span", "", `${name} · Unavailable`), el("small", "metadata", reason));
-    if (manual) option.append(el("small", "metadata", manual));
-    alternatives.append(option);
+    modes.append(h("li", { class: "mode", "data-key": name }, icon("lock"), h("span", {}, name), h("small", {}, "Locked")));
+    reasons.append(h("li", { "data-key": name }, h("span", {}, `${name} · Unavailable`),
+      h("small", { class: "metadata" }, reason), manual ? h("small", { class: "metadata" }, manual) : null));
   }
-  node.append(summary, el("small", "metadata", metricDetails(policy)), alternatives);
+  node.append(modes,
+    h("p", { class: "metadata" }, `Next action: ${policy.nextAction ?? "None scheduled"} · Last result: ${policy.lastResult ?? "No automatic actions"}`),
+    reasons, h("small", { class: "metadata" }, provenance(policy)));
   return node;
 }
 
-function treeView(binding, agents, pinned) {
-  const node = section("Agent tree", "cockpit-tree");
-  const root = el("ul", "tree");
-  const chat = el("li", "tree-root", pinned ? "Pinned chat" : "Current chat");
-  root.append(chat);
-  node.append(root);
-  if (!agents.length) {
-    chat.append(el("p", "metadata", "No confirmed child agents."));
-    return node;
-  }
+// Binding failures say what happened and what to do, without the old readings.
+function noticeView(binding) {
+  const [first, ...rest] = binding.reason.split(". ");
+  return h("div", { class: "binding-notice", role: "status" }, icon("disconnected"),
+    h("div", {}, h("p", { class: "notice-title" }, rest.length ? first.replace(/\.$/, "") : "No chat is connected"),
+      h("p", {}, rest.length ? rest.join(". ") : binding.reason)));
+}
 
-  const parents = new Map([[binding.sessionId, chat]]);
-  for (const agent of agents) {
-    const parent = parents.get(agent.parentId);
-    let branch = parent.lastElementChild;
-    if (branch?.tagName !== "UL") {
-      branch = el("ul");
-      parent.append(branch);
+// Updates the live tree in place. Replacing every node on each snapshot drops
+// keyboard focus, closes disclosures and resets scrolling once a second.
+function morph(from, to) {
+  const current = [...from.childNodes];
+  const next = [...to.childNodes];
+  for (let index = 0; index < Math.max(current.length, next.length); index++) {
+    const a = current[index];
+    const b = next[index];
+    if (!b) { a.remove(); continue; }
+    if (!a) { from.append(b); continue; }
+    if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || a.dataset?.key !== b.dataset?.key) { a.replaceWith(b); continue; }
+    if (a.nodeType !== Node.ELEMENT_NODE) { if (a.data !== b.data) a.data = b.data; continue; }
+    for (const { name, value } of [...b.attributes]) {
+      if (name !== "style" && a.getAttribute(name) !== value) a.setAttribute(name, value);
     }
-    const row = el("li");
-    const label = el("div", "agent-label");
-    const state = el("span", "activity", activityLabels[agent.state]);
-    state.dataset.activity = agent.state;
-    label.append(el("span", "agent-name", agent.name), state);
-    const elapsed = agent.elapsedMs === null ? "Elapsed time unavailable" : duration(agent.elapsedMs);
-    const details = [elapsed, agent.reason].filter(Boolean).join(" · ");
-    row.append(label, el("small", "metadata", details));
-    parents.set(agent.id, row);
-    branch.append(row);
-  }
-  return node;
-}
-
-function timelineView(agents) {
-  const node = section("Timeline", "cockpit-timeline");
-  if (!agents.length) {
-    node.append(el("p", "metadata", "No child activity yet."));
-    return node;
-  }
-  const spans = agents.filter((agent) => agent.elapsedMs !== null);
-  const range = spans.reduce(({ start, end }, agent) => ({
-    start: Math.min(start, agent.startedAt),
-    end: Math.max(end, agent.endedAt),
-  }), { start: Infinity, end: -Infinity });
-  const total = Math.max(1, range.end - range.start);
-  const ordered = [...agents].sort((a, b) => (a.startedAt ?? Infinity) - (b.startedAt ?? Infinity));
-  const rows = el("ul", "timeline");
-  for (const agent of ordered) {
-    const row = el("li", "timeline-row");
-    row.append(el("span", "agent-name", agent.name));
-    if (agent.elapsedMs === null) {
-      row.append(el("small", "metadata", "Timing unavailable"));
-    } else {
-      const track = el("div", "track");
-      const bar = el("div", "span");
-      bar.dataset.activity = agent.state;
-      bar.style.left = `${(agent.startedAt - range.start) / total * 100}%`;
-      bar.style.width = `${agent.elapsedMs / total * 100}%`;
-      track.setAttribute("aria-hidden", "true");
-      track.append(bar);
-      const start = clock.format(agent.startedAt);
-      const end = clock.format(agent.endedAt);
-      row.append(track, el("small", "metadata", `${start} to ${end} · ${duration(agent.elapsedMs)}`));
+    for (const { name } of [...a.attributes]) {
+      if (name !== "style" && !b.hasAttribute(name)) a.removeAttribute(name);
     }
-    rows.append(row);
+    if (a.style && a.style.cssText !== b.style.cssText) a.style.cssText = b.style.cssText;
+    morph(a, b);
   }
-  node.append(rows);
-  return node;
 }
 
-export function renderObserve(root, { binding, telemetry, agents, policy }, { pinned = false } = {}) {
-  const header = el("header", "cockpit-header");
-  header.append(el("h1", "", "Session Cockpit"));
-  if (binding.status !== "bound") {
-    const notice = el("p", "binding-notice", binding.reason);
-    notice.setAttribute("role", "status");
-    root.replaceChildren(header, notice);
-    return;
-  }
-  const source = el("div", "binding");
-  const host = Object.hasOwn(hosts, binding.host) ? hosts[binding.host] : binding.host;
-  source.append(el("span", "", host), el("code", "", binding.sessionId));
-  if (pinned) source.append(el("span", "", "Pinned to this chat"));
-  header.append(source);
-  const activity = el("div", "activity-layout");
-  activity.append(treeView(binding, agents, pinned), timelineView(agents));
-  const telemetrySection = telemetryView(telemetry);
-  const policySection = policyView(policy);
-  if (pinned) {
-    root.replaceChildren(header, activity, telemetrySection, policySection);
+function bones(className, widths) {
+  return h("section", { class: `panel-section skeleton ${className}`, "data-key": "loading", "aria-hidden": "true" },
+    widths.map((width) => h("span", { class: "bone", style: { width } })));
+}
+
+// Shown until the first snapshot arrives, in the outline of the loaded pane.
+export function renderLoading(root) {
+  const next = document.createElement("div");
+  next.append(h("header", { class: "cockpit-header skeleton", "data-key": "loading" },
+    h("h1", { class: "sr-only" }, "Session Cockpit"), h("p", { class: "sr-only", role: "status" }, "Loading session readings"),
+    h("span", { class: "bone", style: { width: "9rem" } }), h("span", { class: "bone", style: { width: "14rem" } })),
+  bones("attention", ["8rem", "100%"]), bones("", ["6rem", "100%", "100%", "100%"]), bones("", ["8rem", "100%", "100%", "100%", "100%"]));
+  morph(root, next);
+}
+
+export function renderObserve(root, view, { pinned = false, now = Date.now() } = {}) {
+  const next = document.createElement("div");
+  if (view.binding.status !== "bound") {
+    next.append(headerView(view.binding, null, pinned), noticeView(view.binding));
   } else {
-    root.replaceChildren(header, telemetrySection, policySection, activity);
+    const data = derive(view, now);
+    next.append(headerView(view.binding, data, pinned), attentionView(data), activityView(data),
+      telemetryView(view.telemetry, data), policyView(view.policy));
   }
+  morph(root, next);
 }

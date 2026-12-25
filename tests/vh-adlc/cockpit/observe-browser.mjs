@@ -96,6 +96,34 @@ async function check(browser, base, engine, viewport, artifactDir) {
   }
 }
 
+// A new snapshot updates the pane in place: the focused link and the layout
+// stay where they were. Runs on its own page so the keyboard journey above
+// starts from an untouched document.
+async function checkInPlace(browser, base, engine, viewport, artifactDir) {
+  const page = await browser.newPage({ viewport, locale: "en-US", timezoneId: "Europe/Brussels", colorScheme: "dark" });
+  try {
+    await page.goto(base);
+    const cockpit = page.getByRole("main");
+    await cockpit.getByText("Session Cockpit policy checks · 1s ago").waitFor();
+    const kept = await page.evaluate(() => {
+      const link = document.querySelector("#cockpit a[href^='#agent-']");
+      const tops = () => [...document.querySelectorAll("#cockpit section, #cockpit li")]
+        .map((node) => Math.round(node.getBoundingClientRect().top)).join();
+      link.focus();
+      const before = tops();
+      document.querySelector("#refresh").dispatchEvent(new Event("click"));
+      return { focused: document.activeElement === link, still: before === tops() };
+    });
+    assert.deepEqual(kept, { focused: true, still: true });
+    await cockpit.getByText("Session Cockpit policy checks · 2s ago").waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (artifactDir) await page.screenshot({ path: join(artifactDir, `${engine}-${viewport.width}-dark.png`), fullPage: true });
+    console.log(`${engine} ${viewport.width}×${viewport.height}: in-place update kept focus and layout in the dark theme`);
+  } finally {
+    await page.close();
+  }
+}
+
 const artifactDir = process.env.COCKPIT_BROWSER_ARTIFACTS;
 if (artifactDir) await mkdir(artifactDir, { recursive: true });
 await new Promise((resolve, reject) => {
@@ -109,6 +137,7 @@ try {
     try {
       for (const viewport of [{ width: 320, height: 568 }, { width: 960, height: 800 }]) {
         await check(browser, url, engine, viewport, artifactDir);
+        await checkInPlace(browser, url, engine, viewport, artifactDir);
       }
     } finally {
       await browser.close();

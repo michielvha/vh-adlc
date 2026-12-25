@@ -1,5 +1,5 @@
 import { observeSession } from "./observe.js";
-import { renderObserve } from "./panel.js";
+import { renderLoading, renderObserve } from "./panel.js";
 
 const root = document.querySelector("#cockpit");
 const token = new URLSearchParams(location.hash.slice(1)).get("read");
@@ -58,4 +58,5 @@ async function render() {
   if (!selection || Date.now() < selection.expiresAt) setTimeout(render, 1_000);
 }
 
+if (token) renderLoading(root);
 void render();
