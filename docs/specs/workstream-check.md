@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft with the findings of spec review R-1 applied; waits for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-25; ready for task planning. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "One read-only command reports, for the entries a workstream ledger holds, each recorded state that the forge, the local worktree or a supplied session list contradicts, and says which checks it could not make."
 covers:
@@ -58,7 +58,9 @@ Adoption is per workstream. A workstream without the block keeps today's status 
 
 Nothing is built yet; the checks in the Test Plan are planned. An advisory read of the first draft led to
 dropping a listing of unnamed worktrees, to the `incomplete` result and to the privacy rule. One spec review
-of record (R-1) has run and its findings are applied. One question is open for you (Q1). Accepting
+of record (R-1) has run and its findings are applied. The owner decided on 2026-12-25 that the ledger block
+lives in the ledger issue's body, as Design describes; a local file stays an input the command can read.
+Accepting
 this document authorises implementing it on a feature branch; merging and releasing stay separate.
 
 ### Background
@@ -321,19 +323,7 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: Where does the ledger block live?
-
-**Recommendation:** A. The procedure already makes the tracking issue the one durable ledger, and a block in
-its body is visible to you and to a replacement orchestrator without access to any host.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. In the ledger issue's body** | One ledger, readable from anywhere, as the procedure describes today. The command still reads a file, so a local copy works as input | One forge read per check, the orchestrator rewrites the issue body on every update, and host names, session IDs and paths are visible to everyone who can read the issue, so a public repository's ledger leaves them out and loses those checks |
-| **B. In a file under the host's state directory** | No forge call and no body edits; nothing about hosts or paths leaves the machine | A second place that can disagree with the issue, and a replacement orchestrator on another host cannot read it |
-
-**Why this is yours:** the largest adopter's orchestrator chose a local file on its own, against the written
-procedure, so the procedure and practice disagree, and which one becomes the rule changes what a replacement
-orchestrator can recover.
+None.
 
 ## Review Log
 
