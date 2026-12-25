@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft, revised once after advisory spec review R-1; waiting for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-25; tasks written. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "An implementation reviewer that cannot run a check returns met for a criterion whose check was captured passing at the reviewed commit, and its evidence says the reviewer did not run it."
 covers:
@@ -327,7 +327,39 @@ applies only when a dispatch lists records, which cannot happen without the swit
 
 ## Tasks
 
-None yet; written once the document is planned.
+Build order across the five loop features accepted on 2026-12-25, because several edit the same files. Two
+lanes can run side by side: withheld review records and then run records for implementation reviews (both
+edit `cli.ts`, the review protocol, the reviewer's instructions, the review skill, the reviews concept page
+and the pins); and the orchestration relay and stop rules and then combined checks (both edit the
+orchestration reference and its sentence checker). Landing documents can be built beside either lane; it
+shares only `references/authority.md`, the spec skill and `tests/vh-adlc/check.test.ts` with them, in other
+sections. Merge order: landing documents, orchestration rules, combined checks, withheld review records,
+run records. Every feature takes the next plugin version above the default branch when it merges it in, and
+`tests/vh-adlc/check.test.ts` is merged by hand each time.
+
+T1 to T17 need neither the conventions change nor the pin move; the scenario pins its fixture to a fixture
+docs revision. The conventions paragraph goes into the one draft pull request in `vhco-pro/docs` that also
+carries the paragraph of withheld review records; do not open a pull request for this feature alone.
+
+- [ ] T1 `tests/vh-adlc/loop/run-record.test.ts` - failing cases for writing a run record through the runner: the listed fields, digest and size for a passing, a failing and a timed-out command, and no record for an unclean checkout before or after the command; they fail because the module does not exist (AC-01, AC-02)
+- [ ] T2 `plugins/vh-adlc/scripts/loop/run-record.ts`, `plugins/vh-adlc/scripts/loop/rungs.ts` - the record writer and a capture that runs one command through `runRungs` with `committedOnly`; T1 passes (AC-01, AC-02)
+- [ ] T3 `tests/vh-adlc/loop/run-record.test.ts` - the failing secrets case with the six variables, a value typed into the command text and one value shared by two variables (AC-03)
+- [ ] T4 `plugins/vh-adlc/scripts/loop/run-record.ts` - removal of the named values from the command text and the output before saving, longer values first, with the names under `removed`; T3 passes (AC-03)
+- [ ] T5 `tests/vh-adlc/loop/cli.test.ts` - failing cases for `cli.ts capture`: both forms, exit 0 and 3, the refusals for a procedure rung, an unknown rung and a name a rung carries, and no output text in what it prints (AC-01, AC-02, AC-03)
+- [ ] T6 `plugins/vh-adlc/scripts/loop/cli.ts` - the `capture` command; T5 passes (AC-01, AC-02, AC-03)
+- [ ] T7 `tests/vh-adlc/loop/cli.test.ts` - failing cases for `review --run-record`: each invalid record, a valid one under conventions without the switch and one on a spec review leave the review pending with the scripted reviewer never started, and a review without the flag has no run record section (AC-05, AC-06)
+- [ ] T8 `plugins/vh-adlc/scripts/loop/run-record.ts`, `plugins/vh-adlc/scripts/loop/cli.ts` - validation of a record against the reviewed commit and the refusals; T7 passes (AC-05, AC-06)
+- [ ] T9 `tests/vh-adlc/loop/cli.test.ts` - failing cases for a valid record: the read-only copy under the review's work directory and the prompt section on a command route, and `run_records` in the host route's output (AC-04)
+- [ ] T10 `plugins/vh-adlc/scripts/loop/cli.ts`, `plugins/vh-adlc/scripts/loop/review-route.ts` - the copy, the `## Run records` prompt section and the host route's list; T9 passes (AC-04)
+- [ ] T11 `tests/vh-adlc/criterion-verdict-review.test.ts` - failing text checks on the reviewer's instructions, the review skill and the review protocol with the must-pass and must-fail examples of the Test Plan (AC-07)
+- [ ] T12 `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md` - the rule for a verdict from a listed run record, conditional on the dispatch and the switch; its part of T11 passes (AC-07)
+- [ ] T13 `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md`, `plugins/vh-adlc/references/review-protocol.md` - the capture step before Dispatch, the `--run-record` description and the changed sentence about stored results; the rest of T11 passes (AC-07)
+- [ ] T14 `plugins/vh-adlc/references/loop-settings.md`, `docs/concepts/reviews-and-acceptance.md` - the `capture` entry, run records and what a record does not prove; read against Design (AC-09)
+- [ ] T15 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests at the next version above the default branch's; the manifest and version-change checks in `tests/vh-adlc/check.test.ts` pass with `origin/main` fetched (Scope)
+- [ ] T16 `tests/vh-adlc/scenarios/run.ts` - scenario `S18.run-record` with its six criteria, the harness producing every record with the real `capture` command at the commit under review, on a fixture docs revision that holds the switch; a dry run with a scripted stand-in passes, and fails when the stand-in returns `met` for the second criterion (AC-08)
+- [ ] T17 `tests/vh-adlc/evidence/claude-code/S18.run-record.md` - the scenario run on a signed-in Claude Code, its reply read by a person against the Test Plan, and the evidence committed (AC-08)
+- [ ] T18 `conventions/feature-documents.md` in `vhco-pro/docs` - the paragraph Design gives, after the four verdict definitions, added to the shared draft pull request there and left for the owner to merge; the draft shows the paragraph and nothing is merged (AC-09)
+- [ ] T19 `tests/vh-adlc/check.test.ts`, `plugins/vh-adlc/knowledge.md`, `AGENTS.md` - after the owner merged that pull request: the pin case, that both pins name one revision and the page there holds the paragraph, run once on the current pins to see it fail, then both pins moved to the merged revision unless withheld review records already moved them; the case passes (AC-09)
 
 ## Open Questions
 
