@@ -302,3 +302,55 @@ what a tool that every gate trusts is allowed to touch.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `f2feb82` | claude-opus-5-5 | procedural | Advisory pass on the host reviewer, because the configured Codex route was unavailable: 5 should-fix, 2 nits. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-12; Test Plan row AC-12; Design, Callers (claim helper) and Shared behaviour step 6
+EVIDENCE: AC-12 asks that the claim helper "still refuses the frontmatter forms it refuses today, and holds no frontmatter editing code of its own", and its Test Plan row requires `claim.ts` "to hold no pattern over frontmatter lines" while "the existing refusal cases pass unchanged". Those refusals live inside the editor that Design drops: `claimedDocument` in `plugins/vh-adlc/scripts/loop/claim.ts:51-61` refuses CRLF frontmatter ("the frontmatter has CRLF line ends, and the claim writes LF"), control characters, quoted values that run over several lines, a top-level line that is not `field: value`, a field that stands twice, and values that are not plain or quoted on one line. Design step 6 has the binary keep "the document's line endings", so `doc status` would accept the CRLF document the helper refuses today. Design names no other source for the other refusals, and it does not say which frontmatter forms `doc status` itself refuses or how it edits a block scalar, a flow value or a field with a comment. A correct implementation therefore cannot satisfy all of AC-12, and two implementers would end with different claim behaviour.
+PROPOSAL: State in Design which frontmatter forms `doc status` refuses (at least the list `claimedDocument` refuses today, with CRLF either refused or explicitly accepted). Then reword AC-12 and its row to check that list against the binary, not the helper.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan rows AC-03 and AC-10 (also the "planned fixture" wording in rows AC-04 and AC-06)
+EVIDENCE: `internal/testrepo/feature.go:38-51`: `Planned` "builds a draft document" with its review and acceptance, and does not change its `status: draft` line. The AC-01 row correctly calls it "the reviewed draft". Row AC-03 runs `doc status ... in-progress --branch feat/f` "on the planned fixture" and expects a claim, but the rules allow `draft: [planned, blocked, parked, abandoned, superseded]`, so a correct implementation refuses that transition. Row AC-10 runs `doc status draft` on "the planned ... fixture" and expects ticks reset, but draft to draft is not a transition, and Design limits the reset to `planned` or `in-progress` documents, so a correct implementation refuses that too. Read literally, both proofs fail a correct implementation.
+PROPOSAL: Have these rows first move the fixture to `planned` (with `doc status planned` or a fixture edit), or add a fixture whose status is `planned`, and name that state in each row.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-14; Test Plan row AC-14; Design, Upgrade and rollback
+EVIDENCE: The proof is "Reading the release notes of the release that ships the feature". The Owner summary says "merging and releasing stay separate", so no such release exists when the implementation review runs, and that review cannot execute the proof. `AGENTS.md` (Product profile) says "Record each breaking change and required operator action in the changelog". The repository at f2feb825 has no changelog file, and `.github/workflows/release.yml` only calls the shared `go-release.yml` with no notes input, so the document does not say where the text would live. AC-14 also states the change but not the operator action (for example, make the document pass `vh-adlc gate in-progress` before claiming).
+PROPOSAL: Name the file or commit text that carries the entry and that exists on the feature branch, have AC-14 require the change plus the operator action there, and prove it by reading that file at the reviewed commit.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, The commands (`doc criterion` row); Acceptance Criteria AC-07; Test Plan row AC-07
+EVIDENCE: `doc criterion` "writes or replaces its evidence line". The reader treats an annotation as spanning its continuation lines (`annotationEnd`, `internal/doc/doc.go:313-320`), and existing documents hold wrapped evidence and follow-on note lines under a criterion, for example `docs/specs/personal-development-loop.spec.md:1193`, `docs/specs/shared-development-loop.md:711` and `:758`, and `docs/specs/session-retrospective.md:756`. Design does not say whether a replacement removes the old annotation's continuation lines, or what happens when a criterion has more than one evidence or residual annotation. If only the first line is replaced, the old continuation text joins the new evidence. That repeats the evidence-note incident the Background cites and breaks AC-07's "text exactly as given". The AC-07 row runs only on the complete fixture, whose evidence lines are single lines (`internal/testrepo/feature.go:68-69`), so that implementation passes.
+PROPOSAL: Define the replacement as removing the whole existing annotation, including its continuation lines, and every duplicate. Add a wrapped multi-line evidence annotation and a criterion with two annotations to the AC-07 row.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Test Plan row AC-13
+EVIDENCE: The row judges skill prose with a pattern: it requires "the command at the step that owns the edit and the absence of the old hand-edit instruction there" and "fails on the text at `6f671969`". It lists no must-pass and must-fail examples, which `conventions/feature-documents.md` (Test plan) requires of a proof that judges free text with a pattern. A skill that names the command in passing but keeps a reworded instruction to type the row or tick by hand would pass the check while the original problem survives.
+PROPOSAL: List in the row the must-pass text per step and must-fail examples that include a reworded hand-edit instruction beside the command name. Alternatively, define the check as the step containing no instruction to edit the named structural lines.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: nit
+WHERE: Design, The commands (the paragraph on `doc status <doc> draft`); Acceptance Criteria AC-10
+EVIDENCE: "`doc status <doc> draft` on a `planned` or `in-progress` document also resets every criterion tick". The rules also allow `blocked: [draft, ...]` and `parked: [draft, ...]`, and a document blocked or parked while in progress keeps its ticks. Moving it to draft for a revision would not reset them, although the convention resets every tick, evidence and residual on a normative revision.
+PROPOSAL: Reset on every move to `draft`, or state the blocked and parked case as a limit.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: nit
+WHERE: Design, Upgrade and rollback; Design, Callers (claim helper)
+EVIDENCE: "A claim through the new helper is refused when the `in-progress` gate fails, where the old helper would have pushed it". Today the implement skill already runs `vh-adlc gate in-progress <doc>` and stops on `fail` before the claim edit (`plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:86-87`). The behaviour changes only for a caller that runs the helper without that skill step.
+PROPOSAL: Say that the change affects direct callers of the claim helper, because the implement skill already stops on a failing gate.
