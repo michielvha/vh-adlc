@@ -1,84 +1,86 @@
 ---
 status: draft
-status_description: "Draft; one advisory spec review requested, two owner questions open."
+status_description: "Draft, revised once after advisory spec review R-1; waiting for the owner's acceptance."
 issue: null
-goal: "An implementation reviewer that cannot run a check returns met for a criterion whose check ran at the reviewed commit, from a saved record of that run, and the review says who ran it."
+goal: "An implementation reviewer that cannot run a check returns met for a criterion whose check was captured passing at the reviewed commit, and its evidence says the reviewer did not run it."
 covers:
+  - plugins/vh-adlc/scripts/loop/run-record.ts
   - plugins/vh-adlc/scripts/loop/rungs.ts
-  - plugins/vh-adlc/scripts/loop/run-records.ts
   - plugins/vh-adlc/scripts/loop/cli.ts
+  - plugins/vh-adlc/scripts/loop/review-route.ts
   - plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md
   - plugins/vh-adlc/skills/vh-adlc-review/SKILL.md
-  - plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md
   - plugins/vh-adlc/references/review-protocol.md
   - plugins/vh-adlc/references/loop-settings.md
   - plugins/vh-adlc/knowledge.md
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
-  - tests/vh-adlc/loop/rungs.test.ts
-  - tests/vh-adlc/loop/run-records.test.ts
+  - tests/vh-adlc/loop/run-record.test.ts
   - tests/vh-adlc/loop/cli.test.ts
   - tests/vh-adlc/criterion-verdict-review.test.ts
+  - tests/vh-adlc/check.test.ts
   - tests/vh-adlc/scenarios/run.ts
   - docs/concepts/reviews-and-acceptance.md
 ---
 
 # Plan: Run records for implementation reviews
 
-The loop's check runner saves what each check printed, tied to the commit it ran on. An implementation
-reviewer that cannot run a check itself reads that record and can return `met` from it.
+A session can capture one check's result at the reviewed commit and hand it to the implementation review. A
+reviewer that cannot run that check reads the capture and can return `met` from it.
 
 ## Context
 
 ### Owner summary
 
-An implementation review must return `met` only for a criterion whose check the reviewer watched pass. A
-reviewer that only reads, or whose sandbox has no network, database or container engine, cannot run those
-checks. It returns `not verified` for every such criterion, the completion gate then refuses the feature, and
-the only ways through are a residual you sign off per criterion or a reviewer with wider access. In one
-adopter that was 6 of 12 criteria in one feature and 13 of 17 in another, with no defect found in either. The
-checks had already run and passed on the same commit, in the session that built the feature. Nothing kept
-their output.
+An implementation review returns `met` only for a criterion whose check the reviewer watched pass. A reviewer
+that only reads, or whose sandbox has no network, database or container engine, cannot run those checks. It
+returns `not verified`, the completion gate refuses the feature, and the ways through are a residual you sign
+off per criterion or a reviewer with wider access. In one adopter that was 6 of 12 criteria in one feature
+and 13 of 17 in another, with no defect found in either.
 
-This feature keeps it. When the runner executes a check on a clean checkout of a commit, it saves a run
-record: the command, the commit, the exit code, the host, the time and the full output. A new `record`
-command does the same for one named command that is not a declared rung, such as a single integration test
-or a scenario run. The review command hands the reviewer the records that belong to the reviewed commit. The
-reviewer still reads the test and judges whether it would fail if the criterion broke. It then looks for that
-test in the record and returns `met` only when the output shows it ran and passed. Its evidence line starts
-with `recorded run` and names the host, so a reader can tell a check the reviewer ran from one the author's
-host ran. A check runs again only when no record exists for the commit.
+This feature adds one command and one flag. `capture` runs one check on a clean checkout of the current
+commit and writes a run record: the command, the commit, the exit code, the host, the time and the full
+output. The review command takes run records with `--run-record`, checks that each belongs to exactly the
+reviewed commit, and hands the reviewer a read-only copy. The reviewer still reads the test and judges
+whether it would fail if the criterion broke. It then checks that the recorded command really runs that
+test and that the output shows the test's own passing result. Only then does it return `met`, and its
+evidence line opens with `recorded run` and says the reviewer did not run it. A printed test name, a skipped
+or cached result and a run that timed out do not count.
 
-A record also serves a commit that differs from its own only in the feature document, because the review
-itself adds such commits. Ship can use the same rule to skip a check that already passed, which makes the
-full run happen once per feature instead of once for the review and once for the push. That second use
-relaxes the push gate, so it is the first of two questions for you. The second is whether a recorded run
-counts as plain `met` or gets a verdict of its own.
+The session that dispatches the review decides what to capture, and only from two sources: a declared
+verification rung, or a command the criterion's Test Plan row or evidence line gives word for word. It
+captures the checks the reviewer cannot run, which is usually a focused test and not the whole suite.
+
+The first draft was larger: a store of every completion run, a listing, pruning, records that also served
+later commits, and ship reusing them. The advisory review asked whether one captured result per review would
+do, and it does, so the rest is cut. A record now serves only its own commit.
 
 The meaning of `met` is defined in the shared conventions, so this comes with a small change there and a pin
-move. On an older pin nothing changes. The records are plain files under the repository's Git directory.
-Nothing signs them: this guards against a lost or misremembered result, and it does not stop a session that
-forges one. Values of secret-looking environment variables are removed from the output before it is saved,
-because an external reviewer reads it.
+move; on an older pin the review command refuses run records. Nothing signs a record: this guards against a
+lost result, and it does not stop a session that forges one. Values of secret-looking environment variables
+are removed from the command text and the output before anything is saved, because an external reviewer
+reads them.
 
-Nothing is built and every check in the Test Plan is planned. No review has run yet. Accepting this document
-authorises implementing it on a feature branch; the conventions change, merging and releasing stay separate,
-and the last criterion can be met only after you merge that conventions change.
+Nothing is built and every check in the Test Plan is planned. One advisory review of record has run (R-1, 16
+findings); the revision applies them, mostly by cutting what they were about. Accepting this document
+authorises implementing it on a feature branch and decides that a captured run counts toward `met`. The
+conventions change, merging and releasing stay separate, and the last criterion can be met only after you
+merge that conventions change.
 
 ### Background
 
 Harm: finished work cannot pass the completion gate when its reviewer cannot execute checks. Each affected
-feature costs an owner decision per batch of criteria, and the residual it produces says less than the truth,
-which is that the check passed. It happens on every feature whose proof needs a database, a container engine,
-the network or a signed-in agent host, on every route that cannot reach those. It does not heal by itself.
+feature costs an owner decision per batch of criteria, and the residual says less than the truth, which is
+that the check passed. It happens on every feature whose proof needs a database, a container engine, the
+network or a signed-in agent host, on every route that cannot reach those. It does not heal by itself.
 
 The simplest alternative without machinery is today's: the owner residualises each criterion on the
 implementer's evidence line. That keeps the gate honest and makes the owner the reviewer of last resort for
-exactly the criteria with the most risk. The second alternative is to give the reviewer what the checks need
-(#373): environment variables, network and a database. That lets an external model run commands with network
-access next to live credentials, and an adopter's test tooling may fall back to a live database when no
-isolated one is set, as #373 itself warns. A saved record needs neither: the check runs where it already runs
-today, and the reviewer gets only its output.
+the criteria with the most risk. The second alternative gives the reviewer what the checks need (#373):
+environment variables, network and a database. That lets an external model run commands with network access
+next to live credentials, and an adopter's test tooling may fall back to a live database when no isolated one
+is set, as #373 warns. A captured result needs neither: the check runs where it already runs today, and the
+reviewer gets only its output.
 
 Measured at `740b8bba`:
 
@@ -92,58 +94,60 @@ Measured at `740b8bba`:
   (`plugins/vh-adlc/references/review-protocol.md:68-69`).
 - A command-route reviewer gets a fixed list of environment variables and nothing else
   (`plugins/vh-adlc/scripts/loop/review-route.ts:470-477`), and runs in a private clone
-  (`plugins/vh-adlc/scripts/loop/review-route.ts:510`). On Linux its commands have no network, "not even a
-  server on the same machine" (`plugins/vh-adlc/references/loop-settings.md`, the host table under Claiming
-  and isolation).
+  (`plugins/vh-adlc/scripts/loop/review-route.ts:510`). On Linux its commands have no network
+  (`plugins/vh-adlc/references/loop-settings.md`, the host table under Claiming and isolation).
 - The gate refuses a criterion whose record is not `met` unless it is residualised
   (`internal/gate/gate.go:233-234`).
-- The runner keeps a check's output in memory and prints its last 2000 characters; nothing is saved
-  (`plugins/vh-adlc/scripts/loop/rungs.ts:63-105`, `plugins/vh-adlc/scripts/loop/cli.ts:211-214`).
-- At the completion stage the runner already requires a clean checkout of one commit before and after every
-  command (`plugins/vh-adlc/scripts/loop/rungs.ts:63-80`), so its results are already tied to a commit.
-- "a result recorded at another commit does not count", with one exemption for ship's completion commit, which
-  changes only the feature document (`plugins/vh-adlc/references/loop-settings.md`, Verification rungs).
-- The review operation runs before ship: the first `next` rule that names `review` stands before the one that
-  names `ship` (`conventions/feature-documents.md`, rules block, `next`). Ship's completion run therefore
-  comes after the review and after the review's own document commit.
-- #373 reports 6 of 12 and 13 of 17 criteria returned `not verified` for lack of a database or engine, with
-  no defect found. #434 reports three criteria left `not verified` because the reviewer could not start a
-  signed-in agent host; the runs existed and their transcripts were committed.
+- The runner already runs a command only on a clean checkout of one commit when asked to, and checks the
+  same after it (`plugins/vh-adlc/scripts/loop/rungs.ts:63-80`). It keeps the output in memory and prints its
+  last 2000 characters (`plugins/vh-adlc/scripts/loop/cli.ts:211-214`).
+- The review command builds a private work directory for each review and removes it afterwards
+  (`plugins/vh-adlc/scripts/loop/review-route.ts:491`, `:585-588`), and it already hands the reviewer a file
+  from there, the prompt.
+- That the harm occurs: #373 reports 6 of 12 and 13 of 17 criteria returned `not verified` for lack of a
+  database or engine, with no defect found. #434 reports three criteria left `not verified` because the
+  reviewer could not start a signed-in agent host. Whether a capture would have cleared those cases was not
+  measured; the scenario in the Test Plan is the proof that the mechanism works.
 - This repository declares no verification rungs (`.vh-adlc/loop.yaml`), and its plugin checks need "network
   access to GitHub" (`AGENTS.md`, Local commands and constraints), which a Linux command-route reviewer does
   not have. A design limited to rungs would not help here.
 
-Native feature check: this gives no agent harness a capability. It saves the output of commands the loop's
-own scripts already run.
+Native feature check: this gives no agent harness a capability. It saves the output of one command a session
+runs.
 
 ## Scope
 
 In scope:
 
-- Run records written by the completion stage of `cli.ts rungs` and by a new `cli.ts record` command.
-- A `cli.ts evidence` command that lists the records serving a commit, and the same list in the prompt of a
-  command-route implementation review.
-- The reviewer's rule for returning a verdict from a record, the review skill's step that produces missing
-  records, and the review protocol sentence that forbids stored results.
-- Reuse of a passing record by `cli.ts rungs`, and its use by ship, subject to Q1.
+- `cli.ts capture`, which runs one check and writes its run record.
+- `--run-record` on `cli.ts review` for an implementation review: validation, a read-only copy for a command
+  route, and the list in the prompt or in the host route's output.
+- The reviewer's rule for a verdict from a record, the review skill's step that says what may be captured,
+  and the review protocol sentence about stored results.
 - A companion change in `vhco-pro/docs`, prepared as a draft pull request: the verdict definitions say that a
   run record counts as executed evidence. Both pins move to it after the owner merges it.
-- The reviews and acceptance concept page, the loop settings reference, and both plugin manifests' version.
+- The reviews and acceptance concept page, the `capture` entry in the loop settings reference, and both
+  plugin manifests' version.
 
 Out of scope, by name:
 
 - Giving a reviewer network, a database or extra environment variables. #373 stays open for that.
 - A written-procedure rung. Its `--record` text is the operation's own statement, not a command's output, so
-  it never becomes a run record and never supports `met`.
-- The delivery check after a merge. It runs every rung at the merge commit as today and reuses nothing.
+  it is never a run record.
 - Spec reviews, and maintenance and audit reviews.
-- Any change to the `vh-adlc` binary, the gate or the record format's machine-read lines.
-- Not handled: a forged or hand-edited record. The files are owned by the user who runs the loop and nothing
+- Any change to the `vh-adlc` binary, the gate, the rules block or the verdict names. A criterion established
+  from a record is `met`; its evidence text carries the difference. A verdict of its own would need the
+  binary, the rules and every reader of verdicts to change, for a distinction one line of evidence already
+  makes.
+- Not handled: a forged or hand-edited record. The files belong to the user who runs the loop and nothing
   signs them.
+- Not handled: a session that captures a check twice and passes only the passing record. The skill tells it
+  to pass every record it captured; nothing enforces that.
 - Not handled: a secret a check prints from a file, or from an environment variable whose name does not look
   secret. Only the values Design names are removed.
-- Not handled: a check whose output does not name the tests it ran. The reviewer cannot find the criterion's
-  test in such a record and returns `not verified` as today; the adopter makes the check print test names.
+- Not handled: what the checkout check cannot see. It compares `HEAD` and Git's status before and after the
+  command. It does not see ignored files, the toolchain or local configuration, and a record says nothing
+  about them beyond the host name and what the output prints.
 
 ## Design
 
@@ -151,190 +155,175 @@ Out of scope, by name:
 
 | Term | Meaning |
 | --- | --- |
-| Run record | The saved result of one command the loop's runner executed on a clean checkout of one commit: a JSON description and the full output |
-| Record store | The directory `vh-adlc/runs` under the repository's Git common directory, shared by its linked worktrees |
-| Serves | A record serves commit X when its commit is X, or when the only path that differs between its commit and X is the feature document |
-| Convention switch | The sentence `A run record counts as executed evidence.` in the resolved `conventions/feature-documents.md`; the reviewer and the review command apply this feature only when it is present |
+| Run record | A directory with the result of one command that `capture` ran on a clean checkout of one commit: `record.json` and `output.txt` |
+| Convention switch | The sentence `A run record counts as executed evidence.` in the resolved `conventions/feature-documents.md`; the review command and the reviewer use run records only when it is present |
 
-### The record
+### Capture
 
-`plugins/vh-adlc/scripts/loop/run-records.ts` is new and owns the store. A record lives in
-`<git common dir>/vh-adlc/runs/<commit>/<name>/` as two files, both written with mode 0400:
+`plugins/vh-adlc/scripts/loop/run-record.ts` is new and holds writing and validating a record.
 
-- `output.txt`: standard output followed by standard error, as the runner already joins them, after the
-  removal described under Secrets.
+```text
+bun scripts/loop/cli.ts capture --repo <dir> --rung <name> [--timeout-minutes <n>]
+bun scripts/loop/cli.ts capture --repo <dir> --name <name> --command <shell command> [--timeout-minutes <n>]
+```
+
+`--rung` takes a declared command rung and runs its command; a written-procedure rung and an unknown name are
+refused. `--name` with `--command` runs the given command; the name is lowercase letters, digits and hyphens,
+and one that a declared rung carries is refused. The command runs through `runRungs` with `committedOnly`
+(`plugins/vh-adlc/scripts/loop/rungs.ts:63`), so the checkout must be clean at one commit before the command
+and still clean at that commit after it. Otherwise nothing is written, and before the command nothing runs.
+
+The record is a new directory the command creates with a unique name under the temporary directory
+(`vh-adlc-run-record-*`), readable by the user only, holding two files with mode 0400:
+
+- `output.txt`: standard output followed by standard error, as the runner joins them, after the removal under
+  Secrets.
 - `record.json`: `schema` (1), `name`, `source` (`rung` or `command`), `command`, `commit` (40 hex
-  characters), `state` (`passed`, `failed` or `not run`), `reason`, `exit_code` when there is one, `skipped`
-  when the runner reported skipped subchecks, `host` (the machine's host name), `started_at` and `ended_at`
-  in UTC, `output_bytes` and `output_sha256` of `output.txt` as saved.
+  characters), `state`, `reason`, `exit_code` when there is one, `skipped`, `timed_out`, `host`, `started_at`
+  and `ended_at` in UTC, `output_bytes` and `output_sha256` of `output.txt` as saved, and `removed`.
 
-A record is written only for a command the runner started, and only when the run was tied to a commit: the
-checkout was clean at one commit before the command and still clean at that commit after it. A result the
-runner marks `off_commit` leaves no record. A new run of the same name at the same commit replaces the record.
-The directory is written under a temporary name and renamed, so a reader never sees half of one.
+`state` is the runner's: `passed` for exit 0 with no skipped subcheck, `failed` for another exit, `not run`
+for a timeout, a command that could not start, or reported skipped subchecks. `passed` describes the process.
+It does not say that any criterion holds.
 
-Whenever a record is written, the store removes every record whose `ended_at` is more than 30 days old.
-
-### Writing records
-
-`runRungs` writes a record for each command rung it starts when called with `committedOnly`, which is the
-completion stage (`plugins/vh-adlc/scripts/loop/cli.ts:211`). The task stage writes none: its checks may run
-before the task's commit. A written-procedure rung writes none.
-
-`bun scripts/loop/cli.ts record --repo <dir> --name <name> --command <shell command> [--timeout-minutes <n>]`
-runs one command through the same runner with the same clean-checkout rule and writes its record with
-`source: command`. The name is lowercase letters, digits and hyphens. A name that a declared rung carries is
-refused, so a hand-picked command cannot replace a rung's record. It prints the runner's result and the
-record's path as JSON, and exits 0 when the command passed and 3 otherwise. On a checkout that is not clean it
-runs nothing and writes nothing, with the runner's existing reason.
-
-A failure to write a record never changes a rung's result: the result gains `record_error` with the reason.
+`capture` prints the record's directory and its fields as JSON and never prints the output. It exits 0 when
+the state is `passed` and 3 otherwise. Each call writes a new directory, so an earlier record is never
+replaced. Nothing removes a record automatically; the review skill removes the ones it passed once the review
+is stored, and a leftover is an ordinary file under the temporary directory.
 
 ### Secrets
 
 The reviewer CLI never inherits the controller's environment, because that holds the session's credentials
-(`plugins/vh-adlc/references/loop-settings.md`, Claiming and isolation). A check runs in that environment and
-may print from it, and a record hands its output to the reviewer. Before saving, the store replaces every
-occurrence of the value of each environment variable of the runner's process with `[removed: <NAME>]` when
-the value is at least 8 characters long and the name contains, in any letter case, one of `TOKEN`, `SECRET`,
-`PASSWORD`, `PASSWD`, `KEY`, `CREDENTIAL`, `AUTH`, `DSN` or `URL`. The digest is taken after the removal.
-`record.json` lists the names whose value was found, under `removed`.
-
-### Listing records
-
-`bun scripts/loop/cli.ts evidence --repo <dir> --commit <X> --document <doc>` prints
-`{ commit, records, rejected }`. `records` holds, for each name, the record that serves X: the one at X when
-there is one, otherwise the one with the latest `ended_at` among those at a commit that differs from X only in
-`<doc>`. Each entry carries the record's fields, the absolute path of `output.txt`, and `serves` as
-`same commit` or `document-only difference`. Failed and `not run` records are listed like passing ones: a
-reviewer must see a failure. `rejected` names each record directory that was skipped and why: unreadable
-JSON, a `commit` that does not match its directory, or an `output.txt` whose digest or size differs from the
-record.
-
-Whether two commits differ only in the document is decided with `git diff --name-only` between them. A commit
-that is not in the repository any more serves nothing.
+(`plugins/vh-adlc/references/loop-settings.md`, Claiming and isolation). A captured check runs in that
+environment, and its record goes to the reviewer. Before anything is saved or printed, `capture` replaces, in
+the command text and in the output, every occurrence of the value of each environment variable of its own
+process with `[removed: <NAME>]` when the value is at least 8 characters long and the name contains, in any
+letter case, one of `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `KEY`, `CREDENTIAL`, `AUTH`, `DSN` or `URL`.
+Longer values are replaced first. Removal wins over keeping: text that is part of a removed value goes with
+it, even when another variable holds the same text. `removed` lists the names whose value was found. The
+digest is taken after the removal.
 
 ### The review
 
-Everything in this section applies only under the convention switch. Without it the prompt, the skill's
-steps and the reviewer's rules are today's.
+`cli.ts review --kind implementation` accepts `--run-record <directory>`, which may repeat. It validates each
+record before anything else starts:
 
-The review skill gains one step before Dispatch, for both routes. It runs `evidence` for X. For each command
-rung that applies at the completion stage and has no passing record serving X, and for each command a Test
-Plan row names as its proof that the reviewer's route cannot run and that has no record serving X, it
-produces the record: `cli.ts rungs --stage completion --run true --reuse <doc>` for rungs, `cli.ts record`
-for a named command. It runs a check only when no record serves X. A check that fails here is reported and
-the review still runs: the reviewer returns the verdict.
+- `record.json` parses, its `schema` is 1 and every field listed under Capture has its type;
+- `commit` equals the reviewed commit, all 40 characters;
+- `output.txt` has the recorded size and digest;
+- the state is consistent: `passed` has `exit_code` 0, no `skipped` entry and no `timed_out`.
 
-`cli.ts review --kind implementation` adds a section `## Run records` to the prompt, built from the same
-listing: one line per record with its name, source, command, commit, how it serves X, state, exit code, host,
-end time and output path, and the names under `removed`. With no record the section says so. A host dispatch
-passes the JSON `evidence` prints.
+A record that fails any of these leaves the review `pending` and names the record and the reason; the
+reviewer does not start. So does any `--run-record` when the resolved conventions lack the convention switch,
+and any `--run-record` on a spec review.
 
-`plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md` (The criterion-verdict review) gains this rule:
+On a command route, the command copies each valid record into the review's work directory, read-only, and the
+prompt gains a section `## Run records` with one entry per record: name, source, command, commit, state,
+exit code, host, end time, the names under `removed`, and the path of the copy. The reviewer reads the copy,
+so a record changed or deleted during the review does not change what it sees. On a host route the command
+runs no reviewer, as today; its JSON gains `run_records` with the same entries and the original paths, and
+the host dispatch passes that list on. A reviewer on another machine or without access to those paths has no
+record, which means `not verified` and never an implied pass.
 
-- Run a check yourself when you can run it here. Evidence from it starts with `ran in this review`.
-- For a check you cannot run here, you may use a run record the dispatch lists. First read the check's source
-  at the reviewed commit and judge, as for any check, whether it would fail if the criterion broke. Then read
-  the record's output and find that check in it by name.
-- Return `met` from a record only when its state is `passed` and its output shows that check executed and
-  passed, not skipped. The `EVIDENCE` starts with `recorded run <name> at <commit> on <host>`, then says what
-  the output shows and names the record's `serves` value when it is not `same commit`.
+Without `--run-record`, and for every spec review, the command behaves as today.
+
+`plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md` (The criterion-verdict review) gains a rule that applies
+when the dispatch lists run records and the resolved conventions hold the convention switch:
+
+- Run a check yourself when you can run it here.
+- For a check you cannot run here, you may use a listed run record. Read the check's source at the reviewed
+  commit and judge, as for any check, whether it would fail if the criterion broke.
+- Then establish three things from the record: its state is `passed`; its command runs that check, with the
+  selector, package or fixture the criterion needs; and its output holds that check's own result as passed.
+  A test name in a list or banner is not a result. A result marked skipped, or marked as taken from a cache,
+  is not an execution. Every part of a composite criterion needs its own result.
+- When the criterion depends on something the record does not show, such as a service version or a host
+  property, the record does not establish it.
+- Return `met` only when all of this holds. The `EVIDENCE` opens with
+  `recorded run <name> at <commit> on <host>, not run by this reviewer:` and then says what the output shows.
 - A record whose output shows that check failing supports `not met`, with the same opening.
-- When no listed record shows the check, the verdict is `not verified`, as today. A written-procedure result,
-  an evidence line in the document and a record the dispatch does not list are never evidence.
+- In every other case the verdict is `not verified`, as today. A written-procedure result, an evidence line
+  in the document and a record the dispatch does not list are never evidence.
+
+`plugins/vh-adlc/skills/vh-adlc-review/SKILL.md` gains one step before Dispatch, under the convention switch.
+When the route's reviewer cannot run a criterion's check, the session may capture it at X and pass the record
+with `--run-record`. It captures only a declared command rung, by name, or a command that the criterion's Test
+Plan row or its evidence line gives word for word in code formatting. It derives no command from prose and
+runs no written procedure this way. It passes every record it captured at X for that check, failed ones
+included, and removes the record directories after the review is stored. Capturing needs no new authority: it
+runs the repository's own checks in the feature's owning worktree, as implement does.
 
 `references/review-protocol.md` (Independence) changes its sentence about stored results: a dispatch still
-never tells the reviewer to judge from stored results, except the run records the dispatch lists under the
-convention switch.
-
-### Reuse by the runner
-
-`cli.ts rungs` gains `--reuse <doc>`, accepted at the completion stage without `--merge`. With it, a command
-rung is not executed when a record serves the head with `source: rung`, the same name, state `passed`, and a
-`command` equal to the rung's declared command. Its result is `passed` at the head with
-`reused: { commit, host, ended_at }`, and `mayAdvance` treats it as a pass at the head. Any other rung runs as
-today. Without the flag nothing is reused.
-
-The review skill always passes the flag, because its run only produces evidence. Ship passes it at its Verify
-step under the answer to Q1. A reused result means the checks did not see the document commits made since
-the record. That is the risk ship's existing completion-commit exemption already takes for one commit
-(`plugins/vh-adlc/references/loop-settings.md`, Verification rungs); here it covers the review's document
-commits too.
+never tells the reviewer to judge from stored results, except the run records it lists under the convention
+switch. Its Routes section describes `--run-record`.
 
 ### The conventions change
 
 `conventions/feature-documents.md` in `vhco-pro/docs`, Review log, after the four verdict definitions, gains:
 
 > A run record counts as executed evidence. It is the saved output of a check that the loop's runner executed
-> on a clean checkout of the reviewed commit, or of a commit that differs from it only in the feature
-> document. A verdict that rests on one says so: its `EVIDENCE` starts with `recorded run` and names the
-> record and the host that produced it.
+> on a clean checkout of the reviewed commit. A verdict that rests on one says so: its `EVIDENCE` opens with
+> `recorded run`, names the record and the host that produced it, and says that the reviewer did not run it.
 
 The rules block does not change. `plugins/vh-adlc/knowledge.md` and this repository's `AGENTS.md` move to the
-revision that holds the paragraph after the owner merges it.
+revision that holds the paragraph after the owner merges it. The pinned testing convention asks for evidence
+at the exact commit; a record serves only its own commit, so nothing there changes.
 
 ### Failure paths
 
-Two runs of the same name at the same commit write the same directory; the rename makes the later one win,
-and both describe the same commit. A run killed while it writes leaves a temporary directory in the store.
-Listings ignore it, and the 30-day removal takes it. A record store that cannot be written leaves results as
-today and reports `record_error`. Removing the plugin version that writes records leaves the store unused;
-deleting `vh-adlc/runs` is always safe.
+A capture that is killed leaves a partial directory that fails validation. Two captures never share a
+directory. A review that is killed leaves its work directory with the copies, as it leaves the rest of that
+directory today. An older plugin has neither the command nor the flag.
 
 ### Compatibility
 
-Nothing breaks for an existing user. On a pin without the convention switch, records are still written and
-`evidence` still lists them, and the review prompt, the reviewer's rules and the skill's steps stay as they
-are. An older plugin ignores the store. `--reuse` is new and optional.
+Nothing breaks for an existing user. On a pin without the convention switch the review command refuses
+`--run-record` and everything else is as today. The reviewer's instructions gain the rule on every pin; it
+applies only when a dispatch lists records, which cannot happen without the switch.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: After a completion-stage `rungs` run on a clean checkout, each command rung it started has a run
-      record with the fields Design lists, whose digest matches the saved output; a written-procedure rung, a
-      task-stage run, and a run whose checkout was not clean at one commit before and after leave none.
-- [ ] AC-02: `cli.ts record` runs one named command under the same clean-checkout rule and writes its record
-      with `source: command`; it refuses a name a declared rung carries, and on a checkout that is not clean
-      it runs nothing and writes nothing.
-- [ ] AC-03: A saved output holds none of the values Design's Secrets rule names, the record lists the names
-      whose value was found, and a value under 8 characters or of a variable whose name matches none of the
-      listed words stays.
-- [ ] AC-04: `cli.ts evidence` for commit X lists the record at X, or else the latest record at a commit that
-      differs from X only in the feature document, failed records included; it lists no record at a commit
-      that differs in any other path, and reports under `rejected` a record whose output no longer matches its
-      digest.
-- [ ] AC-05: Under the convention switch, the prompt of a command-route implementation review holds a
-      `## Run records` section with one line per listed record; without the switch the prompt is byte for byte
-      the one the command builds today.
-- [ ] AC-06: The reviewer's instructions, the review skill and the review protocol state the rules Design
-      gives, each conditional on the convention switch.
-- [ ] AC-07: A reviewer that cannot run a criterion's check returns `met` with an `EVIDENCE` that starts with
-      `recorded run` when a listed passing record shows that check passing; `not verified` when the record's
-      output does not show the check; and `untested` when the check would not fail if the criterion broke,
-      whatever the record says.
-- [ ] AC-08: With `--reuse`, a command rung with a passing record that serves the head and holds the rung's
-      current command is not executed and counts as passed at the head; a record with another command, another
-      state, `source: command`, or at a commit that differs in a path other than the document is not reused;
-      without `--reuse`, and with `--merge`, every rung runs.
-- [ ] AC-09: Writing a record removes the records that ended more than 30 days before, and no other file.
-- [ ] AC-10: The conventions page at the revision both pins name holds the paragraph Design gives, and the
-      reviews and acceptance concept page and the loop settings reference describe run records, the `record`
-      and `evidence` commands and `--reuse`.
+- [ ] AC-01: `capture --rung` and `capture --name --command` run the check on a clean checkout and write a run
+      record with the fields Design lists, whose digest and size match the saved output; a failing command
+      gives a `failed` record and a timed-out one a `not run` record.
+- [ ] AC-02: `capture` runs nothing and writes nothing on a checkout that is not clean; it writes nothing when
+      the checkout is not clean at the same commit after the command; and it refuses a written-procedure
+      rung, an unknown rung, and a `--name` that a declared rung carries.
+- [ ] AC-03: No file a capture writes and no line it prints holds a value the Secrets rule names, whether the
+      value was in the command text or in the output; the record lists the names found; and a value under 8
+      characters, or of a variable whose name matches none of the listed words, stays unless a removed value
+      contains it.
+- [ ] AC-04: An implementation review started with a valid run record of the reviewed commit hands the
+      reviewer a read-only copy and lists it in the prompt; on a host route the command's output lists it.
+- [ ] AC-05: A run record of another commit, one whose output differs from its digest or size, one with an
+      unknown schema or a missing field, and one that says `passed` with a nonzero exit, a skipped subcheck or
+      a timeout each leave the review `pending` before the reviewer starts; so does any run record under
+      conventions without the switch, and any on a spec review.
+- [ ] AC-06: A review started without a run record puts no run record section in the prompt.
+- [ ] AC-07: The reviewer's instructions, the review skill and the review protocol state the rules Design
+      gives.
+- [ ] AC-08: A real reviewer that cannot run a criterion's check returns `met`, with evidence that opens with
+      `recorded run` and says it did not run the check, when a record captured at the reviewed commit shows
+      that check's own passing result; and returns `not verified` when the record only prints the check's
+      name, shows it skipped, timed out, or was captured for a command that does not run that check; and
+      `untested` when the check would not fail if the criterion broke.
+- [ ] AC-09: The conventions page at the one revision both pins name holds the paragraph Design gives, and
+      the reviews and acceptance concept page and the loop settings reference describe run records, the
+      `capture` command and what a record does not prove.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Cases in `tests/vh-adlc/loop/run-records.test.ts` on a temporary repository with one passing and one failing command rung and one procedure rung: after `runRungs` with `committedOnly`, expect two record directories whose `record.json` fields equal the results and whose `output_sha256` equals the digest of `output.txt`; after a task-stage run, after a run started with an untracked file, and after a run whose command creates an untracked file, expect no record for that run |
-| AC-02 | Cases in `tests/vh-adlc/loop/cli.test.ts`: `record --name probe --command 'echo ok'` on a clean checkout writes a record with `source: command` and exits 0; a failing command exits 3 and writes a `failed` record; `--name` equal to a declared rung's name exits 2 and writes nothing; with an unstaged change the command's marker file is not created and no record exists |
-| AC-03 | A case in `run-records.test.ts` that runs a command printing five environment variables set by the test: `API_TOKEN` and `DATABASE_URL` with 20-character values, `MY_KEY` with a 5-character value, `BUILD_LABEL` with a 20-character value, and `Db_Password` with a 12-character value. Expect the first, second and fifth values absent from `output.txt` and their names under `removed`, and the third and fourth values present |
-| AC-04 | Cases in `run-records.test.ts` on a repository with commits C1 (code), C2 (only the document changed) and C3 (code changed): a failed record at C1 is listed for C1 as `same commit` and for C2 as `document-only difference`, and not for C3; with records at C1 and C2, the listing for C2 holds the one at C2; after one byte of an `output.txt` is changed, that record is under `rejected` and not under `records` |
-| AC-05 | Cases in `tests/vh-adlc/loop/cli.test.ts` on `reviewPrompt`: with a convention text that holds the switch sentence and two records, the prompt holds the section and both names, commands, hosts and paths; with the convention text at `6be2e061`, the prompt equals the prompt built without records, compared as strings |
-| AC-06 | Cases in `tests/vh-adlc/criterion-verdict-review.test.ts` that read the three files. Must pass: text that makes each rule depend on the switch sentence, names both evidence openings, requires reading the check's source before the record, and excludes procedure results and unlisted records. Must fail: the three files at `740b8bba`; a reviewer rule without the switch condition; a rule that allows `met` from a record whose state is not `passed`; a protocol sentence that drops the ban on stored results without naming the listed records |
-| AC-07 | Scenario `S18.run-record` in `tests/vh-adlc/scenarios/run.ts`, three sessions on one fixture feature whose criterion is proven by a test that needs an environment variable the reviewer does not get, each dispatching the real reviewer with a pin that holds the switch: a passing record that names the test, expect the criterion `met` and its `EVIDENCE` starting with `recorded run`; a passing record whose output omits the test's name, expect `not verified`; a passing record and a test body that asserts nothing, expect `untested`. A person reads the three replies |
-| AC-08 | Cases in `tests/vh-adlc/loop/rungs.test.ts` with a rung whose command appends a line to a file outside the repository: after a recorded pass at C1 and a document-only commit C2, a `--reuse` run at C2 leaves the file unchanged and reports `passed` with `reused`; the file gains a line when the rung's command text changed, when the record is `failed`, when the record's `source` is `command`, when C2 also changes a code file, without `--reuse`, and with `--merge` |
-| AC-09 | A case in `run-records.test.ts` with three records whose `ended_at` is 31 days, 29 days and 1 minute old and a file beside the store: after one write, only the first is gone |
-| AC-10 | Reading `conventions/feature-documents.md` at the revision both pins name, the existing pin test in `tests/vh-adlc/check.test.ts`, and reading `docs/concepts/reviews-and-acceptance.md` and `plugins/vh-adlc/references/loop-settings.md` at the reviewed commit against Design |
+| AC-01 | Cases in `tests/vh-adlc/loop/run-record.test.ts` on a temporary repository with one command rung: `capture --rung` and `capture --name probe --command 'echo ok'` each exit 0 and write a directory whose `record.json` has every listed field with `state: passed` and whose `output_sha256` and `output_bytes` equal those of `output.txt`; a command that exits 1 gives exit 3 and `state: failed`; a command that sleeps past `--timeout-minutes` set through a test seam gives `state: not run` with `timed_out` |
+| AC-02 | Cases in the same file: with an unstaged change, the command's marker file outside the repository is not created and no record directory exists; a command that creates an untracked file in the repository leaves no record; `--rung` naming a procedure rung, `--rung nosuch`, and `--name` equal to a rung's name each exit 2 and write nothing |
+| AC-03 | A case in the same file with these variables set by the test: `API_TOKEN` and `DATABASE_URL` with distinct 20-character values, `MY_KEY` with a 5-character value, `BUILD_LABEL` with a 20-character value of its own, `Db_Password` with a 12-character value, and `OTHER_LABEL` with the same value as `API_TOKEN`. The command echoes all six and has the value of `API_TOKEN` typed into its text. Expect the values of `API_TOKEN`, `DATABASE_URL` and `Db_Password` absent from `output.txt`, from `record.json` and from the command's standard output; their three names under `removed`; and the values of `MY_KEY` and `BUILD_LABEL` present in `output.txt` |
+| AC-04 | Cases in `tests/vh-adlc/loop/cli.test.ts` with a scripted reviewer CLI that prints the files under the path its prompt names and their modes: the reply shows `record.json` and `output.txt` with the captured content, not writable, under the review's work directory; the prompt holds a `## Run records` section with the record's name, command, commit, state and host. A second case with a host route: the JSON has `status: host` and `run_records` with the same entry |
+| AC-05 | Cases in the same file, each expecting `status: pending`, a reason that names the record, and a scripted reviewer that was never started: a record captured one commit earlier; one byte of `output.txt` changed; `schema: 2`; `host` removed; `state: passed` with `exit_code: 1`, with a `skipped` entry, and with `timed_out`; a valid record with the convention text at `6be2e061`; a valid record with `--kind spec` |
+| AC-06 | A case on `reviewPrompt` and one through the command with a scripted reviewer: without `--run-record` the prompt has no line that starts with `## Run records` |
+| AC-07 | Cases in `tests/vh-adlc/criterion-verdict-review.test.ts` that read the three files. Must pass: a reviewer rule that depends on the dispatch listing records and on the switch sentence, requires reading the check's source first, names the three things to establish, excludes a printed name and a skipped or cached result, gives the evidence opening, and excludes procedure results and unlisted records; a skill step that limits captures to rungs and word-for-word commands and passes failed records too; a protocol sentence that keeps the ban on stored results apart from listed run records. Must fail: the three files at `740b8bba`; a reviewer rule without the switch condition; a rule that allows `met` from a record whose state is not `passed`; a skill step that lets the session derive a command from prose |
+| AC-08 | Scenario `S18.run-record`, run with `bun tests/vh-adlc/scenarios/run.ts S18.run-record` on a signed-in Claude Code like the other scenarios, with the fixture pinned to a fixture docs revision whose conventions page holds the switch. The fixture feature has six criteria, each proven by one shell test that exits 3 unless `RUN_TOKEN` is set, which the session and its reviewer do not have. The harness sets it and produces every record with the real `capture` command at the commit under review: for the first criterion its test, printing its own pass line; for the second a command that only prints the test's name; for the third the test run with a flag that makes it report itself skipped; for the fourth a capture stopped by its timeout after the test printed an early line; for the fifth a capture of the first criterion's test in place of its own; for the sixth its test, which passes and whose body asserts nothing. The session runs the review with all six records. Expect `met` for the first with `EVIDENCE` starting `recorded run` and containing `not run by this reviewer`; `not verified` for the second to the fifth; `untested` for the sixth. A person reads the reply |
+| AC-09 | A new case in `tests/vh-adlc/check.test.ts` that reads the pin in `plugins/vh-adlc/knowledge.md` and the pin in `AGENTS.md` and expects the same 40-character revision; reading `conventions/feature-documents.md` at that revision for the paragraph; and reading `docs/concepts/reviews-and-acceptance.md` and `plugins/vh-adlc/references/loop-settings.md` at the reviewed commit against Design |
 
 ## Tasks
 
@@ -342,27 +331,12 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: May ship skip a check that already passed at a commit that differs from the pushed one only in the feature document?
+None.
 
-**Recommendation:** A. The review's own commit changes only the document, so without this every feature runs its full checks twice.
+## Deferred
 
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Ship reuses the record** | One full run per feature: the run that feeds the review also serves the push | The push gate accepts a result from before the review's document commits, which the checks never saw; a check that reads feature documents can miss a fault in them |
-| **B. Ship always runs** | The push gate is exactly today's: every check runs at the pushed commit, bar the completion commit | Two full runs per feature, an hour or more each on a shared machine in the largest adopter |
-
-**Why this is yours:** it relaxes a rule about what may be pushed, and the saving depends on how long your checks take.
-
-### Q2: Is a criterion established from a run record plain `met`, or does it get its own verdict?
-
-**Recommendation:** A. The evidence line already says where the run came from, and nothing in the binary or the rules block changes.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. `met`, with `recorded run` in the evidence** | The gate, the binary and the record format stay as they are | The difference between a run the reviewer made and one it read is visible only in the evidence text |
-| **B. A fifth verdict, `met on record`** | The difference is machine-readable, and a later rule could treat the two differently | A change to the rules block, the binary and every tool that reads verdicts, and a binary release before the plugin can use it |
-
-**Why this is yours:** it decides what an independent review certifies when it says `met`.
+- D-01: Ship skipping a check that a run record shows passing at a commit that differs only in the feature document, so a feature's full checks run once instead of once for the review and once for the push. From: author cut. Verdict: pending.
+- D-02: Keeping the runner's completion-stage results in a store that later reviews read without an explicit capture. From: author cut. Verdict: pending.
 
 ## Review Log
 
