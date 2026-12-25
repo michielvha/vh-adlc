@@ -185,3 +185,55 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `5fbff1eda3d3af3c40b10955d78e6ca241d9646d` | claude-opus-5-5 | procedural | Advisory pass on the host vh-adlc-reviewer, opus requested, because Codex rejects the configured model for this account. Six should-fix findings and one nit. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Codex (mapping paragraph and spike questions); Design, The list (Waiting since, Detail, Title); Glossary (Failed, Finished); AC-01
+EVIDENCE: `codex app-server generate-json-schema` (codex-cli 0.163.0) into /tmp: the `Thread` object in v2/ThreadListResponse.json has `name` ("Optional user-facing thread title", nullable), `status`, `updatedAt`, `recencyAt`, `parentThreadId`, `ephemeral`, and no read state, no time the status was entered, and no tool name. Read state exists only in the `thread/readState/changed` notification; no client request returns it (ClientRequest.json lists `thread/list`, `thread/read`, `thread/loaded/list`, none for read state). `systemError` is a thread status, while the glossary defines Failed as "The chat's last turn ended in an error", which `thread/list` without turns cannot see. The launcher today spawns a fresh `codex app-server` per read and kills it (`plugins/vh-adlc-cockpit/codex.go:43-62`), so no subscription would exist to receive read-state notifications. So "maps ... idle with unread state to finished" cannot be done from `thread/list`, "Waiting since: When the chat entered this reason" and "longest wait first" have no Codex source for a thread already waiting when the pane opens, a permission row's tool name has no Codex source, and a thread with a null `name` has no defined title because the preview is forbidden. The spike's three questions cover none of these.
+PROPOSAL: Add spike questions for read state (does a persistent connection receive `thread/readState/changed` for desktop-held threads, and what is the initial state) and for failure, and state in Design the Codex source for waiting-since (for example first observed by the launcher, marked as such), that Codex permission rows carry no tool name, and what a null `name` shows. Align AC-01 and the glossary with what Codex can report.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Codex (spike question 2 and the hook-event fallback); Owner summary
+EVIDENCE: `RecordCodexHook` routes each event to a socket named by a digest of that event's own thread ID and drops it when nobody listens (`plugins/vh-adlc-cockpit/codex_events.go:83-99`, comment "With the panel closed there is no listener"); the launcher listens only on its bound thread's socket (`listenCodexEvents(eventsDir, thread.ID)`, `plugins/vh-adlc-cockpit/codex.go:250`). The recorded kinds are `SessionStart, UserPromptSubmit, PreModelRequest, PermissionRequest, SubagentStart, SubagentStop, Stop, Interrupt` (`codex_events.go:20-23`), with no question or failure kind. So events of other threads never reach the launcher as built, spike question 2 is a "no" by construction, and even with rerouting a hook source sees only transitions after the pane opened, so a chat already waiting at launch is missed and AC-01's "every other Codex chat that waits" cannot be met from it.
+PROPOSAL: Either state the routing change the fallback needs (a shared listener for other threads, still memory-only) and the limit that chats already waiting at launch are absent, or drop the hook fallback and let a "notLoaded" answer block the Codex step directly.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, Claude Code (write and remove events); AC-02
+EVIDENCE: Design: the mod "writes when a permission request is left undecided ... when the chat asks the user a question ... It removes the record when a new turn starts and when the session ends." Approving a permission or answering a question continues the same turn, so nothing clears the record: other panes keep showing "Waiting for permission" or "Asked you a question" for a chat that no longer waits, until the turn completes. The existing mod already hooks `classic.PostToolUse`, `classic.PostToolUseFailure` and `classic.PermissionDenied` (`plugins/vh-adlc-cockpit/claude/hooks/register.js:116-128`), which mark the decision. AC-02 only bounds removal of a finished chat, so the stale wait would pass its proof.
+PROPOSAL: Remove or replace the record when the waiting tool call is decided (PostToolUse, PostToolUseFailure, PermissionDenied, or the answer to AskUserQuestion), and add to AC-02 and its fixture that an answered wait leaves the list.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Background (Native feature check)
+EVIDENCE: The check states "The Claude Code mod API has no call that lists other sessions". The cited types (claude-code.d.ts, 2.1.332) define a `ListAgents` tool whose result has `sections[].rows[]` with `name`, `id`, `type`, `status` (line 28601), described with peer sessions on this machine ("Recipient: a peer session name from ListAgents", line 24236; "Ask a session ON THIS MACHINE to send you ONE notice when it next goes idle", line 24250), and plugins can run tools through `$.tool.call` (line 172). The document records no check of whether this native peer listing gives the other sessions, their titles or a wait state, or at least liveness that would retire crashed records sooner than 24 hours.
+PROPOSAL: Record whether `ListAgents` through `$.tool.call` lists other local Claude Code chats and what its `status` reports, and either use it or say why the store fallback is still needed and when it is retired.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Test Plan, AC-02; Design, Claude Code (Concurrent writes)
+EVIDENCE: `claude plugin test` answers `$.store` through `mock.store`, "a store in memory" (claude-code.d.ts line 22650). A fixture where "two sessions write in the same tick and reads both records back" over that mock passes whether or not the real store file loses a concurrent write, and it cannot show that a live session's `$.store.get`/`keys` sees another process's writes at all (the type only says the store is "A JSON file of the plugin's own ... kept between sessions and hot reloads"). Design says "The implementation proves with two sessions writing at once that neither record is lost", and the stop condition depends on that proof; the manual journey with two chats does not write at the same moment.
+PROPOSAL: Make the concurrent-write and cross-session read proof a manual or scripted run with two real Claude Code processes on one store file, with a pass condition, and keep the mock fixture for record logic only. Add stale reads to the stop condition.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Scope (Variant D in the Claude Code pane); AC-07; Test Plan, AC-07
+EVIDENCE: Scope promises "the same order and content in the Claude Code pane within its native elements" and Phase 3 builds "D's order in the native pane", but every AC-07 proof is a browser check, `contrast.mjs` or the in-place browser check, which exercise the Codex panel (`panel.js`), not the Claude native pane rendered by `register.js` `ui.render`. A Claude pane with the wrong section order passes AC-07.
+PROPOSAL: Add a `claude plugin test` render check of section order (and in-place update where it applies) for the Claude pane, or state in AC-07 which pane it covers and add a criterion for the Claude pane.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan, AC-03; Design, Storage rule; AC-05
+EVIDENCE: AC-03 proof: "The Claude fixture store holds a record tagged for Codex and the Claude pane omits it." The storage rule lists the only stored fields (session ID, title, reason, tool name, waiting-since, written-at) with no harness tag, and the Claude store is the plugin's own file under the Claude Code configuration directory, which Codex never writes. The fixture tests a field the design forbids, and the pane would omit it only as an unknown format.
+PROPOSAL: Describe the AC-03 Claude fixture as a record of an unknown format, or drop that half of the row and rely on the store being Claude-only.
