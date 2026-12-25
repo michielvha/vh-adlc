@@ -1,0 +1,37 @@
+/* B. Board */
+:root { --page: 104rem; }
+.board { display: grid; gap: 1.25rem; }
+.pulse { display: grid; gap: 0.6rem; }
+.lead { max-width: 80ch; font-size: 1.0625rem; }
+.board-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.lanes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.pane { display: none; }
+@media (min-width: 40rem) { .lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 76rem) {
+  .board-grid { grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem); }
+  .lanes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+  .pane { display: block; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; padding: 1.1rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--surface); box-shadow: var(--shadow); }
+}
+.lane { min-width: 0; padding: 0.6rem; border-radius: 0.75rem; background: var(--sunken); border-top: 3px solid var(--k-edge); }
+.lane > h2 { display: flex; align-items: center; gap: 0.35rem; margin: 0.1rem 0.2rem 0.6rem; font-size: 0.875rem; }
+.lane > h2 .i { color: var(--k); }
+.lane-empty { margin: 0.2rem; color: var(--quiet); font-size: 0.875rem; }
+.cards { display: grid; gap: 0.5rem; }
+.card { display: grid; gap: 0.2rem; width: 100%; padding: 0.6rem 0.7rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--surface); color: var(--text); text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.card-name { font-weight: 650; line-height: 1.3; }
+.card-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 0.875rem; line-height: 1.4; }
+.card.k-you .card-line { color: var(--text); }
+.card-facts, .card-age { color: var(--quiet); font-size: 0.75rem; }
+.card-age { display: flex; align-items: center; gap: 0.25rem; }
+.card-age.late { color: var(--you); }
+.card[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+@media (hover: hover) { .card:hover { border-color: var(--text); } }
+.lane.k-done .card { padding-block: 0.4rem; }
+.lane.k-done .card-name { font-weight: 500; }
+
+.board-history { padding: 1.1rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--surface); }
+.board-history > h2 { margin-bottom: 0.8rem; }
+@media (min-width: 60rem) { .history-columns { columns: 3; column-gap: 2rem; } .history-columns .event, .history-columns .day { break-inside: avoid; } .history-columns .day { break-after: avoid; } .history-columns .events { display: block; } .history-columns .event { margin-bottom: 0.7rem; } }
+
+.bone-s { height: 4rem; } .bone-lane { height: 22rem; }

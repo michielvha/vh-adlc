@@ -1,0 +1,31 @@
+/* C. Map */
+:root { --page: 100rem; }
+.map { display: grid; gap: 1.25rem; }
+.map-head { display: grid; gap: 0.9rem; }
+.lead { max-width: 80ch; font-size: 1.0625rem; }
+.map .tally ul { max-width: 44rem; }
+.map-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.map-main, .map-side { display: grid; gap: 1.25rem; min-width: 0; }
+.pane { display: none; }
+@media (min-width: 64rem) {
+  .map-grid { grid-template-columns: minmax(0, 1fr) minmax(21rem, 27rem); }
+  .map-side { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
+  .pane { display: block; }
+}
+.canvas, .solo-section, .pane, .map-history { padding: 1.1rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--surface); }
+.canvas { background: var(--sunken); }
+.canvas:focus, .solo-section:focus { outline: none; }
+.canvas > h2, .solo-section > h2, .map-history > h2 { margin-bottom: 0.3rem; }
+.map-history > h2 { margin-bottom: 0.8rem; }
+.hint { margin-bottom: 1rem; color: var(--muted); font-size: 0.875rem; }
+.hint-narrow { display: none; }
+@media (max-width: 47.99rem) { .hint-wide { display: none; } .hint-narrow { display: inline; } }
+.solo-group + .solo-group { margin-top: 0.9rem; }
+.solo-group h3 { margin-bottom: 0.4rem; font-size: 0.875rem; }
+.solo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.45rem; }
+.solo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; width: 100%; min-height: 2.5rem; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--bg); color: var(--text); text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.solo .badge { font-size: 0; gap: 0; }
+.solo-name { font-size: 0.875rem; font-weight: 550; }
+.solo[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+@media (hover: hover) { .solo:hover { border-color: var(--text); } }
+.bone-s { height: 4rem; } .bone-m { height: 9rem; } .bone-l { height: 20rem; } .bone-xl { height: 26rem; }

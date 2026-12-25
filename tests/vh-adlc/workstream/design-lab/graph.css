@@ -1,0 +1,22 @@
+/* The dependency canvas. Imported by the Map and the Desk. */
+.graph { position: relative; display: flex; align-items: stretch; gap: 3.25rem; padding: 0.25rem; }
+.edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.edge { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
+.edge-head { fill: var(--line-strong); }
+.edge-you { stroke: var(--you-edge); } .edge-head.edge-you { fill: var(--you-edge); stroke: none; }
+.edge-done { stroke-dasharray: 4 3; }
+.edge-hot { stroke: var(--text); stroke-width: 2.25; } .edge-head.edge-hot { fill: var(--text); stroke: none; }
+.layer { position: relative; display: flex; flex: 1 1 0; flex-direction: column; justify-content: center; gap: 0.7rem; min-width: 0; max-width: 17rem; }
+.node { display: grid; gap: 0.15rem; width: 100%; min-height: 3.5rem; padding: 0.5rem 0.65rem; border: 1px solid var(--k-edge); border-radius: 0.6rem; background: var(--surface); color: var(--text); text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.node-ask { background: var(--you-tint); }
+.node-outside { border-style: dashed; }
+.node-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; color: var(--k); font-size: 0.75rem; font-weight: 650; }
+.node-kind .ref { margin-inline-start: auto; font-size: 0.75rem; }
+.node-title { font-size: 0.875rem; font-weight: 600; line-height: 1.3; }
+.node-relation { color: var(--quiet); font-size: 0.75rem; }
+.node[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+@media (hover: hover) { .node:hover { border-color: var(--text); } }
+@media (max-width: 47.99rem) {
+  .graph { flex-direction: column; gap: 0.7rem; padding-inline-start: 2.1rem; }
+  .layer { max-width: none; }
+}

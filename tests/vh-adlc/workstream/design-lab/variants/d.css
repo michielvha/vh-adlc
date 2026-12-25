@@ -1,0 +1,25 @@
+/* D. Desk: the combined design. Loaded after graph.css, a.css and b.css. */
+:root { --page: 92rem; }
+.desk { display: grid; gap: 1.5rem; }
+.desk-head { display: grid; gap: 0.8rem; }
+.desk .lead { max-width: 70ch; font-size: 1.1875rem; line-height: 1.45; }
+.desk .tally ul { max-width: 46rem; }
+.desk-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem 2rem; align-items: start; }
+.desk-main { display: grid; gap: 1.75rem; min-width: 0; }
+.desk-rail { min-width: 0; }
+@media (min-width: 72rem) {
+  .desk-grid { grid-template-columns: minmax(0, 1fr) 21rem; }
+  .desk-rail { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
+}
+@media (min-width: 110rem) { .desk .stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .desk .stack > .unconfirmed, .desk .stack > .calm { grid-column: 1 / -1; } }
+.desk .ask:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.canvas { padding: 1.1rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--sunken); }
+.canvas > h2 { margin-bottom: 0.3rem; }
+.hint { margin-bottom: 1rem; color: var(--muted); font-size: 0.875rem; }
+.hint-narrow { display: none; }
+@media (max-width: 47.99rem) { .hint-wide { display: none; } .hint-narrow { display: inline; } }
+.rest-group { margin-bottom: 1rem; }
+.rest-group h3 { margin-bottom: 0.45rem; font-size: 0.875rem; }
+.desk .cards { grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); align-items: start; }
+.desk .finished > summary h3 { font-size: 0.875rem; }
+.link { min-height: 1.75rem; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 550; text-align: start; text-decoration: underline; cursor: pointer; }
