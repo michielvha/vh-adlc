@@ -30,7 +30,7 @@ signalling between systems. Before you recommend, file or specify it, write the 
 
 - The harm: who is affected, how often, how bad it is, and whether it heals on its own.
 - The simplest alternative without machinery: a process rule, a manual step, documentation, or
-  waiting for a later milestone.
+  waiting for a later milestone. Say what that alternative would leave unsolved.
 
 When the machinery would give an agent harness a capability, such as scheduling or messaging between
 sessions, first check whether each harness the repository supports already provides it. Use the native
