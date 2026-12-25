@@ -31,9 +31,9 @@ totals only. Its header states the method. Every number below is its output.
    and search results, is 86.5 percent.
 4. **Coming back to an idle session is expensive.** A session left for more than an hour writes its whole
    context to the cache again. That happened 142 times and was 15 percent of the usage.
-5. **Rules are enough.** Handing work to a fresh session at a natural break, before the context passes
-   400,000 tokens, would have saved about a third of the week's usage. The host already has a setting that
-   enforces a ceiling. No new mechanism is needed, only the rules and this measurement to check them.
+5. **Rules are enough to start with.** In a model on the recorded calls, handing over to a fresh session
+   whenever a call was above 400,000 tokens saves about a third of the week's weighted usage. The host has
+   its own setting for a ceiling. No new mechanism is proposed, only rules and this measurement to repeat.
 
 ## What a call costs
 
@@ -99,13 +99,14 @@ the context for the rest of the session.
 
 ## Coming back after a pause
 
-The host's cache keeps a conversation for about an hour. After that the next call writes the whole context
-again at 1.25 times the input price. 133 calls wrote more than half of their context again; they are 16.1
+When a session is left idle long enough, its next call writes context to the cache again at 1.25 times the
+input price instead of reading it. 133 calls wrote more than half of their context again; they are 16.1
 percent of the usage and 70.6 percent of all cache writes. The pause before such a call was 98 minutes at
 the median, with quartiles at 71 and 158.
 
 142 calls came after more than 60 minutes of idleness. A fresh session started from a handoff would have
-cost less than the cache they wrote in most of those cases: 11.3 percent of the week's usage.
+cost less than the cache they wrote in most of those cases, 11.3 percent of the week's usage in the model
+below. The gaps are gaps between recorded calls; the script does not know the cache's lifetime.
 
 This agrees with the resume trial in [#252](https://github.com/michielvha/vh-adlc/issues/252), which found a
 handoff into a fresh session cheaper than resuming for a long wait.
@@ -116,7 +117,7 @@ A handover costs what the fresh session spends to reach its floor: about 120,000
 note, 163,000 weighted. It saves a tenth of the difference between the old context and the floor on every
 later call.
 
-| Hand over above | Handovers in 61 sessions | Usage saved, net | Pays for itself after |
+| Hand over above | Handovers in 61 sessions | Weighted usage saved in the model, net | Pays for itself after |
 | --- | ---: | ---: | ---: |
 | 300,000 | 133 | 40.4% | 16 calls |
 | 400,000 | 57 | 35.7% | 8 calls |
@@ -132,24 +133,29 @@ Below about 250,000 a handover does not pay: the fresh session is back at 196,00
 
 ## What follows
 
-Five rules, in the order of what they save. They are specified in
-[session context rules](../../specs/session-context-rules.md).
+Three rules, specified in [session context rules](../../specs/session-context-rules.md), which was cut down
+after its review to what a session can see for itself:
 
 1. One bounded job per session. The next job starts in a fresh session.
-2. Hand over at a natural break before the context passes 400,000 tokens, and let the host's own compaction
-   setting hold that as a ceiling.
-3. Before a wait that will last more than an hour, hand over instead of waiting.
-4. Wait in one blocking call, not in a loop of short looks.
-5. Bound output where it is produced, and read the part that is needed.
+2. Before a wait that is known to be long, hand off through the existing paths instead of keeping the session
+   open.
+3. Wait in one call, and ask commands for the part that is needed.
 
-What the measurement does not support: shortening the skills to save usage. They are under 2 percent of
-what sessions carry. The reason to shorten them is that a model follows a short procedure better, which is
-finding 2 of the [core review](loop-core-review-2026-12-25.md), not a usage argument. The trial in
-[#100](https://github.com/michielvha/vh-adlc/issues/100) found the same from the other side: a shorter skill
-saved less than the spread between runs.
+The size itself is left to the host's compaction setting, with a pilot value the owner chooses. Handing
+unfinished work to another session because of its size is not specified: the model above says it would
+save the most, and the procedure has no safe path for it yet.
+
+What the measurement does not support: shortening the skills to save usage. Paths that match them are under
+2 percent of the tool-result characters carried. The reason to shorten them is that a model follows a short
+procedure better, which is finding 2 of the [core review](loop-core-review-2026-12-25.md), not a usage
+argument. The trial in [#100](https://github.com/michielvha/vh-adlc/issues/100) found the same from the
+other side: a shorter skill saved less than the spread between runs.
 
 ## Limits
 
+- The measurement shows what sessions were made of. It does not show why a particular session reached its
+  usage limit, and the weights are published price ratios, not a subscription's accounting.
+- A session is one transcript file; a resumed session stays one, and a subagent's own usage is not counted.
 - One host, one harness, four days, one adopter's workload. Codex sessions were not measured; its rollout
   files hold a running token count and the context window, so the same questions can be asked there.
 - Carried characters ignore compaction, so they overstate what a compacted session carried.
