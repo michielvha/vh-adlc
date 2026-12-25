@@ -413,6 +413,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | R-1 | spec | `8f216ac2` | gpt-6.2-sol | procedural | Advisory pass through the GitHub Copilot CLI while Codex is out: findings, all should-fix |
+| 2026-12-25 | R-1 | spec | `4c1a7bad` | n/a | n/a | accepted by owner |
 
 ### R-1
 
