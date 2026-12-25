@@ -296,3 +296,84 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `90bfb78c` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI: 10 should-fix, 1 nit. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Glossary and The command; AC-01 and AC-03
+EVIDENCE: AC-03 requires verification to fail when any byte of a held record changes, but the digest normalizes CRLF, drops trailing blank lines and supplies a final LF. Changing only those bytes can pass. AC-01 also requires untouched records to stay byte-for-byte identical, which a whole-file normalization would break. The tests use an ordinary evidence edit and compute the expected digest from lines, so they miss both differences.
+PROPOSAL: Choose exact-byte record identity or explicitly define which differences verification accepts. Specify the byte range, separator ownership, encoding and treatment of final line endings; copy untouched ranges without normalization. Pin expected digests independently and test LF, CRLF, missing final LF and blank separators against the chosen contract.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Glossary, The command and Why the gates stay honest; AC-01, AC-02 and AC-04
+EVIDENCE: The two record-start patterns are not the gate's parser. `internal/rules/rules.go:278-329` trims trailing spaces and tabs before matching finding headers and severity, counts `NO FINDINGS` anywhere and requires exactly one severity per finding. At lines 338-373, it consumes consecutive indented criterion continuations and requires a valid verdict immediately after them. `internal/doc/doc.go:511-577` also detects headings that cut records short. A finding header with a Markdown hard break can pass the gate but be missed by the proposed splitter; masking an extra severity or a heading can make a previously failing review pass. The proof rows do not exercise these cases or a missing implementation verdict.
+PROPOSAL: Match the existing parser for supported records and refuse ambiguous or malformed input rather than repairing it by withholding. Define what happens when the source repeats an ID, not just when `--ids` does. Add fixtures for hard breaks, a missing implementation verdict, and malformed input whose gate result would otherwise change.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Failure paths and The procedure (Restore); AC-05
+EVIDENCE: The post-restore `review check` compares the subsection just written with the file supplied to it (`internal/review/review.go:28-44`). It cannot detect an intervening edit that the restore overwrote, or a private file replaced after `--verify` if both the write and final check use the replacement. AC-05 skips verification entirely and can pass even if restoration ignores the markers or both reviews were already stale.
+PROPOSAL: Verify the exact bytes to be written against the current subsection, abort if that subsection changed, and preserve unrelated document edits. Restore in a new commit without changing the original review or acceptance commit IDs. Exercise the actual verify-and-restore procedure on an initially fresh fixture, including a changed subsection that must survive untouched.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design / The procedure (Keep and Tell) and Failure paths
+EVIDENCE: The private copy is required only before temporary cleanup, not before the marker is committed or pushed. An ephemeral host can be reclaimed after publication with no durable copy ever made. The proposed name also does not distinguish all repositories, targets or competing attempts, and a host-and-path report does not give an owner on another machine access. The repo already has local state precedents: `scripts/retro/folder.ts` rejects in-repository destinations and `scripts/retro/save.ts` creates owner-only files.
+PROPOSAL: Make a successful, non-overwriting private save a precondition of publication. Reuse the owner-only, outside-checkout pattern, name the copy unambiguously, and require an owner-accessible handoff or an approved existing private location before an ephemeral host is released. Keep the locator out of Git and public reports. This needs no synchronized store; a genuinely lost copy can still leave an accepted marker, which the gates do not distinguish from a recoverable one.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background; Design / The procedure and The conventions change; AC-06
+EVIDENCE: The numeric gate result and the independent review obligation are different. `review-scope.ts` selects the latest eligible ancestor review and strips the Review Log from the diff; `cli.ts` sends the target and diff, not a private copy of the earlier findings. The reviewer reads those from the target document. The pinned standard requires checking earlier fixes and raising still-present always-blocking defects; AC-06 would require the agent to skip a held finding and return nothing about it, while the proposed convention paragraph changes only storage. That instruction can suppress a defect the next reviewer independently finds.
+PROPOSAL: Keep the stated limit on checking a fix without its private record, but state the exception in the shared convention and preserve the duty to report an independently observed defect. Give the owner a private disposition and make any unverified earlier fix explicit. Limit the equivalence claim to binary decisions on valid records: tasks and implement use the gates, resume uses `fresh` and `next`, and `all_met` reads criterion annotations. None of those performs the scoped reviewer's substantive check.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary; Design / The procedure (Keep and Tell)
+EVIDENCE: A mode-0400 records file is only one copy. `review-route.ts:528-584` writes a prompt file, captures stdout and stderr, and reads Codex session logs for attestation. `cli.ts:250-256` prints the full outcome, including `reply` and `records` on success; the pending procedure can put the raw reply in a handoff. The transcript may already contain the detail before `withhold` runs. The prompt file does not contain the new reply by default, and the source does not establish what each host retains in usage logs. Retro reads the current conversation, not just the public document, and its explicit redaction rule is for credentials.
+PROPOSAL: State that withholding protects the committed Review Log, not copies already made by the route, model provider or host. Treat raw replies, captures, logs, subsequent prompts and handoffs as private wherever they contain the detail; keep them out of shared reports, including retros. Name provider retention as outside this feature's control rather than promising privacy from file permissions.
+
+FINDING: F-07
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design / Glossary and The procedure (When, Act and Restore)
+EVIDENCE: `WHERE` does not survive in a held finding, but ID, kind and severity do, and an implementation record keeps its exact criterion text. Those signals can identify the area, especially beside the diff that fixes it. A public, unkeyed digest can also confirm a plausible guess at a short record. The eligibility rule excludes a record that names a weakness without instructions, even when the retained context would make those instructions unnecessary. The first release containing a fix is not necessarily the project's disclosure point for supported affected versions.
+PROPOSAL: State what the marker still reveals and require a publication decision when the kept text or accompanying change gives away the defect. Tie restoration to the project's disclosure decision for affected supported versions. If guessed text must not be publicly confirmable before then, use a private random nonce with the commitment and disclose it at restoration; otherwise document that the digest checks integrity, not confidentiality.
+
+FINDING: F-08
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design / The procedure (When, Tell and Restore); Test Plan AC-06
+EVIDENCE: “In doubt ... hold” does not distinguish doubt about whether a defect is live from doubt that the record is eligible at all. A session can accidentally hold embarrassing draft-only criticism or publish a revealing record that lacks explicit misuse steps. The owner gets only an ID, severity and locator, and no one is explicitly responsible for revisiting the marker after release. AC-06 can pass on prose that names every required phrase without settling either decision.
+PROPOSAL: Give the session a short decision rule with one live, one draft-only and one ambiguous example. For ambiguity, record the reason privately and give the owner a usable way to inspect the record and its disposition. Assign the restoration follow-up when the marker is created. Prove these decisions with a short walkthrough rather than more phrase matching.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-02 and AC-05
+EVIDENCE: `fixtures/build.ts:382-395` can inject records directly, so a blocking fixture is runnable even though `review-route.ts:581-583` rejects blocking spec replies on the current advisory pin. The negative proof only requires the named condition to fail, however, so a broken transform that makes the held subsection malformed can pass for the wrong reason. Merely comparing two `stale` booleans likewise passes when both are stale for unrelated reasons.
+PROPOSAL: Identify the blocking case as a direct binary compatibility test, separate from dispatch. For negatives, require the same substantive gate reason and show that the held records still parse; for positives, require explicit passes on otherwise eligible fixtures. Assert that both review targets are present and fresh before the restore, and still fresh afterward.
+
+FINDING: F-10
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context / Background; Design / The command; Test Plan AC-06 and AC-07
+EVIDENCE: A rule alone does not reliably preserve gate inputs or give restoration an independent check, so automation for the transform and verification is justified. The proposed cross-file prose checker adds a second policy specification without proving the procedure. AC-07 has an existing pinned-page reader in `check.test.ts:109-122`, but “against Design” supplies no pass condition for the concept page, whose current prose and diagram both say records are stored verbatim.
+PROPOSAL: Keep the transform and restore check, and cut the broad prose mutation suite. Use the existing pinned-page reader for pin agreement and the switch, plus a bounded manual check of the protocol, skills, reviewer instructions and concept page. Check that a wrong pin, unconditional withholding, or obsolete verbatim-only guidance fails that proof.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background and Design / The command
+EVIDENCE: `savedRecords` does create a mode-0400 file, but the cited `cli.ts:134-145` range is not its definition. The protocol citation is accurate; `review check` compares normalized subsection lines with the supplied file, not with `records_sha256` or an attested reply. The cache helper in `scripts/loop/pages.ts` locates convention pages; it does not load record patterns for the scripts. The cited `gh` result, even if correct for this repository, says nothing about adopters' visibility, and the adopter incident is reported rather than reproducible from this checkout.
+PROPOSAL: Fix the citations and describe the exact check and cache behavior. Say that pushing to a public remote publishes the record, and describe the incident as an anonymized operator report rather than a fact measured from the reviewed tree.
+
