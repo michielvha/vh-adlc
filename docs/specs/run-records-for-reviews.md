@@ -368,3 +368,119 @@ None yet; written once the document is planned.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `779c044c` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI: 16 should-fix. |
+
+### R-1
+
+FINDING: F-01
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > Secrets; AC-03
+EVIDENCE: The store redacts only `output.txt`. The literal command goes into `record.json` and the reviewer prompt. A controller can accidentally expand a qualifying environment variable into `--command`, putting its value in the prompt even if output redaction works. The proposed CLI also prints the runner result without saying whether its output is redacted. The five-variable test exercises neither path.
+PROPOSAL: Keep raw command strings out of reviewer-visible metadata. Use a safe label for display and a separate local comparison mechanism if needed. Apply the disclosure rule to every emitted field and test a qualifying value in both an expanded argument and command output, checking the saved files, CLI JSON and dispatch.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > Secrets; AC-03
+EVIDENCE: AC-03 requires every qualifying value to disappear and every nonqualifying value to stay. If `BUILD_LABEL` and `API_TOKEN` have the same value, or a short value occurs only within a longer qualifying value, no implementation can meet both requirements. The proposed test uses separate values and misses the conflict.
+PROPOSAL: Make secret removal take precedence over preservation and specify how to report overlapping matches. Add one overlap case and retain a separate nonmatching control.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > The review
+EVIDENCE: The prescribed `cli.ts rungs --stage completion --run true --reuse <doc>` invocation leaves out required arguments. `cli.ts` requires `--repo` before dispatch and `--base` for `rungs` outside the `--merge` path. Copying the instruction as written runs no checks.
+PROPOSAL: Give the full invocation with `--repo <dir> --base <default branch>`, and exercise it through the CLI in the pre-dispatch proof.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-05; Test Plan AC-05
+EVIDENCE: `cli.ts:57-60` embeds the canonical agent body directly in every prompt. AC-06 changes that body. Omitting the new run-record section cannot make the old-pin prompt byte-for-byte equal to today's. Comparing two calls to the modified builder lets both include the same unintended changes.
+PROPOSAL: Unless exact bytes are a compatibility requirement, test that the old pin exposes no run-record section and preserves the old verdict behavior. If exact bytes are required, specify conditional rendering of the agent instructions and compare against a pre-change fixture.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Failure paths; Test Plan AC-01 and AC-09
+EVIDENCE: Renaming a temporary directory over an existing nonempty record directory does not replace it on Linux or macOS. The second write can fail and leave an earlier pass visible after a later failure. Also, an interrupted temporary directory may have no `ended_at`, so the specified cleanup rule cannot age it as promised. The proof rows cover neither case.
+PROPOSAL: Publish a single atomically replaceable artifact or use immutable per-attempt artifacts with deterministic selection. Prove pass-then-fail, interrupted publication and concurrent writes; if temporary cleanup stays, give it an age source independent of record metadata.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > The review; AC-06 and AC-07
+EVIDENCE: The new step takes a command from a Test Plan row and runs it in the controller's environment because the independent reviewer cannot run it. Test Plan rows can name manual procedures, examples or checks that require particular credentials and fixtures. The current review skill dispatches the independent reviewer or hands off; it does not grant the controller authority to execute every command mentioned in prose. AC-06 only checks for wording, and AC-07 can pass with preseeded records even if this step is broken or runs unintended commands.
+PROPOSAL: Consume records made during authorized verification. For a missing record, use an explicitly selected executable check rather than inferring a shell command from prose. Prove that the real dispatch can use a record produced that way and that a missing or unsuitable record leaves the criterion `not verified`.
+
+FINDING: F-07
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > The record and The review; Test Plan AC-01, AC-02 and AC-07
+EVIDENCE: `rungs.ts:83-105` observes a `bash -c` process. Its zero exit can reflect the last pipeline stage, a wrapper that swallowed a test failure, or a suite that skipped or cached the relevant test. It already distinguishes a runner timeout as `not run`, but the planned proofs do not show that interrupted, skipped or partial output stays ineligible. AC-07's positive control requires a passing record that names the test, which can pass even if the name is only a banner.
+PROPOSAL: Define `passed` as a completed process outcome, not criterion proof. Require the reviewer to match the actual command, selector, fixture and per-test outcome to every part of the criterion, and to disclose that execution was not independent. Add controls for a printed-but-unexecuted test, a skipped or cached result and an interrupted run that emitted an early pass line. A later retry should not silently erase a known failure.
+
+FINDING: F-08
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > The record and The review; Test Plan AC-01
+EVIDENCE: `rungs.ts:52-80` checks HEAD and Git-visible changes before and after execution. It deliberately ignores ignored files; it also cannot tell whether a command temporarily changed inputs and restored them. The record contains no execution context beyond hostname and command, so a pass using an ignored fixture, different toolchain or local configuration can look like evidence for a criterion that requires another environment.
+PROPOSAL: State exactly what the before-and-after check establishes and what it does not. Require nonsecret context only where the criterion depends on it, and treat a run without that context as insufficient. Add a fixture whose ignored input changes the outcome without changing Git status.
+
+FINDING: F-09
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > Listing records and Reuse by the runner; Test Plan AC-04 and AC-08
+EVIDENCE: Plain `git diff --name-only` can report only the destination of a rename; the existing `git-paths.ts:30-33` helper disables rename detection and uses NUL delimiters for this reason. The proposed comparison also has no direction or lineage rule, so depending on how an empty diff is treated, a sibling or later commit can supply a record. Nothing validates that caller-supplied `<doc>` is the actual feature document rather than another changed file.
+PROPOSAL: Validate the feature path and use the existing exact path helper. Define the eligible relationship between the run and target commits, and preserve the actual run SHA. Add rename-into-document, unrelated-history and reverse-direction controls. Account explicitly for checks whose inputs include the feature document.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background; Open Questions Q1; Design > The conventions change
+EVIDENCE: Q1 describes one or two full runs per feature. Reuse affects command rungs only: `vh-adlc-ship/SKILL.md` still runs repository verification commands for projects without rungs and performs written-procedure rungs separately. `merge.ts:103-112` can require another exact-head run. The current ship exemption also applies only in the same invocation, not on a resumed push. The pinned `conventions/testing.md` still requires exact-commit evidence, and `conventions/test-strategy.md` still calls for a full uncached run on the final commit before shipping.
+PROPOSAL: Describe the saving as reuse of eligible command rungs between review and ship, identify the checks and retry paths that remain, and reconcile any proposed cross-commit treatment with the testing and delivery rules before presenting either option.
+
+FINDING: F-11
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > The review and Reuse by the runner; Test Plan AC-08
+EVIDENCE: The review step says both “no passing record” and “no record serves X.” A failed record or a same-name record with a different command therefore has no clear retry behavior. Calling `rungs --reuse` runs every applicable command that does not qualify for reuse, not just a selected missing check. AC-08's changed-command case can also pass if changing the command changes a second committed path, because commit mismatch alone then forces execution.
+PROPOSAL: Separate evidence selection from retry policy and define what happens for a failed, incomplete or mismatched record. Test command and source mismatch in isolation, and check the stage's exit and `advance` result as well as the side-effect marker. Clarify whether `--merge --reuse` is refused or executes without reuse; the current design and criterion imply different contracts.
+
+FINDING: F-12
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > Listing records, The review and Compatibility; Test Plan AC-04 and AC-07
+EVIDENCE: The dispatcher validates a mutable store path and gives the reviewer that path to open later. Another linked worktree can replace or prune it in between, pairing metadata from one run with another run's output. The private clone does not copy the Git-common store, and an absolute path cannot carry the evidence to another clone or host. The rejected cases do not cover an unknown schema or a structurally invalid pass, such as `passed` without a successful exit.
+PROPOSAL: Give the dispatch a stable, validated snapshot of only the selected evidence. State that the store is local to one Git common directory and that a lane without access gets no evidence, not an implied pass. Reject unknown schemas and inconsistent records; prove that a missing, replaced or unsupported artifact cannot support `met`.
+
+FINDING: F-13
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > Simplest alternative, The record and Reuse by the runner
+EVIDENCE: The observed harm is lost proof at review time. Automatic pre-dispatch runs, a repository-wide inventory, write-triggered pruning and a second use as a push cache add scheduling, retention and gate behavior that is not needed to hand the reviewer an existing result. Context's #434 example already had saved transcripts; the local gap was qualifying and handing off that evidence.
+PROPOSAL: Compare the proposed store with a smaller review-only path: one explicitly captured result for a check the reviewer cannot run, passed directly to that review. Keep automatic inventory, pruning and delivery reuse only if a measured workflow requires them.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background; Test Plan AC-07
+EVIDENCE: The cited #434 example does not demonstrate that this design would have cleared all three criteria. `docs/specs/follow-up-verdicts.md` ties the runs to `94c9af2` and `a904f37`, and R-3 to `73341fb3`. Both comparisons include changes outside the feature document; the former also changes scenario code. The proposed selector rejects both. S18's three cases do not exercise what a fresh run at the actual review target would require.
+PROPOSAL: Separate the evidence that the harm occurred from evidence that this mechanism removes it. Specify the S18 invocation, required signed-in route and test pin, and produce its positive record through the real runner at the reviewed SHA rather than seeding it.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Open Questions Q2; Scope; AC-07 and AC-10
+EVIDENCE: Option B is described as a possible outcome, but Scope excludes changes to the binary, gate and machine-read verdict lines, AC-07 requires plain `met`, and Design says the rules block stays unchanged. `internal/gate/gate.go:216-234` parses the records and checks `rules.VerdictMet`; adding a new token by itself does not let the feature complete.
+PROPOSAL: Mark option B as requiring a revised scope, criteria, parser and gate contract, including compatibility with older readers, before it can be accepted as an implementable option.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-10
+EVIDENCE: The existing pin test at `tests/vh-adlc/check.test.ts:442-444` only checks that `knowledge.md` contains one full SHA. It does not compare that SHA with the repository's `AGENTS.md`. The row can pass when the plugin fallback and this repository resolve different conventions.
+PROPOSAL: Compare both declared SHAs, then read the convention page at the shared revision and verify the agreed paragraph there. Keep the two local documentation reads as separate checks.
+
