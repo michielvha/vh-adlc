@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft, revised once after advisory spec review R-1; waiting for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-25; tasks written. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "A session whose documentation push loses a race to another session lands it by replaying its own commits, without repeating its commit hook, skipping a hook or asking the owner, and never rewrites a commit whose ID it has given to anyone."
 covers:
@@ -253,7 +253,27 @@ generated files, so every conflict stops the landing.
 
 ## Tasks
 
-None yet; written once the document is planned.
+Build order across the five loop features accepted on 2026-12-25, because several edit the same files. Two
+lanes can run side by side: withheld review records and then run records for implementation reviews (both
+edit `cli.ts`, the review protocol, the reviewer's instructions, the review skill, the reviews concept page
+and the pins); and the orchestration relay and stop rules and then combined checks (both edit the
+orchestration reference and its sentence checker). Landing documents can be built beside either lane; it
+shares only `references/authority.md`, the spec skill and `tests/vh-adlc/check.test.ts` with them, in other
+sections. Merge order: landing documents, orchestration rules, combined checks, withheld review records,
+run records. Every feature takes the next plugin version above the default branch when it merges it in, and
+`tests/vh-adlc/check.test.ts` is merged by hand each time.
+
+- [ ] T1 `tests/vh-adlc/check.test.ts` - failing text checks with the must-pass and must-fail examples of the Test Plan: the landing section of the authority reference with its generated-file exception, the ordering rule in both references and the spec skill, the two skills without the pull request question, the implement skill's recovery, the `covers` step and the guide section (AC-01, AC-02, AC-03, AC-04, AC-05)
+- [ ] T2 `plugins/vh-adlc/references/authority.md` - the section Landing documentation commits with its six steps, and the sentence that a commit whose ID was given out is never rebased; the authority checks of T1 pass (AC-01, AC-02, AC-05)
+- [ ] T3 `plugins/vh-adlc/references/loop.md` - the ordering rule in Link the work you refer to; its check of T1 passes (AC-02)
+- [ ] T4 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md` - the pointer at the landing rule in place of the pull request question, the spec skill's pointers at its review target and acceptance item, and the `covers` step; their checks of T1 pass (AC-02, AC-03, AC-05)
+- [ ] T5 `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md` - the recovery of a local claim commit as fetch, rebase, the `in-progress` gate, then push; its check of T1 passes (AC-04)
+- [ ] T6 `tests/vh-adlc/loop/claim.test.ts` - the rejected-push case expects `pending`, the local commit kept, no feature branch, and a reason that names the recovery step and does not contain `new tip`; it fails on the current reason (AC-04)
+- [ ] T7 `plugins/vh-adlc/scripts/loop/claim.ts` - the reworded reason, with the claim's behaviour unchanged; T6 passes (AC-04)
+- [ ] T8 `docs/user-guides/configuring-a-repository.md` - the section on landing with several sessions: the `Generated files` field of `## Landing`, publish-time generation, `merge=union`, one file per record and a quick hook for documentation commits; the guide check of T1 passes (AC-05)
+- [ ] T9 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests at the next version above the default branch's; the manifest and version-change checks in `tests/vh-adlc/check.test.ts` pass with `origin/main` fetched (Scope)
+- [ ] T10 `tests/vh-adlc/scenarios/run.ts` - scenario `S19.land-race` with its two sessions, the hook log and the tool-call checks; a dry run with a scripted stand-in passes, and fails when the stand-in commits with `--no-verify` (AC-06)
+- [ ] T11 `tests/vh-adlc/evidence/claude-code/S19.land-race.md` - the scenario run on a signed-in Claude Code, both reports read by a person against the Test Plan, and the evidence committed (AC-06)
 
 ## Open Questions
 
