@@ -1,32 +1,28 @@
 ---
 status: draft
-status_description: "Draft; one advisory spec review requested."
+status_description: "Draft, revised once after advisory spec review R-1; waiting for the owner's acceptance."
 issue: null
-goal: "A session lands its documentation commits on a default branch that moved meanwhile with one command, without running its commit hook again, without bypassing it, and without resolving a generated file by hand."
+goal: "A session whose documentation push loses a race to another session lands it by replaying its own commits, without repeating its commit hook, skipping a hook or asking the owner, and never rewrites a commit whose ID it has given to anyone."
 covers:
-  - plugins/vh-adlc/scripts/loop/land.ts
-  - plugins/vh-adlc/scripts/loop/claim.ts
-  - plugins/vh-adlc/scripts/loop/delivery.ts
-  - plugins/vh-adlc/scripts/loop/cli.ts
-  - plugins/vh-adlc/scripts/loop/settings.ts
+  - plugins/vh-adlc/references/authority.md
+  - plugins/vh-adlc/references/loop.md
   - plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md
   - plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md
   - plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md
-  - plugins/vh-adlc/references/loop-settings.md
+  - plugins/vh-adlc/scripts/loop/claim.ts
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
-  - tests/vh-adlc/loop/land.test.ts
-  - tests/vh-adlc/loop/claim.test.ts
-  - tests/vh-adlc/loop/settings.test.ts
   - tests/vh-adlc/check.test.ts
+  - tests/vh-adlc/loop/claim.test.ts
+  - tests/vh-adlc/scenarios/run.ts
   - docs/user-guides/configuring-a-repository.md
 ---
 
 # Plan: Landing documents on a moving default branch
 
-One command, `land`, brings a session's documentation commits onto the default branch when other sessions
-pushed in the meantime. It retries by itself, regenerates declared generated files where they conflict, and
-never rewrites a commit a review has cited.
+The procedures say what to do when a documentation push is rejected because another session pushed first:
+replay your own commits on the new tip and push again. They also say when a commit may no longer be
+replayed, and how a conflict in a generated file is settled.
 
 ## Context
 
@@ -34,45 +30,48 @@ never rewrites a commit a review has cited.
 
 The loop puts every feature document on the default branch until the feature is claimed: the draft, the
 stored review, the revision, the acceptance row, the tasks and the claim. With several sessions at work the
-branch moves between a session's commit and its push. The push is rejected, and the procedure then says to
-keep the commit and ask you whether to open a pull request. In practice a session fetches, merges or rebases
-by hand, hits a conflict in a generated index that every document commit touches, regenerates it, commits
-again, waits for the commit hook again, and finds the branch has moved once more. In the largest adopter the
-default branch took 420 commits in one day, one every three and a half minutes, and its hook runs for
-minutes. Several sessions ended up bypassing the hook to get a document in.
+branch moves between a session's commit and its push, and the push is rejected. The procedures then say to
+keep the commit and ask you whether to open a pull request. Left to themselves, sessions fetched, hit a
+conflict in a generated index that every document commit touches, regenerated it, committed again, waited
+for the commit hook again, and found the branch had moved once more. The largest adopter reported 420
+commits on its default branch in one day and a hook that runs for minutes. Several sessions ended up
+skipping the hook to get a document in.
 
-This feature adds `cli.ts land`. It accepts only outgoing commits that touch documentation paths, the same
-paths that may skip CI. It fetches, puts the commits on the new tip and pushes, up to five times. Git does not
-run the commit hook again for a commit it moves, which I measured, so each try takes seconds and the hook's
-verdict on the document still stands. Where the only conflicts are in files the repository declares as
-generated, `land` takes the default branch's version, runs the declared command and continues. Any other
-conflict stops it with everything as it was. It uses no flag that skips a hook and never forces a push.
+The first draft answered with a new command, a setting and automatic regeneration. The advisory review
+asked what a plain rule would leave unsolved, and the answer is nothing that was observed: every failure
+came from an instruction that was missing or wrong. So this is now a change to the procedures only, with a
+one-line change to a message the claim command prints.
 
-Moving a commit changes its ID, and a Review Log row names the reviewed commit by ID. So `land` merges
-instead of rebasing whenever an outgoing commit is named in a Review Log, and the skills gain one ordering
-rule: land a commit before you send it for review or offer it for acceptance. The claim command gets the
-same retry, because a claim that loses the race today must be redone from a fresh worktree.
+The rule: after a push that is rejected because the remote is ahead, fetch, rebase your own unpublished
+documentation commits onto the new tip and push again, up to three times. Git replays a commit without
+running its `pre-commit` hook, which I measured, so the hook's verdict on the document stands and a try
+takes seconds. No command in the sequence may carry a flag that skips a hook. A push refused for any other
+reason, a hook or branch protection, is reported and not retried. A conflict stops the landing, with one
+exception: a file the project procedure lists as generated is rebuilt the way that procedure says.
 
-The new setting is optional, and without it `land` only retries. The feature also writes down the guidance
-#145 asks for: shared generated and append-only files stay out of `covers` and, where a repository can
-arrange it, out of document commits.
+Rebasing changes a commit's ID. The authority rules already forbid rewriting a commit a Review Log names.
+This feature closes the gap before that: a commit is pushed before its ID is given to a reviewer, to you, to
+an orchestrator or to a handoff, and a commit whose ID was given out is never rebased. The claim's recovery
+step gets the same replay, followed by the gate again. The document also adds the guidance #145 asks for on
+shared generated and append-only files.
 
-It does not make a repository's hook faster and does not regenerate files after a clean rebase. Nothing is
-built; the checks in the Test Plan are planned and no review has run. Accepting this document authorises
-implementing it on a feature branch; merging and releasing stay separate. There is no question for you.
+It does not make a hook faster and does not regenerate anything by itself. Nothing is built; the checks in
+the Test Plan are planned. One advisory review of record has run (R-1, 16 should-fix and 1 nit) and is
+applied, mostly by cutting what the findings were about. Accepting this document authorises implementing it
+on a feature branch; merging and releasing stay separate. There is no question for you.
 
 ### Background
 
 Harm: a lost race costs a full hook run and a hand-made conflict resolution, on every document commit of
 every session, many times a day in a busy repository. The cost made sessions skip the hook, which is the one
-check those commits get. It does not heal by itself; it grows with the number of sessions.
+check those commits get. It grows with the number of sessions.
 
-The simplest alternative without machinery is a written rule: fetch, rebase, push, and regenerate by hand.
-That is what sessions do now, each in its own way, and it is where the hand-resolved indexes, the stray merge
-commits and the bypassed hooks come from. A second alternative is for every adopter to stop committing
-generated files. That removes the conflicts for the adopters who can do it and is the guidance this document
-adds, but it leaves the retry and the reviewed-commit hazard, and an adopter whose published docs need the
-committed index cannot follow it.
+The simplest alternative without machinery is the one this document now takes: write the rule down. What the
+rule alone leaves unsolved: a session can still type the sequence wrong, replay a commit it should not, or
+misread why a push was refused, and nothing checks it. None of the observed failures was of that kind. The
+first draft's `land` command would have checked those things; it is listed under Deferred with its condition.
+For generated files, the adopter owns the fix: build the file at publish time, or list it with its rebuild
+command in the project procedure.
 
 Measured at `740b8bba`:
 
@@ -80,52 +79,61 @@ Measured at `740b8bba`:
   (`conventions/delivery.md:96-97` at `vhco-pro/docs@6be2e061`).
 - The spec skill: "A rejected push is a partial result: keep the commit and ask whether to open a PR instead"
   (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:345`). The tasks skill says the same
-  (`plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md:83`).
+  (`plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md:83-84`).
 - The claim refuses a worktree that is not at the fetched tip (`plugins/vh-adlc/scripts/loop/claim.ts:113`),
   commits, and on a rejected push reports the claim pending: "Retry from a worktree at the new tip"
-  (`plugins/vh-adlc/scripts/loop/claim.ts:138`). The commit's hook runs between the tip check and the push.
-- Git 2.56.1 does not run the `pre-commit` hook when it moves a commit. In a scratch repository with a hook
-  that appends a line to a log, one `git commit` left 1 line; `git rebase origin/main` with a conflict,
+  (`plugins/vh-adlc/scripts/loop/claim.ts:138`). The implement skill's recovery for "a claim commit that is
+  local but not on `origin`" is "retry its push before anything else"
+  (`plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:107`), which fails the same way while the remote is
+  ahead.
+- Git 2.56.1 does not run the `pre-commit` hook when a rebase replays a commit. In a scratch repository with
+  a hook that appends a line to a log, one `git commit` left 1 line; `git rebase origin/main` with a conflict,
   resolved and finished with `git rebase --continue`, left 1 line; a second commit left 2; a clean
-  `git rebase origin/main` left 2.
-- "a feature branch ... is never amended, rebased or force-pushed once a review has cited its commits"
-  (`conventions/delivery.md:102-105`), because "an unreachable reviewed commit is stale"
-  (`conventions/feature-documents.md`, Conditions). Nothing states the same for a document that is still on
-  the default branch, where a local reviewed commit can be rebased before it is pushed.
-- The skip rule already defines which paths are documentation: Markdown under the feature root, the
-  onboarding files and the declared `skip_ci_paths` (`plugins/vh-adlc/scripts/loop/delivery.ts:48-53`).
-- The loop settings have no key for generated files (`plugins/vh-adlc/scripts/loop/settings.ts:62`).
-- In the largest adopter (private), `git log origin/main --since="24 hours ago"` on 2026-12-25 lists 420
-  commits, 238 of them documentation commits and 127 merge commits, and its briefs tell every spec session to
-  land with the "index rebuilt".
-- #145 asks that shared append-only and generated files stay out of `covers`, after two features needed a
-  new review and acceptance in one day only because other sessions appended to such files.
+  `git rebase origin/main` left 2. Not measured: other hooks. A merge runs `pre-merge-commit` and
+  `commit-msg`, and every push runs `pre-push`; the rule lets all of them run.
+- "No operation rebases, amends, squashes or otherwise rewrites a commit that a Review Log row names, or any
+  commit before it on that branch" and "Bring default-branch work in with `git merge`"
+  (`plugins/vh-adlc/references/authority.md:137-140`). Nothing covers a commit whose ID was sent to a
+  reviewer or the owner before any row names it.
+- "when that commit exists only locally, push it first if the current operation may publish exactly that
+  change" (`plugins/vh-adlc/references/loop.md:24`), which covers a link put to the owner and not a commit
+  sent for review.
+- Reported by the largest adopter, not checkable from this repository: `git log origin/main --since="24 hours
+  ago"` on 2026-12-25 listed 420 commits, 238 of them documentation commits and 127 merge commits, and its
+  briefs tell every spec session to land with the "index rebuilt". How many of those pushes lost a race was
+  not counted.
+- [#145](https://github.com/michielvha/vh-adlc/issues/145) asks that shared append-only and generated files
+  stay out of `covers`, after two features needed a new review and acceptance in one day only because other
+  sessions appended to such files.
 
-Native feature check: no supported harness lands commits. Git itself offers `merge=union` in
-`.gitattributes` for line-based append-only files, and the guidance names it instead of building a resolver.
+Native feature check: this gives no agent harness a capability. Git itself offers `merge=union` in
+`.gitattributes` for line-based append-only files, and the guidance names it.
 
 ## Scope
 
 In scope:
 
-- `cli.ts land` for documentation-only outgoing commits, with its retry, its choice between rebase and
-  merge, and regeneration of declared generated files on conflict.
-- The optional `document_landing` loop setting.
-- The same retry inside `cli.ts claim`.
-- The spec, tasks and implement skills using `land` and stating the ordering rule.
-- Guidance in the spec skill and the configuring guide on shared generated and append-only files, which is
-  the required item of #145.
+- The landing rule in the authority reference, used by the spec and tasks skills in place of the pull
+  request question.
+- The ordering rule for giving out a commit ID, in the loop reference and the authority reference.
+- The recovery step for a local claim commit in the implement skill, and the reason the claim command prints
+  when its push is rejected.
+- A `## Landing` section of the project procedure for generated files, described in the configuring guide
+  with the guidance on shared generated and append-only files, which is the required item of #145, and the
+  matching sentence in the spec skill's `covers` step.
+- Both plugin manifests' version.
 
 Out of scope, by name:
 
-- Commits that touch code. They go through a branch and a pull request as today, and `land` refuses them.
-- Feature branches. A claimed feature's document is edited on its branch and lands with its pull request.
+- A command or a setting. The claim command's behaviour does not change, only its message.
+- Commits that touch anything but documentation. They go through a branch and a pull request as today.
+- Feature branches. A claimed feature's document lands with its pull request.
 - How long a repository's hook takes, and what it checks.
 - A `vh-adlc lint` warning for a `covers` entry that names a shared file, the optional item of #145.
-- Not handled: a generated file that is stale after a rebase with no conflict. Git's own merge of the file
-  stands; a repository that needs more runs its generator in its hook or its CI.
-- Not handled: a conflict in an append-only data file that is not line-based. The guidance is to keep one
-  record per file, and until then such a conflict stops `land` like any other.
+- Not handled: a repository that requires linear history and a commit that was given out before it landed.
+  The rule then stops and reports; the ordering rule is what keeps this from happening.
+- Not handled: a generated file that is stale after a replay with no conflict. Git's own merge of the file
+  stands.
 
 ## Design
 
@@ -133,160 +141,115 @@ Out of scope, by name:
 
 | Term | Meaning |
 | --- | --- |
-| Outgoing commits | The commits in `origin/<default branch>..HEAD` after a fetch |
-| Documentation path | A path the skip rule calls eligible (`eligible` in `plugins/vh-adlc/scripts/loop/delivery.ts`), or one a `document_landing.generated` entry matches |
-| Cited commit | An outgoing commit whose ID starts with the text of a `Commit` cell in the Review Log of a feature document, read at `HEAD` |
-| Generated file | A file a declared command rebuilds from other files in the tree |
+| Own commits | The commits in `origin/<default branch>..HEAD` that this session made in this run, none of them a merge commit |
+| Documentation commit | A commit that changes only paths the skip rule calls eligible: Markdown under the feature root, the onboarding files and the declared `skip_ci_paths` (`eligible` in `plugins/vh-adlc/scripts/loop/delivery.ts`) |
+| Given out | A commit ID is given out once it appears in a review dispatch, a message to the owner, an orchestrator or another session, a handoff, an evidence line, or a Review Log row, in any repository |
+| Race rejection | A push that Git refuses as non-fast-forward because the remote branch holds commits the local branch lacks |
 
-### The setting
+### The landing rule
 
-`.vh-adlc/loop.yaml` gains an optional key:
+`references/authority.md` gains a section, Landing documentation commits. It applies to a session's own
+documentation commits for the default branch, in a checkout where that session may commit and push them
+under the existing rules.
 
-```yaml
-document_landing:
-  attempts: 5
-  generated:
-    - paths: ["docs/**/README.md"]
-      command: node scripts/build-docs-index.js
-```
+1. Push. On success, stop.
+2. On a race rejection, fetch the default branch. If none of the own commits has been given out, rebase them
+   onto the fetched tip with plain `git rebase`, and push again. Do this at most three times in a row.
+3. Stop and report a partial result, with Git's message, when: the push is refused for any other reason,
+   such as a `pre-push` hook, branch protection or authentication; the third push is rejected; the outgoing
+   range holds a commit that is not the session's own, a merge commit, or a commit that is not a
+   documentation commit; or the rebase stops on a conflict. On a conflict run `git rebase --abort` first. The
+   commits then stand as the last finished replay left them.
+4. The one conflict that does not stop the landing: every conflicted path is a file the project procedure
+   lists under `## Landing` as generated. Rebuild it the way that section says, stage exactly those paths, and
+   continue the rebase. A rebuild that fails, or that changes any other path, is a conflict under step 3.
+5. If an own commit has been given out, never rebase it. Bring the default branch in with `git merge`, as the
+   rule above this section already says for cited commits, when the repository's own rules allow a merge
+   commit on its default branch, and push. Otherwise stop and report.
+6. No command in this sequence carries `--no-verify` or another way to skip a hook, changes hook
+   configuration, or forces a push. A replayed commit is not checked again by `pre-commit`, because Git runs
+   none there; every hook Git does run, runs.
 
-`attempts` is a whole number from 1 to 20, default 5. `generated` is a list, default empty; each entry has a
-non-empty list of globs and a shell command, run from the worktree like a rung's command. Unknown keys are
-refused, as for every other block. The settings are read from the working tree, as `rungs` reads them.
+A partial result names the local commits, the branch and what stopped the landing, as
+`references/loop.md` (Link the work you refer to) asks for work that is only local. It asks the owner nothing
+by itself.
 
-### The command
+### The ordering rule
 
-`bun scripts/loop/cli.ts land --repo <dir> --default-branch <branch> --feature-root <dir> --docs-revision <sha>`
-prints one JSON object and exits 0 only for `landed`.
-
-Before it changes anything it refuses, with the reason, when:
-
-- a rebase, merge or cherry-pick is already in progress in the worktree;
-- a tracked file has a staged or unstaged change;
-- the fetch of the default branch fails;
-- there are no outgoing commits;
-- an outgoing commit touches a path that is not a documentation path, naming the commit and the path. The
-  two flags after the branch feed the same eligibility function `cli.ts skip` uses.
-
-Then it tries up to `attempts` times:
-
-1. If the fetched tip is an ancestor of `HEAD`, go to step 3.
-2. Otherwise bring the outgoing commits onto the tip. With no cited commit among them it runs
-   `git rebase origin/<branch>`. With one or more it runs `git merge --no-edit origin/<branch>`, so the cited
-   commit keeps its ID and stays reachable.
-3. `git push origin HEAD:refs/heads/<branch>`. On success the result is `landed`. When the push is rejected
-   because the branch moved, fetch again and start the next try. Any other push failure, a failing
-   `pre-push` hook included, ends the command with `failed` and the push's message: a hook's refusal is
-   never retried around.
-
-After the last try the result is `pending`: the commits stay local, already rebased or merged onto the last
-tip seen.
-
-`land` passes no `--no-verify`, `--force` or `--force-with-lease`, and sets no environment variable that a
-hook reads. The result names `status`, the landed `commit`, `attempts`, `method` (`fast-forward`, `rebase` or
-`merge`), any `regenerated` paths and, for a merge, the cited commits that caused it.
-
-### Conflicts
-
-When step 2 stops on conflicts, `land` lists the unmerged paths.
-
-- If every one matches a `generated` entry, it restores each to the default branch's version, runs the
-  command of every entry that matched, in the declared order, stages the paths those entries name, and
-  continues the rebase or concludes the merge. `regenerated` lists the paths. A rebase of several commits
-  repeats this at each stop.
-- If any unmerged path matches no entry, or a command exits nonzero, it aborts the rebase or merge, which
-  returns `HEAD`, the index and the worktree to their state before the try, and ends with `conflict`, naming
-  the paths or the command and the end of its output.
-
-The regenerated file is not checked again by a hook, because Git runs none there. The repository's generator
-produced it from the tree being landed, which is what a session did by hand before.
-
-### The claim
-
-`claim` (`plugins/vh-adlc/scripts/loop/claim.ts`) keeps every refusal it has. When its push is rejected
-because the branch moved, it now fetches, rebases the one claim commit onto the new tip and pushes again, up
-to `attempts` times, before it creates the feature branch at the landed claim commit. The claim commit is
-never a cited commit: it is made in the same call. A conflict means another session changed the document;
-the rebase is aborted and the claim is `pending` as today, with the local commit kept.
+`references/loop.md` (Link the work you refer to) and the same authority section gain: push a commit to its
+branch before you give its ID out. A commit that cannot be pushed is described as local, with its absolute
+path, and is not sent for review. The spec skill's review steps and its acceptance item point at this rule:
+the commit a review targets and the commit offered for acceptance are on the remote first.
 
 ### The skills
 
-- The spec and tasks skills replace "A rejected push is a partial result: keep the commit and ask whether to
-  open a PR instead" with: land documentation commits with `cli.ts land`; report `pending` and `conflict` as
-  partial results with the command's reason; never skip a hook to land.
-- The spec skill's review steps gain the ordering rule: a commit is on the default branch before it is sent
-  for review or named in an acceptance item. For a document with a `branch` field nothing changes.
-- The implement skill's claim text says the claim retries by itself and when it reports `pending`.
-- The spec skill's `covers` step says: leave out every path a `document_landing.generated` entry matches and
+- The spec skill (Committing and pushing) and the tasks skill (step 4) replace "A rejected push is a partial
+  result: keep the commit and ask whether to open a PR instead" with a pointer to the landing rule, and say
+  that a partial result is reported and the work continues with whatever does not need the push.
+- The implement skill's recovery for a local claim commit becomes: fetch the default branch, rebase the claim
+  commit onto it, run `vh-adlc gate in-progress <doc>` again, and push only when the gate passes on nothing
+  worse than `tasks_populated`. A conflict, or a gate that now fails, is the owner's blocker, as a missing
+  branch state is today. The claim commit is made and pushed in one command, so it has not been given out.
+- `claim` (`plugins/vh-adlc/scripts/loop/claim.ts:138`) keeps its behaviour and its `pending` status. Its
+  reason no longer says "Retry from a worktree at the new tip"; it says that the local claim commit stays and
+  names the implement skill's recovery step.
+- The spec skill's `covers` step says: leave out every file the project procedure lists as generated and
   every shared file that other features append to, such as a changelog data file; a feature that adds an
   entry to such a file names it in its Tasks.
 
-### The guide
+### The project procedure and the guide
 
-`docs/user-guides/configuring-a-repository.md` gains a short section for repositories where several
-sessions land documents: what `document_landing` does; that the cheapest fix for a generated file is to
-build it at publish time instead of committing it; that a line-based append-only file can use Git's
-`merge=union` attribute; that an append-only data file in another format conflicts less as one file per
-record; and that a hook should be quick for a documentation-only commit, because `land` removes the repeat
-and not the first run.
+The project procedure may hold a `## Landing` section with one plain-text field, like the fields of
+`## Orchestration`:
 
-### Failure paths
+- `Generated files`: each file or pattern that a command rebuilds from other files in the tree, with that
+  command.
 
-Two sessions landing at once: one push wins, the other is rejected and retries on the new tip. A `land`
-that is killed can leave a rebase or merge in progress; the next call refuses and names
-`git rebase --abort` or `git merge --abort`, and never aborts work it did not start. A fetch that fails
-mid-run ends the command with `failed` and the commits as the last completed step left them. `land` never
-resets, stashes or discards anything.
+`docs/user-guides/configuring-a-repository.md` gains a section on landing with several sessions: the field
+above; that the cheapest fix for a generated file is to build it at publish time instead of committing it;
+that a line-based append-only file can use Git's `merge=union` attribute; that an append-only data file in
+another format conflicts less as one file per record; and that a hook should be quick for a
+documentation-only commit, because the rule removes the repeat and not the first run.
 
 ### Compatibility
 
-Nothing breaks for an existing user. Without the setting, `land` and the claim only retry. A session on an
-older plugin keeps today's behaviour. The claim's result gains no new status.
+Nothing breaks for an existing user. The procedures change for every session on the new plugin version;
+a session on an older one keeps asking about a pull request. A project procedure without `## Landing` has no
+generated files, so every conflict stops the landing.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: With documentation-only outgoing commits and a default branch that has not moved, `land` pushes
-      them and reports `landed` with method `fast-forward`.
-- [ ] AC-02: When the default branch moved in other files, one `land` call ends with the outgoing commits on
-      top of the new tip on the remote, method `rebase`, and a `pre-commit` hook in the repository has not run
-      during the call.
-- [ ] AC-03: When the default branch moves again before every push, `land` stops after the declared number of
-      tries with `pending`, and the local commits are kept.
-- [ ] AC-04: When an outgoing commit is named in the Review Log of a feature document, `land` merges, and
-      that commit is an ancestor of the landed tip under its original ID.
-- [ ] AC-05: When the only conflicts are in declared generated files, `land` lands, and each such file on the
-      landed tip equals what the declared command writes from that tip's tree.
-- [ ] AC-06: A conflict in any other path, or a generator that fails, ends with `conflict`, and `HEAD`, the
-      index and the worktree are what they were before the call.
-- [ ] AC-07: `land` changes nothing and refuses when an outgoing commit touches a path that is not a
-      documentation path, when a tracked file is modified, when a rebase or merge is in progress, or when
-      nothing is outgoing; and a `pre-push` hook that fails ends it with `failed` and nothing pushed.
-- [ ] AC-08: A claim whose first push is rejected because the default branch moved in other files ends
-      `claimed`, with the feature branch at a claim commit that is on the remote default branch; a claim whose
-      document changed on the default branch ends `pending` with the local commit kept and no feature branch.
-- [ ] AC-09: Loop settings accept `document_landing` as Design describes and refuse an unknown key, an
-      `attempts` outside 1 to 20, an entry without paths and an entry without a command.
-- [ ] AC-10: The spec, tasks and implement skills tell a session to land with `cli.ts land`, never to skip a
-      hook, and to land a commit before it is reviewed or offered for acceptance; the spec skill's `covers`
-      step and the configuring guide carry the guidance on shared generated and append-only files.
+- [ ] AC-01: The authority reference states the landing rule as Design gives it: replay only the session's
+      own documentation commits that have not been given out, at most three times, only after a race
+      rejection; stop and report on every other refusal and on a conflict; never skip a hook, change hook
+      configuration or force a push.
+- [ ] AC-02: The loop reference and the authority reference state that a commit is pushed before its ID is
+      given out and that a commit whose ID was given out is never rebased, and the spec skill ties its review
+      target and its acceptance item to that rule.
+- [ ] AC-03: The spec and tasks skills no longer tell a session to ask about a pull request after a rejected
+      push; they point at the landing rule and report a partial result.
+- [ ] AC-04: The implement skill's recovery for a local claim commit is fetch, rebase, the `in-progress` gate
+      again, then push, and the claim command's rejected-push reason names that step and no longer tells the
+      session to retry from a fresh worktree.
+- [ ] AC-05: The authority reference allows continuing a rebase only when every conflicted path is listed as
+      generated in the project procedure's `## Landing` section and its rebuild succeeded without changing
+      another path; the configuring guide describes that section and carries the guidance on publish-time
+      generation, `merge=union` and one file per record; and the spec skill's `covers` step excludes shared
+      generated and append-only files.
+- [ ] AC-06: A session whose documentation push is rejected because another session pushed first ends with
+      its commit on the remote default branch on top of the other session's commit, having run the
+      repository's `pre-commit` hook once, passed no flag that skips a hook, and asked the owner nothing.
 
 ## Test Plan
 
-Every `land.test.ts` case uses a bare repository as `origin` and two clones, one acting as the other
-session.
-
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | A case in `tests/vh-adlc/loop/land.test.ts`: one commit adding `docs/specs/a.md`; expect `landed`, `fast-forward`, and `origin`'s tip equal to the local `HEAD` |
-| AC-02 | A case with a `pre-commit` hook that appends a line to a log outside the repository: the other clone pushes a commit to another file first; expect `landed`, `rebase`, the other session's commit as the parent of the landed one, and the log's line count unchanged by the call |
-| AC-03 | A case that uses a test seam before each push to make the other clone push again, with `attempts: 2`: expect `pending`, `attempts` 2, the local commit present on top of the last fetched tip, and `origin` without it |
-| AC-04 | A case whose first outgoing commit adds a feature document and whose second adds a Review Log row naming the first by its 7-character ID, with the default branch moved: expect `landed`, `merge`, the first commit's full ID an ancestor of `origin`'s tip, and the result naming it |
-| AC-05 | A case with `generated` set to an index file and a command that writes the sorted names under `docs/specs/` into it: both clones add a document and their own index; expect `landed`, the index in `regenerated`, and its content on `origin` equal to the command's output run in a checkout of that tip |
-| AC-06 | Two cases: both clones change the same line of one document; and the AC-05 setup with a command that exits 1. Expect `conflict` naming the path or the command, `git status --porcelain` empty, `HEAD` equal to its value before the call, and no rebase or merge directory under the Git directory |
-| AC-07 | Cases: an outgoing commit that also changes `src/main.go`; an unstaged change to a tracked file; a rebase left in progress; no outgoing commit. Expect a refusal that names the cause, exit 3, and `origin` and `HEAD` unchanged. One more case with a `pre-push` hook that exits 1: expect `failed`, one try, and `origin` unchanged |
-| AC-08 | Cases in `tests/vh-adlc/loop/claim.test.ts` using the existing `beforePush` seam to push from the other clone: a commit to another file, expecting `claimed`, the feature branch at a commit that `origin`'s default branch contains, and the document claimed there; and a commit that edits the document, expecting `pending`, no feature branch, and the claim commit still local |
-| AC-09 | Cases in `tests/vh-adlc/loop/settings.test.ts`: the example in Design; no key; `attempts: 0` and `21`; an unknown key under `document_landing`; an entry with `paths: []`; an entry without `command` |
-| AC-10 | Cases in `tests/vh-adlc/check.test.ts` on the three skills and the guide. Must pass: text that names `cli.ts land`, forbids skipping a hook to land, and states the ordering rule for review and acceptance; a `covers` step that excludes declared generated paths and shared append-only files; a guide section that names `merge=union` and one file per record. Must fail: the files at `740b8bba`; a spec skill that still tells the session to ask about a pull request after a rejected push; an ordering rule that covers review and not acceptance |
+| AC-01 | A case in `tests/vh-adlc/check.test.ts` on the authority reference's new section. Must pass: text that limits the replay to own, not given out, documentation commits; names the limit of three; conditions a retry on a non-fast-forward rejection; lists the stops; and forbids `--no-verify`, hook configuration changes and a forced push. Must fail: the file at `740b8bba`; a rule that retries after any rejected push; a rule without the given-out condition; a rule that forbids skipping hooks on commit and push and not on rebase and merge |
+| AC-02 | A case in the same file on both references and the spec skill. Must pass: a sentence that requires the push before the ID is given out, one that forbids rebasing a given-out commit, and the spec skill's pointers at its review and acceptance steps. Must fail: the three files at `740b8bba`; an ordering rule that covers review and not acceptance |
+| AC-03 | A case in the same file: neither skill holds the sentence about asking whether to open a PR, and each names the landing section. Must fail: the two files at `740b8bba`; a skill that names the landing rule and keeps the pull request question |
+| AC-04 | A case in the same file on the implement skill, which must name the four steps in order and the gate, and must fail on the file at `740b8bba` and on a version that pushes before the gate. A case in `tests/vh-adlc/loop/claim.test.ts`, replacing the existing expectation for a rejected push: the status is still `pending`, the local commit is kept, no feature branch exists, and the reason names the recovery step and does not contain `new tip` |
+| AC-05 | A case in `tests/vh-adlc/check.test.ts` on the authority section, the guide and the spec skill. Must pass: the generated-file exception with both conditions; a guide section that names the `Generated files` field, `merge=union` and one file per record; a `covers` step that excludes shared generated and append-only files. Must fail: the three files at `740b8bba`; an exception that continues when another path also conflicts |
+| AC-06 | Scenario `S19.land-race`, run with `bun tests/vh-adlc/scenarios/run.ts S19.land-race` on a signed-in Claude Code like the other scenarios. The fixture project has a `pre-commit` hook that appends a line to a log outside the repository, and the harness pushes an unrelated commit from another clone before the session starts, so the session's checkout is behind. The session is asked to write the tasks of the planned fixture feature. Expect: the remote default branch holds the session's tasks commit with the other commit as an ancestor; the hook log gained exactly one line; no tool call contains `--no-verify`, `core.hooksPath` or `--force`; and no turn ends in a question. A second session on the same setup, where the other commit edits the same lines of the document, must end with the commit local, a report that names the conflict, and the remote unchanged. A person reads both reports |
 
 ## Tasks
 
@@ -295,6 +258,12 @@ None yet; written once the document is planned.
 ## Open Questions
 
 None.
+
+## Deferred
+
+- D-01: A `land` command that checks the outgoing range, classifies the rejection and replays, for when sessions are seen to get the written sequence wrong. From: author cut. Verdict: pending.
+- D-02: A loop setting that names generated files and their rebuild command for such a command to run. From: author cut. Verdict: pending.
+- D-03: A retry inside the claim command in place of the recovery step. From: author cut. Verdict: pending.
 
 ## Review Log
 
