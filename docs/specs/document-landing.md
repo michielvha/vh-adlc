@@ -300,3 +300,126 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `3d3ba578` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI: 16 should-fix, 1 nit. |
+
+### R-1
+
+FINDING: F-01
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > The command; Scope
+EVIDENCE: Scope excludes feature branches, but the command only checks the outgoing paths before pushing `HEAD` to the default branch. A feature branch, detached worktree, or shared default-branch checkout can contain documentation commits this session did not make or have permission to publish. The current claim checks branch ownership (`claim.ts:113-118`), and `references/authority.md:18,34,137-140` treats permission to publish and permission to rewrite as separate.
+PROPOSAL: Require an explicitly authorized commit range in an eligible, session-owned checkout, and refuse a non-default branch or detached HEAD unless a specific supported entry path authorizes it. Recheck the expected HEAD before moving it and push the verified candidate ID, not whatever `HEAD` names at push time.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Conflicts and Failure paths; AC-06
+EVIDENCE: The design promises abort back to the start of the current try; AC-06 requires restoration to the start of the call. A clean rebase followed by a rejected push and a conflict on the second try leaves the first rewrite in place. A generator can also create, change, or overwrite untracked files that Git does not restore. The proof exercises only a first-try failure, and merge state is recorded by `MERGE_HEAD`, a file, not a merge directory.
+PROPOSAL: Specify what is preserved on each stop, including ignored and untracked files, and distinguish an ordinary conflict from an interrupted run or an unconfirmed push. If call-entry restoration is required, hold the entry ID under a recovery ref and prepare the candidate without changing the caller's checkout until it can be advanced safely; test a second-try conflict and compare HEAD, index, file contents, and actual Git operation markers.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > The command; AC-02 and AC-04
+EVIDENCE: AC-02 requires a rebase whenever the default branch moved in other files, but a cited outgoing commit makes Design choose merge in exactly that case. AC-04 always requires a merge when there is a citation, but Design takes the fast-forward path when the fetched tip is already an ancestor of HEAD. Neither proof exercises the overlap.
+PROPOSAL: Limit AC-02 to eligible uncited commits on divergent history and AC-04 to cited commits on divergent history where a merge is permitted. Add a cited fast-forward case that keeps the original ID without adding a merge commit.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope; Design > Conflicts; AC-05
+EVIDENCE: Scope says, “Not handled: a generated file that is stale after a rebase with no conflict.” AC-05 nevertheless requires the output to match a fresh run at the landed tip. With two outgoing commits, the first can regenerate the index after a conflict and the second can replay cleanly while changing its inputs. The single-conflict fixture can pass even though the final index is stale in the supported multi-commit case.
+PROPOSAL: Align the criterion with the conflict-resolution point, or guarantee a final regeneration of files whose conflicts were resolved. Make the fixture force a real conflict and include a later clean replay that changes the generator's input.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > The claim; AC-08
+EVIDENCE: AC-08 requires `pending` if the other writer changed the document. Design stops only on a Git conflict. Another writer can change the accepted text at the bottom of the document while the claim changes its frontmatter, and Git can replay the claim cleanly even though `vh-adlc gate in-progress` ran before that change. The proof says only “edits the document,” so its result depends on where the edit lands.
+PROPOSAL: Compare the document at the new tip with the version the claim checked; if it changed, keep the local claim pending and require a fresh gate before publication. Make the negative fixture edit a non-overlapping part of the document so a plain rebase cannot pass the check.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > The skills; AC-10
+EVIDENCE: Design gives spec and tasks the `land` workflow, gives the review and acceptance ordering rule to spec, and gives implement `claim` retry instructions. AC-10 and its proof can be read to require all three skills to name `cli.ts land` and give the review and acceptance rule. A correct implementation that leaves implement calling `cli.ts claim` could fail.
+PROPOSAL: State and check the obligation for each skill separately. Include negative examples for instructions that mention `land` but still permit the old push fallback, or allow review or acceptance to proceed after landing returns `pending`.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background; Design > Glossary and The skills
+EVIDENCE: “Nothing states the same” for a document on the default branch is false: `references/authority.md:137-140` covers every operation, every commit a Review Log row names, and commits before it. A HEAD-only scan can miss a reference in another document added at the fetched tip, a row removed since an outgoing commit, or evidence in another repository. `internal/doc/doc.go:462-475` reads acceptance rows and normalizes commit cells; `internal/fresh/fresh.go:165-195,225-229` resolves abbreviated IDs and checks ancestry; `internal/gate/gate.go` also loads the accepted commit to compare its baseline. A prefix scan is not equivalent. A reviewer message, task evidence line, claim result, or handoff can name an ID before any row records it.
+PROPOSAL: Make land-before-cite apply to all durable evidence and handoffs, and only rewrite commits the session can affirm are unpublished and unreferenced; do not infer that from a missing row. If retaining a scan for existing citations, define its repository and tree scope, use the gate's commit-resolution semantics for review and acceptance rows, and refuse when preservation cannot be established.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary and Background; Design > Conflicts; AC-02
+EVIDENCE: The recorded experiment covers `pre-commit` for ordinary rebase and one `rebase --continue`; it does not show that hooks never run or that their verdict covers regenerated bytes. By default ordinary rebase replay invokes neither `pre-commit` nor `commit-msg`; rebase can run `pre-rebase` and `post-rewrite`, and reword or `--exec` can take paths that invoke other hooks. Cherry-pick can invoke commit-related hooks, and merge can invoke `pre-merge-commit` and `commit-msg`; concluding a conflicted merge with a normal commit can run `pre-commit`. Git invokes `pre-push` on push attempts that reach that stage. The proposed rebase relies on native replay not rerunning `pre-commit`; the proposed merge cannot make the same promise.
+PROPOSAL: Name the hook and phase the goal covers, state which checks apply to new merge commits and regenerated bytes, and test those paths with real hooks. Require normal hook execution where Git provides it; prohibit `--no-verify` on rebase as well as commit, merge and push, and do not change hook configuration to make a check pass.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary; Design > Glossary and The command; AC-07
+EVIDENCE: `delivery.ts:42-61` gates extra `skip_ci_paths` on the pinned convention; `cli.ts:185-191` uses the same predicate across commit, push range and PR diff. Design additionally counts anything matching `document_landing.generated`, so a generator glob can make a path eligible for direct landing that the skip rule would reject, including a code path. The proof's mixed commit does not cover that expansion, a rename out of code, a code change reverted later, or a replay whose upstream rename changes the destination path.
+PROPOSAL: Reuse the pinned skip-eligibility predicate and the per-commit NUL-delimited path accounting in `git-paths.ts`; use generated globs to choose a resolver, not to widen landing authority. Check the actual outgoing candidate against the same policy after replay or regeneration and add a negative fixture that would pass a net-diff or glob-only check.
+
+FINDING: F-10
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > The command; AC-04
+EVIDENCE: The check does not say what happens to an outgoing merge commit. `git-paths.ts` counts a merge's changes against its first parent, but ordinary rebase flattens merges and can lose a resolution made in the merge itself. Plain `git rebase` also leaves behavior exposed to settings such as `rebase.updateRefs`. Conversely, `git merge --no-edit origin/<branch>` puts the local tip first, changing the default branch's first-parent history, and an adopter requiring linear history will reject it. The shared delivery convention allows merge commits for feature PRs; that does not establish permission for this direct push.
+PROPOSAL: Refuse outgoing merges unless the design specifies how to preserve their results, and ensure rebase cannot update other branches or autostash. Permit a citation-preserving merge only under the adopter's direct-push and history rules; otherwise stop with the original commits intact and a clear next step.
+
+FINDING: F-11
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > The setting and Conflicts; AC-05 and AC-06
+EVIDENCE: `cli.ts:159,200-234` loads working-tree settings once before running rungs; `settings.ts` also supports an explicit commit's policy. The draft does not say whether `land` keeps its entry settings after fetch and replay or switches to settings from the fetched tip. Even with the command string held fixed, `node scripts/build-docs-index.js` can execute a different script after replay. Restoring a raw remote blob at each rebase stop can discard output from earlier replayed commits or fail when the fetched tip lacks the path. Staging every path matched by the entries can pick up unrelated edits, while a successful generator that writes elsewhere can leave changes behind.
+PROPOSAL: Specify which settings and script version may run and which replay tree supplies the inputs. Require a bounded, noninteractive run with an explicit environment and exact permitted outputs; distinguish missing tools from a failed generator, check the actual changes before staging, and cover out-of-scope writes and generated-file deletion in the proof.
+
+FINDING: F-12
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design > The command and Failure paths; AC-03 and AC-07
+EVIDENCE: The loop says to retry because the branch moved, but does not specify how to distinguish a non-fast-forward rejection from branch protection, a server hook, authentication, or an interrupted response after the server accepted the update. A concurrent ref change alone does not establish why a push failed. The proof covers two forced races and a client hook refusal, but not a retry that succeeds or a server refusal while the branch also moves.
+PROPOSAL: Define the attempt budget as push attempts, classify a confirmed race for the target ref using Git's machine-readable push result, and reconcile ambiguous delivery before any replay. State whether retries are immediate or use bounded backoff; test one two-writer success, exhaustion with the intended changes intact, and a server refusal that is not retried.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > The claim and The skills; AC-08
+EVIDENCE: `claim.ts:124-140` reserves the writer, commits, pushes once, and only then creates the feature branch. Its `beforePush` seam runs once after the commit; the current test uses a primary checkout and a linked host worktree, not two independent clones. A local-only claim already contains `in-progress` and the branch name, so invoking the claim command again is not a clean retry. The remote can also accept the claim before local branch creation fails. The implement skill already distinguishes local-only and published claims under Enter > Recover rather than restart.
+PROPOSAL: Preserve those recovery cases and report the exact candidate ID, whether it reached the remote, and whether the feature branch exists. Recheck the branch-name reservation after a race, and make the success proof assert that the reported ID, checked-out feature branch tip, and actual claim commit on the remote match. Update the old rejection test rather than leaving it to expect `pending` for a race the new command handles.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Compatibility; AC-09
+EVIDENCE: “A session on an older plugin keeps today's behaviour” is false once the new key is committed. `settings.ts:62,254` strictly rejects unknown top-level fields, and `cli.ts:159` loads those settings before ordinary commands, including `context` and `claim`. The AC-09 examples can also pass a parser that accepts fractional attempts, rejects the valid boundaries, or silently supplies the wrong default.
+PROPOSAL: State that omitting the key is compatible, but enabling it requires upgrading every active session that reads the settings. Test omission and defaults, both valid boundaries, non-integer values, and rejection of unknown fields at each new nesting level.
+
+FINDING: F-15
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Test Plan > AC-01, AC-02 and AC-07
+EVIDENCE: AC-01's remote-tip-equals-HEAD assertion can pass after replacing or dropping the original outgoing commit. AC-02 checks the new parent and no change to the hook log but not the document contents or whether the hook works in the fixture. AC-07 checks an unstaged edit and rebase state, but a command that overwrites a staged edit, ignores an active merge, or alters files while returning a refusal can still pass.
+PROPOSAL: For AC-01 compare the remote with the recorded pre-call commit ID; for AC-02 assert the landed document and confirm the hook fired for the original commit. For AC-07 exercise staged changes and active merge state, compare the index and working files as well as refs, and explicitly allow remote-tracking refs to move on fetch.
+
+FINDING: F-16
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context > Background; Scope
+EVIDENCE: The draft compares the full design with manual retry and with removing committed indexes, but not with a bounded fetch/rebase/push retry plus an adopter-owned way to publish the index. The traffic count does not say how often replay actually conflicts or how many repositories must commit an index alongside each document. A generator inside an ordinary pre-commit hook does not resolve a replay conflict because that hook is not run; building at publish time or keeping the generated update out of the document commits can remove the conflict in the first place.
+PROPOSAL: Use bounded retry of a known, uncited documentation range as the comparison baseline, with explicit stops for citations and conflicts. Cut the configurable attempt count, automatic citation scan and merge, and generic generator machinery unless a supported workflow shows that the smaller command plus adopter-owned generation cannot meet the goal.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: nit
+WHERE: Context > Background
+EVIDENCE: The quoted tasks fallback is at `plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md:84`, not line 83. The implementation sources cited at `740b8bba` are unchanged at the review target, but the private traffic count and issue #145 are not independently checkable from the supplied tree.
+PROPOSAL: Correct the tasks citation and label the traffic and issue statements as reported evidence, with the counting rule and an issue link or a short record accessible to the intended reviewers.
+
