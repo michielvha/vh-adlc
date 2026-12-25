@@ -1,6 +1,6 @@
 ---
 status: planned
-status_description: "Accepted by the owner on 2026-12-25; ready for task planning. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
+status_description: "Accepted by the owner on 2026-12-25; tasks written. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "A review record that describes a defect still live in shipped code can be stored with its detail held back, so the document lands now, a reader sees that something is held, and the full record is restored later from a private copy that is proven to be the same bytes."
 covers:
@@ -343,7 +343,27 @@ text says `withheld`.
 
 ## Tasks
 
-None yet; written once the document is planned.
+T1 to T14 need neither the conventions change nor the pin move. T15 writes the conventions paragraph and T16
+moves the pins after the owner merged it. The conventions paragraph goes into one pull request in
+`vhco-pro/docs` together with the paragraphs other loop features need, such as run records for
+implementation reviews; do not open a pull request for this feature alone.
+
+- [ ] T1 `tests/vh-adlc/loop/withhold.test.ts` - failing cases for reading a returned records file: every refused input Design lists, and the comparison of the four line forms with the patterns of the pinned rules block; they fail because the module does not exist (AC-03)
+- [ ] T2 `plugins/vh-adlc/scripts/loop/withhold.ts` - reading a records file into records with the strict input rules, each refusal naming its line; T1 passes (AC-03)
+- [ ] T3 `tests/vh-adlc/loop/withhold.test.ts` - failing cases for the held form and the record digest of a finding record and a criterion record in the four variants, LF, CRLF, no final line terminator and two blank lines between records, with the expected digests written into the test (AC-01)
+- [ ] T4 `plugins/vh-adlc/scripts/loop/withhold.ts` - the held form and the digest over a record's exact bytes, with every byte outside the named records copied unchanged; T3 passes (AC-01)
+- [ ] T5 `tests/vh-adlc/loop/withhold.test.ts` - failing cases for the first mode through `cli.ts withhold`: the private copy saved first, one copy after a second run, no overwrite of a different file, a destination inside a checkout refused, no held file when the save fails, an unknown ID and an ID given twice, and no record text in the command's output (AC-01, AC-02, AC-03)
+- [ ] T6 `plugins/vh-adlc/scripts/loop/withhold.ts`, `plugins/vh-adlc/scripts/loop/cli.ts` - the first mode: check, save the private copy under the state root or `--private-dir`, write the held file, print the paths and digests; T5 passes (AC-01, AC-02, AC-03)
+- [ ] T7 `tests/vh-adlc/fixtures/build.ts`, `tests/vh-adlc/loop/withhold.test.ts` - the gate cases on two copies of a fixture document with the locked binary, for a held should-fix and blocking finding and a held met and not met criterion; expected to pass at once, and shown to fail when the held form is made to drop the `SEVERITY:` or `VERDICT:` line (AC-04)
+- [ ] T8 `tests/vh-adlc/loop/withhold.test.ts` - failing cases for the restore mode: the subsection restored with every other byte unchanged, the four refusals that write nothing, `review check` against the private file, and both reviews fresh before and after (AC-05, AC-06)
+- [ ] T9 `plugins/vh-adlc/scripts/loop/withhold.ts`, `plugins/vh-adlc/scripts/loop/cli.ts` - the restore mode: compare, then replace the subsection in the same call, refusing a document that changed; T8 passes (AC-05, AC-06)
+- [ ] T10 `plugins/vh-adlc/references/review-protocol.md` - the nine rules in Records, conditional on the convention switch; read against Design, rule by rule (AC-07)
+- [ ] T11 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md` - the held form as the one exception where the skills say byte for byte and never edit a returned record; `bun test tests/vh-adlc/check.test.ts` still passes (AC-07)
+- [ ] T12 `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md` - the two sentences about a held record of an earlier review, for both review kinds; `bun test tests/vh-adlc/check.test.ts` still passes (AC-07)
+- [ ] T13 `docs/concepts/reviews-and-acceptance.md` - held records in the prose and in the diagram, who may read the full text and what a lost private copy means; read against Design (AC-07)
+- [ ] T14 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests at the next version above the default branch's; the manifest and version-change checks in `tests/vh-adlc/check.test.ts` pass with `origin/main` fetched (Scope)
+- [ ] T15 `conventions/feature-documents.md` in `vhco-pro/docs` - the paragraph Design gives, after the sentence that records are held verbatim, added to the shared draft pull request there and left for the owner to merge; the draft shows the paragraph and nothing is merged (AC-08)
+- [ ] T16 `tests/vh-adlc/check.test.ts`, `plugins/vh-adlc/knowledge.md`, `AGENTS.md` - after the owner merged that pull request: the pin case, that both pins name one revision and the page there holds the switch sentence and the paragraph, run once on the current pins to see it fail, then both pins moved to the merged revision; the case passes (AC-08)
 
 ## Open Questions
 
