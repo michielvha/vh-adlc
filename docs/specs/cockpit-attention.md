@@ -206,6 +206,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | R-1 | spec | `5fbff1eda3d3af3c40b10955d78e6ca241d9646d` | claude-opus-5-5 | procedural | Advisory pass on the host vh-adlc-reviewer, opus requested, because Codex rejects the configured model for this account. Six should-fix findings and one nit. |
+| 2026-12-25 | R-1 | spec | `c1d45af2` | n/a | n/a | accepted by owner |
 
 ### R-1
 
