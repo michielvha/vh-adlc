@@ -323,6 +323,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | R-1 | spec | `0261616d` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI: 9 should-fix, 2 nit. |
+| 2026-12-25 | R-1 | spec | `a7751e43` | n/a | n/a | accepted by owner |
 
 ### R-1
 
