@@ -241,3 +241,84 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `0261616d` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI: 9 should-fix, 2 nit. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, rules 2 and 8; The orchestration sentence
+EVIDENCE: S-98 lets the orchestrator assign a combine job based on queue state alone. `references/authority.md:18,29-39` grants scoped local maintenance on the owner's request, gives orchestration no general write or publication authority, and separates merge from other remote actions. The handoff at `authority.md:268-290` is for resuming the same feature, not taking over workers' maintenance branches. Rule 8's class and merge-check shorthand also omits the semantic checks and current restrictions in `authority.md:83-100`.
+PROPOSAL: Make S-98 a queueing pointer for a batch already authorized by the owner or an applicable existing grant; assign one worker to a separate batch worktree and leave member branches and worktrees under their current owners. Require authority for the exact push, PR, merge and any member-PR closures; the contract-verified route must satisfy the full authority rule for the batch PR, not just pass the helper.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-04 and Test Plan
+EVIDENCE: `tests/vh-adlc/check.test.ts:581-625` reads only `### Required sentences` and requires a section marker such as `**Admission** (` followed by the backticked heading. Simply registering this document, as the row directs, throws before it checks a correct reference: S-98 is under `### The orchestration sentence` with no marker. The normalized `missingSentences()` helper at lines 635-639 can also accept a wrapped or embedded copy, whereas `misspelledSentences()` at lines 660-663 checks exact lines.
+PROPOSAL: Put S-98 in the existing required-sentence format and use the exact-line helper for the verbatim claim. Keep the removal case and show that a copy outside Admission or in a wrapped paragraph does not satisfy this text-presence check.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, rules 3 and 4; Owner summary
+EVIDENCE: Rule 3 allows shared-file resolutions, but rule 4 treats their result as unauthored. A project recipe can still produce a new lockfile, omit a changelog entry or require a choice neither member reviewer saw. Even a conflict-free merge can change how two reviewed edits work together. `skills/vh-adlc-review/SKILL.md:41-55` fixes review to a particular commit; the cited `docs/internal/maintenance/batch-review-route.md` explicitly required a batch review and recorded combined behavior and conflict edits outside the individual reviews.
+PROPOSAL: Have the batch worker inspect the merge result against the reviewed inputs, including clean merges. Permit only named, reproducible shared-file resolutions that preserve the reviewed changes; record and inspect the resulting delta, and leave the member out if resolution needs judgment or adds unreviewed behavior. Preserve any independent review the repository requires at the batch head without repeating unchanged member reviews.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, rule 6 and fenced commands
+EVIDENCE: `origin/<default branch>` is a moving ref, and a fetched base is not necessarily good for the failing check. First-parent bisect searches prefixes between a known-good base and known-bad head; a check can fail on the base, disappear and return, or be unavailable on an earlier prefix. `scripts/loop/rungs.ts` distinguishes failed from not run, supports written procedures and treats exit 125 as failure, while `git bisect run` treats 125 as skip. Passing an aggregate rung command to bisect can also mistake a not-run result for a bad commit or a path-filtered no-op for a good one.
+PROPOSAL: Pin the build base and bad head by SHA, observe the same runnable failure predicate pass on the base, and use bisect only when its results can distinguish pass, reproduced failure and unavailable. Confirm that removing the suspect resolves the failure; if the search is inconclusive, try removing members explicitly or stop with attribution unresolved, and always run all applicable checks on the rebuilt head.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, rule 2, fenced commands and Failure paths
+EVIDENCE: `git switch -c` works from a clean detached checkout and refuses an existing branch name, but it can carry nonoverlapping dirty changes. If an agent continues after it fails, `git merge` operates on the branch already checked out. `git merge --no-ff` also succeeds without creating a commit when a selected head is already reachable, contrary to the one-merge-per-member mapping. Starting over on a new branch does not end an interrupted merge in the old worktree.
+PROPOSAL: In an owned clean worktree with no operation in progress, fetch and pin the base, stop on a failed switch, and confirm each successful merge advanced the batch by one commit with the expected second parent; exclude already-reachable heads. On interruption, abort only the batch worker's own merge or reset its bisect before reusing the worktree; keep hooks enabled and leave member and shared branches untouched.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, rules 5, 7 and 8; Failure paths; The record
+EVIDENCE: Rule 5 correctly limits a pass to the batch head, and rule 8 correctly forbids landing members separately. But the record does not require the full base, checked head or final merge SHA, or give a member a pointer to its batch evidence. It also does not say where to write the result: committing the record afterward changes the head to be pushed. The document assumes an existing post-merge check even though `skills/vh-adlc-ship/SKILL.md:51-65` provides that path for features, which are excluded here. `conventions/testing.md` binds evidence to one commit, and the rung runner selects post-merge checks from the actual merge's first-parent diff.
+PROPOSAL: Record the base, ordered reviewed heads, conflict resolutions, checked batch SHA and actual merge SHA; give each member a pointer to that record without rewriting its review or presenting the pass as standalone evidence. Keep evidence writes from changing the checked head, invalidate the pass for any rebuilt or reordered candidate, and name the worker who runs and records all applicable completion checks at the actual one-PR merge commit, with delivery unverified until they pass; if the base moved, keep the old result attributed to the old candidate and follow the repository's pre-merge requirements for the new base.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, rule 1 and Member glossary; Compatibility
+EVIDENCE: The glossary requires observed focused checks and a current review before batching; the savings assume the full run can still be pending. At `references/lifecycle.md:182-201`, bounded maintenance is locally complete only after its required checks and review. If a repository requires full checks for each task's local completion, requiring finished members under the unchanged rule either repeats the checks or treats incomplete tasks as complete.
+PROPOSAL: Define admission as reviewed and ready for combined completion checks, not necessarily locally complete. Say which checks a member must already have passed, and use batching only when the repository permits it to satisfy the remaining checks; it does not waive a required member-local check.
+
+FINDING: F-08
+KIND: judgement
+SEVERITY: should-fix
+WHERE: AC-01 and AC-03; Test Plan
+EVIDENCE: Both rows claim text presence, not procedure behavior. AC-01 names eight rules, but the checks omit rule 7 entirely; deletion can pass, and required phrases can coexist with a contradictory instruction. AC-03 can find all six items and the two disclaimers while the text still lets the operator attribute a batch result to individual heads. Neither criterion requires exact prose, so a pattern can also reject a correct paraphrase if the must-pass set contains only the draft wording.
+PROPOSAL: Keep automated checks for stable text or structure and give any prose patterns explicit acceptable variants. Add one written walkthrough with observable outcomes that exercises member-head drift, rejected conflicts, rebuild and fresh verification, and correct attribution in the batch and member records.
+
+FINDING: F-09
+KIND: judgement
+SEVERITY: should-fix
+WHERE: AC-02 and Test Plan
+EVIDENCE: The three-file fixture proves real Git outcomes for one clean graph, not that the procedure stops safely or makes the right delivery decision. The row promises any removed line fails, but deleting `git bisect reset` can leave the listed assertions green if the rebuild switches branches and the fixture never checks the restored checkout or bisect state. A line-count or literal-command assertion would instead reject equivalent Git commands that satisfy the claimed behavior. `tests/vh-adlc/docs-drift/authority.test.ts:97-113` provides prior art for running a reference block and asserting preserved Git state.
+PROPOSAL: Execute the reference block in the disposable fixture and assert the parent mapping, the reported bad merge, reset to the original batch branch with no active bisect, and unchanged member refs. Assert that the rebuilt batch excludes the bad head and passes the fixture check; use observable outcomes, not a prescribed number of lines, and cover one failed build precondition without turning the test into a second implementation of the procedure.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: nit
+WHERE: AC-05 and Test Plan
+EVIDENCE: The manifest check at `tests/vh-adlc/check.test.ts:175-185` proves version format and parity; the check at lines 232-239 proves inequality only when it sees a package delta and can read the baseline manifest. It can return without making that comparison and does not prove an increase if “new” means a bump.
+PROPOSAL: State the intended version rule and compare both manifests against the fetched pre-change baseline in a check that confirms the comparison ran. Keep this as metadata evidence, separate from the procedure.
+
+FINDING: F-11
+KIND: judgement
+SEVERITY: nit
+WHERE: Background; Design, The rules and The orchestration sentence
+EVIDENCE: The local queue example supports a written procedure, and the rules name no adopter-specific lane or host. Eight separately checked rules are not necessary: member admission and changed-head handling govern the same inputs, and conflict handling and the ban on batch edits govern the same merge step. S-98 also reuses “batch” where `references/orchestrate.md:18` already means a group of sessions admitted together.
+PROPOSAL: Organize the procedure around admit, build, verify or rebuild, and land, each with a completion condition. Fold rules 1 and 7 together and rules 3 and 4 into Build; keep one orchestration pointer using “combined check” to distinguish it from an admission batch.
+
