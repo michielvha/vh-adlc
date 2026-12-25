@@ -43,7 +43,9 @@ flowchart TB
 
 Scope, Design, Acceptance Criteria, Test Plan and `covers` form the normative baseline. Changing any of
 them after acceptance is a revision: the document goes back to `draft`, gets one more advisory review
-and needs your acceptance again. Context, Tasks and Deferred can change without that.
+and needs your acceptance again. Context, Tasks and Deferred can change without that. So can a criterion's
+tick and the evidence or residual line directly under it, with the lines that continue that line. A line of
+the same form anywhere else in those sections is part of the baseline.
 
 ## Frontmatter
 

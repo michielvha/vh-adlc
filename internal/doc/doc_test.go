@@ -248,6 +248,12 @@ func TestBaseline(t *testing.T) {
 		"covers":           edit(t, c, "  - config.yml\n", "  - other.yml\n"),
 		"design":           edit(t, c, "The design.", "Another design."),
 		"wrapped criteria": edit(t, c, "      wrapped onto a second line.", "      wrapped onto another line."),
+		// An annotation belongs to a criterion. Anywhere else in a normative
+		// section, a line of that form and the lines below it are text.
+		"evidence line in Scope":     edit(t, c, "In scope: the fixture.\n", "In scope: the fixture.\n  Evidence: a note\n  that widens the scope.\n"),
+		"evidence line in Design":    edit(t, c, "The design. A fenced example is not a criterion:\n", "The design. A fenced example is not a criterion:\n  Evidence: a note\n  that changes the design.\n"),
+		"residual line in Design":    edit(t, c, "The design. A fenced example is not a criterion:\n", "The design. A fenced example is not a criterion:\n  Residual: #12\n  with more design below it.\n"),
+		"evidence line in Test Plan": edit(t, c, "| AC-02 | A written manual procedure |\n", "| AC-02 | A written manual procedure |\n  Evidence: a note\n  that changes the proof.\n"),
 	}
 	for name, s := range differ {
 		if bytes.Equal(Baseline([]byte(s), r), base) {

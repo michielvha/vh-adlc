@@ -62,8 +62,11 @@ type Doc struct {
 	lines  []string
 	fenced []bool
 	record []bool // lines stored under a ### R-<n> heading
-	body   int
-	rules  *rules.Rules
+	// annotated marks the evidence and residual lines of a criterion, with
+	// the lines that continue them.
+	annotated []bool
+	body      int
+	rules     *rules.Rules
 }
 
 // Section is a level-two heading and the lines up to the next one.
@@ -323,6 +326,7 @@ func ticked(s string) bool { return strings.TrimSpace(s) != "" }
 
 func (d *Doc) parseCriteria() {
 	re := d.rules.Re
+	d.annotated = make([]bool, len(d.lines))
 	for i := d.body; i < len(d.lines); i++ {
 		if !d.open(i) || d.record[i] {
 			continue
@@ -345,7 +349,10 @@ func (d *Doc) parseCriteria() {
 			} else {
 				c.Residual = true
 			}
-			j = d.annotationEnd(j)
+			end := d.annotationEnd(j)
+			for ; j < end; j++ {
+				d.annotated[j] = true
+			}
 		}
 		c.Text = rules.Fold(strings.Join(parts, " "))
 		d.Criteria = append(d.Criteria, c)
