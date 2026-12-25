@@ -233,7 +233,18 @@ for an existing user.
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `tests/vh-adlc/loop/settings.test.ts` - failing cases for `recheck_approval` with each value, an invalid value and no key, and for the `route` output from the default branch's settings, from a feature branch that differs, with `origin` removed and with an unreachable `origin` (AC-01, AC-02)
+- [ ] T2 `plugins/vh-adlc/scripts/loop/settings.ts`, `plugins/vh-adlc/scripts/loop/cli.ts` - the key, its validation, and `route` reading it at the default branch's tip with `owner` and a reason when that fails; T1 passes (AC-01, AC-02)
+- [ ] T3 `tests/vh-adlc/check.test.ts` - failing text checks for the review skill's Rounds section with its must-fail examples, the authority row and the orchestration sentence (AC-03, AC-04)
+- [ ] T4 `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md`, `plugins/vh-adlc/references/loop-settings.md` - the re-check rule with its three conditions and outcome texts, and the setting's reference entry; its part of T3 passes (AC-03)
+- [ ] T5 `plugins/vh-adlc/references/authority.md`, `plugins/vh-adlc/references/orchestrate.md` - the re-check row and the orchestrator's decision under `orchestrator`; the rest of T3 passes (AC-04)
+- [ ] T6 `internal/rules/rules_test.go`, `internal/rules/rules.go` - the optional `additive_frontmatter` key, with an error for a name outside `normative_frontmatter`; the tests pass (AC-10)
+- [ ] T7 `internal/gate/gate_test.go`, `internal/fresh/fresh_test.go` - failing tests with rules that carry the key: a path appended, reordered with one appended, removed and renamed for `accepted`; an appended path with an unchanged and a changed file for the implementation review; an appended path with a changed criterion (AC-05, AC-06, AC-07, AC-08)
+- [ ] T8 `internal/doc/baseline.go`, `internal/gate/gate.go`, `internal/fresh/fresh.go` - the baseline comparison that allows a covers addition under the key, used by `accepted` and by both review states; T7 passes (AC-05, AC-06, AC-07, AC-08)
+- [ ] T9 `internal/gate/gate_test.go`, `internal/fresh/fresh_test.go` - the same cases with rules parsed from the conventions page at `6be2e061`, expecting today's failures (AC-10)
+- [ ] T10 `cmd/vh-adlc/golden_test.go` - the golden outputs pass unchanged for documents whose `covers` did not change (AC-10)
+- [ ] T11 `docs/concepts/reviews-and-acceptance.md` - a covers list that only gained paths is not a revision, and who approves a re-check; read against Design (AC-09)
+- [ ] T12 `plugins/vh-adlc/knowledge.md`, `AGENTS.md` - both pins name the `vhco-pro/docs` revision that holds the changed sentence and the `additive_frontmatter` key, after the owner merges that change; the pin test in `tests/vh-adlc/check.test.ts` passes (AC-09)
 
 ## Open Questions
 
