@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft, revised once after advisory spec review R-1; waiting for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-25; ready for task planning. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "A review record that describes a defect still live in shipped code can be stored with its detail held back, so the document lands now, a reader sees that something is held, and the full record is restored later from a private copy that is proven to be the same bytes."
 covers:
