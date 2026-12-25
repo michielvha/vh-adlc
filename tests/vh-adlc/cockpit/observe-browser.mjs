@@ -171,7 +171,7 @@ async function checkInPlace(browser, base, engine, viewport, artifactDir) {
         child("second", { name: "Second request", state: "waiting-permission" }),
       ];
       draw(current, { pinned: true });
-      const pinned = { headline: text("h1"), attention: text(".attention") };
+      const pinned = { headline: text("h1"), attention: text(".attention"), policy: text(".policy-region") };
       const second = [...scratch.querySelectorAll(".card button")][1];
       second.focus();
       current.children[0] = child("first", { name: "First request" });
@@ -189,6 +189,12 @@ async function checkInPlace(browser, base, engine, viewport, artifactDir) {
     assert.match(probe.pinned.headline, /pinned chat is waiting for you/);
     assert.match(probe.pinned.attention, /Answer the request in the pinned chat\./);
     assert.match(probe.pinned.attention, /Context is 94% full/);
+    // A pinned pane can sit beside another chat, so the manual route names the
+    // pinned chat. An unpinned pane keeps "the active chat".
+    assert.match(probe.pinned.attention, /Run \/compact in the pinned chat to summarize it manually\./);
+    assert.match(probe.pinned.policy, /Run \/compact in the pinned chat to summarize it manually\./);
+    assert.doesNotMatch(probe.pinned.policy, /the active chat/);
+    assert.match(probe.stale.pane, /Run \/compact in the active chat to summarize it manually\./);
     assert.deepEqual(probe.keyed, { focused: true, label: "Second request is waiting for permission" });
     console.log(`${engine} ${viewport.width}×${viewport.height}: in-place update kept focus and layout in the dark theme`);
   } finally {

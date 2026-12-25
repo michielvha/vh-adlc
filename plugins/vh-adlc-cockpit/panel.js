@@ -104,6 +104,12 @@ function contextTone(percent) {
   return percent >= contextFull ? "failed" : percent >= contextWarn ? "attention" : "running";
 }
 
+// The view model words the manual route for the chat the pane was opened
+// from. A pinned pane can sit beside another chat, so it names the pinned one.
+function manualRoute(text, pinned) {
+  return pinned ? text.replace("the active chat", "the pinned chat") : text;
+}
+
 function derive({ binding, telemetry, agents, policy }, now, pinned) {
   const metrics = Object.fromEntries(telemetry.map((metric) => [metric.key, metric]));
   const activity = Object.keys(activityLabels).find((key) => activityLabels[key] === metrics.activity?.value) ?? "unknown";
@@ -150,7 +156,7 @@ function derive({ binding, telemetry, agents, policy }, now, pinned) {
   if (contextPercent !== null && contextPercent >= contextWarn && fresh(metrics.contextUsed) && fresh(metrics.contextCapacity)) {
     asks.push({ tone: contextTone(contextPercent), icon: "waiting-permission",
       title: `Context is ${number.format(Math.round(contextPercent))}% full${estimated(metrics.contextUsed, metrics.contextCapacity)}`,
-      detail: policy.alternatives.find((option) => option.manual)?.manual ?? `${number.format(capacity - used)} tokens left.` });
+      detail: manualRoute(policy.alternatives.find((option) => option.manual)?.manual ?? `${number.format(capacity - used)} tokens left.`, pinned) });
   }
   const notes = [];
   if (cacheLeftMs !== null && cacheLeftMs < cacheSoonMs && fresh(metrics.cacheExpiry)) {
@@ -329,7 +335,7 @@ function telemetryView(telemetry, data, now) {
   return node;
 }
 
-function policyView(policy) {
+function policyView(policy, pinned) {
   const node = section("Idle policy", "cockpit-policy", "policy-region");
   const modes = h("ul", { class: "modes" },
     h("li", { class: "mode", "data-selected": true }, icon("completed"), h("span", {}, policy.selected), h("small", {}, "Selected")));
@@ -337,7 +343,7 @@ function policyView(policy) {
   for (const { name, reason, manual } of policy.alternatives) {
     modes.append(h("li", { class: "mode", "data-key": name }, icon("lock"), h("span", {}, name), h("small", {}, "Unavailable")));
     reasons.append(h("li", { "data-key": name }, h("span", {}, `${name} · Unavailable`),
-      h("small", { class: "metadata" }, reason), manual ? h("small", { class: "metadata" }, manual) : null));
+      h("small", { class: "metadata" }, reason), manual ? h("small", { class: "metadata" }, manualRoute(manual, pinned)) : null));
   }
   node.append(modes,
     h("p", { class: "metadata" }, `Next action: ${policy.nextAction ?? "None scheduled"} · Last result: ${policy.lastResult ?? "No automatic actions"}`),
@@ -435,7 +441,7 @@ export function renderObserve(root, view, { pinned = false, now = Date.now() } =
   } else {
     const data = derive(view, now, pinned);
     next.append(headerView(view.binding, data, pinned), attentionView(data), activityView(data),
-      telemetryView(view.telemetry, data, now), policyView(view.policy));
+      telemetryView(view.telemetry, data, now), policyView(view.policy, pinned));
   }
   morph(root, next);
 }
