@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Being written; not yet reviewed. One open question on sending queries to the host's web search tool."
+status_description: "Draft with the owner's answer of 2026-12-25 folded in; awaiting its advisory spec review."
 issue: null
 goal: "A vh-adlc-seo assessment records, from free sources only, whether search retrieval and AI answers surface the site for the adopter's queries, stores each observation in a form a later run can compare, and reports answer-engine visibility as its own dimension."
 covers:
@@ -49,7 +49,7 @@ This feature adds four things:
 
 The run still calls no paid API, signs in nowhere and reads no credential. Queries go to the search
 provider behind the host's tool, so only the brand names and queries the adopter supplied are sent.
-Whether that is acceptable is the open question for the owner.
+The owner decided on 2026-12-25 that this happens by default.
 
 An observation is a sample from one tool on one day. The report never calls it a rank, never
 compares it with a provider it did not query and never credits a site change with a difference.
@@ -131,6 +131,11 @@ These rows are added to the Terminology table in `plugins/vh-adlc/references/seo
 observation" keeps its existing meaning.
 
 ### Search observations
+
+Owner decision of 2026-12-25: the agent searches by default whenever brand names or queries are
+supplied; no adapter opt-in is needed. An adopter who must not disclose a name, such as before a
+launch, leaves it out of the adapter or narrows the run with the adapter's authority limits, which
+the procedure already honours. `docs/user-guides/workflows.md` says this beside what is sent.
 
 A new section `## Search observations` in the procedure, after `## Site requests`:
 
@@ -275,16 +280,7 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: May the agent send the adopter's brand names and supplied queries to the host's web search tool?
-
-**Recommendation:** A. It is the only free evidence of retrieval, and it sends nothing the adopter did not write for that purpose.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Search by default when names or queries are supplied** | Search observations and the name check on every run, with no setup | The search provider behind the host's tool sees the brand name and queries; a pre-launch product name would be disclosed to it |
-| **B. Search only when the adapter says `search observations: allowed`** | The same observations for adopters who opt in; nothing leaves the session otherwise | Existing adapters get a coverage gap until someone edits them, so the first run still cannot answer the owner's question |
-
-**Why this is yours:** it decides whether a default assessment discloses adopter-chosen terms to a third party.
+None.
 
 ## Review Log
 

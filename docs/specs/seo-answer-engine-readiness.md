@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Being written; not yet reviewed. One open question on off-site requests."
+status_description: "Draft with the owner's answer of 2026-12-25 folded in; awaiting its advisory spec review."
 issue: null
 goal: "A vh-adlc-seo assessment reports whether a site describes its product clearly enough for an answer engine to identify it: its entity markup, its official profiles on other hosts, its machine-readable files and their headers, its user-fetcher access and its answer content, each as a named check with evidence."
 covers:
@@ -46,7 +46,7 @@ This feature adds six groups of checks to the assessment, all from free sources:
 
 Assessment stays report-only. No paid API, credential or account is used. The one change to the
 request boundary is that the run may read profile URLs the adapter lists, at most 20 per run,
-obeying each host's robots rules. That is the open question for the owner.
+obeying each host's robots rules. The owner decided this on 2026-12-25.
 
 Proof is planned, none observed yet: static checks on the procedure text, and one written scenario
 that runs the assessment against a small fixture site with seeded defects and compares the report
@@ -210,6 +210,10 @@ The adapter gains one optional key: official profiles, each a URL with its kind 
 repository, package registry, directory listing, knowledge base, community or social profile).
 Existing adapters stay valid without it.
 
+Owner decision of 2026-12-25: an assessment may read pages on hosts the adopter does not own when
+the adapter lists them, and only those. The alternative, profile text pasted into the adapter, was
+declined because it goes stale and rests on the owner's copy.
+
 Off-site requests are a second request class with these rules:
 
 - Only URLs the adapter lists as official profiles are requested, each at most once, with the site
@@ -354,16 +358,7 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: May an assessment read pages on hosts the adopter does not own, when the adapter lists them?
-
-**Recommendation:** A. Listed profiles are the only way to see whether other sources describe the product, and the adopter chooses every URL.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Allow listed official profiles, 20 requests per run** | Profile checks P1 to P5, the consistency check A2 across surfaces and `sameAs` validation, all from evidence | The "site origins only" boundary gains one adapter-controlled exception; a run can send up to 20 requests to third-party hosts |
-| **B. Keep site origins only; the owner pastes profile text into the adapter** | The same checks on the pasted text, with no off-site request | The text is dated by hand and goes stale; P1 and P3 rest on the owner's copy, not on what the host serves |
-
-**Why this is yours:** it changes which hosts the agent may contact, which is a permission boundary the first SEO feature set deliberately.
+None.
 
 ## Review Log
 
