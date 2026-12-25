@@ -266,3 +266,98 @@ None yet; written once the document is planned.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `ee07953a` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI: 11 should-fix, 2 nit. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design — Slots; AC-01 and AC-03
+EVIDENCE: The active S-20 still requires Admission to check the running-session limit before notifying each dependent (`plugins/vh-adlc/references/orchestrate.md:180`). The checker requires S-20 and tests that condition (`tests/vh-adlc/check.test.ts:856-863`). Removing the check as Design directs fails the existing suite; keeping it preserves a conflicting instruction at a full limit.
+PROPOSAL: Amend S-20 alongside S-71, S-83 and S-84. Keep the authoritative blocker read, then distinguish a live worker continuing in its own slot from a suspended item that must pass fresh admission. Update the existing regression to cover that distinction.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan — AC-02 and AC-05
+EVIDENCE: Under the draft's Q1 wording, a correct S-02 replacement fails `tests/vh-adlc/check.test.ts:813-826`, which assumes the archive-rules S-02 is still active and asserts that replacing that line changes the reference. The authority row is also pinned whole at :1099 and :1149-1154. A correct concept-page update fails the old blocker-and-slot wording still required at :1277-1299 and pinned at :1089-1090.
+PROPOSAL: Name and update these existing checks rather than adding parallel pins. Keep the former S-02 as a history fixture, derive the active one from the merged list, and update the whole authority-row expectation if Q1 changes the grant.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design — S-91 and S-92
+EVIDENCE: S-91 lets an orchestrator change a brief, including naming a replacement for a check. S-92 requires dated owner words only for a change that widens the brief. A worker could treat a hook exception or a merge instruction as an ordinary brief revision, or mistake a peer's dated quotation for authorization. The Decision boundary and `plugins/vh-adlc/references/authority.md:31-32,39,48-51` reserve those decisions or actions to their own authority rules.
+PROPOSAL: Put both rules together under The brief: the orchestrator may revise coordination within its grant; wider scope and exceptions require the applicable verified owner decision. A relay may point to that decision but cannot supply missing approval, replace a required in-session instruction, or override a non-waivable check. Hold only the disputed action and continue unrelated authorized work.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Open Questions — Q1 option C; Design — S-02 and S-97
+EVIDENCE: No `branch` field means unclaimed, not necessarily unwritten or unreserved. `plugins/vh-adlc/references/authority.md:159-183` applies writer entry before spec and review-recording writes, and a held reservation stops the write. Option C nevertheless promises recording “at once” for every unclaimed document. S-97 also leaves the later status writer without a stated way to use the canonical row without treating S-24's relay as approval.
+PROPOSAL: If option C stays on the ballot, state when writer entry can delay or prevent recording and distinguish permission to append the row from permission to commit or publish it. Spell out how the later spec operation verifies the row names the exact accepted commit and uses it for the normal gate without relying on a peer's message as approval.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design — S-93 and S-94
+EVIDENCE: A worker can be idle with the host's failed marker, as in the reported spend-limit incident. S-94 directs the orchestrator to continue it once the cause clears or suspend it when it “cannot be continued.” The current rules require owner approval to recreate a failed session, leave restart to the owner, and exclude failed sessions from ordinary suspension (`plugins/vh-adlc/references/orchestrate.md:105-107,191,280-281`). The last error alone does not show that a limit was reset or that sign-in works again. It can also remain the last recorded turn after a continue message, prompting another message next pass.
+PROPOSAL: Tie recovery to a positive host signal or recorded owner confirmation, keep unreadable or unconfirmed states unknown, and record notification and resume delivery per stop so unchanged passes do not repeat them. Distinguish messaging the same resumable session from restarting, recreating or archiving it; preserve the existing approval and Close-out checks.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design — S-95 and Stops
+EVIDENCE: “From its first step” can require a file write before the verified ready message, contrary to `plugins/vh-adlc/references/orchestrate.md:127`, or while stale, contrary to :318. “Otherwise where its brief says” gives no safe default if there is no ignored directory. The glossary also omits the reservation operation required by S-75 and used by the handover at :274, although Design calls the note an early handoff.
+PROPOSAL: Reuse S-75 and S-76 for note contents and storage. Start after verified ready, update when handoff facts change, and use the existing message-only route when writes are disallowed or no safe scratch location exists. Before archive, verify the available note meets the handoff and preservation requirements; if it does not, report the gap and leave the session open.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Background; Design — S-96 and Stops
+EVIDENCE: The two-hour rule is an instruction, not a timer (`plugins/vh-adlc/references/orchestrate.md:150`). A wake-up scheduled just before turn end cannot cover a turn cut off before registration, and the cited sources do not show that a scheduled turn survives the same spend or sign-in failure. Unconditional rearming also conflicts with an owner-paused Goal (:224-253) and can stack wake-ups after report-triggered passes.
+PROPOSAL: Keep the wording-only approach and no watcher. Qualify the detection bound as the next successful pass, cite the native capability where it can actually deliver, and keep at most one verified wake-up due under the existing interval while coordination is active. Honor pause and end conditions, and state what remains unnoticed if scheduling or delivery fails.
+
+FINDING: F-08
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design — S-90 and Incidents
+EVIDENCE: In incident 18, the full result goes to the author and a different summary goes to the orchestrator. “Every session it was sent to” can mean recipients of the summary alone, so literal compliance still forwards it to the author. Conversely, the rule can suppress a changed interface contract if a consumer is merely named; the existing rule requires delivery to every consumer and a ledger record (`plugins/vh-adlc/references/orchestrate.md:297-305`).
+PROPOSAL: Have the sender name the request and result revision and identify sessions already confirmed to have received that result, including by a separate message. Skip only those recipients; preserve fact verification, delivery to remaining consumers, and the interface-contract ledger record. Keep existing owner-question and status batching unchanged.
+
+FINDING: F-09
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design — S-71, S-83 and S-84
+EVIDENCE: A slot starts at the admission decision but ends only when the host shows suspension or archive. If a start is definitively rejected and no worker exists, neither end condition can happen. Conversely, S-83 tells every newly unblocked live worker to continue, even if it still awaits verified ready or has a separate blocker or stop.
+PROPOSAL: Release the slot when a start is confirmed not to have created a worker; retain it while the result is unknown and reconcile before starting another. Continue in an existing slot only after verifying ready, clearing the last applicable blocker and satisfying the stop rules. Keep one continuation rule instead of repeating it in S-83 and S-94.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Checker and guide; Test Plan — AC-01 and AC-02
+EVIDENCE: `requiredSentences()` merges source lists by ID and retains superseded text; it does not inspect the reference. `sentenceViolations()` checks `plugins/vh-adlc/references/orchestrate.md` for normalized substrings under the named heading and superseded text across the file. Normalization folds case and whitespace and strips Markdown decoration; it cannot recognize a contradictory paraphrase next door. The separate `misspelledSentences()` checks exact whole lines (`tests/vh-adlc/check.test.ts:129-135,581-663,714-726`). The merged normalized check alone can pass wrapped or case-changed text and does not ensure all twelve intended IDs were parsed.
+PROPOSAL: Name the expected ID set and use the existing exact-line helper for the positive checks, with the history check for obsolete wording. Describe AC-01 and AC-02 as text and authority-table checks, and separately read the surrounding instructions for contradictions; neither check shows that a session follows the rules.
+
+FINDING: F-11
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Test Plan — AC-03 through AC-06
+EVIDENCE: AC-03's phrase check can reject correct wording such as “occupied slots” or pass “hold a running slot” followed by a runnable-only exception. AC-05 permits the guide's own wording, but whole-section pins reject correct paraphrases and removing each point does not show that conflicting text elsewhere fails. AC-06's existing version check can return without comparing versions when the candidate is already `origin/main` or the baseline manifest cannot be read (`tests/vh-adlc/check.test.ts:232-239`). AC-04's numbered rows and exact rule lists, by contrast, are directly checkable with the existing incident parser at :677-697,995-1003.
+PROPOSAL: Use a bounded read-through for AC-03 and AC-05, checking the named statements and nearby conflicting text, or specify canonical wording where exact pins are intended. Record AC-04 as incident text and mapping evidence, and compare AC-06's matching manifest versions to a readable pre-change base. None of these rows claims to prove runtime compliance.
+
+FINDING: F-12
+KIND: judgement
+SEVERITY: nit
+WHERE: Background; Design — Required sentences
+EVIDENCE: The proposed rules are generic, and a watcher is disproportionate to the incidents described. Twelve required lines are not necessary: S-92 qualifies the same brief-change decision as S-91, S-95 restates part of the existing handoff procedure, and S-83 and S-94 prescribe overlapping continuation messages. Flattening all those clauses into longer sentences would make the order harder to follow.
+PROPOSAL: Keep one short brief-change rule with its authority condition, amend the existing handoff rule to establish when the note starts, and put continuation in one place that both Admission and Status pass point to. Keep the distinct detection and conditional wake-up steps.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: nit
+WHERE: Context — Background
+EVIDENCE: The cited line ranges in `plugins/vh-adlc/references/orchestrate.md` support the existing slot and owner-answer wording, but “a handoff is written only when the orchestrator asks for a suspension” is too broad. The same reference accepts a handoff or state report for taken-over work (:357) and requires a stale orchestrator's handoff (:322). The local record corroborates the #310 slot discrepancy and the broader #191 relay problem, but not the draft's universal recurrence claim.
+PROPOSAL: Describe the missing piece as a current worker handoff when a turn ends without warning. Attribute the incident details and recurrence to the reported workstreams.
+
