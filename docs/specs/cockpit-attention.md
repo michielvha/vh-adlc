@@ -1,7 +1,7 @@
 ---
 status: draft
-status_description: "Drafted from the owner's decisions on the design lab; waits for its spec review and acceptance."
-issue: null
+status_description: "Revised after spec review R-1; waits for the owner's acceptance."
+issue: https://github.com/michielvha/vh-adlc/issues/472
 goal: "From any chat's Session Cockpit, the user sees which of their other chats in the same harness are waiting on them, why and for how long, and can go to one, while everything else in the pane stays about the current chat."
 covers:
   - plugins/vh-adlc-cockpit/
@@ -20,23 +20,27 @@ Today a chat that needs you shows only a coloured dot in the harness's chat list
 
 The list covers the same harness only. A Codex pane lists Codex chats and a Claude Code pane lists Claude Code chats. A view across harnesses stays with the workstream dashboard. The rest of the pane does not change its rule: readings, agents and the idle policy show the current chat and nothing else.
 
-Delivery has two steps. Codex comes first and starts with a short spike, because it is unproven that the cockpit's own App Server connection sees wait states for chats the desktop app holds. If it does not, the hook events the cockpit already records are the second source to try. If neither reports wait states, the work stops and comes back to you. Claude Code follows through a small record each chat's cockpit writes about itself. Claude has two limits you should expect: it has no signal for "read", so a finished chat stays listed until its next turn or for 24 hours, and it has no link that opens a chat, so its rows say to open the chat from the chat list. Only chats where the cockpit is loaded appear.
+Delivery has two steps. Codex comes first and starts with a short spike, because it is unproven that the cockpit's own App Server connection sees wait states for chats the desktop app holds. If it does not, the Codex step stops and comes back to you. The spike also decides two things the thread list alone cannot give: whether Codex can report "finished and unread", and how long a chat has waited. Without a read signal, Codex ships without finished rows only if you say so. On Codex a permission row cannot name the tool.
 
-Stored data stays small: a chat's ID, title, reason, the tool name behind a permission wait, and two timestamps. Question text, command arguments and transcripts are never stored or shown. On Codex nothing is written to disk.
+Claude Code follows through a small record each chat's cockpit writes about itself. Claude has limits you should expect: it has no signal for "read", so a finished chat stays listed until its next turn or for 24 hours, and it has no link that opens a chat, so its rows say to open the chat from the chat list. Only chats where the cockpit is loaded appear. The Claude step starts with its own spike: whether two real chats see each other's records without losing writes, and whether the harness's own list of local sessions can replace or shorten the record.
+
+Stored data stays small: a chat's ID, title, reason, on Claude Code the tool name behind a permission wait, and two timestamps. Question text, command arguments and transcripts are never stored or shown. On Codex nothing is written to disk.
 
 The feature also makes a plan window at 80% used or more an attention item, and records variant D of the design lab as the pane's layout. PR 339 already carries that layout for the current chat. This feature adds the two sections D has beyond it.
 
-Nothing has been built or run against a live host. The lab shows the list with fixture data. The planned proofs are browser checks in Chromium and Firefox, Go handler tests, the Claude mod test runner, and manual journeys on both desktop apps. Acceptance authorizes the tasks and the implementation on a feature branch. Merging stays a separate decision.
+Nothing has been built or run against a live host. The lab shows the list with fixture data. The planned proofs are browser checks in Chromium and Firefox, Go handler tests, the Claude mod test runner, a run with two real Claude Code processes, and manual journeys on both desktop apps. One spec review ran; its seven findings are applied in this version. Acceptance authorizes the tasks and the implementation on a feature branch. Merging stays a separate decision.
 
 ### Background
 
 The harm: a user who runs several chats at once has to visit the harness's chat list and open chats one by one to learn which one waits on them and why. It happens every time more than one chat is active. A missed permission wait costs the whole time the chat sat idle, and nothing surfaces it later. The simplest alternative without machinery is the chat list as it is, plus the harness's own notifications. The owner uses that today and reports that the dot "isn't useful" because it carries no reason and no wait time (owner, 2026-12-25, relayed by the orchestrating session). The pane is already open beside the chat, so one section there removes the trip to the list.
 
-Native feature check. Codex App Server has a call that lists threads with their name and status, including flags for waiting on approval and waiting on user input, and a notification for read state: `codex app-server generate-json-schema` on codex-cli 0.163.0 emits `thread/list`, `ThreadStatus` with `activeFlags: [waitingOnApproval, waitingOnUserInput]`, `systemError`, and `thread/readState/changed`. The Claude Code mod API has no call that lists other sessions: the API types of Claude Code 2.1.332 name `session.id`, `session.model`, `session.usage` and `session.info` for the current session only. They do give each plugin a store that is one file shared by all sessions (`$.store`, "kept between sessions"), and hook inputs carry `session_title`. So Codex gets the native list, and Claude Code gets a fallback built on the shared store. The fallback is retired when the mod API lists sessions with their wait state.
+Native feature check. Codex App Server has a call that lists threads with their name and status, including flags for waiting on approval and waiting on user input, and a notification for read state: `codex app-server generate-json-schema` on codex-cli 0.163.0 emits `thread/list`, `ThreadStatus` with `activeFlags: [waitingOnApproval, waitingOnUserInput]`, `systemError`, and `thread/readState/changed`. The thread object it returns has a nullable `name`, `status`, `updatedAt`, `parentThreadId` and `ephemeral`. It has no read state, no time the status was entered and no tool name, and no request returns read state; it arrives only as the notification.
+
+On Claude Code, the `$.session` reads of the mod API (Claude Code 2.1.332 types: `session.id`, `session.model`, `session.usage`, `session.info`) cover the current session only. The same types define a `ListAgents` tool that lists reachable peer sessions on the machine with `name`, `id`, `type` and `status`, and a plugin can run tools through `$.tool.call`. Nobody has checked what that listing returns for other local chats, or whether its `status` tells a waiting chat from a working one. The types also give each plugin a store described as "a JSON file of the plugin's own", "kept between sessions", and hook inputs carry `session_title`. So Codex gets its native list. Claude Code gets a record in the shared store as the fallback, and the Claude spike checks `ListAgents` first: if it reports wait states it replaces the record, and if it reports only which sessions are alive it is used to drop records of sessions that are gone. The record is retired when the harness reports wait states itself.
 
 The completed [Session Cockpit](session-cockpit.md) feature bound the pane to one chat. Its Scope sent every cross-chat view to the workstream dashboard (`docs/specs/session-cockpit.md:52`) and its first criterion requires that the pane "isolates unrelated chat data" (`docs/specs/session-cockpit.md:116`). The shipped view model enforces it: `observeSession` admits an agent only when its root session is the bound chat (`plugins/vh-adlc-cockpit/claude/hooks/observe.js:112`). That document is complete and stays as written.
 
-The Codex launcher today reads one thread over its own App Server process with `thread/read` (`plugins/vh-adlc-cockpit/codex.go:84`) and serves one snapshot behind a loopback origin check and a bearer token (`plugins/vh-adlc-cockpit/codex.go:174-205`). Its panel already tells the user that "Live activity is unavailable" on that connection (`plugins/vh-adlc-cockpit/codex-client.js:50`), which is why live activity comes from hook events recorded per thread (`plugins/vh-adlc-cockpit/codex_events.go:83`). The same doubt applies to wait states of other threads, and the spike below settles it.
+The Codex launcher today reads one thread over its own App Server process with `thread/read` (`plugins/vh-adlc-cockpit/codex.go:84`) and serves one snapshot behind a loopback origin check and a bearer token (`plugins/vh-adlc-cockpit/codex.go:174-205`). Its panel already tells the user that "Live activity is unavailable" on that connection (`plugins/vh-adlc-cockpit/codex-client.js:50`), which is why live activity comes from hook events. Those events are routed to a socket named after their own thread and dropped when nobody listens there (`plugins/vh-adlc-cockpit/codex_events.go:83-99`), and the launcher listens only for its bound thread (`plugins/vh-adlc-cockpit/codex.go:249`), so they are no source for other threads. The same doubt about the App Server connection applies to wait states of other threads, and the spike below settles it.
 
 The owner reviewed four layouts in the design lab on 2026-12-25 and chose variant D with two changes: no separate history log, and the account-wide parts kept.
 
@@ -62,6 +66,7 @@ This feature supersedes two sentences of the completed Session Cockpit document,
 Not handled: read state on Claude Code, the mod API has no signal for it.
 Not handled: a link that opens another Claude Code chat, no deep link to a chat is known.
 Not handled: Claude Code chats where the cockpit plugin is not loaded, they write no record.
+Not handled: the tool name on a Codex permission row, the thread list does not carry it (R-1 F-01).
 
 ## Design
 
@@ -90,10 +95,10 @@ One entry per other chat that waits on a person:
 
 | Field | Content |
 | --- | --- |
-| Title | The chat's title as the harness names it, as plain text, cut to 120 characters. |
+| Title | The chat's title as the harness names it, as plain text, cut to 120 characters. A Codex thread without a name shows "Untitled chat" and the last eight characters of its ID. |
 | Reason | One of the four in the glossary. |
-| Detail | For a permission wait, the tool's name. Nothing else. |
-| Waiting since | When the chat entered this reason. Shown as a duration. |
+| Detail | On Claude Code, the tool's name for a permission wait. Nothing else, and nothing on Codex. |
+| Waiting since | When the chat entered this reason, from the source each host section names. Shown as a duration. |
 | Link | On Codex, `codex://threads/<id>`. On Claude Code, none. |
 
 Order: reason, in the glossary's order, then longest wait first. The pane shows five rows and then one line with the count of the rest. The current chat is never listed. A fork of the current chat is another chat and is listed. Child agents are not chats and are not listed.
@@ -104,25 +109,40 @@ The list is read on its own schedule, every five seconds, and never delays the c
 
 ### Codex
 
-Step 1 is a spike with two disposable threads in the Codex desktop app, one of them waiting on an approval. It answers three questions and records the result in `tests/vh-adlc/cockpit/README.md`:
+Step 1 is a spike with three disposable threads in the Codex desktop app: one waiting on an approval, one waiting on a question, one finished and not opened since. It answers these questions and records the result in `tests/vh-adlc/cockpit/README.md`:
 
-1. Does `thread/list` on the cockpit's own App Server process return the desktop-held thread with `waitingOnApproval`, or `notLoaded`?
-2. If `notLoaded`: do the hook events the launcher records identify a permission wait, a question, a failure and a finished turn for a thread other than the bound one?
-3. Does a `codex://threads/<id>` link opened from the in-app browser switch the app to that thread?
+1. Does `thread/list` on the cockpit's own App Server process return the desktop-held threads with `waitingOnApproval` and `waitingOnUserInput`, or `notLoaded`?
+2. While a thread waits, does its `updatedAt` stay at the moment the wait began?
+3. Does a connection the launcher keeps open receive `thread/readState/changed` for desktop-held threads, and can it learn the read state of a thread that was already unread when it connected?
+4. What does a thread whose last turn ended in an error report as its status?
+5. Does a `codex://threads/<id>` link opened from the in-app browser switch the app to that thread?
 
-The source is `thread/list` when answer 1 is the wait state, and the hook events when it is not and answer 2 is yes. With neither, the document moves to `blocked` naming that result, and the owner decides. A "no" to question 3 leaves Codex rows without a link, worded as on Claude Code.
+A `notLoaded` answer to question 1 blocks the Codex step: the document moves to `blocked` naming that result and the owner decides. The hook events are not a second source, for the reason Background gives.
 
-With `thread/list`, the launcher asks for non-archived threads without turns, drops the bound thread, ephemeral threads and threads with a parent, and maps `waitingOnApproval` to waiting for permission, `waitingOnUserInput` to asked a question, `systemError` to failed, and idle with unread state to finished. It keeps the result in memory and serves it inside the existing snapshot response. Nothing about other threads is written to disk.
+The other answers set these behaviours:
+
+- Waiting since is the thread's `updatedAt` when question 2 is yes. Otherwise it is the moment the launcher first saw the wait, and the row reads "at least" before the duration.
+- Finished rows need a yes to question 3. With a no, the owner decides whether the Codex step ships without finished rows, because the thread list cannot tell a finished chat from one that never ran.
+- Failed is the `systemError` status. If question 4 shows a failed turn reports something else, failed rows on Codex cover `systemError` only and the README says so.
+- A no to question 5 leaves Codex rows without a link, worded as on Claude Code.
+
+The launcher asks for non-archived threads without turns, drops the bound thread, ephemeral threads and threads with a parent, and maps `waitingOnApproval` to waiting for permission, `waitingOnUserInput` to asked a question and `systemError` to failed. Today it starts an App Server process for one read and stops it (`plugins/vh-adlc-cockpit/codex.go:42-63`). The list needs one process kept for the life of the launch, which also receives the read-state notifications. The launcher keeps the result in memory and serves it inside the existing snapshot response. Nothing about other threads is written to disk.
 
 Read scope. The read credential stays what it is: one token per launch, read-only, loopback, same origin and expiry checks. What it can read grows by the entry fields above for the account's other threads. It never returns a thread's preview, working directory, turns or model. The agent in a Codex chat can operate the in-app browser and so can read these titles. They are the same user's chat titles in the same app, which the app's own chat list already shows that agent's user. The handler still rejects writes, foreign origins and missing or wrong credentials for the widened response.
 
 ### Claude Code
 
-Each chat's cockpit mod writes one record about its own chat to the plugin store under a key that holds the session ID, so two chats never write the same key. It writes when a permission request is left undecided (waiting for permission, with the tool name), when the chat asks the user a question, when a turn ends in an error, and when a turn completes (finished). It removes the record when a new turn starts and when the session ends. A pane reads all records, drops its own, and drops any record older than 24 hours.
+Each chat's cockpit mod writes one record about its own chat to the plugin store under a key that holds the session ID, so two chats never write the same key. It writes when a permission request is left undecided (waiting for permission, with the tool name), when the chat asks the user a question, when a turn ends in an error, and when a turn completes (finished). A wait record is removed as soon as the wait is decided: when the tool runs, fails or is denied, and when the question is answered. The mod already hooks those three tool events (`plugins/vh-adlc-cockpit/claude/hooks/register.js:116-133`). Every record is removed when a new turn starts and when the session ends. A pane reads all records, drops its own, and drops any record older than 24 hours.
 
 Limits, stated in the pane's help: finished means the turn completed and no new turn has started. Rows carry no link and say to open the chat from the chat list. Chats without the plugin loaded are absent.
 
-Concurrent writes: sessions are separate processes writing one store file. The implementation proves with two sessions writing at once that neither record is lost. If the store loses writes, the Claude step stops and returns to the owner, and Codex ships without it.
+The Claude step starts with a spike in two real Claude Code processes that share the plugin's store, recorded in the trial README:
+
+1. Does a record one process writes appear in the other's `$.store` reads without a restart, and within how long?
+2. When both write their own key at the same moment, repeated 50 times, are both records always present afterwards?
+3. What does `ListAgents`, run through `$.tool.call`, return for the other chat: is it listed, and does `status` tell a chat that waits from one that works?
+
+A no to question 1 or a lost record in question 2 stops the Claude step and returns it to the owner, and Codex ships without it. The answer to question 3 is used as Background says. The mod test runner answers the store from memory, so it proves the record logic and nothing about the file.
 
 ### Storage rule
 
@@ -139,38 +159,38 @@ A list read that fails changes only the other-chats section. A record that outli
 | Other chats that need you | Chats of the same harness, other than the current one, that wait on a person. |
 | Waiting for permission | The chat or one of its agents asked to use a tool and has no decision yet. |
 | Asked you a question | The chat stopped to ask the user something and has no answer yet. |
-| Failed | The chat's last turn ended in an error. |
-| Finished | The chat's last turn completed. On Codex only while the thread is unread. |
+| Failed | The chat stopped on an error. On Claude Code its last turn ended in one. On Codex the thread reports a system error. |
+| Finished | The chat's last turn completed and the user has not continued it. On Codex only while the thread is unread, and only if the spike finds a read signal. |
 
 ## Acceptance Criteria
 
-- [ ] AC-01: In the Codex pane, every other Codex chat that waits on a person appears under "Other chats that need you" with its title, its reason in words, how long it has waited and a way to reach it, ordered by reason and then longest wait, five rows and a count of the rest. The current chat, child agents, archived and ephemeral threads never appear. A chat leaves the list within ten seconds of no longer waiting.
-- [ ] AC-02: In the Claude Code pane, every other Claude Code chat with the cockpit loaded that waits on a person appears with its title, reason and wait time. A finished chat leaves the list when its next turn starts or after 24 hours. Rows carry no link and tell the user to open the chat from the chat list. Two chats writing at the same moment both appear.
+- [ ] AC-01: In the Codex pane, every other Codex chat that waits on a person appears under "Other chats that need you" with its title or the untitled form, its reason in words, how long it has waited and a way to reach it, ordered by reason and then longest wait, five rows and a count of the rest. The reasons are waiting for permission, asked you a question and failed, and finished where the spike found a read signal. The current chat, child agents, archived and ephemeral threads never appear. A chat leaves the list within ten seconds of no longer waiting.
+- [ ] AC-02: In the Claude Code pane, every other Claude Code chat with the cockpit loaded that waits on a person appears with its title, reason and wait time. A chat whose permission request or question has been answered leaves the list within ten seconds. A finished chat leaves the list when its next turn starts or after 24 hours. Rows carry no link and tell the user to open the chat from the chat list. Two chats writing at the same moment both appear.
 - [ ] AC-03: A pane lists chats of its own harness only.
 - [ ] AC-04: The current chat's telemetry, agents and idle policy never include data from another chat, and they keep updating while the other-chats source is unreadable. The section then says other chats are not reported and, after a good read, how old the last one is.
-- [ ] AC-05: Only a chat's ID, title of at most 120 characters, reason, tool name and two timestamps are stored or served. Question text, command arguments, previews, working directories and transcripts are never stored, served or shown. The Codex launcher writes nothing about other threads to disk, and its handler rejects writes, foreign origins and missing or wrong credentials for the widened response. Claude records are gone after session end and after 24 hours.
+- [ ] AC-05: Only a chat's ID, title of at most 120 characters, reason, two timestamps and, on Claude Code, a tool name are stored or served. Question text, command arguments, previews, working directories and transcripts are never stored, served or shown. The Codex launcher writes nothing about other threads to disk, and its handler rejects writes, foreign origins and missing or wrong credentials for the widened response. Claude records are gone after session end and after 24 hours.
 - [ ] AC-06: A plan window at 80% used or more appears under "This chat needs attention" with its reset time. A window below 80% and an unreported window raise nothing.
-- [ ] AC-07: The pane shows the sections in the accepted order in light and dark themes, at 320 and 960 pixels wide without horizontal scrolling, with every state named in words. A new snapshot or list changes the pane in place: keyboard focus and the position of unchanged rows stay, and nothing animates under reduced motion.
+- [ ] AC-07: Both panes show the sections in the accepted order with every state named in words. The Codex browser pane does so in light and dark themes, at 320 and 960 pixels wide without horizontal scrolling. There a new snapshot or list changes the pane in place: keyboard focus and the position of unchanged rows stay, and nothing animates under reduced motion.
 - [ ] AC-08: The installed help and the plugin README use the glossary terms with these meanings and state Claude Code's limits: no read signal, no link, and only chats with the cockpit loaded.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Go test of the launcher's list mapping with a recorded `thread/list` reply or recorded hook events, as the spike selects: each status, the bound thread, a child thread, an archived and an ephemeral thread, six waiting threads, and a thread that stops waiting. Browser check in `tests/vh-adlc/cockpit/observe-browser.mjs` in Chromium and Firefox for order, the five-row cut and the count line. Manual journey on the Mac with three disposable Codex threads: one waits on an approval, one on a question, one is the bound chat; the pane lists the two others, the link opens the right thread, and each row leaves within ten seconds of being answered. |
-| AC-02 | `claude plugin test` fixture with three sessions sharing one store: a permission wait, a completed turn and the pane's own session; then a new turn, session end, and a record dated 25 hours ago. A second fixture has two sessions write in the same tick and reads both records back. Manual journey in Claude Code desktop with two disposable chats. |
-| AC-03 | Browser check with a fixture that holds entries of both harnesses: the Codex pane shows only Codex entries. The Claude fixture store holds a record tagged for Codex and the Claude pane omits it. |
+| AC-01 | Go test of the launcher's list mapping with a recorded `thread/list` reply: each status, a thread without a name, the bound thread, a child thread, an archived and an ephemeral thread, six waiting threads, a thread that stops waiting, and the waiting-since source the spike selected. Where the spike found a read signal, a recorded `thread/readState/changed` sequence adds and removes a finished row. Browser check in `tests/vh-adlc/cockpit/observe-browser.mjs` in Chromium and Firefox for order, the five-row cut and the count line. Manual journey on the Mac with three disposable Codex threads: one waits on an approval, one on a question, one is the bound chat; the pane lists the two others, the link opens the right thread, and each row leaves within ten seconds of being answered. |
+| AC-02 | `claude plugin test` fixture for the record logic, with three sessions on the runner's in-memory store: a permission wait, a question, a completed turn and the pane's own session; then the permission is approved, the question answered, a new turn starts, a session ends, and a record is dated 25 hours ago. Scripted run with two real Claude Code processes on one store: each writes its own key at the same moment 50 times and both records are present every time, and a record written by one is listed by the other within ten seconds. Manual journey in Claude Code desktop with two disposable chats: approve the waiting chat's request and watch its row leave. |
+| AC-03 | Browser check with a fixture that holds entries of both harnesses: the Codex pane shows only Codex entries. The Claude store is the Claude plugin's own file, which Codex never writes; the Claude fixture holds one record of an unknown format and the pane omits it. |
 | AC-04 | Unit test of the view model: a snapshot whose other-chats entries carry agents and telemetry fields leaves the current chat's view unchanged. Browser check: the list source fails while snapshots continue; readings advance, the section shows the not-reported line with an age, and after 60 seconds drops the old rows. |
-| AC-05 | Go test: the served snapshot for a list reply that includes preview, working directory and turns contains none of them, and a title of 300 characters is cut to 120. Handler tests repeat the existing wrong-origin, wrong-credential and write cases against the widened response. Test that the launcher's state directory holds no other-thread data after a run. Claude fixture: a permission request with a command argument and a question with text store only the tool name; records are absent after session end and after expiry. |
+| AC-05 | Go test: the served snapshot for a list reply that includes preview, working directory and turns contains none of them, and a title of 300 characters is cut to 120. Handler tests repeat the existing wrong-origin, wrong-credential and write cases against the widened response. Test that the launcher's state directory holds no other-thread data after a run. Claude fixture: a permission request with a command argument stores only the tool name and a question with text stores no text; records are absent after session end and after expiry. |
 | AC-06 | Browser check with windows at 79.9%, 80% and unreported: only the 80% window raises an item, and it shows the reset time. |
-| AC-07 | Browser check in Chromium and Firefox at 320 and 960 pixels, light and dark: section order, no horizontal overflow, states present as text. The existing in-place check extended to a list change: focus and row positions kept. The lab's `contrast.mjs`, pointed at the panel's colour tokens: text 4.5:1, marks 3:1. Reduced-motion run reports no running animation. |
+| AC-07 | Browser check in Chromium and Firefox at 320 and 960 pixels, light and dark: section order, no horizontal overflow, states present as text. The existing in-place check extended to a list change: focus and row positions kept. The lab's `contrast.mjs`, pointed at the panel's colour tokens: text 4.5:1, marks 3:1. Reduced-motion run reports no running animation. `claude plugin test` render check of the Claude pane: the sections appear in the accepted order and each listed chat's reason is present as text. |
 | AC-08 | `TestCockpitHelpInCoreBinary` extended to the new terms and the three limits; a check that `plugins/vh-adlc-cockpit/README.md` and the Claude plugin README contain them. |
 
 ## Implementation Phases
 
 1. Spike on Codex, recorded in the trial README. Decides the Codex source or blocks the feature.
 2. Codex: the list in the launcher and the snapshot, the section and the plan-window item in the panel, their tests.
-3. Claude Code: the store records, the section and D's order in the native pane, their tests.
+3. Claude Code: its spike, then the store records, the section and D's order in the native pane, their tests.
 4. Help and README.
 
 ## Tasks
