@@ -309,6 +309,7 @@ None yet; written once the document is planned.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | R-1 | spec | `ee07953a` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI: 11 should-fix, 2 nit. |
+| 2026-12-25 | R-1 | spec | `22a581b2` | n/a | n/a | accepted by owner |
 
 ### R-1
 
