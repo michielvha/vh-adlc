@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft, revised after an advisory read at 63fedc39; no review of record and no acceptance yet."
+status_description: "Draft with the findings of spec review R-1 applied; waits for the owner's acceptance."
 issue: null
 goal: "At its context check, a running session stops for a newer installed plugin only when that release says an older session must not write, and otherwise keeps working and is told a newer version exists."
 covers:
@@ -9,8 +9,11 @@ covers:
   - plugins/vh-adlc/scripts/retro/cli.ts
   - plugins/vh-adlc/references/loop-settings.md
   - plugins/vh-adlc/references/orchestrate.md
+  - plugins/vh-adlc/skills/
+  - scripts/release/
   - tests/vh-adlc/loop/plugin-version.test.ts
   - tests/vh-adlc/check.test.ts
+  - tests/vh-adlc/session-floor.test.ts
   - docs/internal/releasing.md
   - docs/concepts/orchestration.md
   - docs/user-guides/managing-plugins.md
@@ -35,10 +38,13 @@ This feature adds one small file to the plugin, `session-floor.json`, with one v
 plugin version that may keep writing. A pull request raises it only when an older session would write
 something wrong: a gate or authority fix, a security fix, a change to a format two sessions share. Every other
 release leaves it alone. The context command reads the floor from the installed plugin and reports `stale`
-only for a session below it. A session at or above it gets `behind: true` and keeps working.
+for a session below it, and also when the floor cannot be read, the versions cannot be compared or the
+installed plugin is older than the running one. A session at or above the floor gets `behind: true`, keeps
+working, and says once in its report that a newer version is installed.
 
-A binary fix reaches users through the plugin's lock, so it uses the same floor: once the lock commit has put
-the fixed binary into a plugin version, a one-line change raises the floor to that version.
+A binary fix reaches users through the plugin's lock, so it uses the same floor. The fix's pull request leaves
+a marker in the file, and the lock step turns it into a floor at the plugin version that first carries the
+fixed binary, so no release ships the fix without its floor.
 
 The floor is a judgement the pull request's author makes and its reviewer checks. Nothing mechanical decides
 it. A floor raised too often gives today's behaviour. A floor that should have been raised and was not leaves
@@ -53,7 +59,9 @@ Claude Code, and reloading a plugin inside a running session.
 
 Nothing is built yet and the checks in the Test Plan are planned. An advisory read of the first draft led to
 one floor instead of two and to dropping a path-based test that would have forced a floor for wording changes.
-No review of record has run. Accepting this document authorises implementing it on a feature branch; merging
+One spec review of record (R-1) has run and its findings are applied: the note now reaches the user through
+the skills, the floor follows a renumbered version, the binary fix has no window without a floor, and reload
+is weighed below. Accepting this document authorises implementing it on a feature branch; merging
 and releasing stay separate.
 
 ### Background
@@ -64,6 +72,15 @@ alternative without machinery is to release less often, by batching. That lowers
 that any release stops everyone, and it works against the short path from fix to adopter that the release
 workflow was built for (`docs/internal/releasing.md`). The design keeps frequent releases and makes the stop
 depend on what the release declares.
+
+A second alternative is the harness's own plugin reload: a session that reloads runs the installed version and
+needs no replacement. The Claude Code documentation says: "To load the new versions in a running session, run
+`/reload-plugins`. Otherwise, they load by the next time you start Claude Code." That is a command the user
+types in the session. An attended session can use it, and the stale warning now says so.
+It does not answer the harm for the sessions that suffer it most: a sub-session under orchestration has no
+person at its prompt, the agent has no tool call that reloads, and a reload in the middle of an operation
+would swap the procedure under work already begun. For those sessions the choice stays between stopping and
+continuing on the old version, which is what the floor decides.
 
 Measured at `6f671969`:
 
@@ -108,7 +125,8 @@ In scope:
 
 Out of scope, by name:
 
-- The stop itself. Every skill keeps its sentence about `plugin.stale`; only what makes it true changes.
+- The stop itself. Every skill keeps its sentence about `plugin.stale`, and only what makes it true changes.
+  Each of those sentences gains one clause about `plugin.behind`.
 - A separate floor for the binary.
 - A mechanical rule that decides when the floor rises.
 - Detecting a release that is published and not installed on the host.
@@ -127,22 +145,25 @@ Out of scope, by name:
 | --- | --- |
 | Floor | The oldest plugin version that the installed plugin lets a running session keep writing with |
 | Behind | A running session whose plugin is older than the installed one and at or above the installed plugin's floor |
-| Stale | A running session whose plugin differs from the installed one and is below its floor, or whose floor cannot be read; it stops before any write, as today |
+| Stale | A running session whose plugin differs from the installed one and is below its floor, or whose floor cannot be read, or whose installed plugin is older than the running one, or whose versions cannot be compared; it stops before any write, as today |
 
 ### The floor file
 
-`plugins/vh-adlc/session-floor.json` holds exactly two fields:
+`plugins/vh-adlc/session-floor.json` holds two fields, and a third only while a binary fix waits for its lock:
 
 - `floor`: a version `X.Y.Z`. A running plugin older than this is stale.
 - `reason`: one sentence saying what an older session would get wrong. It is shown in the warning.
+- `pending_binary`: optional, a sentence in the same sense as `reason`, for a fix in the binary that no plugin
+  version carries yet.
 
 The file ships with `floor` set to the plugin version in which this feature merges, so every session started
 before it is stale once, as today.
 
 ### When a pull request raises the floor
 
-A change raises `floor` to the plugin version that pull request sets when an older session that keeps writing
-would do harm. That is the case when the change:
+A change raises `floor` to the plugin version that pull request ships with when an older session that keeps
+writing would do harm. The floor is written in the same commit that sets the pull request's final plugin
+version, and a later renumbering moves the floor with it. That is the case when the change:
 
 - fixes a gate, a freshness answer, a review-route check or an authority rule that an older session would
   apply wrongly;
@@ -150,16 +171,25 @@ would do harm. That is the case when the change:
 - changes a format that sessions share, so that an older writer would damage it: the work-ownership
   reservation ref, a journal, the workstream ledger, the rules a moved docs pin brings.
 
-When the fix is in the binary, the floor is raised in a second pull request, after the lock commit has put the
-fixed binary into a plugin version, to that version.
+When the fix is in the binary, its pull request leaves `floor` alone and adds `pending_binary` with the
+reason. A new script, `scripts/release/apply-pending-floor.sh <tag> <plugin version>`, is called by
+`scripts/release/lock-binary.sh` after it has bumped the manifests (`scripts/release/lock-binary.sh:51-53`),
+with the tag it locks and the plugin version it bumped to. When the file has `pending_binary` and the commit
+that added it is an ancestor of that tag, the script sets `floor` to that plugin version, moves the sentence to
+`reason` and removes `pending_binary`. Otherwise it changes nothing, so a lock run for an earlier tag does not
+consume a marker meant for a later fix. The lock workflow's one commit then carries the lock, the version and
+the floor. The comparison ignores `pending_binary`.
 
 Everything else leaves the file alone: wording, including wording in `references/authority.md`; a pin move
 that changes no rule; documentation; a new operation; a fix to a helper that an older session runs from its
 own copy; a test; a dependency update.
 
 `docs/internal/releasing.md` states this rule, and says that a reviewer of a plugin pull request checks the
-floor decision. The package check only verifies the file's shape: two fields, a `floor` of three numbers that
-is not higher than the plugin version, and a non-empty `reason`.
+floor decision. The package check verifies the file's shape: the fields above and no other, a `floor` of three
+numbers that is not higher than the plugin version, and a non-empty `reason`. It also compares `floor` with
+the one in the default branch's copy, read with `git show origin/<default branch>:plugins/vh-adlc/session-floor.json`:
+a floor that differs from it must equal the tree's plugin version and must not be lower. When that copy cannot
+be read, the comparison is reported as skipped and does not fail.
 
 ### The comparison
 
@@ -167,7 +197,8 @@ is not higher than the plugin version, and a non-empty `reason`.
 install record, and for equal versions. For a Claude Code session whose installed version differs from the
 running one it now:
 
-1. Answers `stale: true` with today's warning when the installed version is older than the running one, when
+1. Answers `stale: true` with today's warning, extended by "or reload plugins where the host offers it", when
+   the installed version is older than the running one, when
    the chosen registration has no `installPath`, or when `session-floor.json` under that path is missing,
    unreadable or not in the shape above. The warning says which of these it was.
 2. Answers `stale: true` when the running plugin version is lower than `floor`. The warning ends with the
@@ -188,9 +219,10 @@ malformed file and answers stale, and the next check after the update answers fr
 
 ### What a behind session does
 
-Nothing changes for it. Every skill acts on `plugin.stale` only. `references/loop-settings.md` gains the two
-definitions and says that an operation reports `plugin.note` once in its report. The answer is an observation
-at the time of the check: it grants no authority and replaces no gate.
+It keeps working. Each skill that reads the context, the nine listed in Background, keeps its stop on
+`plugin.stale` and gains one clause in the same sentence: when `plugin.behind` is true, continue and include
+`plugin.note` once in the operation's report. `references/loop-settings.md` gains the two definitions. The
+answer is an observation at the time of the check: it grants no authority and replaces no gate.
 
 In `references/orchestrate.md`, the Plugin upgrades section keeps its rules for stale sessions and gains one
 sentence: a behind sub-session keeps its work, the status pass table shows it as behind with the version it
@@ -198,9 +230,11 @@ runs, and it is replaced only when it is suspended or finished for another reaso
 archiving and handoff are unchanged. `docs/concepts/orchestration.md` and the package check that pins its
 wording say the same.
 
-A behind session runs from its own plugin directory. If the host has removed that directory, the session's
-next script call fails. The skills' existing rule for an operation whose helper cannot run applies: stop,
-report that the running plugin's directory is gone, and restart the session.
+A behind session runs from its own plugin directory, for longer than sessions do today. If the host has
+removed that directory, the session's next script call fails. No general rule covers that today, so
+`references/loop-settings.md` gains one: when the running plugin's own directory, or a script or file in it, is
+missing, the operation stops before any write and reports it, and it never runs a script from another
+version's directory.
 
 ### Upgrade and rollback
 
@@ -226,11 +260,21 @@ operator action is needed.
 - [ ] AC-06: The package check fails for a floor file with a missing field, an extra field, a floor that is
       not three numbers, a floor above the plugin version or an empty reason.
 - [ ] AC-07: `references/loop-settings.md`, `references/orchestrate.md` and `docs/concepts/orchestration.md`
-      define stale and behind as the glossary does, and say a behind sub-session is not suspended for that
-      reason.
-- [ ] AC-08: `docs/internal/releasing.md` states when a pull request raises the floor, including the
-      second pull request for a binary fix, and the plugin guide tells a user what `behind` means and how to
-      load the newer version.
+      define stale and behind as the glossary does, say a behind sub-session is not suspended for that reason,
+      and say the status pass table shows it as behind with the version it runs.
+- [ ] AC-09: Each skill that reads the context tells the agent to continue and to report `plugin.note` once
+      when `plugin.behind` is true, in the sentence that holds its stop on `plugin.stale`.
+- [ ] AC-10: `references/loop-settings.md` says that an operation stops before any write and reports when the
+      running plugin's directory or a file in it is missing, and never runs another version's script.
+- [ ] AC-11: The package check fails for a floor that differs from the default branch's and does not equal the
+      tree's plugin version, and for one lower than the default branch's.
+- [ ] AC-12: `apply-pending-floor.sh` turns a file with `pending_binary` into one whose floor is the given
+      plugin version and whose reason is that sentence when the marker's commit is an ancestor of the given
+      tag, changes nothing when it is not or when there is no marker, and the lock script calls it with the
+      tag and the version it bumped to.
+- [ ] AC-08: `docs/internal/releasing.md` states when a pull request raises the floor, that the floor is set
+      with the final version, and the marker for a binary fix, and the plugin guide tells a user what `behind`
+      means and how to load the newer version.
 
 ## Test Plan
 
@@ -240,8 +284,12 @@ operator action is needed.
 | AC-03 | The same file, one case per cause: no `installPath`, no file, a file with mode 000, a file that is not JSON, a file missing `reason`, a floor `1.2`, and an installed version lower than the running one. Each expects `stale: true` and the cause in the warning. One more case writes a malformed file, then a valid one, and expects stale then behind |
 | AC-04 | The existing cases of that file for Codex and Antigravity markers, no install record and equal versions pass with unchanged expectations, plus one new case with an install record that is not JSON, expecting `stale: false` |
 | AC-05 | A test that runs retro's context and the loop's context against the same fake install record for the three outcomes equal, behind and stale, and compares `stale` and `behind` |
-| AC-06 | Cases in `tests/vh-adlc/check.test.ts` on temporary copies of the plugin, one per defect, and one valid file |
-| AC-07 | The existing orchestration wording check in `tests/vh-adlc/check.test.ts` is updated to the new sentences and fails on the text at `6f671969`; a test requires both definitions in `references/loop-settings.md` |
+| AC-06 | Cases in `tests/vh-adlc/check.test.ts` on temporary copies of the plugin, one per defect, one valid file, and one valid file with `pending_binary` |
+| AC-07 | The existing orchestration wording check in `tests/vh-adlc/check.test.ts` is updated to the new sentences, the status-table sentence included, and fails on the text at `6f671969`; a test requires both definitions in `references/loop-settings.md` |
+| AC-09 | A case in `tests/vh-adlc/check.test.ts` over the nine skill files. Must pass: a context sentence that holds both "`plugin.stale` is true, stop before any write" and "`plugin.behind` is true, continue and include `plugin.note` once in the report". Must fail: the sentence at `6f671969`; a skill that names `plugin.behind` outside that sentence; a sentence that tells the agent to stop when behind |
+| AC-10 | A case in the same file that requires the rule's sentence in `references/loop-settings.md`. Must fail: the text at `6f671969`, and a sentence that allows running the installed version's script |
+| AC-11 | Cases in `tests/vh-adlc/check.test.ts` on a scratch Git history with an `origin` ref for the default branch: floor unchanged; floor raised to the tree's plugin version; floor raised to a lower version than the tree's; floor lowered; and no readable default-branch copy, expecting pass, pass, fail, fail and a reported skip |
+| AC-12 | `tests/vh-adlc/session-floor.test.ts` runs `scripts/release/apply-pending-floor.sh` in scratch repositories: a marker commit before the tag, a marker commit after the tag, and no marker, and compares the files. A case requires `scripts/release/lock-binary.sh` to hold an uncommented call `apply-pending-floor.sh "$tag" "$next"` on a line after the one that rewrites the manifests; that case checks the call's presence and place, not a full lock run, which needs a signed release |
 | AC-08 | Reading the two pages against "When a pull request raises the floor": each rule and each exclusion appears in `docs/internal/releasing.md`, and the guide names `plugin.behind` and the restart |
 
 Not proven by these tests: what a live Claude Code session loads after an update. The fake install record
@@ -306,3 +354,9 @@ SEVERITY: nit
 WHERE: Design, Glossary (Stale); Context, Owner summary; AC-07
 EVIDENCE: The Glossary defines stale as "differs from the installed one and is below its floor, or whose floor cannot be read", and the Owner summary says the command "reports `stale` only for a session below it". The Comparison's step 1 also makes an installed version older than the running one stale, and so does a version that is not three numbers. AC-07 requires the three pages to define stale "as the glossary does", so they would leave out the rollback case.
 PROPOSAL: Add "or whose installed plugin is older than the running one, or whose versions cannot be compared" to the Glossary's Stale entry and to the Owner summary sentence.
+
+## Sources
+
+- [Discover and install plugins, Keep plugins updated](https://code.claude.com/docs/en/plugins/install#keep-plugins-updated):
+  a running session loads an updated plugin when the user runs `/reload-plugins`, and otherwise at the next
+  start.
