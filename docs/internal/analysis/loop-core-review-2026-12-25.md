@@ -195,6 +195,38 @@ submodule pointer that moved. This is the binary's side of
 No gate in the pinned rules block reads `spec_review_fresh`, so today this changes only what `fresh` prints.
 Fix it with #461: pass the flag on both diffs, with a test.
 
+## Briefs
+
+One commit each, test first. `P` stands for `plugins/vh-adlc`. Every change to `P` takes the next plugin
+version in both manifests. A text test is a case in `tests/vh-adlc/check.test.ts`, or in the test file the
+brief names, that reads the file and asserts the sentence; it fails before the edit.
+
+| Finding | File | Change | Test |
+| --- | --- | --- | --- |
+| 1 | `P/skills/vh-adlc-ship/SKILL.md`, after the Gate step | Add: on a `complete` document, after any later commit on the branch, run `git fetch`, `vh-adlc fresh` and `vh-adlc gate complete` again. On `fail`, open the report with a line that starts `complete, gate failing`, name the conditions, and take the review or the fix as the next step. Never edit the status by hand. | Text test for the sentence and the report line. Scenario, if a session is at hand: a complete fixture gets one covered commit; the report carries the line. |
+| 2 | `P/skills/vh-adlc-implement/SKILL.md`, `P/skills/vh-adlc-ship/SKILL.md` | At Enter steps 1 and 6, Finish, Verify and the skip rule in Deliver, write the loop-settings case first and the case without settings second, where the step stands. Delete the four "replace" sentences from Loop routes. Change no rule. | Text test: neither Loop routes section contains "replace"; each of the five steps names `cli.ts claim`, `cli.ts rungs` or `cli.ts skip` in its own text. Existing skill tests still pass. |
+| 2, second part | `P/references/loop.md` step 2, all five skills | Move the sentences about `context`, `plugin.stale` and `plugin.binary_warning` to the loop reference once; each skill keeps one line that points there. | Text test: the `plugin.stale` sentence stands once under `P/references` and in no skill. |
+| 3 | `P/scripts/loop/review-route.ts`, `P/scripts/loop/cli.ts`, `P/references/review-protocol.md`, `P/skills/vh-adlc-review/SKILL.md` | Every `pending` outcome carries `retry: true` or `false`. True for: Git metadata changed, a protected file changed during the link check, the clone could not be prepared, the reviewer read nothing, a rejected page claim, cleanup not confirmed. False for the rest. A failed command whose reply or stderr names a usage or rate limit gets `retry: false` and `limit: true`. Protocol and skill: retry once when `retry` is true; otherwise, and after a second pending outcome, report and stop. | `tests/vh-adlc/loop/review-route.test.ts`: one case per reason asserts the field; a stub reviewer that prints a rate-limit message and exits 1 gives `limit: true`. Text test for the rule. |
+| 4 | `P/references/orchestrate.md`, Suspending | Replace the sentence that an owner question suspends its sub-session with: an owner question joins the batched questions at once, and its sub-session is suspended under the two-pass rule above. | `tests/vh-adlc/check.test.ts`, with its other orchestration sentences: the old sentence is gone and the new one stands once. Skip if [orchestration-relay-and-stop-rules](../../specs/orchestration-relay-and-stop-rules.md) has not started its tasks; add it there instead. |
+| 5 | `P/references/orchestrate.md`, Status pass | Add: an entry whose work finished moves to a dated archive comment in the pass that records it, and the body keeps one line with the link. When the body is over 20,000 characters at the end of a pass, move finished entries and settled decisions until it is not. | Text test for both sentences. |
+| 6 | `P/references/older-convention.md` (new), `P/agents/vh-adlc-reviewer.agent.md`, `P/skills/vh-adlc-spec/SKILL.md`, `P/skills/vh-adlc-review/SKILL.md`, `P/references/review-protocol.md`, `P/references/orchestrate.md` | Move the two older-convention sections of the reviewer, the spec skill's "Review under an older convention" and "Drift re-reviews", and the three single sentences elsewhere into the new file, unchanged. Each source keeps one line: when the conventions page lacks the advisory sentence, read that file. Write out in the advisory steps what they borrow from the older ones (the model rules of step 3). | Text test: the moved headings stand only in the new file; advisory step 3 no longer says "older steps". The scenario tests that pin an older page still pass. |
+| 7 | `P/skills/vh-adlc-implement/SKILL.md`, Finish | Finish runs `vh-adlc next` and reports the step it names. Remove the `gate complete` run and the status change from implement; ship keeps both. | Text test: implement's Finish does not contain `gate complete`; ship's Gate step does. |
+| 8 | `P/references/review-protocol.md`, `P/references/loop-settings.md` | Move the description of what the command route does inside (pages cached, export contents, stop-line matching, the read check) to loop settings under a heading "What the command route does". The protocol keeps the command, the meaning of `ready` and `pending`, and a link. | Text test: the `command` route bullet is under 150 words and links the new heading; the moved sentences stand once. |
+| 9 | none yet | Measure first, with the usage measurement proposed in the [backlog pass](backlog-pass-2026-12-25.md). | None. |
+| 10 | `internal/fresh/fresh.go`, `state` | Pass `--ignore-submodules=none` on the spec-review diff as on the implementation one. | `internal/fresh/fresh_test.go`: a covered submodule pointer moves on the default branch with `diff.ignoreSubmodules=all` set; the spec review is stale with `covered-drift`. |
+
+Which of these would have cost the most this week, from what the issues and the ledger record:
+
+1. **Finding 3.** Four features each lost three or four full reviewer runs to a pending outcome before one
+   went through or the owner moved the review ([#378](https://github.com/michielvha/vh-adlc/issues/378)).
+   That is the only finding with counted waste.
+2. **Finding 5.** The orchestrator of [#179](https://github.com/michielvha/vh-adlc/issues/179) read or
+   rewrote a body of over 200 KB at every status pass, for as long as the workstream ran.
+3. **Finding 2.** Not counted anywhere, but it is the one most likely to produce a wrong claim or a wrong
+   completion once a simpler model follows the steps as numbered.
+
+Findings 1 and 7 cost nothing until they happen and then cost an owner turn each.
+
 ## Checked and found sound
 
 So that nobody repeats the reading:
