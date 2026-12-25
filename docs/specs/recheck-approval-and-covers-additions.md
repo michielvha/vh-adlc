@@ -219,3 +219,27 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `7d52029` | claude-opus-5-5 | procedural | Advisory pass on the host reviewer, because the configured Codex route was unavailable: 2 should-fix, 1 nit. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, The setting; Acceptance Criteria AC-01, AC-02; Test Plan AC-01, AC-02
+EVIDENCE: Design says the value is "read the way the context command already reads settings at a commit, so a feature branch cannot grant itself the approval." At 7d520293, contextReport (plugins/vh-adlc/scripts/loop/procedure.ts:16-38) reads the tip only when fetchTip succeeds and the settings differ. Otherwise it "keep[s] the local ones" from the working tree. fetchTip (plugins/vh-adlc/scripts/loop/freshness.ts:38-63) returns no tip when there is no origin remote, the default branch cannot be resolved, the fetch fails or times out, or there is no merge base. If route copies the context command, then offline, in a clone without origin, or in a shallow clone it reports the feature branch's own `recheck_approval`, for example `session`. A feature branch then grants itself the approval the Design says it cannot. The sentence "A session ... whose settings read fails, asks the owner" does not help, because route gives the skill no signal that the read failed. AC-02 and its Test Plan row only cover a reachable default branch.
+PROPOSAL: State that when the default branch's tip settings cannot be read, route reports `owner` (or an explicit failure field the skill treats as `owner`) and never the working tree value. Extend AC-02 and its Test Plan row with a case that has no origin or a failed fetch and a feature branch set to `session`, expecting `owner`.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, Covers additions and Compatibility; Scope (companion change in vhco-pro/docs)
+EVIDENCE: The rules block is unchanged ("The rules block is unchanged"), and Design changes the comparison in internal/doc, internal/gate/gate.go:198 and internal/fresh/fresh.go:232-234 unconditionally. The binary cannot tell which convention revision it runs under. Adopters keep their own pin, and the plugin already switches behavior on pinned convention text (ADVISORY_SENTENCE in plugins/vh-adlc/scripts/loop/review-route.ts:38). A new binary used with an older pin would pass `accepted` and keep reviews current after a covers addition. The convention at that pin says "the `covers` frontmatter form the normative baseline. A change to any of them is a revision" (conventions/feature-documents.md, Sections, at 6be2e061). Compatibility only covers the opposite case ("an older binary keeps failing them"). Two careful implementers would differ here: one relaxes the comparison at every pin, the other gates it on the pinned convention text.
+PROPOSAL: Decide in Design whether the relaxed comparison applies only when the pinned conventions page carries the new sentence (detected as the advisory sentence is) or at every pin, and add that to AC-05 through AC-07 or to a stated limit.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: nit
+WHERE: Context, Owner summary; Acceptance Criteria AC-09; Scope
+EVIDENCE: The Owner summary says "Accepting this document authorises implementing it on a feature branch; the conventions change, merging and releasing stay separate." AC-09 requires that "both pins name that revision" of conventions/feature-documents.md where the new sentence is present. A pin can only name that revision after the separately approved conventions change exists and lands in vhco-pro/docs. The document does not say that AC-09, and so `complete`, waits on that separate approval.
+PROPOSAL: Add one line to Scope or the Owner summary saying that AC-09 is met only after the owner approves and merges the vhco-pro/docs change, and that the pins move after it.
