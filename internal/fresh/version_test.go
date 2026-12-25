@@ -372,3 +372,18 @@ func TestVersionOnlyModeChangeCounts(t *testing.T) {
 		t.Fatalf("findings = %+v", findings)
 	}
 }
+
+// The version key names one member: the declaration cannot also list it
+// under with, and a file that repeats it at the top level is not compared.
+func TestVersionKeyIsOneMember(t *testing.T) {
+	if _, err := parseDeclaration([]byte("schema_version: 1\nversion_only:\n  - path: src/m.json\n    version: version\n    with: [version]\n")); err == nil {
+		t.Error("a with entry equal to the version key was accepted")
+	}
+	e := entry{version: "version"}
+	if e.versionOnly([]byte(`{"version":"a","version":"1"}`), []byte(`{"version":"b","version":"2"}`)) {
+		t.Error("a file that repeats the version key at the top level counted as version-only")
+	}
+	if !e.versionOnly([]byte(`{"version":"1","n":{"version":"x"}}`), []byte(`{"version":"2","n":{"version":"x"}}`)) {
+		t.Error("a nested member of the same name stopped a version-only change")
+	}
+}
