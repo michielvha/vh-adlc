@@ -363,7 +363,26 @@ block in `internal/testrepo/testdata/docs/feature-documents.md`, whose gates sti
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `internal/testrepo/` - a helper that builds a feature reviewed at R, with one review-record commit after it, landed by `git merge --no-ff`, and a rules loader that parses a copy of the pinned conventions page; `go test ./internal/testrepo/` passes (AC-01)
+- [ ] T2 `internal/fresh/landed_test.go` - failing tests for the landing commit and `landed.tip` in a closing checkout, and for a later default-branch change to a covered path; fail because `landed` does not exist (AC-01)
+- [ ] T3 `internal/fresh/landed.go`, `internal/fresh/fresh.go` - the closing checkout test, the landing commit and the landed comparison; T2 passes (AC-01)
+- [ ] T4 `internal/fresh/landed_test.go` - tests for a feature commit between R and the landing and for a landing merge that changes a covered path beyond the clean merge; both report `covered-changed` on that path (AC-02, AC-03)
+- [ ] T5 `internal/fresh/landed_test.go`, `internal/fresh/landed.go` - a version-only conflict fixture; the path is left out and listed under `version_only` (AC-15)
+- [ ] T6 `internal/fresh/landed_test.go`, `internal/fresh/landed.go` - a review recorded at the landing merge's second parent is current, and one recorded at the default branch's tip gives `landed` nil (AC-14)
+- [ ] T7 `internal/fresh/landed_test.go`, `internal/gate/gate_test.go` - fast-forward, octopus and shallow-clone landings are not landed and keep today's `gate` and `next` results (AC-07)
+- [ ] T8 `internal/gate/gate_test.go` - failing tests: `gate complete` passes on `docs/close-x` for the settled landed fixture, fails on `on_feature_branch_if_set` with one more covered commit, and `gate planned` and `gate in-progress` keep failing that condition (AC-04, AC-05, AC-06)
+- [ ] T9 `internal/gate/gate.go` - the branch condition holds for a landed feature in the `complete` gate only; T8 passes (AC-04, AC-05, AC-06)
+- [ ] T10 `internal/gate/gate_test.go` - a criterion's text edited after the merge fails `impl_review_fresh` with `baseline-changed` (AC-08)
+- [ ] T11 `internal/next/next_test.go` - failing tests: `ship` with `landed at` in the reason for the settled fixture, `owner decision` with `landed at` for an open task and for an unsettled criterion (AC-04, AC-13)
+- [ ] T12 `internal/next/next.go` - the branch condition holds in `next` only when the answer is then `ship`, and the reason names the landed commit; T11 passes (AC-04, AC-13)
+- [ ] T13 `cmd/vh-adlc/golden_test.go`, `cmd/vh-adlc/schema_test.go`, `schema/vh-adlc.schema.json` - the `fresh` output carries `landed` with `commit`, `tip` and `reviewed`; the golden and schema tests pass (AC-01, AC-14)
+- [ ] T14 `tests/vh-adlc/lifecycle/` - failing text checks for the closing step's heading in the ship skill, the landed report in the resume skill and `landed.tip` as the review target (AC-09, AC-11, AC-16)
+- [ ] T15 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md` - the section "Closing a landed feature" with its six steps; the ship part of T14 passes (AC-09, AC-10)
+- [ ] T16 `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md` - reads a landed document from the default branch and names the closing step; the resume part of T14 passes (AC-11)
+- [ ] T17 `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md` - Fix the target uses `landed.tip` for a landed document; the review part of T14 passes (AC-16)
+- [ ] T18 `docs/reference/cli.md`, `docs/concepts/statuses-and-gates.md` - `landed` in the `fresh` output and the landed state of the complete gate; `bun test tests/vh-adlc/check.test.ts` passes (AC-04)
+- [ ] T19 `tests/vh-adlc/scenarios/run.ts` - scenarios `S18.close.one-residual`, `S18.close.left-open`, `S18.close.no-push`, `S18.close.rerun` and `S18.close.resume` with their pass conditions; each runs and its evidence file is written (AC-09, AC-10, AC-11)
+- [ ] T20 `plugins/vh-adlc/knowledge.md`, `AGENTS.md` - both pins name the `vhco-pro/docs` revision that holds the two changed sentences, after the owner merges that change; the pin test in `tests/vh-adlc/check.test.ts` passes (AC-12)
 
 ## Open Questions
 
