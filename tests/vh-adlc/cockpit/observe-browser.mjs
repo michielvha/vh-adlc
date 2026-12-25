@@ -16,7 +16,27 @@ const assets = new Map([
   ["/plugins/vh-adlc-cockpit/panel.js", "text/javascript"],
   ["/plugins/vh-adlc-cockpit/panel.css", "text/css"],
 ]);
+// The Codex page as the launcher serves it, with a snapshot endpoint that never
+// answers, for the retry check below.
+const codexPage = new Map([
+  ["/codex.html", ["plugins/vh-adlc-cockpit/codex.html", "text/html"]],
+  ["/codex-client.js", ["plugins/vh-adlc-cockpit/codex-client.js", "text/javascript"]],
+  ["/panel.js", ["plugins/vh-adlc-cockpit/panel.js", "text/javascript"]],
+  ["/panel.css", ["plugins/vh-adlc-cockpit/panel.css", "text/css"]],
+  ["/observe.js", ["plugins/vh-adlc-cockpit/claude/hooks/observe.js", "text/javascript"]],
+]);
+let snapshotRequests = 0;
 const server = createServer(async (request, response) => {
+  if (request.url === "/snapshot") {
+    snapshotRequests += 1;
+    response.writeHead(503).end();
+    return;
+  }
+  if (codexPage.has(request.url)) {
+    const [file, type] = codexPage.get(request.url);
+    response.writeHead(200, { "Content-Type": type }).end(await readFile(new URL(file, root)));
+    return;
+  }
   const contentType = assets.get(request.url);
   if (!contentType) {
     response.writeHead(request.url === "/favicon.ico" ? 204 : 404).end();
@@ -230,6 +250,27 @@ async function checkInPlace(browser, base, engine, viewport, artifactDir) {
   }
 }
 
+// A pane that never gets a first snapshot stops asking: one request, five
+// retries at growing intervals (31 seconds in all), then a visible stopped
+// state and no more requests. It runs on the real clock, because Firefox does
+// not settle a fetch under Playwright's installed clock.
+async function checkRetry(browser, origin, engine) {
+  const page = await browser.newPage({ viewport: { width: 420, height: 700 } });
+  try {
+    snapshotRequests = 0;
+    await page.goto(`${origin}/codex.html#read=fixture-credential`);
+    await page.getByRole("status").getByText("Session Cockpit stopped trying to connect").waitFor({ timeout: 60_000 });
+    await page.getByText("Reopen it from the chat with its deep link.").waitFor();
+    assert.equal(snapshotRequests, 6, "one request and five retries");
+    assert.equal(await page.locator(".skeleton").count(), 0);
+    await new Promise((resolve) => setTimeout(resolve, 5_000));
+    assert.equal(snapshotRequests, 6, "no request after stopping");
+    console.log(`${engine}: a pane that never connects stopped after six requests`);
+  } finally {
+    await page.close();
+  }
+}
+
 const artifactDir = process.env.COCKPIT_BROWSER_ARTIFACTS;
 if (artifactDir) await mkdir(artifactDir, { recursive: true });
 await new Promise((resolve, reject) => {
@@ -245,6 +286,7 @@ try {
         await check(browser, url, engine, viewport, artifactDir);
         await checkInPlace(browser, url, engine, viewport, artifactDir);
       }
+      await checkRetry(browser, new URL(url).origin, engine);
     } finally {
       await browser.close();
     }
