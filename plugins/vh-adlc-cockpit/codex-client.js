@@ -4,6 +4,16 @@ import { renderLoading, renderObserve } from "./panel.js";
 const root = document.querySelector("#cockpit");
 const token = new URLSearchParams(location.hash.slice(1)).get("read");
 let selection = null;
+// Before the first snapshot there is no lease to end the polling, so a pane
+// that cannot connect retries at these intervals and then stops with a notice.
+const firstContactDelays = [1_000, 2_000, 4_000, 8_000, 16_000];
+let attempts = 0;
+const stopped = {
+  binding: {
+    status: "unbound",
+    reason: "Session Cockpit stopped trying to connect. Reopen it from the chat with its deep link.",
+  },
+};
 
 function hookReading(reading) {
   if (!reading) return undefined;
@@ -55,7 +65,13 @@ async function render() {
   } catch {
     renderObserve(root, observeSession(selection, null));
   }
-  if (!selection || Date.now() < selection.expiresAt) setTimeout(render, 1_000);
+  if (selection) {
+    if (Date.now() < selection.expiresAt) setTimeout(render, 1_000);
+  } else if (attempts < firstContactDelays.length) {
+    setTimeout(render, firstContactDelays[attempts++]);
+  } else {
+    renderObserve(root, stopped);
+  }
 }
 
 if (token) renderLoading(root);

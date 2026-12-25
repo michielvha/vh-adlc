@@ -2,6 +2,8 @@ import { activityLabels } from "./observe.js";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const hosts = { codex: "Codex", claude: "Claude Code" };
 const svgNs = "http://www.w3.org/2000/svg";
 
@@ -69,6 +71,12 @@ function duration(milliseconds) {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
+// A moment on another day is given with its date, so a weekly reset or a late
+// expiry never reads as a time today.
+function moment(time, now) {
+  return day.format(time) === day.format(now) ? clock.format(time) : date.format(time);
+}
+
 function provenance(metric) {
   const details = [];
   if (metric.estimated) details.push("Estimated");
@@ -96,7 +104,13 @@ function contextTone(percent) {
   return percent >= contextFull ? "failed" : percent >= contextWarn ? "attention" : "running";
 }
 
-function derive({ binding, telemetry, agents, policy }, now) {
+// The view model words the manual route for the chat the pane was opened
+// from. A pinned pane can sit beside another chat, so it names the pinned one.
+function manualRoute(text, pinned) {
+  return pinned ? text.replace("the active chat", "the pinned chat") : text;
+}
+
+function derive({ binding, telemetry, agents, policy }, now, pinned) {
   const metrics = Object.fromEntries(telemetry.map((metric) => [metric.key, metric]));
   const activity = Object.keys(activityLabels).find((key) => activityLabels[key] === metrics.activity?.value) ?? "unknown";
   const used = metrics.contextUsed?.value ?? null;
@@ -106,11 +120,13 @@ function derive({ binding, telemetry, agents, policy }, now) {
 
   const counts = {};
   const depths = new Map([[binding.sessionId, -1]]);
+  const names = new Map();
   const rows = agents.map((agent) => {
     counts[agent.state] = (counts[agent.state] ?? 0) + 1;
     const depth = (depths.get(agent.parentId) ?? -1) + 1;
     depths.set(agent.id, depth);
-    return { ...agent, depth };
+    names.set(agent.id, agent.name);
+    return { ...agent, depth, parentName: names.get(agent.parentId) ?? null };
   });
   const timed = rows.filter((agent) => agent.elapsedMs !== null);
   const range = timed.length ? {
@@ -122,24 +138,30 @@ function derive({ binding, telemetry, agents, policy }, now) {
   const asks = [];
   for (const agent of rows) {
     if (agent.state === "waiting-permission") {
-      asks.push({ tone: "attention", icon: "waiting-permission", target: agent.id,
-        title: `${agent.name} is waiting for permission`, detail: "Answer the request in the chat." });
+      asks.push({ key: `permission:${agent.id}`, tone: "attention", icon: "waiting-permission", target: agent.id,
+        title: `${agent.name} is waiting for permission`,
+        detail: pinned ? "Answer the request in the pinned chat." : "Answer the request in the chat." });
     }
   }
   for (const agent of rows) {
     if (agent.state === "failed") {
-      asks.push({ tone: "failed", icon: "failed", target: agent.id, title: `${agent.name} failed`,
+      asks.push({ key: `failed:${agent.id}`, tone: "failed", icon: "failed", target: agent.id, title: `${agent.name} failed`,
         detail: agent.elapsedMs === null ? "Timing unavailable." : `Ended ${clock.format(agent.endedAt)} after ${duration(agent.elapsedMs)}.` });
     }
   }
-  if (contextPercent !== null && contextPercent >= contextWarn) {
-    asks.push({ tone: contextTone(contextPercent), icon: "waiting-permission",
-      title: `Context is ${number.format(Math.round(contextPercent))}% full`,
-      detail: policy.alternatives.find((option) => option.manual)?.manual ?? `${number.format(capacity - used)} tokens left.` });
+  // Summaries only advise on readings the host reported recently, and say when
+  // one is an estimate. An old reading is listed as old in the notes instead.
+  const fresh = (metric) => metric?.status === "reported";
+  const estimated = (...readings) => readings.some((metric) => metric.estimated) ? " (estimated)" : "";
+  if (contextPercent !== null && contextPercent >= contextWarn && fresh(metrics.contextUsed) && fresh(metrics.contextCapacity)) {
+    asks.push({ key: "context", tone: contextTone(contextPercent), icon: "waiting-permission",
+      title: `Context is ${number.format(Math.round(contextPercent))}% full${estimated(metrics.contextUsed, metrics.contextCapacity)}`,
+      detail: manualRoute(policy.alternatives.find((option) => option.manual)?.manual ?? `${number.format(capacity - used)} tokens left.`, pinned) });
   }
   const notes = [];
-  if (cacheLeftMs !== null && cacheLeftMs < cacheSoonMs) {
-    notes.push(cacheLeftMs <= 0 ? "The prompt cache has expired" : `Prompt cache expires in ${duration(cacheLeftMs)}`);
+  if (cacheLeftMs !== null && cacheLeftMs < cacheSoonMs && fresh(metrics.cacheExpiry)) {
+    notes.push((cacheLeftMs <= 0 ? "The prompt cache has expired" : `Prompt cache expires in ${duration(cacheLeftMs)}`) +
+      estimated(metrics.cacheExpiry));
   }
   const stale = telemetry.filter((metric) => metric.status === "stale");
   if (stale.length) notes.push(`${stale.map((metric) => metric.label).join(", ")}: old reading`);
@@ -150,7 +172,7 @@ function derive({ binding, telemetry, agents, policy }, now) {
   const needsYou = asks.some((item) => item.icon === "waiting-permission" && item.target);
   const current = metrics.activity?.status === "reported";
   const headline = needsYou ? "waiting-permission" : current ? activity : "unknown";
-  const headlineLabel = needsYou ? "Waiting for you"
+  const headlineLabel = needsYou ? (pinned ? "The pinned chat is waiting for you" : "Waiting for you")
     : current ? activityLabels[activity]
       : metrics.activity?.status === "stale" ? `${activityLabels[activity]} · stale reading` : "Activity unknown";
   return {
@@ -177,8 +199,9 @@ function attentionView(data) {
   else {
     const list = h("ul", { class: "cards" });
     for (const item of data.asks) {
-      list.append(h("li", { class: "card", "data-tone": item.tone, "data-key": item.title }, icon(item.icon),
-        h("div", {}, h("p", { class: "card-title" }, item.target ? h("a", { href: `#agent-${item.target}` }, item.title) : item.title),
+      list.append(h("li", { class: "card", "data-tone": item.tone, "data-key": item.key }, icon(item.icon),
+        h("div", {}, h("p", { class: "card-title" },
+          item.target ? h("button", { type: "button", class: "card-link", "data-target": `agent-${item.target}` }, item.title) : item.title),
           h("small", {}, item.detail))));
     }
     node.append(list);
@@ -226,8 +249,11 @@ function activityView(data) {
   const timelineRows = h("ul", { class: "timeline" });
   for (const agent of data.rows) {
     const depth = { "--depth": String(Math.min(agent.depth, 4)) };
-    treeRows.append(h("li", { id: `agent-${agent.id}`, "data-key": agent.id, style: depth },
+    treeRows.append(h("li", { id: `agent-${agent.id}`, "data-key": agent.id, tabindex: "-1", style: depth },
       h("div", { class: "agent-label" }, h("span", { class: "agent-name" }, agent.name), stateTag(agent.state)),
+      // Indentation stops at four levels and says nothing to a screen reader,
+      // so every child also names its parent.
+      agent.parentName ? h("span", { class: "sr-only" }, `Child of ${agent.parentName}`) : null,
       agent.reason ? h("small", { class: "metadata" }, agent.reason) : null));
     const row = h("li", { class: "timeline-row", "data-key": agent.id, "data-state": agent.state },
       h("span", { class: "timeline-name" }, agent.name));
@@ -250,15 +276,15 @@ function activityView(data) {
 
 // sources holds one line per reading behind the row, so a row built from two
 // readings never hides that one of them is estimated, stale or from elsewhere.
-function row(label, figure, extra, bar, metric, sources = [provenance(metric)]) {
-  return h("div", { class: "reading", "data-key": label, "data-missing": metric.status === "unavailable" },
+function row(label, figure, extra, bar, metric, sources = [provenance(metric)], key = label) {
+  return h("div", { class: "reading", "data-key": key, "data-missing": metric.status === "unavailable" },
     h("dt", {}, label),
     h("dd", {}, h("p", { class: "reading-value" }, h("span", { class: "figure" }, figure),
       extra ? h("span", { class: "metadata" }, extra) : null), bar,
     sources.map((source) => h("small", { class: "metadata" }, source))));
 }
 
-function telemetryView(telemetry, data) {
+function telemetryView(telemetry, data, now) {
   const node = section("Session telemetry", "cockpit-telemetry", "telemetry-region");
   const list = h("dl", { class: "telemetry" });
   const { metrics: m } = data;
@@ -275,14 +301,15 @@ function telemetryView(telemetry, data) {
       meter("Context used", data.contextPercent, contextTone(data.contextPercent)), m.contextUsed,
       provenance(m.contextUsed) === provenance(m.contextCapacity) ? undefined
         : [`Used: ${provenance(m.contextUsed)}`, `Capacity: ${provenance(m.contextCapacity)}`]));
-  } else if (data.used !== null) {
-    add(["contextUsed"], row("Context used", `${number.format(data.used)} tokens`, null, null, m.contextUsed));
-  } else if (data.capacity !== null) {
-    add(["contextCapacity"], row("Context capacity", `${number.format(data.capacity)} tokens`, null, null, m.contextCapacity));
+  } else {
+    if (data.used !== null) add(["contextUsed"], row("Context used", `${number.format(data.used)} tokens`, null, null, m.contextUsed));
+    if (data.capacity !== null) {
+      add(["contextCapacity"], row("Context capacity", `${number.format(data.capacity)} tokens`, null, null, m.contextCapacity));
+    }
   }
   if (data.cacheLeftMs !== null) {
     add(["cacheExpiry"], row("Cache expiry", data.cacheLeftMs > 0 ? `${duration(data.cacheLeftMs)} left` : "Expired",
-      `at ${clock.format(m.cacheExpiry.value)}`, null, m.cacheExpiry));
+      `at ${moment(m.cacheExpiry.value, now)}`, null, m.cacheExpiry));
   }
   if (m.cacheRead.value !== null) add(["cacheRead"], row("Cache read", `${number.format(m.cacheRead.value)} tokens`, "last turn", null, m.cacheRead));
   if (m.cacheWrite.value !== null) add(["cacheWrite"], row("Cache writes", `${number.format(m.cacheWrite.value)} tokens`, "last turn", null, m.cacheWrite));
@@ -290,7 +317,8 @@ function telemetryView(telemetry, data) {
     shown.add("planWindows");
     for (const { name, usedPercent, resetAt } of m.planWindows.value) {
       list.append(row("Plan window", `${name} · ${number.format(usedPercent)}% used`,
-        resetAt === null ? null : `resets ${clock.format(resetAt)}`, meter(`${name} used`, usedPercent, "running"), m.planWindows));
+        resetAt === null ? null : `resets ${date.format(resetAt)}`, meter(`${name} used`, usedPercent, "running"), m.planWindows,
+        undefined, `plan:${name}`));
     }
   }
   // Readings the host did not send share a row when they share a source and a
@@ -308,7 +336,7 @@ function telemetryView(telemetry, data) {
   return node;
 }
 
-function policyView(policy) {
+function policyView(policy, pinned) {
   const node = section("Idle policy", "cockpit-policy", "policy-region");
   const modes = h("ul", { class: "modes" },
     h("li", { class: "mode", "data-selected": true }, icon("completed"), h("span", {}, policy.selected), h("small", {}, "Selected")));
@@ -316,7 +344,7 @@ function policyView(policy) {
   for (const { name, reason, manual } of policy.alternatives) {
     modes.append(h("li", { class: "mode", "data-key": name }, icon("lock"), h("span", {}, name), h("small", {}, "Unavailable")));
     reasons.append(h("li", { "data-key": name }, h("span", {}, `${name} · Unavailable`),
-      h("small", { class: "metadata" }, reason), manual ? h("small", { class: "metadata" }, manual) : null));
+      h("small", { class: "metadata" }, reason), manual ? h("small", { class: "metadata" }, manualRoute(manual, pinned)) : null));
   }
   node.append(modes,
     h("p", { class: "metadata" }, `Next action: ${policy.nextAction ?? "None scheduled"} · Last result: ${policy.lastResult ?? "No automatic actions"}`),
@@ -332,52 +360,91 @@ function noticeView(binding) {
       h("p", {}, rest.length ? rest.join(". ") : binding.reason)));
 }
 
-// Updates the live tree in place. Replacing every node on each snapshot drops
-// keyboard focus, closes disclosures and resets scrolling once a second.
-function morph(from, to) {
-  const current = [...from.childNodes];
-  const next = [...to.childNodes];
-  for (let index = 0; index < Math.max(current.length, next.length); index++) {
-    const a = current[index];
-    const b = next[index];
-    if (!b) { a.remove(); continue; }
-    if (!a) { from.append(b); continue; }
-    if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || a.dataset?.key !== b.dataset?.key) { a.replaceWith(b); continue; }
-    if (a.nodeType !== Node.ELEMENT_NODE) { if (a.data !== b.data) a.data = b.data; continue; }
-    for (const { name, value } of [...b.attributes]) {
-      if (name !== "style" && a.getAttribute(name) !== value) a.setAttribute(name, value);
-    }
-    for (const { name } of [...a.attributes]) {
-      if (name !== "style" && !b.hasAttribute(name)) a.removeAttribute(name);
-    }
-    if (a.style && a.style.cssText !== b.style.cssText) a.style.cssText = b.style.cssText;
-    morph(a, b);
+function sync(a, b) {
+  if (a.nodeType !== Node.ELEMENT_NODE) {
+    if (a.data !== b.data) a.data = b.data;
+    return;
   }
+  for (const { name, value } of [...b.attributes]) {
+    if (name !== "style" && a.getAttribute(name) !== value) a.setAttribute(name, value);
+  }
+  for (const { name } of [...a.attributes]) {
+    if (name !== "style" && !b.hasAttribute(name)) a.removeAttribute(name);
+  }
+  if (a.style && a.style.cssText !== b.style.cssText) a.style.cssText = b.style.cssText;
+  morph(a, b);
 }
 
-function bones(className, widths) {
-  return h("section", { class: `panel-section skeleton ${className}`, "data-key": "loading", "aria-hidden": "true" },
+// Updates the live tree in place. Replacing every node on each snapshot drops
+// keyboard focus and resets scrolling once a second. A child with data-key
+// keeps its node wherever it moves, so a row stays focused when the row above
+// it leaves; other children are matched in order. Every live child is tracked,
+// keys that repeat included, so one that is not reused is always removed.
+// Unwanted nodes go first, because moving a focused node would blur it.
+function morph(from, to) {
+  const keyed = new Map();
+  const loose = [];
+  for (const node of from.childNodes) {
+    const key = node.dataset?.key;
+    if (key === undefined) loose.push(node);
+    else keyed.set(key, [...(keyed.get(key) ?? []), node]);
+  }
+  const result = [...to.childNodes].map((b) => {
+    const key = b.dataset?.key;
+    const a = key === undefined ? loose.shift() : keyed.get(key)?.shift();
+    if (!a || a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) {
+      if (a) a.remove();
+      return b;
+    }
+    sync(a, b);
+    return a;
+  });
+  for (const node of [...keyed.values()].flat().concat(loose)) node.remove();
+  result.forEach((node, index) => {
+    if (from.childNodes[index] !== node) from.insertBefore(node, from.childNodes[index] ?? null);
+  });
+}
+
+// A card names an agent; activating it moves focus to that agent's row. It is
+// a button, not a link: the Codex pane keeps its read credential in the URL
+// fragment, which a fragment link would replace.
+function listen(root) {
+  if (root.dataset.cockpitListening !== undefined) return;
+  root.dataset.cockpitListening = "";
+  root.addEventListener("click", (event) => {
+    const id = event.target.closest?.("[data-target]")?.dataset.target;
+    const row = id ? root.querySelector(`#${CSS.escape(id)}`) : null;
+    if (!row) return;
+    row.scrollIntoView({ block: "nearest" });
+    row.focus();
+  });
+}
+
+function bones(key, className, widths) {
+  return h("section", { class: `panel-section skeleton ${className}`, "data-key": `loading:${key}`, "aria-hidden": "true" },
     widths.map((width) => h("span", { class: "bone", style: { width } })));
 }
 
 // Shown until the first snapshot arrives, in the outline of the loaded pane.
 export function renderLoading(root) {
   const next = document.createElement("div");
-  next.append(h("header", { class: "cockpit-header skeleton", "data-key": "loading" },
+  next.append(h("header", { class: "cockpit-header skeleton", "data-key": "loading:header" },
     h("h1", { class: "sr-only" }, "Session Cockpit"), h("p", { class: "sr-only", role: "status" }, "Loading session readings"),
     h("span", { class: "bone", style: { width: "9rem" } }), h("span", { class: "bone", style: { width: "14rem" } })),
-  bones("attention", ["8rem", "100%"]), bones("", ["6rem", "100%", "100%", "100%"]), bones("", ["8rem", "100%", "100%", "100%", "100%"]));
+  bones("attention", "attention", ["8rem", "100%"]), bones("agents", "", ["6rem", "100%", "100%", "100%"]),
+  bones("readings", "", ["8rem", "100%", "100%", "100%", "100%"]));
   morph(root, next);
 }
 
 export function renderObserve(root, view, { pinned = false, now = Date.now() } = {}) {
+  listen(root);
   const next = document.createElement("div");
   if (view.binding.status !== "bound") {
     next.append(headerView(view.binding, null, pinned), noticeView(view.binding));
   } else {
-    const data = derive(view, now);
+    const data = derive(view, now, pinned);
     next.append(headerView(view.binding, data, pinned), attentionView(data), activityView(data),
-      telemetryView(view.telemetry, data), policyView(view.policy));
+      telemetryView(view.telemetry, data, now), policyView(view.policy, pinned));
   }
   morph(root, next);
 }

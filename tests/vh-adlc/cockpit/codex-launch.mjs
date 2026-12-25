@@ -51,6 +51,8 @@ async function check(browser, expected, other) {
     await page.getByText(expected, { exact: true }).waitFor();
     assert.equal(await page.getByText(other, { exact: true }).count(), 0);
     await page.getByText("Pinned to this chat").waitFor();
+    assert.equal(await page.locator(".skeleton").count(), 0, "The loading placeholder should be gone once a snapshot is drawn.");
+    assert.equal(await page.locator("header").count(), 1);
     await page.getByText("Compact when idle · Unavailable").waitFor();
     await post("UserPromptSubmit", expected);
     await post("SubagentStart", expected, "fixture-child");
@@ -63,6 +65,11 @@ async function check(browser, expected, other) {
     assert.equal(await page.getByText(/sentinel/).count(), 0);
     await post("PermissionRequest", expected, "fixture-child");
     await page.locator(".agent-label").getByText("Waiting for permission", { exact: true }).waitFor();
+    // Going from the attention card to its agent must keep the read credential
+    // in the URL fragment, or the reload below would lose the pane.
+    await page.locator(".card button").click();
+    assert.equal(page.url(), url.href);
+    assert.match(await page.evaluate(() => document.activeElement?.id ?? ""), /^agent-/);
     await page.reload();
     await page.getByText(expected, { exact: true }).waitFor();
     await page.locator(".agent-label").getByText("Waiting for permission", { exact: true }).waitFor();
