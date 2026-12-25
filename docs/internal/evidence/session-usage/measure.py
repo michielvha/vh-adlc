@@ -3,7 +3,8 @@
 
 Reads the session transcripts the host keeps (one JSON Lines file per session)
 and prints totals only: no file name, command, path or text from a session.
-Run it with `python3 -I measure.py [--root DIR] [--since YYYY-MM-DD]`.
+Run it with `python3 -I measure.py [--root DIR] [--since YYYY-MM-DD]`. `--since` keeps the
+sessions whose first counted call is on or after that day, in UTC.
 
 Method, so the numbers can be checked:
 - A call is one model request. Transcripts repeat a request once per content
@@ -12,6 +13,14 @@ Method, so the numbers can be checked:
 - Weighted usage uses the published price ratios between the four token
   classes: input 1, cache write 1.25, cache read 0.1, output 5. A subscription
   may count them otherwise; the ratios only make the classes comparable.
+- A session is one transcript file with three or more calls. A resumed session
+  stays one session; a subagent's own usage is not counted, only the call that
+  started it.
+- The handover table is a model on the recorded calls, not a trial: it resets
+  the context to the median at call 20 whenever a call is over the limit,
+  charges the working set written once plus a note of 2,500 output tokens, and
+  credits the difference at the cache-read ratio on every later call. It knows
+  nothing of natural breaks, repeated work or compaction.
 - Carried characters: a tool result of n characters that arrives before call
   k of a session with N calls is counted n * (N - k) times, once for every
   later call that sends it again. Compaction is ignored, so this is an upper
@@ -151,17 +160,17 @@ def main():
     peaks = sorted(max(context(c) for c in calls) for calls, _, _ in sessions)
     first = [context(calls[0]) for calls, _, _ in sessions]
     settled = [context(calls[19]) for calls, _, _ in sessions if len(calls) >= 20]
-    floor = statistics.median(settled)
+    floor = statistics.median(settled) if settled else None
     print("\ncontext per call")
     print(f"  at the first call: median {statistics.median(first):,.0f}")
-    print(f"  at call 20: median {floor:,.0f} ({len(settled)} sessions that long)")
+    print(f"  at call 20: median {floor:,.0f} ({len(settled)} sessions that long)" if settled else "  at call 20: not available, no session has 20 calls")
     print(f"  peak: median {statistics.median(peaks):,.0f}, 90th percentile {peaks[int(0.9 * len(peaks))]:,.0f}, largest {peaks[-1]:,.0f}")
     fixed = sum(context(calls[0]) * len(calls) for calls, _, _ in sessions)
     print(f"  first-call context sent again on every call: {pct(fixed, classes[2])} of all cache reads")
     for limit in (150_000, 250_000, 400_000):
         after = [len(calls) - i for calls, _, _ in sessions
                  for i in [next((k for k, c in enumerate(calls) if context(c) > limit), None)] if i is not None]
-        print(f"  crossed {limit // 1000}k: {len(after)} sessions, {statistics.median(after):.0f} calls after that at the median")
+        print(f"  crossed {limit // 1000}k: {len(after)} sessions" + (f", {statistics.median(after):.0f} calls after that at the median" if after else ""))
 
     share = sorted((sum(weighted(c["u"]) for c in calls), len(calls), messages,
                     ((calls[-1]["t"] or 0) - (calls[0]["t"] or 0)) / 3600) for calls, _, messages in sessions)
@@ -175,7 +184,7 @@ def main():
     kinds, counts = collections.Counter(), collections.Counter()
     rebuilt = rebuilt_n = idle = idle_n = idle_saved = 0
     gaps = []
-    handover = 1.25 * (floor - statistics.median(first)) + 5 * 2500
+    handover = 1.25 * (floor - statistics.median(first)) + 5 * 2500 if settled else None
     for calls, _, _ in sessions:
         for i, c in enumerate(calls):
             kind = "wait or poll" if "wait or poll" in c["what"] else sorted(c["what"])[0] if c["what"] else "reply without a tool"
@@ -190,7 +199,7 @@ def main():
             if i and c["t"] and previous and c["t"] - previous > 3600:
                 idle += 1.25 * c["u"][1]
                 idle_n += 1
-                if context(c) > floor:
+                if settled and context(c) > floor:
                     idle_saved += 1.25 * c["u"][1] - handover
     print("\nweighted usage by what the call did")
     for kind, cost in kinds.most_common():
@@ -201,8 +210,8 @@ def main():
           f" {pct(rebuilt, 1.25 * classes[1])} of all cache writes")
     if gaps:
         print(f"  minutes idle before such a call: median {statistics.median(gaps):.0f}, quartiles {gaps[len(gaps) // 4]:.0f} and {gaps[3 * len(gaps) // 4]:.0f}")
-    print(f"  calls after more than 60 minutes idle: {idle_n}, cache they wrote {pct(idle, total)} of weighted usage;"
-          f" a fresh session instead would have saved {pct(idle_saved, total)}")
+    print(f"  calls after more than 60 minutes idle: {idle_n}, cache they wrote {pct(idle, total)} of weighted usage"
+          + (f"; a fresh session instead would have saved {pct(idle_saved, total)}" if settled else ""))
 
     carried, once, large, chars = collections.Counter(), collections.Counter(), 0, 0
     for calls, results, _ in sessions:
@@ -217,7 +226,10 @@ def main():
         print(f"  {where:42} {pct(n, whole):>7} {pct(once[where], sum(once.values())):>7}")
     print(f"  results over 20,000 characters: {pct(large, chars)} of all tool-result characters")
 
-    print(f"\nhanding over to a fresh session (it settles at {floor:,.0f}; one handover costs {handover:,.0f} weighted)")
+    if not settled:
+        print("\nhanding over to a fresh session: not available, no session has 20 calls")
+        return
+    print(f"\nmodel of handing over to a fresh session (it settles at {floor:,.0f}; one handover costs {handover:,.0f} weighted)")
     for limit in (300_000, 400_000, 500_000, 600_000):
         saved = n = 0
         for calls, _, _ in sessions:
