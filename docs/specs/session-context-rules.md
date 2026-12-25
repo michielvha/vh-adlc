@@ -246,6 +246,107 @@ None yet; written once the document is planned.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `ef792b46` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI, read-only and without network: 13 should-fix, 1 nit. The reviewer did not read the three documentation pages in Sources and did not run the measurement script. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, The orchestration reference; AC-02 and its Test Plan row
+EVIDENCE: Adding this draft to `requiredSentences()` as written throws before any reference check runs. `tests/vh-adlc/check.test.ts:565-625` requires `### Required sentences`, section labels in a specific format, and exactly two digits in an ID. This draft has none of those three prerequisites for S-100 through S-102. Also, the sentence AC-02 removes is already active as S-79 in `orchestration-session-hygiene.md:189`; keeping it fails AC-02, and deleting it without amending that ID fails the existing required-sentence and exact-line checks at `check.test.ts:716-726,844-850`. The planned relay-and-stop feature adds S-95 in the same section but does not replace S-79; landing it first does not resolve either failure.
+PROPOSAL: Declare S-79 as a replacement under the parser's supported heading and section labels. If genuinely new sentences remain, use free supported IDs or explicitly extend and test the parser alongside them; assert the expected parsed IDs, exact active lines and rejection of superseded S-79.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-01 and its Test Plan row; Design, The loop reference
+EVIDENCE: Design gives seven rule sentences, not eight: two each for rules 1 and 2, and one each for rules 3 through 5. The report sentence is separate. A reference with all seven in the new section and the report sentence under `## 5. Report` meets AC-01 but cannot satisfy the row as written. Conversely, all the strings could be present while a later paragraph exempts implementation from handover entirely.
+PROPOSAL: Name the seven rule sentences and the separate report sentence, and check each in its own section. Keep the exact-text guard if exact wording is the contract, but add a bounded read of the surrounding instructions for contradictory exemptions, not another string pin.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, The measurement; AC-04 and its Test Plan row
+EVIDENCE: The retained script cannot complete the proposed small-input proof as specified. `measure.py:131-154` drops files with fewer than three deduplicated calls and calls `statistics.median` on an empty list if no file reaches call 20. Even with 20 calls, `:161-164` raises if no session crosses any one of the three thresholds. A valid small dataset can print the four totals and then exit before the requested idle count. Skipping when Python is missing permits a green suite without evidence; the pinned testing convention explicitly rejects that pattern. The proposed result marker also would not catch a script that dumps tool inputs but not results.
+PROPOSAL: Define successful small-input output, marking unavailable statistics as such, and require zero exit status plus the stated totals on a fixture below call 20 and the thresholds. Run the proof with Python available and independently mark tool input and result so a leak from either fails.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Owner summary; Design, The loop reference rules 1-3 and report step; The orchestration reference
+EVIDENCE: At a task commit with more work immediately runnable, rule 2 can say to hand over, but orchestration defines suspension as a worker without runnable work and normally starts its replacement only after a blocker clears (`orchestrate.md:25-27,264-276`). The planned S-20/S-83/S-84 preserve the distinction between a live worker continuing in its slot and a suspended one going through admission. Neither design says how a context-only handover of runnable work enters that path, and `authority.md:276-294` permits the no-new-owner-approval writer transfer only for a verified suspension by the same orchestrator. Standalone implementation also says to take each unchecked task through Finish; the report's “direct continuation” exception does not say whether that overrides a context handover.
+PROPOSAL: Name the exact checkpoint where the operation yields and which instruction wins there, distinguishing a next job from unfinished work. For runnable workers, specify an authorized replacement path and its admission, preservation and writer checks, or explicitly limit the worker rule to the existing suspension and owner-directed handoff paths and align the promised outcome.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Today's text; Design, rules 3-4 and S-100/S-101; AC-02
+EVIDENCE: S-101's “otherwise after two status passes” does not preserve S-73's “two passes or 24 hours, whichever comes first,” or the project's `Suspend after` override. Status passes default to at least every two hours while coordination is active; the interval is configurable, not a guarantee of a pass or a minimum time to suspension (`orchestrate.md:150,264,395`). S-100 also promises immediate suspension, although Close-out can require leaving a worker open, and planned S-94 keeps a stopped worker's slot until the cause clears. Planned S-95 already owns how a permitted worker keeps its handoff current. Finally, planned S-97 requires acceptance of a claimed feature in its owning session: archiving that session until the acceptance arrives gives the owner nowhere to supply the answer under the stated rules.
+PROPOSAL: Put the timing and precedence in one suspension rule: what qualifies for immediate initiation, what uses the existing configurable fallback, and when Close-out or the stopped-session rule prevents completion. Reuse S-95 rather than restating note maintenance, and say where an owner can answer before archiving any session that must receive the answer itself.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, The orchestration reference, S-102
+EVIDENCE: “Stops steering once the owner has started it” permits a replacement to begin admissions before the outgoing orchestrator stops, and permits the old orchestrator to keep growing while the owner is away. The reference permits one active orchestrator per host by default and says a persistent Goal resumes the old session (`orchestrate.md:32,111-113,224-253`). The planned relay-and-stop S-96 can also wake the old orchestrator. The stale-orchestrator analogy omits the existing branch for hosts where the replacement cannot message the original workers (`orchestrate.md:322-324`). A ledger update alone neither transfers those workers nor extends same-orchestrator writer authority.
+PROPOSAL: Define an observable cutover: snapshot live workers and pending actions, stop old steering and arrange that old Goal turns or wake-ups cannot resume it, then have the owner start the replacement and the replacement reconcile before admitting or messaging. Reuse the host-scoped worker procedure and retain its approval and writer checks; if the replacement never starts, leave the workstream visibly paused.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background; Design, The loop reference rationale and rules 2-3; Open Questions, Q1
+EVIDENCE: `measure.py:89-135,147-164,176-218` counts assistant `message.usage` once per file per `requestId` (falling back to message ID), taking `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens` and `output_tokens` separately and weighting them 1, 1.25, 0.1 and 5. It treats each `ROOT/*/*.jsonl` file with at least three counted requests as a session, combines resumptions in the same file, does not stitch files or traverse nested worker logs, and classifies an Agent or Task invocation rather than attributing its child's usage. It uses reported input counts without identifying compaction and estimates carried characters by replaying non-meta tool results across all later calls, even after compaction. The cited sample counts, context percentiles, usage buckets and rounded handover table agree with the analysis, but 196,136 is a median among sessions reaching call 20, not a measured requirement; 97.1% is the raw token share, not subscription usage (67.6% under the script's weights). The 1.7% is a regex-classified share of estimated carried tool-result characters, not all context; 38.8% is the share of raw tool-result characters above the size threshold. The 6.3% is weighted usage for the wait-or-poll class, not its call share (563 of 8,634). The 142 gaps are gaps between recorded calls, and 15% is cache writes on those calls, not evidence that each rewrote its whole context. Neither the script nor the analysis supplies the claimed 3,700 tokens per call.
+PROPOSAL: Correct the denominators and describe the cohort and counting limits where the owner makes the decision. Drop the unsupported growth rate and the 55-call inference, qualify the one-hour gap as an association, and distinguish observed usage-limit stops from an inference about what caused them.
+
+FINDING: F-08
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background; Design, rules 2-3 and The measurement; Open Questions, Q1
+EVIDENCE: The 57/133 handovers, 35.7%/40.4% savings and 8/16 break-even calls are modeled, not observed. `measure.py:178,220-234` triggers on a request already over the limit, charges a fixed rebuild plus a 2,500-output-token note, and carries the modeled context reduction forward even when the recorded input shrinks after compaction; it credits avoided input at the cache-read rate and does not identify natural breaks, repeated work or subscription-limit behavior. The analysis infers a working floor and prescribes a policy from associations in one host's four-day workload. The ceiling and one-hour boundary are choices evaluated or assumed by the model, and five tasks is an unmeasured guess. A second run of the script can compare usage distributions, but cannot tell whether the rules held: it does not identify handoffs, job boundaries or why separate files started.
+PROPOSAL: Present the thresholds as pilot choices, not defaults established for every adopter, and qualify the savings with the actual simulation assumptions. For the two-week follow-up, compare aggregates with the script and use a small manual sample of handoff or ledger records if the owner wants adherence evidence.
+
+FINDING: F-09
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Native feature check and Owner summary; Design, rule 2 and The guides; AC-01, AC-03 and Q1
+EVIDENCE: The Claude Code auto-compact window, the conditional 400K default, the setting, command and environment variable rest on unverified external sources in this review. If the default differs, Q1 loses its default-alignment argument; if the override has a different name, range or semantics, AC-03 can require incorrect guidance even when the handover policy still makes sense. The Codex value of 475,000 is cited only to private rollout files; even if accurate, a reported model window does not establish an equivalent configurable compaction ceiling. AC-01 and AC-03 also hard-code 400,000 while Q1 offers 300,000.
+PROPOSAL: Separate the chosen handover target from a verified native compaction threshold. Make the guide proof rehearse the effective setting on a supported host/model, or document that there is no equivalent verified setting there; when the owner answers Q1, carry that value through the summary, rules, guide, criteria and proofs together.
+
+FINDING: F-10
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, The loop reference, rules 2, 4 and 5; Context, Background
+EVIDENCE: Two agents seeing 395,000 tokens at an ordinary break can both read the budget and make opposite choices about starting the next task; rule 2 supplies neither a decision bound nor an action when the first observed reading is already over. This does not require the excluded case of one long, indivisible investigation. Rule 4 has no branch for a finite wait timing out, no blocking primitive, or an earlier status-pass deadline; `orchestrate.md:150,236-242` still requires timely status passes and treats a timeout as unknown. Rule 5 says to use “the scratch directory,” but the orchestration scratch field is conditional and specific to handoffs, not a generic location for every loop operation (`orchestrate.md:270,396`). Exact wording does not make these actions checkable.
+PROPOSAL: Give each instruction a trigger and observable end state: make the handover decision before starting the next bounded unit, name what to do on an over-limit or unreadable observation, wait only until completion or the next required deadline using the host's available mechanism, and prefer tool-side output bounds with a permitted private scratch location only when needed.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-02 and AC-03
+EVIDENCE: Even with the parser fixed, `requiredSentences()` only builds the ID list; `missingSentences()` checks normalized substrings under headings, and `sentenceViolations()` detects superseded text, not a contrary paraphrase (`check.test.ts:129-135,581-663`). A reference could retain all the required lines and still say elsewhere that a worker waiting for an owner is never suspended. AC-03 similarly passes a guide saying “do not hand over” and listing `400,000` alongside an inoperative setting, and rejects a correct workflows guide using “start a fresh session” without the literal `hand over`.
+PROPOSAL: Separate the structural guards from a bounded read-through of the operative reference and guide sections. Name a compliant paraphrase that passes the guide check and concrete contradictions that fail the read-through; neither check should be described as evidence that an agent obeys the rules.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-05 and its Test Plan row; Design, Upgrade and rollback
+EVIDENCE: The parity test establishes matching metadata and the change test establishes at most a different version (`check.test.ts:176-190,232-239`). Identical patch bumps in both manifests pass those checks but fail the required minor bump. The change test also returns without comparison when there is no package diff or when it cannot read the base, neither of which proves a new minor.
+PROPOSAL: Compare both versions against the readable integration base immediately preceding this feature, and assert the specified minor increment as well as parity. Treat an unreadable base as missing proof, not a pass.
+
+FINDING: F-13
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Background; Scope; Design, The loop reference and The orchestration reference
+EVIDENCE: The stated harm is that several sessions hit usage limits mid-work in one week. The smallest response is one canonical loop instruction to finish a bounded job and hand off before a known long idle wait, using the existing owner/workstream handoff paths and the adopter's native compaction control where verified. The core review's finding 4 separately proposes a one-sentence change to the existing owner-question rule. The draft instead adds exact prose in multiple places, a universal numeric trigger, a five-task proxy, and a separate owner-mediated orchestrator cutover. The evidence does not distinguish the savings of those additions from the simpler rule. Retaining the local script serves the separate measurement goal and does not enforce session behavior.
+PROPOSAL: Start with one canonical loop rule, amend S-79 in place, and point to existing handoff and host controls rather than restating them. Keep the reusable measurement separately; retain additional policy only where the document identifies a concrete case the simpler rule leaves unsolved.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Background; Design, The measurement and Upgrade and rollback
+EVIDENCE: The cited capacity, report, suspension, owner-question and portable-handoff locations lead to the intended text. The small mismatches are in the surrounding descriptions: `--since` filters on the first counted request's UTC timestamp, not the session's independently recorded start, and the supplied reproduction command has no date filter. Removing only the new loop section also leaves the separately changed report sentence and orchestration rules in effect.
+PROPOSAL: Describe `--since` by the timestamp it actually uses and distinguish running the method from reproducing the private cohort. Describe rollback as reverting the related reference edits together, with any adopter setting reverted separately by its owner.
 
 ## Sources
 
