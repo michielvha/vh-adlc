@@ -304,6 +304,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | R-1 | spec | `7d52029` | claude-opus-5-5 | procedural | Advisory pass on the host reviewer, because the configured Codex route was unavailable: 6 should-fix, 3 nits. |
+| 2026-12-25 | R-1 | spec | `b02988f4` | n/a | n/a | accepted by owner |
 
 ### R-1
 
