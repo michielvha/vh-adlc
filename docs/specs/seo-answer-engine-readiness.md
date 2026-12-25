@@ -364,6 +364,116 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `8f216ac2` | gpt-6.2-sol | procedural | Advisory pass through the GitHub Copilot CLI while Codex is out: findings, all should-fix |
+
+### R-1
+
+TARGET: 8f216ac230edef09499198df4f73421a6ee9a425
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope; Design > Official profiles; Design > Failure paths; AC-04; AC-08
+EVIDENCE: The new request class uses adapter-supplied URLs and adds a robots.txt request "to a host." It does not say how to establish that the destination is public, or that its scheme and port are authorized. The current procedure limits requests by exact origin, including scheme and port, and says adapter authority limits can only narrow what the run may do. As written, checking that a URL appears in the adapter would not prevent a request to a private service reachable from the adopter's workstation.
+PROPOSAL: Require validated public HTTP(S) destinations, preserve narrower adapter and host restrictions, and fetch robots.txt on the exact authorized profile origin. Reject ineligible destinations before making any request and record the coverage gap.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Header allowlist; Design > Official profiles; Design > Answer readiness; AC-01; AC-04; AC-06
+EVIDENCE: The header design says each finding quotes the header line, and the profile and answer tables quote remote descriptions. The pinned coding convention forbids quoting tokens, keys or signed URLs found even on public pages. A canonical Link value containing a signed URL would be copied into a saved report under the rule as written.
+PROPOSAL: Quote only the evidence needed for the verdict, redacting credentials, tokens and signed URLs before saving it. Make the evidence criteria and fixture enforce that rule.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design > Official profiles; Design > Fixture and scenario; AC-04; AC-08; Test Plan > AC-04, AC-08
+EVIDENCE: The fixture serves the site and both profiles from one loopback origin, but the design defines a profile as a page on a host the adopter does not own. A correct run can decline to treat those fixture pages as off-site. A broken run that skips the off-site robots preflight, ignores disallows or never applies the 20-request cap can pass the proposed path-only log check. A server log alone also cannot show whether the session read credentials, called a paid provider or wrote outside the run directory.
+PROPOSAL: Give the fixture a separate, explicitly authorized local profile origin and check ordered requests there, including a denied profile, an exhausted cap and a redirect that is not followed. Inspect the session's tool record and before-and-after files for AC-08, as the existing content-discoverability trial does.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Fixture and scenario; AC-07; Test Plan > AC-07
+EVIDENCE: The scenario requires a check ID for the MIME, noindex, snippet and llms.txt link defects, but no IDs are defined for those findings. If IDs are added, the Test Plan's exact set comparison against the three tables rejects them. The specified seeds also leave S2, S4, S5, S7, A2 and A3 without a defect or control, so a fixture built exactly as listed fails the proposed check.
+PROPOSAL: Define how non-table findings are identified, then make the expected set and static check agree. Give every table check an observed expected verdict and require positive controls to show that verdict, not merely to be absent from findings.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Header allowlist; Design > Failure paths; AC-01; Test Plan > AC-01
+EVIDENCE: The exact curl format budgets one value line per field and provides no rule for repeated X-Robots-Tag or Link fields. A run that sees only an innocuous value can miss a separate applicable noindex directive yet pass the single-header fixture. A run that always uses the new format and never records the older-curl coverage gap can also pass the proposed proof.
+PROPOSAL: Specify an allowlisted capture that preserves relevant field instances and distinguishes absent values from truncated output. Prove a repeated-field response and the pre-7.84.0 fallback with the actual commands used for each.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Header allowlist; AC-01; Test Plan > AC-01; Sources
+EVIDENCE: The cited eligibility condition is that a page can appear with a snippet. The finding equates a restriction on one content region with exclusion of the whole page, without checking whether other eligible content remains. It also says any X-Robots-Tag containing noindex is a finding without checking which crawler the directive applies to. The fixture checks only a page-wide nosnippet case.
+PROPOSAL: Distinguish page-wide directives from restrictions on individual passages and record the crawler scope. Report what the evidence establishes rather than treating every restriction as page-wide exclusion.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Probes and the provider table; AC-02; Test Plan > AC-02
+EVIDENCE: AC-02 promises to report when a user fetcher is treated differently from the search token. Design defines the comparison only when the search token gets 200, and leaves no result for a pair that cannot both be probed under robots rules. A run that never compares or sends any probes and never emits a staleness warning passes the proposed static checks.
+PROPOSAL: State which differences produce a finding and how skipped or failed probes are reported. Check an observed status or challenge difference, a robots skip, and the coverage output at and just beyond 90 days.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope; Design > llms.txt verification; AC-05; Test Plan > AC-05
+EVIDENCE: The current procedure requests a URL at most once and limits a named-origin run to the requested origins. The new rule says to request every listed site-origin link, including links already read during ordinary assessment and links on owned origins outside a narrowed run. It does not distinguish an unrequested link from a link observed to fail, or say whether a robots-skipped link consumes one of the 20 slots.
+PROPOSAL: Reuse recorded responses, honor the run's narrowed origins and robots rules, and define how links consume the cap. Record unrequested links as gaps, not failures, and prove that behavior with an already-read link and a blocked link.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Background; Design > llms.txt verification; AC-05; Test Plan > AC-05
+EVIDENCE: The gap review's example had no broken links: every link resolved, but the file's statement about where Markdown pages live was false for one page. An assessment that checks only MIME type and HTTP success will pass the 404 fixture and miss the example that motivates verification. The AC-05 proof also has no wrong-MIME llms.txt response; the octet-stream fixture is a different file.
+PROPOSAL: Say exactly which llms.txt claims the feature checks. If it covers the cited Markdown-location claim, seed a successful link whose observed content contradicts it. Add a wrong-MIME llms.txt response to prove the stated content-type rule.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design > Structured data rubric; AC-03; Test Plan > AC-03
+EVIDENCE: The summary promises links between product, publisher and author. S5 accepts a bare publisher value and an author name and URL without checking whether they resolve to the intended entities. S4 accepts an owned-origin URL by membership alone, even if it identifies a different item. The proof checks S1, S3 and S6 verdicts; an implementation that fills the other rows with fixed values can pass.
+PROPOSAL: Define which rows apply to each page type, what counts as an identity link, and what verdict represents missing or unresolvable evidence. Include an article with a disconnected publisher and a sameAs URL for the wrong entity.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Official profiles; AC-04; Test Plan > AC-04
+EVIDENCE: The current adapter makes brand and entity names optional. P2 cannot establish a match without them, although the new profile key can be present without either. P2 and P3 also search the entire body, so related-project links or host navigation can make a wrong listing look like it names the product and links back. The two-profile proof does not distinguish those cases.
+PROPOSAL: Define the verdict when the adopter supplies no comparison name and check the profile's own content or metadata for the name and backlink. Include a control where unrelated page furniture contains both.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Answer readiness; Design > Fixture and scenario; AC-06; Test Plan > AC-06
+EVIDENCE: A2 compares categories against A1, but the fixture deliberately has no A1 definition. The spec does not say which verdict to give when that reference or a description is unavailable. A1's "first screen" has no defined meaning in initial HTML, and A3 does not say which answer to use when the existing Question coverage finds more than one. The proof checks only A1, A4 and A5, so a report that always marks A2 and A3 met can pass.
+PROPOSAL: Define position using a reproducible measure of initial text, specify how to choose among qualifying answers, and distinguish missing evidence from disagreement. Add expected A2 and A3 verdicts for real disagreement and for questions with and without a qualifying early answer.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Background; Design > Fixture and scenario
+EVIDENCE: "Nothing runs the procedure against a known site" conflicts with `docs/reference/compatibility.md:282-287`, which records a Claude Code run against a synthetic loopback site and names `tests/vh-adlc/content-discoverability/run.ts`. The proposed procedure only says to start the server and run the skill with the adapter. The current procedure stops without paid-connector confirmation and a writable, Git-ignored output location; the existing trial supplies both.
+PROPOSAL: Describe the gap as missing readiness coverage, not missing end-to-end coverage. Reuse or reference the existing native trial setup so the new written scenario reaches the assessment and records which plugin and host actually ran.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Official profiles; Design > Header allowlist; AC-08; Test Plan > AC-08
+EVIDENCE: The draft says the agent's boundary sentence "gains the off-site class," but `plugins/vh-adlc/agents/vh-adlc-seo.agent.md` has no site-origin request sentence. The site-only restriction is in `plugins/vh-adlc/references/seo.md:66`. The agent already lists native WebFetch, but the draft records no check of whether supported hosts' native fetch tools can provide the exact headers and request controls needed by the expanded procedure.
+PROPOSAL: Update the actual request rule and make the agent point to it or state the boundary explicitly. Record why the existing curl path is needed in place of native fetch, which supported hosts need it and when it can be retired.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Packaging; AC-09; Test Plan > AC-09
+EVIDENCE: A version match, three words in the workflow guide and a fixture path in the compatibility record do not prove AC-09. Both documents could omit the three tables and the compatibility record could omit the request boundary while the proof passes. The pinned delivery convention also requires naming the affected artifact's actual publication path and checking the artifact as built for that path; Packaging names the manifests but not the marketplace path or a check of the installed plugin.
+PROPOSAL: Check the substantive guidance in both documents and identify the marketplace artifact and its existing distribution path. Verify that the packaged candidate exposes the revised procedure, agent and skill through that path.
 
 ## Sources
 

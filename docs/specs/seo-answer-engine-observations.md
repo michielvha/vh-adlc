@@ -286,6 +286,95 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `8f216ac2` | gpt-6.2-sol | procedural | Advisory pass through the GitHub Copilot CLI while Codex is out: findings, all should-fix |
+
+### R-1
+
+TARGET: 8f216ac230edef09499198df4f73421a6ee9a425
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / observations.json and comparison; AC-07; Test Plan / AC-07
+EVIDENCE: `plugins/vh-adlc/references/seo.md` defines an origin by scheme, host and port, limits a run to the requested origins, and accepts only listed exports. The new comparison selects an earlier directory by host alone. A run narrowed to one origin could repeat citation details from a different origin on the same host, or from a sheet the adopter has since removed from the adapter.
+PROPOSAL: Bind saved observations to their assessed origins and source authorization. Compare and quote only prior observations within the current run's scope, and check that a same-host record outside that scope is not disclosed.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Search observations; Acceptance Criteria; Test Plan
+EVIDENCE: `plugins/vh-adlc/agents/vh-adlc-seo.agent.md` explicitly treats page content and exports as untrusted data. The feature adds provider-controlled titles, URLs and answer text to the agent's inputs, then stores some of them for later runs, without extending that instruction to search responses or saved observations. AC-01 checks for opening a result URL but not for taking other actions prompted by result text.
+PROPOSAL: Treat search responses and saved observations as evidence only, with no authority to alter queries, invoke tools or disclose data. Include a fixture that verifies an instruction embedded in result text is quoted as evidence without being followed.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design / Search observations and Packaging; AC-09
+EVIDENCE: The existing workflow maps adapter queries to pages without sending them to a search provider (`docs/user-guides/workflows.md`, Website SEO assessment). The settled default starts transmitting those existing inputs. `AGENTS.md` requires a changelog entry and operator action for breaking changes, but Packaging and AC-09 require only guide and compatibility updates.
+PROPOSAL: Keep the settled default. Add a criterion for a changelog or release-note entry that names what now leaves the session and tells adopters how to keep sensitive names and queries out of search before their first upgraded run.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Search observations; AC-01 and AC-02; Test Plan / AC-01 and AC-02
+EVIDENCE: AC-01 requires an observation for every eligible input whenever the tool is available. An available tool can refuse a call or return no results, which Design and AC-02 treat as gaps and the denied-tool proof represents with an empty file. The two-query live proof also passes if the agent makes an extra search or opens a result and then writes the expected queries to JSON.
+PROPOSAL: Require one recorded outcome per eligible input, distinguishing completed observations from gaps. Check observed tool calls and arguments as well as output, including the ten-query cutoff, refusal, an empty response and no result-page request.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Prompt sheet; AC-04; Test Plan / AC-04
+EVIDENCE: Design writes the sheet only when at least one brand name exists. AC-04 requires it whenever no suite is approved. A correct run with category queries but no brand would fail AC-04, while the live scenario always supplies a brand.
+PROPOSAL: Apply the brand prerequisite in AC-04 and add a query-only case that checks the specified behavior without inventing a brand.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design / Search observations, Prompt sheet, Free exports, and observations.json and comparison; AC-05 through AC-07
+EVIDENCE: The schema has no place for result titles or query origin, no explicit kind for a Search Console observation, and no fields for citation provider surface, language or search mode. The existing citation matching rule in `plugins/vh-adlc/references/seo.md` needs those last three fields. A file can pass the AC-06 key check while discarding information that the report and later runs need, and the AC-03 fixture assumes the file already holds titles.
+PROPOSAL: Define typed fields for each observation kind, including the fields needed to reproduce the reports and decide whether two records match. Check expected values for representative records, not just field names and the absence of zeroes or empty strings.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design / observations.json and comparison; AC-07; Test Plan / AC-07
+EVIDENCE: Design invokes the existing citation matching rule, which compares prompt, provider surface, language, locale and search mode, but AC-07 requires an identical `query` and `source` for all observations. Two otherwise matching citation runs can come from different export paths. For search, the same query and tool can also return samples from different stated locales, so the proposed match does not establish a like-for-like comparison.
+PROPOSAL: State separate matching rules for search and citation. Use the citation provider surface rather than its export path, and say how different or unknown search locales affect comparison. Add positive and negative fixture pairs for both kinds.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / observations.json and comparison and Failure paths; AC-07; Test Plan / AC-07
+EVIDENCE: `plugins/vh-adlc/references/seo.md` requires real run output to be ignored by Git and uses numbered suffixes for same-day runs. A wrong implementation can rewrite an ignored earlier run without changing `git status`. The fixture also permits an implementation that picks the wrong earlier run when several exist on the same day.
+PROPOSAL: Define how to pick the most recent eligible run when same-day or interrupted runs coexist. Compare the selected directory's contents before and after the scenario instead of relying on Git status.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Search observations; AC-03; Test Plan / AC-03
+EVIDENCE: Design triggers on the same or a near-identical name, but AC-03 names only a same-named entity. The fixture asks for three titles about other entities without specifying which actually share the name. An implementation that flags every brand miss could pass.
+PROPOSAL: Align the criterion with the near-identical-name rule. Include a positive result with the matching name and a control with unrelated results only, so the proof distinguishes a collision from an ordinary miss.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Free exports; AC-05; Test Plan / AC-05
+EVIDENCE: The referral row says a referrer host proves where a visit originated, although an analytics or CDN export records the referrer it received, not independent proof of origin. The test only checks procedure text and missing exports. A run that never reads a listed export can pass.
+PROPOSAL: Describe a referrer as reported attribution and keep it separate from a citation. Exercise one listed example of each export kind and check the reported values, provenance and limits as well as the existing missing-export handoff.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design / Report; AC-08; Test Plan / AC-08
+EVIDENCE: The rating has a rule for no completed observations, but none for a successful search that returns the site while completed assistant answers never name or cite it. Two implementations can rate that evidence differently and both pass the denied-tool check. The dimension check also passes vacuously on an empty findings array.
+PROPOSAL: Specify how the summary distinguishes retrieval from assistant visibility when they disagree or one is missing. Exercise that case and require a known nonempty set of findings so the check verifies their dimensions.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Packaging; AC-09; Test Plan / AC-09
+EVIDENCE: The test accepts any version above `0.60.8`, including a patch, despite the planned minor bump. It also passes if the guide omits all three exports, since it checks only filenames and a disclosure sentence. The pinned delivery convention requires proof through the actual artifact path; the plan verifies source files without checking the installed marketplace package.
+PROPOSAL: Check the intended minor bump and the promised guide content. Name the affected marketplace delivery paths and run the live scenario from the candidate installed through the relevant catalog, recording the exact version and host.
 
 ## Sources
 
