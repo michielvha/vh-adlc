@@ -262,13 +262,13 @@ operator action is needed.
 - [ ] AC-07: `references/loop-settings.md`, `references/orchestrate.md` and `docs/concepts/orchestration.md`
       define stale and behind as the glossary does, say a behind sub-session is not suspended for that reason,
       and say the status pass table shows it as behind with the version it runs.
-- [ ] AC-09: Each skill that reads the context tells the agent to continue and to report `plugin.note` once
+- [ ] AC-10: Each skill that reads the context tells the agent to continue and to report `plugin.note` once
       when `plugin.behind` is true, in the sentence that holds its stop on `plugin.stale`.
-- [ ] AC-10: `references/loop-settings.md` says that an operation stops before any write and reports when the
+- [ ] AC-11: `references/loop-settings.md` says that an operation stops before any write and reports when the
       running plugin's directory or a file in it is missing, and never runs another version's script.
-- [ ] AC-11: The package check fails for a floor that differs from the default branch's and does not equal the
+- [ ] AC-12: The package check fails for a floor that differs from the default branch's and does not equal the
       tree's plugin version, and for one lower than the default branch's.
-- [ ] AC-12: `apply-pending-floor.sh` turns a file with `pending_binary` into one whose floor is the given
+- [ ] AC-13: `apply-pending-floor.sh` turns a file with `pending_binary` into one whose floor is the given
       plugin version and whose reason is that sentence when the marker's commit is an ancestor of the given
       tag, changes nothing when it is not or when there is no marker, and the lock script calls it with the
       tag and the version it bumped to.
@@ -286,10 +286,10 @@ operator action is needed.
 | AC-05 | A test that runs retro's context and the loop's context against the same fake install record for the three outcomes equal, behind and stale, and compares `stale` and `behind` |
 | AC-06 | Cases in `tests/vh-adlc/check.test.ts` on temporary copies of the plugin, one per defect, one valid file, and one valid file with `pending_binary` |
 | AC-07 | The existing orchestration wording check in `tests/vh-adlc/check.test.ts` is updated to the new sentences, the status-table sentence included, and fails on the text at `6f671969`; a test requires both definitions in `references/loop-settings.md` |
-| AC-09 | A case in `tests/vh-adlc/check.test.ts` over the nine skill files. Must pass: a context sentence that holds both "`plugin.stale` is true, stop before any write" and "`plugin.behind` is true, continue and include `plugin.note` once in the report". Must fail: the sentence at `6f671969`; a skill that names `plugin.behind` outside that sentence; a sentence that tells the agent to stop when behind |
-| AC-10 | A case in the same file that requires the rule's sentence in `references/loop-settings.md`. Must fail: the text at `6f671969`, and a sentence that allows running the installed version's script |
-| AC-11 | Cases in `tests/vh-adlc/check.test.ts` on a scratch Git history with an `origin` ref for the default branch: floor unchanged; floor raised to the tree's plugin version; floor raised to a lower version than the tree's; floor lowered; and no readable default-branch copy, expecting pass, pass, fail, fail and a reported skip |
-| AC-12 | `tests/vh-adlc/session-floor.test.ts` runs `scripts/release/apply-pending-floor.sh` in scratch repositories: a marker commit before the tag, a marker commit after the tag, and no marker, and compares the files. A case requires `scripts/release/lock-binary.sh` to hold an uncommented call `apply-pending-floor.sh "$tag" "$next"` on a line after the one that rewrites the manifests; that case checks the call's presence and place, not a full lock run, which needs a signed release |
+| AC-10 | A case in `tests/vh-adlc/check.test.ts` over the nine skill files. Must pass: a context sentence that holds both "`plugin.stale` is true, stop before any write" and "`plugin.behind` is true, continue and include `plugin.note` once in the report". Must fail: the sentence at `6f671969`; a skill that names `plugin.behind` outside that sentence; a sentence that tells the agent to stop when behind |
+| AC-11 | A case in the same file that requires the rule's sentence in `references/loop-settings.md`. Must fail: the text at `6f671969`, and a sentence that allows running the installed version's script |
+| AC-12 | Cases in `tests/vh-adlc/check.test.ts` on a scratch Git history with an `origin` ref for the default branch: floor unchanged; floor raised to the tree's plugin version; floor raised to a lower version than the tree's; floor lowered; and no readable default-branch copy, expecting pass, pass, fail, fail and a reported skip |
+| AC-13 | `tests/vh-adlc/session-floor.test.ts` runs `scripts/release/apply-pending-floor.sh` in scratch repositories: a marker commit before the tag, a marker commit after the tag, and no marker, and compares the files. A case requires `scripts/release/lock-binary.sh` to hold an uncommented call `apply-pending-floor.sh "$tag" "$next"` on a line after the one that rewrites the manifests; that case checks the call's presence and place, not a full lock run, which needs a signed release |
 | AC-08 | Reading the two pages against "When a pull request raises the floor": each rule and each exclusion appears in `docs/internal/releasing.md`, and the guide names `plugin.behind` and the restart |
 
 Not proven by these tests: what a live Claude Code session loads after an update. The fake install record
