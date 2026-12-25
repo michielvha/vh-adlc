@@ -310,7 +310,27 @@ fixture block in `internal/testrepo/testdata/docs/feature-documents.md`.
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `internal/testrepo/` - a fixture whose status is `planned`, an in-progress fixture, and rules parsed from the pinned conventions page; `go test ./internal/testrepo/` passes (AC-03)
+- [ ] T2 `internal/doc/edit_test.go` - failing tests for the shared behaviour: a malformed document, a path outside the checkout, a directory, and a file rewritten between read and write are refused with equal bytes (AC-09)
+- [ ] T3 `internal/doc/edit.go` - path resolution, the lint and baseline check of the result, the compare before the rename and the atomic write; T2 passes (AC-09)
+- [ ] T4 `internal/doc/edit_test.go` - failing tests for `doc status`: a pass with the gate's line, two failing conditions named, a forbidden transition, the claim from a detached checkout and the `--branch` refusals (AC-01, AC-02, AC-03)
+- [ ] T5 `internal/doc/status.go`, `internal/gate/gate.go` - the status edit with the gate evaluated on the document as read; T4 passes (AC-01, AC-02, AC-03)
+- [ ] T6 `internal/doc/edit_test.go`, `internal/doc/status.go` - each refused frontmatter form and a CRLF claim that keeps its line endings; the cases pass (AC-15)
+- [ ] T7 `internal/doc/edit_test.go`, `internal/doc/status.go` - every move to `draft` resets ticks and removes evidence and residual annotations whole; the cases pass (AC-10)
+- [ ] T8 `internal/doc/edit_test.go` - failing tests for `doc review`: the row's four fields, `review.Check`, a refused repeat, the next ID and each refusal (AC-04, AC-05)
+- [ ] T9 `internal/doc/review_edit.go` - the row and the subsection; T8 passes (AC-04, AC-05)
+- [ ] T10 `internal/doc/edit_test.go` - failing tests for `doc accept`: acceptance at Y of a review at X, a review of the wrong kind, a commit with another baseline and a repeat (AC-06)
+- [ ] T11 `internal/doc/accept.go` - the acceptance row checked with the gate's own condition; T10 passes (AC-06)
+- [ ] T12 `internal/doc/edit_test.go` - failing tests for the three forms of `doc criterion`, with a wrapped annotation and a criterion with two annotations (AC-07)
+- [ ] T13 `internal/doc/criterion.go` - the three forms, replacing annotations whole; T12 passes (AC-07)
+- [ ] T14 `internal/doc/edit_property_test.go` - generated command sequences keep the baseline, pass lint and change only the reported lines (AC-08)
+- [ ] T15 `cmd/vh-adlc/main.go`, `cmd/vh-adlc/main_test.go`, `schema/vh-adlc.schema.json` - the four commands on the command line with their flags and report; a test shows no other file, Git object, ref or index change (AC-11)
+- [ ] T16 `tests/vh-adlc/loop/cli.test.ts` - failing cases: the production claim through the locked binary with the gate's line in its commit, a refused claim without an acceptance, and no frontmatter pattern in `claim.ts` (AC-12)
+- [ ] T17 `plugins/vh-adlc/scripts/loop/claim.ts`, `plugins/vh-adlc/scripts/loop/cli.ts`, `tests/vh-adlc/loop/claim.test.ts` - the claim calls `doc status`, in a commit whose subject says a claim needs a passing `in-progress` gate; T16 passes (AC-12, AC-14)
+- [ ] T18 `tests/vh-adlc/lifecycle/` - failing text checks for the command at each step that makes a structural edit, with the must-fail examples (AC-13)
+- [ ] T19 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md` - `doc review`, `doc accept`, `doc status` and `doc criterion` at their steps; their part of T18 passes (AC-13)
+- [ ] T20 `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/references/review-protocol.md` - the commands at their steps and the Records paragraph; the rest of T18 passes (AC-13)
+- [ ] T21 `docs/reference/cli.md` - the four commands with their flags and the "Changed behaviour" note under the claim command; read against Design (AC-13, AC-14)
 
 ## Open Questions
 
