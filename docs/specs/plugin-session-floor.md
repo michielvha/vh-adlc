@@ -299,7 +299,21 @@ shows the note.
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `tests/vh-adlc/loop/plugin-version.test.ts` - failing cases for behind, stale below the floor, numeric order and each unreadable-floor cause; fail because `behind` does not exist (AC-01, AC-02, AC-03)
+- [ ] T2 `plugins/vh-adlc/session-floor.json`, `plugins/vh-adlc/scripts/loop/plugin-version.ts` - the floor file and the comparison as one exported function; T1 passes and the existing cases pass unchanged (AC-01, AC-02, AC-03, AC-04)
+- [ ] T3 `tests/vh-adlc/loop/plugin-version.test.ts` - a case with an install record that is not JSON expects `stale: false` (AC-04)
+- [ ] T4 `tests/vh-adlc/retro/` - a failing test that compares retro's context with the loop's for equal, behind and stale (AC-05)
+- [ ] T5 `plugins/vh-adlc/scripts/retro/cli.ts` - `hostPluginStatus` calls the shared comparison; T4 passes (AC-05)
+- [ ] T6 `tests/vh-adlc/check.test.ts` - failing cases for the floor file's shape and for a floor that differs from the default branch's without equalling the plugin version, or is lower (AC-06, AC-12)
+- [ ] T7 `tests/vh-adlc/check.test.ts` - the package check for the floor file; T6 passes (AC-06, AC-12)
+- [ ] T8 `tests/vh-adlc/session-floor.test.ts` - failing tests for `apply-pending-floor.sh` with a marker before the tag, after the tag and absent, and for the call in the lock script (AC-13)
+- [ ] T9 `scripts/release/apply-pending-floor.sh`, `scripts/release/lock-binary.sh` - the script and its call after the manifest bump; T8 passes (AC-13)
+- [ ] T10 `tests/vh-adlc/check.test.ts` - failing text checks for the two definitions and the missing-directory rule in `references/loop-settings.md`, the behind sentences in `references/orchestrate.md` and `docs/concepts/orchestration.md`, and the `plugin.behind` clause in the nine skills (AC-07, AC-10, AC-11)
+- [ ] T11 `plugins/vh-adlc/references/loop-settings.md` - stale, behind and the rule for a missing plugin directory; its part of T10 passes (AC-07, AC-11)
+- [ ] T12 `plugins/vh-adlc/references/orchestrate.md`, `docs/concepts/orchestration.md` - a behind sub-session is not suspended and shows in the status table; their part of T10 passes (AC-07)
+- [ ] T13 `plugins/vh-adlc/skills/` - the `plugin.behind` clause in the context sentence of the nine skills; the rest of T10 passes (AC-10)
+- [ ] T14 `docs/internal/releasing.md`, `docs/user-guides/managing-plugins.md` - when a pull request raises the floor, the marker for a binary fix, and what behind means for a user; read against Design (AC-08)
+- [ ] T15 `docs/internal/evidence/` - the record of one manual run: a newer plugin with an unchanged floor installed under a running session, whose next operation continues and shows the note (AC-01)
 
 ## Open Questions
 
