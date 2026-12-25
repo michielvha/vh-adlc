@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft, revised after an advisory read at 63fedc39; no review of record and no acceptance yet."
+status_description: "Draft with the findings of spec review R-1 applied; waits for the owner's acceptance."
 issue: null
 goal: "The loop's operations make a feature document's status move, review record, acceptance row and criterion annotation through commands that write only a result the gates read correctly."
 covers:
@@ -57,7 +57,9 @@ This reverses one early design rule, that the binary never writes to the reposit
 
 Nothing is built yet; the checks in the Test Plan are planned. An advisory read of the first draft cut two
 commands, added the check for a file changed underneath the command, and settled how a claim uses
-`doc status`. No review of record has run. Build this after strict gate rules is active, meaning its binary is
+`doc status`. One spec review of record (R-1) has run and its findings are applied: the frontmatter forms the
+status command refuses are listed, an annotation is replaced whole, and the proofs name fixtures in the right
+status. Build this after strict gate rules is active, meaning its binary is
 locked and the pins have moved. Accepting this document authorises implementing it on a feature branch;
 merging and releasing stay separate.
 
@@ -182,13 +184,28 @@ Text arguments that go into a table cell or onto one line (`--description`, `--m
 | `doc accept <doc> --review <R-n> --commit <id>` | Appends the acceptance row the rules' `acceptance_row` describes, naming that review at that commit | The review is not a spec review in the document; the commit does not resolve; the result does not satisfy the `accepted` condition as the gate evaluates it (`internal/gate/gate.go:165-201`); the latest acceptance row already names that review at that commit |
 | `doc criterion <doc> <AC-nn> (--met --evidence <text> \| --not-met --evidence <text> \| --residual <url\|#n>)` | `--met`: ticks the criterion, writes or replaces its evidence line, removes a residual line. `--not-met`: unticks it and writes or replaces its evidence line. `--residual`: unticks it, writes or replaces its residual line and keeps its evidence line | The ID is not a criterion in the document; none or more than one of the three forms is given; the written line does not match the rules' `evidence_line` or `residual_line` |
 
+`doc status` edits `status`, `status_description` and, for a claim, `branch`, each as one line in the
+frontmatter. It refuses a document in which one of those three fields stands twice, has a value that is not a
+plain or quoted scalar on one line (a block scalar, a flow value, a quoted value that runs over several
+lines), or carries a comment on its line; a frontmatter line with a control character; and a top-level
+frontmatter line that is neither `field: value`, a list item, an indented line, a comment nor blank. These
+are the forms the claim helper refuses today (`plugins/vh-adlc/scripts/loop/claim.ts:51-79`), with one
+difference: frontmatter with CRLF line endings is accepted and keeps them, where the helper refuses it. A
+missing `status_description` or `branch` line is added after the `status` line.
+
 `doc status` evaluates the gate on the document as it was read, because that is the state the gate judges: a
 claim is checked while the document is `planned` and has no `branch`, as the implement skill does today
 (`plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:82-99`), and step 4 then validates the edited result.
 Only the claim form sets `branch`; no command changes or clears an existing one.
 
-`doc status <doc> draft` on a `planned` or `in-progress` document also resets every criterion tick and removes
-evidence and residual lines, as the convention requires for a normative revision, and lists them in `data`.
+Every move to `draft`, from `planned`, `in-progress`, `blocked` or `parked`, also resets every criterion tick
+and removes evidence and residual annotations, as the convention requires for a normative revision, and lists
+them in `data`.
+
+An evidence or residual annotation is its line together with its continuation lines, as the reader delimits
+it (`annotationEnd`, `internal/doc/doc.go:313-320`). Where `doc criterion` or the reset replaces or removes
+one, it removes the whole annotation, and every further annotation of the same kind under that criterion, so
+no old continuation text joins the new line.
 
 `doc status` prints the gate's line in `data.line` on a pass, for the commit message.
 
@@ -216,9 +233,15 @@ and the check is the gate's own, so an acceptance at Y after findings at X is re
 
 Documents are unchanged in format, so an older binary reads what a newer one wrote and a newer one reads a
 hand-edited document. A plugin whose skills name the commands ships with the lock that has them, in one
-release. Rolling back the plugin restores the prose instructions. A claim through the new helper is refused
-when the `in-progress` gate fails, where the old helper would have pushed it; that is the one behaviour change
-and is recorded in the release notes as: a claim now needs a passing `in-progress` gate.
+release. Rolling back the plugin restores the prose instructions.
+
+Two behaviours change, both for someone who calls the claim helper directly; the implement skill already runs
+`vh-adlc gate in-progress` and stops on a fail before the claim
+(`plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:86-87`). The helper now refuses a claim whose
+`in-progress` gate fails, and it accepts a document with CRLF frontmatter. The operator action for the first
+is to make the document pass `vh-adlc gate in-progress` before claiming. Both are recorded in a "Changed
+behaviour" note under the claim command in `docs/reference/cli.md`, and the commit that changes the helper
+states the first in its subject, which is what the release notes are built from (`.goreleaser.yml:53-70`).
 
 ## Acceptance Criteria
 
@@ -239,24 +262,28 @@ and is recorded in the release notes as: a claim now needs a passing `in-progres
       that `gate planned` passes, and refuses a review that is not a spec review, a commit whose baseline
       differs from the current one and a repeat of the latest acceptance.
 - [ ] AC-07: `doc criterion` writes, for its three forms, lines that the gate reads as ticked with evidence,
-      unticked with evidence and residualised, each replacing an earlier evidence or residual line instead of
-      adding a second, with the evidence or tracker text exactly as given.
+      unticked with evidence and residualised, each replacing every earlier evidence or residual annotation of
+      that criterion whole, continuation lines included, with the evidence or tracker text exactly as given.
 - [ ] AC-08: After every successful write command, the normative baseline equals the baseline before, `lint`
       passes on the result, and every line outside the edited ones is byte for byte the same.
 - [ ] AC-09: A write command refuses, with the document unchanged, a document that `lint` reports as
       malformed, a path that resolves outside the checkout or to something other than a regular file, and a
       document whose bytes changed between the command's read and its write.
-- [ ] AC-10: `doc status <doc> draft` on a planned and on an in-progress document with ticked criteria unticks
-      them and removes their evidence and residual lines.
+- [ ] AC-10: `doc status <doc> draft` on a planned, an in-progress, a blocked and a parked document with
+      ticked criteria unticks them and removes their evidence and residual annotations.
 - [ ] AC-11: A write command changes no file but the document, creates no Git object, and leaves the index and
       every ref unchanged.
 - [ ] AC-12: The claim helper claims a conforming planned document through `doc status`, puts the gate's line
-      in the claim commit, refuses a claim whose `in-progress` gate fails, still refuses the frontmatter forms
-      it refuses today, and holds no frontmatter editing code of its own.
+      in the claim commit, refuses a claim whose `in-progress` gate fails, and holds no frontmatter editing
+      code of its own.
+- [ ] AC-15: `doc status` refuses each frontmatter form Design lists, with the document unchanged, and claims
+      a document whose frontmatter has CRLF line endings, keeping them.
 - [ ] AC-13: The spec, review, implement and ship skills call the write command at each step that makes a
       structural edit and state the precondition for recording an acceptance and a residual, and the CLI
       reference lists the four commands with their flags.
-- [ ] AC-14: The release notes say that a claim now needs a passing `in-progress` gate.
+- [ ] AC-14: `docs/reference/cli.md` has a "Changed behaviour" note under the claim command that states both
+      changes and the operator action, and the commit that changes the claim helper states in its subject that
+      a claim needs a passing `in-progress` gate.
 
 ## Test Plan
 
@@ -266,18 +293,19 @@ fixture block in `internal/testrepo/testdata/docs/feature-documents.md`.
 | Criterion | Proof |
 | --- | --- |
 | AC-01, AC-02 | `internal/doc` and `cmd/vh-adlc` tests on the `testrepo` fixtures: the reviewed draft moved to `planned`, the complete fixture moved to `complete`; then the draft with two failing conditions at once (an open question and no acceptance), expecting both named; then the transition `draft` to `complete`. Compare bytes before and after each refusal |
-| AC-03 | A test that checks out the default branch's commit detached, runs `doc status ... in-progress --branch feat/f --description x` on the planned fixture and expects `status`, `branch` and the gate line; then the same on the in-progress fixture, and `--branch` with target `planned`, expecting refusals |
-| AC-04 | A test that runs `doc review` on the planned fixture, reads the parsed `doc.Review` for the returned ID and compares its four fields, runs `review.Check`, runs the same call again expecting a refusal, and runs it with other records expecting the next ID |
+| AC-03 | A test that moves the reviewed draft fixture to `planned` with `doc status`, checks out the default branch's commit detached, runs `doc status ... in-progress --branch feat/f --description x` on it and expects `status`, `branch` and the gate line; then the same on the in-progress fixture, and `--branch` with target `planned`, expecting refusals |
+| AC-04 | A test that runs `doc review` on the reviewed draft fixture (`testrepo.Planned`, whose status is `draft`), reads the parsed `doc.Review` for the returned ID and compares its four fields, runs `review.Check`, runs the same call again expecting a refusal, and runs it with other records expecting the next ID |
 | AC-05 | One case per refusal: `main`, `HEAD`, a branch named `deadbeef`, a 7-character ID no commit has, kind `Implementation`, isolation `strong`, an empty file and `--model "a\|b"`. Expect `fail` and equal bytes |
-| AC-06 | A test that builds the planned fixture without its acceptance row, commits a revision Y after the review at X, runs `doc accept --review R-1 --commit Y` and expects `gate planned` to pass; then with an implementation review's ID, with a commit that predates a criterion edit, and with the same call twice |
-| AC-07 | Tests that run each form twice on the complete fixture with different texts and compare the criterion's lines with the exact expected bytes: one checkbox line, at most one evidence line holding the second text, at most one residual line |
+| AC-06 | A test that builds the reviewed draft fixture without its acceptance row, commits a revision Y after the review at X, runs `doc accept --review R-1 --commit Y` and expects `gate planned` to pass; then with an implementation review's ID, with a commit that predates a criterion edit, and with the same call twice |
+| AC-07 | Tests that run each form twice on the complete fixture with different texts, and once each on a criterion whose evidence annotation wraps over three lines and on a criterion with two evidence annotations and a residual. Compare the criterion's lines with the exact expected bytes: one checkbox line, at most one evidence line holding only the last text, at most one residual line, and no line of an earlier annotation |
 | AC-08 | A generated check in `internal/doc`: for each fixture document and generated sequences of up to ten write commands with valid arguments, in which every command and every form of `doc criterion` succeeds at least once, after each step `doc.Baseline` equals the starting baseline, `Lint` passes, and a line-by-line comparison shows changes only on the lines `data` reports. The expectations use the baseline and lint functions the gates already use, not the edit code |
 | AC-09 | One case per command on a fixture with a duplicated required section; a path through a symbolic link to a file outside the checkout; a directory; and a test hook that rewrites the document between the command's read and its write. Expect `fail`, equal bytes for the first three, and the other writer's bytes kept for the last |
-| AC-10 | Tests on the planned and the in-progress fixture with two ticked criteria, one with a residual: after `doc status draft`, no criterion is ticked and no evidence or residual line remains |
+| AC-10 | Tests on the reviewed draft fixture moved to `planned`, on the in-progress fixture, and on each of those moved on to `blocked` and to `parked`, with two ticked criteria, one with a wrapped evidence annotation and one with a residual: after `doc status draft`, no criterion is ticked and no evidence or residual line remains |
 | AC-11 | A `cmd/vh-adlc` test that records the hash of every other tracked and untracked file, `git for-each-ref`, `git count-objects -v` and the index file's hash before and after each command, in a worktree with another dirty file. Only the document differs |
-| AC-12 | `tests/vh-adlc/loop/cli.test.ts` runs the production `claim` with the locked binary on a conforming planned fixture and reads the pushed commit's message and document; a second case removes the acceptance row and expects a refusal with nothing pushed; the existing refusal cases pass unchanged; a test requires `claim.ts` to hold no pattern over frontmatter lines |
-| AC-13 | A test in `tests/vh-adlc/lifecycle/` that requires, in each skill, the command at the step that owns the edit and the absence of the old hand-edit instruction there, and fails on the text at `6f671969`. Reading `docs/reference/cli.md` against the command table |
-| AC-14 | Reading the release notes of the release that ships the feature |
+| AC-12 | `tests/vh-adlc/loop/cli.test.ts` runs the production `claim` with the locked binary on a conforming planned fixture and reads the pushed commit's message and document; a second case removes the acceptance row and expects a refusal with nothing pushed; a test requires `claim.ts` to hold no pattern over frontmatter lines |
+| AC-15 | `internal/doc` cases, one per refused form: `status` twice, `status_description` as a block scalar, `branch` as a flow value, a quoted `status_description` that runs over two lines, `status: planned # note`, a frontmatter line with a control character, and a top-level line `? key`. Expect `fail` and equal bytes. One case claims a planned fixture whose whole file uses CRLF and expects every line of the result to end in CRLF. The claim helper's existing refusal cases in `tests/vh-adlc/loop/cli.test.ts` are kept, with the CRLF case changed to expect a claim |
+| AC-13 | A test in `tests/vh-adlc/lifecycle/` over the steps the Background table names. Must pass, per step: a sentence that tells the agent to run the command (`vh-adlc doc review` for storing records, `doc accept` for the acceptance row, `doc status` for a status move, `doc criterion` for a tick, an untick and a residual), and for `doc accept` and `--residual` a sentence naming the owner's decision as the precondition. Must fail: the text at `6f671969`; a step that names the command and also tells the agent to add, append, write, edit, tick or untick the row, the records, the status or the criterion line itself, in those words or as "by hand" or "manually"; a step that names the command only inside a parenthesis or a note. Reading `docs/reference/cli.md` against the command table |
+| AC-14 | Reading `docs/reference/cli.md` at the reviewed commit for the note with both changes and the operator action, and `git log --format=%s` on the feature branch for the claim commit's subject |
 
 ## Tasks
 
