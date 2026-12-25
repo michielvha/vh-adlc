@@ -2,6 +2,12 @@
 
 When a source comes in, save its original public URL, the version or date when available, and the vh-adlc question it relates to. For screenshots and secondary posts, look for the underlying paper, tool or talk and record any missing attribution. Add a link to the spec, analysis, issue or PR when it shows what the source informed. Update the existing entry when the same source comes up again. Keep private links and material in the owner's private records.
 
+## Yash Bhosale's AI Software Factory
+
+[LinkedIn post](https://lnkd.in/p/eNzP8GGN) and [Claude Code skill at 8387ddd](https://github.com/yashbhosale789/ai-software-factory-skill/blob/8387ddd517f684932e6cf110758d6b2ea09c410b/ai-software-factory/SKILL.md). The skill records the tests, fixtures, snapshots and test configuration before independent QA. A repair can add tests. Changing, removing or skipping a baseline test requires owner approval.
+
+For [automatic issue intake](https://github.com/michielvha/vh-adlc/issues/353), can a reviewer tell when a repair changed the check that originally failed? Compare the two revisions before the [implementation recheck](../concepts/reviews-and-acceptance.md#the-implementation-review). The skill's automatic mode lets an agent approve the brief. vh-adlc requires owner acceptance of the spec.
+
 ## LinkedIn AI visibility checklist
 
 Received 21 December 2026 as the PDF *Unlocking AI Visibility: B2B Marketer's Guide to LinkedIn*. The [guide landing page](https://business.linkedin.com/advertise/resources/unlocking-ai-visibility) is named in the PDF. It recommends topic clusters, direct answers to reader questions, concrete evidence and related social drafts derived from longer articles. The guide's marketing statistics and asserted citation effects have not been independently verified.
