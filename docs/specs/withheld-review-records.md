@@ -1,8 +1,8 @@
 ---
 status: draft
-status_description: "Draft; one advisory spec review requested."
+status_description: "Draft, revised once after advisory spec review R-1; waiting for the owner's acceptance."
 issue: null
-goal: "A review record that describes a defect still live in shipped code can be stored with its detail held back, so the document lands now, a reader sees that something is held, and the full record is restored later and proven to be the same text."
+goal: "A review record that describes a defect still live in shipped code can be stored with its detail held back, so the document lands now, a reader sees that something is held, and the full record is restored later from a private copy that is proven to be the same bytes."
 covers:
   - plugins/vh-adlc/scripts/loop/withhold.ts
   - plugins/vh-adlc/scripts/loop/cli.ts
@@ -23,7 +23,7 @@ covers:
 
 A review record that spells out a defect in code that is already shipped can be stored in a held form: the
 lines the gates read stay as the reviewer returned them, and the detail is replaced by a marker with a
-digest. The full record is kept privately and restored once the fix is out.
+digest. The full record is kept privately and restored when the owner says the defect may be disclosed.
 
 ## Context
 
@@ -31,33 +31,36 @@ digest. The full record is kept privately and restored once the fix is out.
 
 The loop stores every review record in the feature document exactly as the reviewer returned it, and the
 document lands on the default branch. Sometimes a reviewer, while checking a spec or an implementation, finds
-that code already in use has a security hole, and writes down how to trigger it. Storing that record
-publishes the hole. Today the only safe move is to keep the whole stored review out of the repository until
-the fix has shipped, which also keeps the document from landing, being accepted and being planned. On one
-day in the largest adopter three stored reviews were held back that way.
+that code already in use has a security hole, and writes down how to trigger it. Pushing that record to a
+public remote publishes the hole. Today the only safe move is to keep the whole stored review out of the
+repository until the fix has shipped, which also keeps the document from landing, being accepted and being
+planned. An adopter's operator reported three stored reviews held back that way on one day.
 
-This feature lets the session store such a record in a held form. A new `withhold` command takes the
-reviewer's returned records and the IDs to hold. For each it keeps the lines the gates read, the finding's
-ID, kind and severity or the criterion's text and verdict, and replaces the rest with the word `withheld` and
-the SHA-256 of the full record. The gates decide exactly as they would on the full text, because they read
-only the lines that are kept. The existing `review check` still passes, against the held file the command
-wrote. Anyone reading the document sees that a record is held and how severe it is.
+This feature lets the session store such a record in a held form, with one command in two modes. The first
+mode takes the reviewer's returned records and the IDs to hold. It first saves the full file in a private
+directory outside the repository, and refuses to go on when that fails. Then, for each named record, it
+keeps the lines the gates read, the finding's ID, kind and severity or the criterion's text and verdict, and
+replaces the rest with the word `withheld` and the SHA-256 of the record's exact bytes. The second mode
+restores: it checks that the private file still matches every marker, and only then writes the full records
+back into the document.
 
-The session keeps the reviewer's full file in a private directory on the host and tells you which records
-it held and where the file is. It still acts on the finding, using the full text, and keeps the detail out of
-the revision and the commit message. When the fix is released, the full records go back in place. The
-command's `--verify` mode first proves that the private file is the text the markers were made from, so a
-later reader can trust the restored record.
+The gates decide on a held record as on the full one, because they read only the kept lines; the command
+refuses any input where that would not be certain. What a held record still shows is its ID, kind and
+severity, and for an implementation record the criterion's text and verdict. When that, or the fix that
+lands beside it, would give the defect away, the session does not use the marker and holds the document as
+today. The digest proves the restored text is the held text. It does not hide a record short enough to
+guess.
 
-Only the session's judgement decides what is held, under one rule: the record describes how to misuse
-behaviour that exists on the default branch or in a release today. Severity and verdict lines are never
-held. Nothing here hides a finding from you, and nothing stops a session that wants to misuse it; it prevents
-an accidental disclosure. If the private file is lost, the marker stays for good and says so by its digest.
+The marker protects the committed document only. The reviewer's reply also exists in the session's
+transcript, in the route's temporary files and with the model provider, and the procedure says to treat
+those as private too. A later scoped re-review cannot check the fix of a held finding, and the report says
+so. You decide when a record is restored: the session asks once the fix is released, and restores on your
+word.
 
 The shared conventions say records are stored verbatim, so this comes with one paragraph there and a pin
-move. Nothing is built; the checks in the Test Plan are planned and no review has run. Accepting this
-document authorises implementing it on a feature branch; the conventions change, merging and releasing stay
-separate. There is no question for you.
+move. Nothing is built and the checks in the Test Plan are planned. One advisory review of record has run
+(R-1, 10 should-fix and 1 nit) and is applied. Accepting this document authorises implementing it on a
+feature branch; the conventions change, merging and releasing stay separate. There is no question for you.
 
 ### Background
 
@@ -85,20 +88,29 @@ Measured at `740b8bba`:
 - The procedures say the same: "Store what it returned after that line, byte for byte"
   (`plugins/vh-adlc/references/review-protocol.md:154`), "Never edit a returned record"
   (`plugins/vh-adlc/skills/vh-adlc-review/SKILL.md:84`).
-- `vh-adlc review check` passes only when the stored lines equal the returned file
-  (`internal/review/review.go:28-44`).
-- The gates read fewer lines than a record has. A spec review is clean by its `FINDING:` and `SEVERITY:`
-  lines alone (`internal/rules/rules.go:285-329`); an implementation review is judged by its `CRITERION:` and
-  `VERDICT:` lines (`internal/gate/gate.go:216-234`). `WHERE`, `EVIDENCE` and `PROPOSAL` text is read by
+- `vh-adlc review check` compares the stored subsection's lines with the lines of the file it is given,
+  reading CRLF as LF and ignoring blank lines at both ends (`internal/review/review.go:28-44`). It knows
+  nothing about where that file came from.
+- The gates read fewer lines than a record has. `SpecRecords` trims trailing spaces and tabs, then counts
+  `FINDING:` lines and requires exactly one `SEVERITY:` line for each (`internal/rules/rules.go:285-329`).
+  `ImplRecords` takes each `CRITERION:` line, its continuation lines and the `VERDICT:` line right after
+  them (`internal/rules/rules.go:345-373`), and `impl_review_clean` compares that text and verdict
+  (`internal/gate/gate.go:216-234`). A line that starts a heading cuts a subsection short
+  (`internal/doc/doc.go`, `SubsectionFor` and its `Cut`). `WHERE`, `EVIDENCE` and `PROPOSAL` text is read by
   people only.
 - The Review Log is outside the normative baseline (`normative_sections` in the rules block), so changing a
   stored record later makes no review stale.
-- A command route already saves the returned records to a file of their own with mode 0400
-  (`plugins/vh-adlc/scripts/loop/cli.ts:134-145`).
-- This repository is public (`gh repo view --json visibility` prints `PUBLIC`), and so is every open-source
-  adopter: a stored record is published the moment it is pushed.
-- The largest adopter's workstream (private) held three stored reviews back on 2026-12-25 because a record
-  in each described a defect that was live.
+- A command route saves the returned records to a file with mode 0400 (`savedRecords`,
+  `plugins/vh-adlc/scripts/loop/cli.ts:134`). The same command prints the whole outcome, reply and records
+  included, into the session (`plugins/vh-adlc/scripts/loop/cli.ts:257`), and the route keeps the reviewer's
+  output in a temporary directory while it runs (`plugins/vh-adlc/scripts/loop/review-route.ts:533-543`).
+- The plugin already keeps per-user files outside any checkout: `stateRoot` in
+  `plugins/vh-adlc/scripts/retro/folder.ts` resolves the per-user state directory and refuses a destination
+  inside a repository.
+- A scoped re-review gets the document diff without the Review Log
+  (`plugins/vh-adlc/references/review-protocol.md:49-53`), so it reads earlier findings from the document.
+- Reported by an adopter's operator, not measurable from this repository: three stored reviews were kept out
+  of that repository on 2026-12-25 because a record in each described a defect that was live.
 
 Native feature check: no supported harness stores review records. A forge's private security advisory is the
 native place for the detail of a vulnerability, and the procedure names it as a place to keep the full text;
@@ -108,27 +120,30 @@ it does not replace the marker, because the gate reads the document.
 
 In scope:
 
-- `cli.ts withhold`: producing the held form of chosen records, and verifying a private file against the
-  markers in a document.
-- The rules in the review protocol and the spec and review skills: when a record may be held, what stays,
-  where the full file is kept, what the owner is told, and when and how the record is restored.
-- One sentence for the reviewer: a held record in an earlier review is complete, and its content is not
-  guessed.
+- `cli.ts withhold` in two modes: producing the held form after saving the private copy, and restoring.
+- The rules in the review protocol and the spec and review skills: when a record may be held, what the
+  marker still shows, where the full file is kept, what the owner is told, and when the record is restored.
+- Two sentences for the reviewer about a held record in an earlier review.
 - A companion change in `vhco-pro/docs`, prepared as a draft pull request: one paragraph in the Review log
   section. Both pins move to it after the owner merges it.
-- The reviews and acceptance concept page and both plugin manifests' version.
+- The reviews and acceptance concept page, its diagram included, and both plugin manifests' version.
 
 Out of scope, by name:
 
 - Any change to the `vh-adlc` binary, the gates or the rules block.
 - Records of maintenance, audit and docs-drift reviews, which have their own formats.
+- Copies of the reviewer's reply outside the document: the session transcript, the route's temporary files,
+  session logs and what the model provider retains. The procedure says to treat them as private; nothing
+  here removes or protects them.
 - What the author writes in the revision, the commit message, an issue or a report. The rule says to keep the
   detail out; nothing checks it.
-- A shared or synchronised private store. The full file stays on the host that ran the review, or wherever
-  the owner moves it.
-- Not handled: a scoped re-review checking the fix of a held finding. The reviewer cannot see the held text,
-  so it skips that finding, and the owner or a later full review judges the fix.
-- Not handled: a lost private file. The marker then stays and the record cannot be restored.
+- A shared or synchronised private store.
+- Not handled: a scoped re-review checking the fix of a held finding. The reviewer cannot see the held text.
+  The report to the owner says that the fix was not independently re-checked.
+- Not handled: a record short enough to guess. The digest is not keyed, so a reader who guesses the full text
+  can confirm it. The procedure sends such a case to holding the document.
+- Not handled: a lost private file. The marker then stays, and the gates do not tell it from one that can
+  still be restored.
 - Not handled: a session that holds a record to hide it. The marker, the severity and the report to the
   owner make a held record visible; nothing prevents the misuse.
 
@@ -138,10 +153,10 @@ Out of scope, by name:
 
 | Term | Meaning |
 | --- | --- |
-| Record | In a returned records file, the lines from one that matches `record_finding` or `record_criterion` in the rules block up to the line before the next such line or the end, without trailing blank lines |
-| Kept lines | Of a finding record: its `FINDING:`, `KIND:` and `SEVERITY:` lines. Of a criterion record: its `CRITERION:` line with its continuation lines, and its `VERDICT:` line |
-| Held form | A record's kept lines, byte for byte and in their order, followed by its withheld lines |
-| Record digest | The SHA-256, in lowercase hex, of the record's lines joined with LF and ended with one LF, with CRLF read as LF |
+| Record | In a returned records file, the bytes from the start of a line that opens a record to the end of its last line that is not blank, that line's terminator included. A line opens a record when it is exactly `FINDING: F-<two or more digits>` or starts with `CRITERION: AC-<two or more digits>` and a space |
+| Kept lines | Of a finding record: its `FINDING:`, `KIND:` and `SEVERITY:` lines. Of a criterion record: its `CRITERION:` line, the indented continuation lines right after it, and the `VERDICT:` line that follows them |
+| Held form | A record's kept lines, with their bytes and order unchanged, followed by its withheld lines |
+| Record digest | The SHA-256, in lowercase hex, of the record's bytes exactly as they stand in the returned file |
 | Convention switch | The sentence `A held record counts as stored verbatim.` in the resolved `conventions/feature-documents.md`; the skills use the held form only when it is present |
 
 The withheld lines of a finding record are exactly:
@@ -152,31 +167,58 @@ EVIDENCE: withheld, sha256:<record digest>
 PROPOSAL: withheld
 ```
 
-and of a criterion record exactly `EVIDENCE: withheld, sha256:<record digest>`.
+and of a criterion record exactly `EVIDENCE: withheld, sha256:<record digest>`. They end the way the
+record's first line ends, LF or CRLF.
+
+### Input the command accepts
+
+The command holds records only in a file it can read the way the gates do. It refuses the whole file, naming
+the line, when any of these is true:
+
+- a line that opens a record, a `SEVERITY:` line or a `VERDICT:` line has a space or tab at its end;
+- a finding record has no `SEVERITY:` line, or more than one, or one whose value is not `blocking`,
+  `should-fix` or `nit`;
+- a criterion record's continuation lines are not followed at once by a `VERDICT:` line with one of the four
+  verdicts;
+- two records carry the same ID;
+- any line starts with `#`;
+- any line is `NO FINDINGS`, or the file holds no record.
+
+A file the gates would read differently from this command is therefore never transformed. The session then
+stores the records verbatim or holds the document, as today. A test compares the line forms above with the
+`record_finding`, `record_criterion`, `record_severity` and `record_verdict` patterns of the pinned rules
+block.
 
 ### The command
 
-`plugins/vh-adlc/scripts/loop/withhold.ts` is new. It reads the two record patterns from the rules block of
-the resolved conventions page, as other loop scripts read that page from the docs cache.
+`plugins/vh-adlc/scripts/loop/withhold.ts` is new.
 
 ```text
-bun scripts/loop/cli.ts withhold --repo <dir> --docs-revision <sha> --returned <file> --ids <id>[,<id>...]
-bun scripts/loop/cli.ts withhold --repo <dir> --docs-revision <sha> --returned <file> --verify <doc> --review R-<n>
+bun scripts/loop/cli.ts withhold --repo <dir> --document <doc> --review R-<n> --returned <file> --ids <id>[,<id>...] [--private-dir <dir>]
+bun scripts/loop/cli.ts withhold --repo <dir> --document <doc> --review R-<n> --restore <private file>
 ```
 
-The first form writes a new file, in a new directory under the temporary directory with mode 0400 like the
-route's own records file, that holds the returned records with each named record in held form and every
-other byte unchanged. An ID is `F-<nn>` or `AC-<nn>`. It prints `held_file` and, per ID, the digest. It
-refuses, writing nothing: an ID the file does not hold, an ID named twice, a record without a `SEVERITY:` or
-`VERDICT:` line, a file with no record, and a file whose only content is `NO FINDINGS`. It never changes the
-returned file.
+The first mode, in this order:
 
-The second form reads the `### R-<n>` subsection of the document in the working tree. It finds the records
-there that end in withheld lines, builds the held form of exactly those records from the returned file, and
-passes when the result equals the stored subsection, with blank lines at both ends ignored as `review check`
-ignores them. It prints the IDs it verified. It fails, naming the record, when a stored marker's digest does
-not match, when a stored record that is not held differs from the returned file, and when the subsection
-holds no held record.
+1. Checks the input as above and that every ID, `F-<nn>` or `AC-<nn>`, names one record and is given once.
+2. Saves the private copy: the returned file's exact bytes as `records.txt`, with a `meta.json` naming the
+   repository's remote URL, the document, the review and the time, in a new directory
+   `vh-adlc/withheld/<repository directory name>-<first 16 hex of the file's SHA-256>/` under the per-user
+   state root that `stateRoot` resolves, or under `--private-dir`. The directory is readable by the user
+   only. The command refuses a destination inside any Git checkout and never overwrites: a directory that
+   exists must already hold the same bytes. If the save fails, it stops and writes nothing else.
+3. Writes the held file: the returned file with each named record replaced by its held form and every other
+   byte copied unchanged, in a new directory under the temporary directory, mode 0400.
+4. Prints `held_file`, `private_file`, and per ID the digest. It prints no record text.
+
+The second mode reads the `### R-<n>` subsection of the document in the working tree and the private file.
+It builds the held form of exactly the records the subsection marks as held, and compares the result with
+the subsection the way `review check` compares, lines with CRLF read as LF and blank lines at both ends
+ignored. Only when they are equal does it replace the subsection's lines with the private file's records, in
+the same call and from the same bytes it compared, leaving every other byte of the document as it is. It
+fails without writing, naming the record, when a marker's digest does not match the private file, when a
+stored record that is not held differs, when the subsection holds no held record, and when the document
+changed between its read and its write. It does not touch Git.
 
 ### The procedure
 
@@ -185,104 +227,119 @@ Everything here applies only under the convention switch; without it, records ar
 `references/review-protocol.md` (Records) gains the rules:
 
 - **When.** After the returned records are saved to a file and before they are stored, the session reads
-  them for any record that describes how to misuse behaviour that exists on the default branch or in a
-  release today. Behaviour that only the draft or the feature branch would introduce does not qualify, and
-  neither does a record that names a weakness without a way to use it. In doubt about whether the behaviour
-  is live, the session holds the record.
-- **Store.** It runs `withhold` with those IDs, stores the content of `held_file` under `### R-<n>`, and
-  runs `vh-adlc review check` with `--returned <held_file>`. The Review Log row's outcome names the held
-  records, such as `2 should-fix, F-03 withheld`.
-- **Keep.** Before removing the route's records directory, it copies the full returned file, unchanged, to
-  `${XDG_STATE_HOME:-$HOME/.local/state}/vh-adlc/withheld/`, in a directory only the user can read, named
-  for the repository, the document and the review. The project procedure may name another private place,
-  such as a draft security advisory on the forge. It never commits, pushes or uploads the file anywhere
-  else.
-- **Tell.** The report lists each held record with its ID and severity, says only that it concerns live
-  behaviour, and gives the host and path of the full file. A session with an orchestrator sends it the same.
+  them for a record that tells a reader how to misuse behaviour that exists on the default branch or in a
+  release today. Three cases fix the line. A record saying that an endpoint in the released product returns
+  another tenant's data to a named request is held. A record saying that the draft's new endpoint would lack
+  a permission check is stored verbatim: nothing live is described. A record that names a live weakness
+  without a way to use it is the unclear case: the session holds it, writes its reason into `meta.json`, and
+  says in its report that the call was unclear. Doubt about whether behaviour is live is resolved by holding.
+  A record that only criticises the draft is never held.
+- **What still shows.** The ID, the kind and the severity, and for a criterion record its text and verdict.
+  When those lines, or the change that will land beside them, would give the defect away, or the record is
+  short enough to guess, the marker is not used: the session keeps the stored review out of the repository
+  as today and tells the owner why.
+- **Store.** The session runs the first mode, stores the content of `held_file` under `### R-<n>`, and runs
+  `vh-adlc review check` with `--returned <held_file>`. The Review Log row's outcome names the held records,
+  such as `2 should-fix, F-03 withheld`. The marker is committed only after the command reported the private
+  copy saved.
+- **Keep.** On a host that will be reclaimed, the session moves the private copy to a place the owner or the
+  project procedure names, such as a draft security advisory on the forge, before it ends; when there is no
+  such place it does not use the marker. The path of the private copy never goes into Git, an issue or a
+  shared report.
+- **Other copies.** The reviewer's reply is also in the session's transcript, in the route's output and
+  session logs, and with the model provider. The session keeps the detail out of handoffs, later prompts,
+  retrospectives and any report that is shared, and says nothing about what a provider retains.
+- **Tell.** In session, the report to the owner lists each held record with its ID and severity, says that it
+  concerns live behaviour, gives the host and path of the private copy, and names who follows up on the
+  restore: the orchestrator's ledger entry where there is one, otherwise the owner. It also says that no
+  later review will re-check the fix of that finding.
 - **Act.** The author applies or answers the finding from the full text. The revision, the commit message
   and any issue describe the change and not the defect.
-- **Restore.** Once the fix is on the default branch and, where the project publishes releases, released,
-  the session that holds the file, or one the owner gives it to, runs `withhold --verify`, replaces the
-  stored subsection with the full returned records, runs `vh-adlc review check` with the full file, and adds
-  `restored <date>` to the row's outcome. Restoring changes only the Review Log, so no review becomes stale.
+- **Restore.** The owner decides when the defect may be disclosed; a released fix is the usual moment, and
+  the session asks then. On the owner's word, the session that holds the private copy, or one the owner gives
+  it to, runs the restore mode, runs `vh-adlc review check` with the private file, adds `restored <date>` to
+  the row's outcome, and commits the document alone as a new commit. No earlier commit is changed.
 - **Never.** A `SEVERITY:` or `VERDICT:` line is never held, a record is never held to shorten a document,
   and a held record is never removed.
 
 The spec and review skills point at these rules where they say "byte for byte" and "Never edit a returned
-record": the held form produced by `withhold` is the one exception.
+record": the held form the command produces is the one exception.
 
-`plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md` gains one sentence for both review kinds: a record of an
-earlier review whose lines read `withheld` is complete; do not report it as malformed, do not guess what it
-held, and in a scoped re-review neither check its fix nor return a record about it.
+`plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md` gains two sentences for both review kinds. A record of an
+earlier review whose lines read `withheld` is complete: do not report it as malformed, do not guess what it
+held, and in a scoped re-review do not check its fix. Report every defect you find yourself as usual, also
+when it may be the one that was held.
 
 ### The conventions change
 
 `conventions/feature-documents.md` in `vhco-pro/docs`, Review log, after the sentence that records are held
 verbatim, gains:
 
-> A record that describes how to misuse behaviour that exists on the default branch or in a release may be
-> stored in held form until that defect is fixed. Its `FINDING`, `KIND` and `SEVERITY` lines, or its
-> `CRITERION` and `VERDICT` lines, stay as returned, and the rest is replaced by `withheld` lines that carry
-> the SHA-256 of the full record. The full returned records are kept privately and restored once the fix is
-> released. A held record counts as stored verbatim.
+> A record that tells a reader how to misuse behaviour that exists on the default branch or in a release may
+> be stored in held form until the owner allows its disclosure. Its `FINDING`, `KIND` and `SEVERITY` lines,
+> or its `CRITERION` and `VERDICT` lines, stay as returned, and the rest is replaced by `withheld` lines that
+> carry the SHA-256 of the full record. The full returned records are kept privately. A scoped re-review does
+> not check the fix of a held finding. A held record counts as stored verbatim.
 
-The rules block does not change: the binary reads only the kept lines.
+The rules block does not change.
 
-### Why the gates stay honest
+### What stays equal and what does not
 
-A held record has the same `FINDING:` and `SEVERITY:` lines, or the same `CRITERION:` and `VERDICT:` lines,
-as the full one. `SpecRecords` counts findings and severities from those lines
-(`internal/rules/rules.go:295-318`), and `impl_review_clean` compares the criterion text and the verdict
-(`internal/gate/gate.go:216-234`). So `spec_review_clean`, `accepted`, `impl_review_clean` and `all_met`
-give the same answer for the held and the full form. A held finding rated blocking under an older
-convention still blocks.
+For input the command accepts, a held record has the same `FINDING:` and `SEVERITY:` lines, or the same
+`CRITERION:`, continuation and `VERDICT:` lines, as the full one, and the withheld lines match none of the
+patterns the gates count. So `spec_review_clean`, `accepted`, `impl_review_clean` and the checks built on
+them give the same answer for the held and the full form. That is a statement about gate decisions only.
+The substantive check a scoped re-review makes of an earlier fix does not happen for a held finding.
 
 ### Failure paths
 
-`withhold` writes one new file and changes nothing else, so a killed run leaves at most a partial file in
-its own temporary directory. A document edited between `--verify` and the restore is caught by the
-`review check` that follows the restore. Two sessions never hold the same review: one session stores a
-review.
+The first mode saves the private copy before it writes the held file, so a killed run leaves a private copy
+and at most a partial held file in its own temporary directory, and nothing in the repository. The restore
+mode writes the document once, after comparing, and refuses when the document changed underneath it. Two
+sessions never store the same review.
 
 ### Compatibility
 
 Nothing breaks for an existing user. On a pin without the convention switch the skills store records
-verbatim as today, and the command still runs for a session that wants to see the held form. An older
-plugin that reads a document with a held record sees a complete record whose text says `withheld`.
+verbatim as today. An older plugin that reads a document with a held record sees a complete record whose
+text says `withheld`.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: `withhold` writes a records file in which each named record is in held form, with its kept lines
-      byte for byte as returned and the digest of its full text, and every other record is byte for byte the
-      returned one; the returned file is unchanged.
-- [ ] AC-02: For a spec review and for an implementation review, a document that stores the held file gets
-      the same result from `vh-adlc review check` against that file, and the same `spec_review_clean` or
-      `impl_review_clean` verdict, as the same document storing the full records: a held blocking finding
-      still fails the gate, and a held `not met` criterion still fails it.
-- [ ] AC-03: `withhold --verify` passes when the stored subsection is the held form of the given returned
-      file for the records it marks as held, and fails, naming the record, when one byte of a held record's
-      full text differs, when a record that is not held differs, and when nothing is held.
-- [ ] AC-04: `withhold` refuses, and writes nothing, for an ID the file does not hold, an ID named twice, a
-      record without a severity or verdict line, a file with no record and a file that says `NO FINDINGS`.
-- [ ] AC-05: After a restore as the procedure describes, `vh-adlc review check` passes against the full
-      returned file and `vh-adlc fresh` reports the same staleness for both reviews as before the restore.
-- [ ] AC-06: The review protocol, the spec and review skills and the reviewer's instructions state the rules
-      Design gives, each conditional on the convention switch where Design says so.
-- [ ] AC-07: The conventions page at the one revision both pins name holds the paragraph Design gives, and
-      the reviews and acceptance concept page describes held records, who may read the full text and what a
-      lost file means.
+- [ ] AC-01: The first mode writes a records file in which each named record is in held form, its kept lines
+      unchanged byte for byte, with the digest of the record's exact bytes; every byte outside the named
+      records equals the returned file; and the returned file is unchanged.
+- [ ] AC-02: The first mode saves the private copy before it writes anything else, never overwrites a
+      different file, refuses a destination inside a Git checkout, and writes no held file when the save
+      fails.
+- [ ] AC-03: The first mode refuses, and writes neither file, for every input Design lists as refused, for an
+      ID the file does not hold and for an ID given twice.
+- [ ] AC-04: For a spec review and for an implementation review, the binary gives a document that stores the
+      held file the same gate result, with the same reason when it fails, as the same document storing the
+      full records, and `vh-adlc review check` passes on each against its own file.
+- [ ] AC-05: The restore mode replaces the held subsection with the private file's records, leaving the rest
+      of the document unchanged, only when every marker's digest matches that file; it writes nothing when
+      one byte of a held record differs in the private file, when a record that is not held differs, when
+      nothing is held, and when the document changed during the call.
+- [ ] AC-06: After a restore, `vh-adlc review check` passes against the private file, and both reviews of a
+      fixture that were fresh before the restore are fresh after it.
+- [ ] AC-07: The review protocol, the spec and review skills and the reviewer's instructions state the rules
+      Design gives, conditional on the convention switch, and the reviews and acceptance concept page
+      describes held records in its prose and its diagram.
+- [ ] AC-08: The conventions page at the one revision both pins name holds the paragraph Design gives.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Cases in `tests/vh-adlc/loop/withhold.test.ts` on a returned file with three finding records, the second with a multi-line `EVIDENCE` and a blank line inside it, and on one with three criterion records, the first with a continuation line: after `--ids F-02` and `--ids AC-01`, expect the first and third records byte for byte equal, the named record equal to its kept lines plus the withheld lines Design gives, the digest equal to one computed in the test from the record's lines, and the returned file's digest unchanged |
-| AC-02 | Cases in the same file that build two copies of a feature document in a temporary repository, with the feature and review helpers of `tests/vh-adlc/fixtures/build.ts`, one storing the full records and one the held file, and run the locked binary: `review check` passes on each against its own file; with a held finding rated `blocking`, `gate planned` fails on `spec_review_clean` in both; with a held criterion whose verdict is `not met`, `gate complete` fails on `impl_review_clean` in both; with a held `should-fix` finding and a held `met` criterion, both copies pass the same gates |
-| AC-03 | Cases in the same file: `--verify` passes on the held document with its returned file; fails naming `F-02` after one byte of that record's `EVIDENCE` in the returned file is changed; fails naming `F-01` after the stored `F-01` is edited; fails on a document that stores the full records |
-| AC-04 | Cases in the same file, each expecting exit 2, a reason that names the cause and no new file: `--ids F-09`; `--ids F-02,F-02`; a record whose `SEVERITY:` line is removed; an empty file; a file holding `NO FINDINGS` |
-| AC-05 | A case in the same file on the complete fixture: store the held file, commit, record `vh-adlc fresh`; replace the subsection with the full records, commit; expect `review check` passing against the full file and the same `stale` values for the spec and implementation reviews in `fresh` |
-| AC-06 | Cases in `tests/vh-adlc/check.test.ts` on the four files. Must pass: a protocol section that conditions the held form on the switch sentence, limits it to behaviour live on the default branch or in a release, names the private directory, tells the owner the IDs and the path, requires `--verify` before a restore, and forbids holding a severity or verdict line; skills that name the held form as the one exception to byte-for-byte storage; a reviewer sentence that treats a withheld record as complete. Must fail: the four files at `740b8bba`; a protocol section without the switch condition; one that lets a session hold a record about behaviour only the draft introduces; one that omits telling the owner |
-| AC-07 | A case in `tests/vh-adlc/check.test.ts`, added unless it exists, that reads the pin in `plugins/vh-adlc/knowledge.md` and the pin in `AGENTS.md` and expects the same revision; reading `conventions/feature-documents.md` at that revision for the paragraph; and reading `docs/concepts/reviews-and-acceptance.md` at the reviewed commit against Design |
+| AC-01 | Cases in `tests/vh-adlc/loop/withhold.test.ts` on a returned file with three finding records, the second with a multi-line `EVIDENCE` and a blank line inside it, and on one with three criterion records, the first with a continuation line; each file in four variants: LF, CRLF, no final line terminator, and two blank lines between records. After `--ids F-02` and `--ids AC-01`, expect the bytes before and after the named record equal to the returned file's, the named record equal to its kept lines plus the withheld lines Design gives, the digest equal to a value written into the test for each variant, and the returned file's own digest unchanged |
+| AC-02 | Cases in the same file: after a run, `records.txt` under the state root equals the returned file byte for byte and its directory is not readable by group or others; a second run with the same file succeeds and leaves one copy; with a different file already at the computed path, a run fails and no held file exists; `--private-dir` inside the test repository is refused; with the state root made unwritable, the run fails and no held file exists |
+| AC-03 | Cases in the same file, each expecting exit 2, a reason that names the line or ID, no held file and no private copy: a `FINDING:` line with a trailing space; a `SEVERITY:` line with a trailing tab; a finding with two `SEVERITY:` lines; a finding with none; a criterion record whose `VERDICT:` line is missing; one with a line between its continuation and its verdict; two records with one ID; a line that starts with `#`; a `NO FINDINGS` line after a record; an empty file; `--ids F-09`; `--ids F-02,F-02`. One more case reads the rules block of the pinned conventions page and expects its four record patterns to accept and refuse the same sample lines as the command |
+| AC-04 | Cases in the same file that build two copies of a feature document in a temporary repository with the helpers of `tests/vh-adlc/fixtures/build.ts`, one storing the full records and one the held file, and run the locked binary on both. These call the binary directly and involve no review dispatch. A held `should-fix` finding: `gate planned` passes for both. A held `blocking` finding: both fail with the same `spec_review_clean` reason. A held `met` criterion on an otherwise complete fixture: `gate complete` passes for both. A held `not met` criterion: both fail with the same `impl_review_clean` reason. In every case `review check` passes for each copy against its own file |
+| AC-05 | Cases in the same file: restore on the held document with its private file, expecting the subsection equal to the full records and every byte outside it unchanged, including an unrelated edit made to another section after the review was stored; then failures that leave the document's bytes unchanged: one byte of the held record's `EVIDENCE` changed in the private file, naming that record; a stored record that is not held edited in the document; a document that stores the full records; and a test seam that changes the document between the command's read and its write |
+| AC-06 | A case in the same file on a fixture whose spec and implementation reviews `vh-adlc fresh` reports as not stale: store the held file and commit, expect both still not stale; restore and commit, expect `review check` passing against the private file and both still not stale, with the reviewed and accepted commit IDs in the Review Log unchanged |
+| AC-07 | A written check, performed by the implementation reviewer and recorded in its evidence: read the Records section of the protocol, the two skills, the reviewer's instructions and the concept page at the reviewed commit against the nine rules and the reviewer sentences in Design, one by one. It fails when a rule is missing, when the held form is not conditional on the switch sentence, when a file still says without exception that records are stored verbatim, or when the concept page's diagram still shows only verbatim storage |
+| AC-08 | The pinned-page reader in `tests/vh-adlc/check.test.ts` (`docsPage`), in a case that reads the pin in `plugins/vh-adlc/knowledge.md` and the pin in `AGENTS.md`, expects the same revision, and expects the page at that revision to hold the switch sentence and the paragraph. It fails on two different pins and on a page without the sentence |
 
 ## Tasks
 
