@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft with the findings of spec review R-1 applied; waits for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-25; tasks written. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "A repository can declare once who approves a re-check implementation review, and adding a path to a feature's covers no longer voids its acceptance or its reviews."
 covers:
