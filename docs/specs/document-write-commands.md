@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft with the findings of spec review R-1 applied; waits for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-25; ready for task planning. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "The loop's operations make a feature document's status move, review record, acceptance row and criterion annotation through commands that write only a result the gates read correctly."
 covers:
@@ -52,8 +52,9 @@ write down what the owner decided, and the rules about who may record that stay 
 stays valid and is judged by `lint` and the gates as today, which is also the way out when a document cannot
 be read by a newer rule.
 
-This reverses one early design rule, that the binary never writes to the repository. That is the open question
-(Q1). Not included: ticking tasks, writing the Tasks section, and any prose.
+This reverses one early design rule, that the binary never writes to the repository. The owner decided on
+2026-12-25 that it may: the binary writes only the feature document it is given, in the working tree, and
+never stages, commits or pushes. Not included: ticking tasks, writing the Tasks section, and any prose.
 
 Nothing is built yet; the checks in the Test Plan are planned. An advisory read of the first draft cut two
 commands, added the check for a file changed underneath the command, and settled how a claim uses
@@ -313,18 +314,7 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: May the binary write a feature document in the working tree?
-
-**Recommendation:** A. The binary holds the only complete reader of the document, so a writer beside it cannot
-disagree with the gates.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. The binary writes one feature document in the working tree, and never touches Git** | One parser for reading and writing; a claim that runs its gate; the claim helper loses its own editor | The early rule "the binary never writes to the repository" becomes "the binary writes only the feature document it is given, in the working tree, and never stages, commits or pushes" |
-| **B. The binary renders the edited document to standard output and a TypeScript helper writes it** | The binary keeps writing nothing; the same single parser produces the result | Every caller needs the helper for the compare-and-rename step, and the check and the write are two programs that must agree on the file they mean |
-
-**Why this is yours:** it changes a stated design principle of the binary, and the principle exists to bound
-what a tool that every gate trusts is allowed to touch.
+None.
 
 ## Review Log
 
