@@ -1,0 +1,26 @@
+/* Chrome of the lab page itself. The panes are iframes with their own styles. */
+body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.lab-bar, .lab-foot { padding: 0.9rem 1rem; max-width: 110rem; margin-inline: auto; }
+.lab-bar h1 { margin: 0; font-size: 1.25rem; }
+.lab-bar p { margin: 0.2rem 0 0; color: var(--ink-2); }
+.lab-bar code { font: 0.9em ui-monospace, monospace; }
+#controls { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; margin-block-start: 0.75rem; }
+fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; min-width: 0; }
+legend { padding: 0; margin-block-end: 0.25rem; font-size: 0.8rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); }
+fieldset label { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2rem; padding: 0 0.7rem; border: 1px solid var(--line-strong); border-radius: 0.45rem; background: var(--surface); cursor: pointer; }
+fieldset label:has(input[type="radio"]) input { position: absolute; opacity: 0; pointer-events: none; }
+fieldset label:has(input[type="radio"]:checked) { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+fieldset label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lab-hint { min-height: 1.5rem; }
+.lab-stage { display: flex; gap: 1rem; padding: 0.25rem 1rem 1rem; overflow-x: auto; align-items: flex-start; }
+.lab-stage:has(figure:only-child) { justify-content: center; }
+figure { margin: 0; flex: none; width: var(--pane); max-width: 100%; }
+figcaption { min-height: 4.4rem; color: var(--ink-2); font-size: 0.93rem; padding-block-end: 0.4rem; }
+figcaption strong { display: block; color: var(--ink); font-size: 1rem; }
+figcaption a { color: inherit; white-space: nowrap; }
+iframe { display: block; width: 100%; height: min(78vh, 60rem); border: 1px solid var(--line-strong); border-radius: 0.6rem; background: var(--bg); }
+.lab-foot summary { cursor: pointer; font-weight: 600; }
+.lab-foot li { margin-block: 0.3rem; color: var(--ink-2); }
+.lab-foot strong { color: var(--ink); }
+.lab-foot a { color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

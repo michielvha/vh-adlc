@@ -1,0 +1,69 @@
+/* Variant A, "Triage". */
+.v-a > * + * { margin-block-start: 0.9rem; }
+.v-a section { padding-block-start: 0.9rem; border-top: 1px solid var(--line); }
+.v-a h2 { margin-block-end: 0.5rem; }
+
+.a-head { min-height: 3.6rem; }
+.a-head h1 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.5rem; line-height: 1.25; font-weight: 650; }
+.a-head h1 .icon { width: 1.15rem; height: 1.15rem; }
+.a-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; color: var(--ink-2); margin-block-start: 0.2rem; }
+.a-sub > * + *::before { content: none; }
+
+.a-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.75rem; margin-block-end: 0.5rem; }
+.a-section-head h2 { margin: 0; }
+
+.a-attention { min-height: 4.6rem; }
+.a-clear { display: flex; align-items: center; gap: 0.5rem; color: var(--ink-2); }
+.a-clear .icon { color: var(--completed); }
+.a-cards { display: grid; gap: 0.4rem; }
+.a-card { display: flex; gap: 0.6rem; padding: 0.5rem 0.65rem; border: 1px solid var(--line); border-inline-start: 3px solid var(--c); border-radius: 0.45rem; background: var(--neutral-bg); }
+.a-card[data-tone="attention"] { background: var(--attention-bg); }
+.a-card[data-tone="failed"] { background: var(--failed-bg); }
+.a-card .icon { margin-block-start: 0.2rem; }
+.a-card-title { font-weight: 600; }
+.a-card small { color: var(--ink-2); }
+
+.a-notes { display: grid; gap: 0.1rem; margin-block-start: 0.45rem; font-size: 0.857rem; color: var(--ink-2); }
+.a-notes li { display: flex; gap: 0.45rem; align-items: baseline; }
+.a-notes .icon { transform: translateY(0.12em); color: var(--ink-3); }
+.a-axis { display: none; justify-content: space-between; font-size: 0.786rem; color: var(--ink-3); margin-block-start: 0.5rem; }
+.a-rows { margin-block-start: 0.5rem; }
+.a-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 0.75rem; align-items: start; padding: 0.4rem 0.3rem 0.45rem calc(0.3rem + var(--depth) * 0.9rem); border-top: 1px solid var(--line); border-radius: 0.3rem; scroll-margin-top: 1rem; }
+.a-row:first-child { border-top: 0; }
+.a-row:target { background: var(--neutral-bg); outline: 2px solid var(--focus); outline-offset: -2px; }
+.a-name { display: flex; gap: 0.5rem; min-width: 0; }
+.a-name .icon { margin-block-start: 0.22rem; }
+.a-agent { font-weight: 600; }
+.a-time { color: var(--ink-2); }
+.a-row .track { grid-column: 1 / -1; margin-inline-start: 1.5rem; }
+.a-empty { color: var(--ink-2); }
+
+.a-session { display: grid; gap: 0.75rem 1.5rem; }
+.a-session h2 { margin: 0; grid-column: 1 / -1; }
+.a-gauge { display: grid; gap: 0.25rem; align-content: start; min-width: 0; }
+.a-gauge-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 0.75rem; }
+.a-gauge-label { color: var(--ink-2); }
+.a-gauge-value { font-weight: 650; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.a-gauge-value .tag { font-weight: 400; }
+.a-missing { grid-column: 1 / -1; color: var(--ink-2); font-size: 0.857rem; }
+.a-missing strong { font-weight: 600; color: var(--ink); }
+
+.a-policy-now { color: var(--ink-2); }
+.a-policy-now strong { color: var(--ink); }
+.a-reasons { display: grid; gap: 0.5rem; margin-block: 0.4rem 0.5rem; }
+.a-reasons li { display: flex; gap: 0.5rem; }
+.a-reasons .icon { margin-block-start: 0.22rem; color: var(--ink-3); }
+.a-manual { color: var(--ink-2); }
+
+@container (min-width: 34rem) {
+  .a-axis { display: flex; margin-inline-start: 45%; margin-inline-end: 5.5rem; }
+  .a-row { grid-template-columns: 45% minmax(0, 1fr) 4.75rem; align-items: center; padding-inline-start: 0.3rem; }
+  .a-name { padding-inline-start: calc(var(--depth) * 0.9rem); padding-inline-end: 0.75rem; }
+  .a-row .track { grid-column: 2; grid-row: 1; margin: 0; }
+  .a-time { grid-column: 3; grid-row: 1; }
+  .a-session { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 52rem) {
+  .a-session { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .a-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

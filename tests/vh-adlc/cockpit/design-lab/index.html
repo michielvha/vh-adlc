@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Session Cockpit · design lab</title>
+  <link rel="stylesheet" href="./tokens.css">
+  <link rel="stylesheet" href="./lab.css">
+</head>
+<body>
+  <header class="lab-bar">
+    <h1>Session Cockpit design lab</h1>
+    <p>Three variants of the real pane, drawn from the shipped <code>observeSession</code> view model. Nothing here is merged.</p>
+    <form id="controls">
+      <fieldset data-group="v"><legend>Variant</legend></fieldset>
+      <fieldset data-group="s"><legend>State</legend></fieldset>
+      <fieldset data-group="w"><legend>Pane width</legend></fieldset>
+      <fieldset data-group="t"><legend>Theme</legend></fieldset>
+      <fieldset data-group="x"><legend>Clock and motion</legend>
+        <label><input type="checkbox" name="live"> Live clock</label>
+        <label><input type="checkbox" name="rm"> Reduce motion</label>
+      </fieldset>
+    </form>
+    <p id="hint" class="lab-hint"></p>
+  </header>
+  <main id="stage" class="lab-stage"></main>
+  <footer class="lab-foot">
+    <details>
+      <summary>What is wrong with the pane today</summary>
+      <ul>
+        <li><strong>Hierarchy.</strong> Eight equal tiles lead; a permission wait is small coloured text three sections down.</li>
+        <li><strong>Density.</strong> Every tile repeats its source and age, so the words outnumber the readings. On Codex six of eight tiles say Unavailable.</li>
+        <li><strong>Scanning.</strong> Context used and capacity are two separate numbers with no ratio; cache expiry is a date to subtract from; there are no counts.</li>
+        <li><strong>States.</strong> Loading is a blank page, errors are one bare sentence, an empty chat gets two "no agents" lines.</li>
+        <li><strong>Colour.</strong> Dark only. State is carried by pale text colour alone. Stale and estimated look like fresh readings.</li>
+        <li><strong>Typography.</strong> One weight and size for labels, values and metadata; numbers are not tabular, so they jitter each second.</li>
+        <li><strong>Motion.</strong> None, yet the whole tree is rebuilt every second, which is the one movement a reader notices.</li>
+        <li><strong>Accessibility.</strong> The rebuild drops focus and scroll position; no focus style of its own; the timeline is hidden from assistive technology.</li>
+      </ul>
+      <p>The full note is <a href="./NOTE.md">NOTE.md</a>.</p>
+    </details>
+  </footer>
+  <script type="module" src="./lab.js"></script>
+</body>
+</html>
