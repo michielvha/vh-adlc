@@ -76,7 +76,8 @@ Ranked by how much owner or maintainer time a fix returns:
   `skills/vh-adlc-ship/SKILL.md` (After an authorized merge) requires, so no checkout can satisfy
   `on_feature_branch_if_set` (`internal/gate/gate.go:125-133`).
 - In a scratch clone with a branch of that name recreated at the default branch's tip, `gate complete` still
-  fails for all 8 on `impl_review_fresh` with `covered-changed`. Once the default branch holds the reviewed
+  fails for all 8: for 7 on `impl_review_fresh` with `covered-changed`, and `deep-dive` has no implementation
+  review. Once the default branch holds the reviewed
   commit, every later change to a covered path counts, whoever made it (`internal/fresh/inherited.go:33-37`).
   For `version-only-freshness` and `context-freshness-hardening` that is the only failing condition: every
   criterion is met and reviewed, and the document can still never complete.
@@ -86,9 +87,9 @@ Ranked by how much owner or maintainer time a fix returns:
   with a criterion left open. `find`, resume and triage then report finished work as running, and the linked
   issue stays open. The procedure coherence map's C-05 is the opposite case (complete before anything was
   pushed) and does not cover this.
-- Simplest fix: the binary recognises a landed feature. Its review is judged against the commit that landed it,
-  the dead branch no longer blocks, and ship gains a closing step that settles each open criterion with the
-  owner. See the feature document.
+- Simplest fix: from the default branch's tip, the binary recognises a feature that landed through a merge
+  commit. Its review is judged against that merge, the dead branch no longer blocks the complete gate, and ship
+  gains a closing step that settles each open criterion with the owner. See the feature document.
 
 ### 2. Every plugin release stops every running session
 
@@ -99,14 +100,16 @@ Ranked by how much owner or maintainer time a fix returns:
 - `git log -p -- plugins/vh-adlc/plugin.json` since 2026-11-25 shows 53 version changes, and the default
   branch's first-parent history holds 58 distinct plugin versions in 30 days: about two a day. 22 commits in
   that time exist only to lock a binary or set a version number.
-- The workstream log records at least 9 sub-sessions archived and restarted through a handoff for no reason but
-  a new plugin version, on 2026-12-13, 12-14 (twice), 12-22 (three times) and 12-23 (three times).
+- The workstream log reports 9 sub-sessions archived and restarted through a handoff with a new plugin version
+  as the stated reason, on 2026-12-13, 12-14 (twice), 12-22 (three times) and 12-23 (three times). Whether each
+  of those releases mattered to its session was not checked.
 - The old version stays on disk (23 version directories in the host's plugin cache), and a session keeps
   running its own skills, scripts and locked binary together. A stale session is consistent with itself. What
   it lacks is whatever the newer release fixed, which matters for a gate or authority fix and not for a blog
   wording change.
-- Simplest fix: each release names the oldest version that may keep writing. A session below that floor stops
-  as today. A session at or above it continues and is told a newer version exists. See the feature document.
+- Simplest fix: each release names the oldest plugin version that may keep writing. A session below that floor
+  stops as today. A session at or above it continues and is told a newer version exists. See the feature
+  document.
 
 ### 3. The status pass is prose, and stalls go unseen
 
@@ -132,9 +135,9 @@ did not catch:
 - The rule that "nothing overrides a blocked capacity check, an owner instruction included"
   (`references/orchestrate.md:71`) was also set aside once under owner pressure (log, 2026-12-22). It has no
   enforcement either.
-- Simplest fix: one read-only command that takes the ledger's entries, reads the forge and the worktrees, and
-  prints every entry whose recorded state disagrees with what it finds. The status pass runs it first. See the
-  feature document. It is a check, not the dispatcher that
+- Simplest fix: one read-only command that takes the ledger's entries, reads the forge and each entry's
+  worktree, and prints every entry whose recorded state disagrees with what it finds. The status pass runs it
+  after its context call. It sees only what the ledger names. See the feature document. It is a check, not the dispatcher that
   [unattended workstream dispatch](../../specs/unattended-workstream-dispatch.md) builds.
 
 ### 4. Agents edit the feature document's structure by hand
@@ -156,9 +159,9 @@ did not catch:
 - The one writer that exists, `cli.ts claim`, is in TypeScript and edits frontmatter with regular expressions
   (`scripts/loop/claim.ts:39-79`). The Review Log is parsed a second time in TypeScript by column position
   (`scripts/loop/review-scope.ts:25-33`), while the binary reads columns by name from the rules.
-- Simplest fix: the binary gains write commands for exactly these edits. Each applies one edit to the working
-  file, runs the same lint and gate code on the result and refuses a result that does not pass. It never
-  commits. See the feature document; whether the binary may write at all is its open question.
+- Simplest fix: the binary gains four write commands, for the status, a review, an acceptance and a criterion's
+  annotation. Each applies one edit to the working file, runs the same lint and gate code on the result and
+  refuses a result that does not pass. It never commits. See the feature document; whether the binary may write at all is its open question.
 
 ### 5. docs-drift is more than half the plugin and has no active user
 
@@ -344,14 +347,15 @@ Not reproduced. Each needs the named check.
 
 ## Feature documents
 
-Each is a draft, grounded at `6f671969`, with no review and no acceptance yet.
+Each is a draft, grounded at `6f671969` and revised once after an advisory read by a second model. None has a
+review of record or an acceptance yet.
 
 | Document | Goal |
 | --- | --- |
-| [landed-feature-completion](../../specs/landed-feature-completion.md) | A feature whose work is on the default branch can be completed from there |
+| [landed-feature-completion](../../specs/landed-feature-completion.md) | A feature that landed through a merge commit can be completed from the default branch's tip |
 | [plugin-session-floor](../../specs/plugin-session-floor.md) | A session stops for a newer plugin only when the release says an older session must not write |
-| [workstream-check](../../specs/workstream-check.md) | One command shows every ledger entry whose recorded state the forge, Git or the host contradicts |
-| [document-write-commands](../../specs/document-write-commands.md) | Every structural edit of a feature document is made by a command that refuses a result the gates would misread |
+| [workstream-check](../../specs/workstream-check.md) | One command reports each ledger entry whose recorded state the forge, its worktree or a session list contradicts |
+| [document-write-commands](../../specs/document-write-commands.md) | The loop's operations make status moves, review records, acceptances and criterion annotations through commands that write only what the gates read correctly |
 
 ## Questions for the owner
 
