@@ -1,0 +1,20 @@
+commit 34d07ce452732eeae04ae152252b62cdded2b177, clean tree, macOS (Darwin 25.6.0, arm64), Bun 1.4.5, outside any sandbox, 2026-12-22
+$ BUN_ENABLE_CRASH_REPORTING=0 bun test tests/vh-adlc/triage/owned-process.test.ts tests/vh-adlc/loop/owned-process.test.ts tests/vh-adlc/loop/review-route.test.ts tests/vh-adlc/loop/run-review-script.test.ts tests/vh-adlc/loop/cli.test.ts tests/vh-adlc/loop/pages.test.ts tests/vh-adlc/loop/lenses.test.ts tests/vh-adlc/loop/review-scope.test.ts tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/loop/plugin-version.test.ts tests/vh-adlc/loop/model-free.test.ts tests/vh-adlc/maintenance/discovery.test.ts tests/vh-adlc/check.test.ts --timeout 60000
+
+bun test v1.4.5 (a7733435c)
+
+tests/vh-adlc/loop/owned-process.test.ts:
+owned-process: cleanup fixtures skipped (process group available, child marker unavailable, PID namespace not checked)
+
+ 394 pass
+ 5 skip
+ 0 fail
+ 1364 expect() calls
+Ran 399 tests across 13 files. [108.82s]
+
+The cleanup, attestation and Git metadata tests of triage/owned-process and loop/review-route, with --rerun-each 10:
+630 pass
+920 filtered out
+0 fail
+1510 expect() calls
+Ran 630 tests across 2 files. [210.53s]

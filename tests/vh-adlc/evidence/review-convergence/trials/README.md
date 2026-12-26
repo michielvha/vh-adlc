@@ -15,7 +15,11 @@ python3 -I -B tests/vh-adlc/evidence/review-convergence/trials/collect.py <evide
 `build.py` and `build_authors.py` create the fixture repositories. Where an author trial raises an Open
 Question, `run.ts` resumes the same session once with the scripted owner answer. `collect.py` copies
 each session's results, its repository history and a redacted copy of each raw transcript. The redaction
-replaces the account's claude.ai connector names and the host home directory and changes nothing else.
+replaces the account's claude.ai connector names, the account's address, the account and organization UUIDs
+and the host home directory and changes nothing else. The rules for the address and the UUIDs came later: on
+2026-12-23 the address was replaced in the six committed transcripts that held it and the UUIDs in all fifteen,
+and their `sha256` values were updated. `raw_sha256` still names the raw file. `collect.py` stops with the file
+and line when any other address or account identifier remains in a trial.
 `runs/manifest.json` records both sha256 values for every transcript.
 
 ## Final runs

@@ -10,9 +10,11 @@ import (
 
 // Baseline returns the normative baseline of a document: each normative
 // section's text and each normative frontmatter field's YAML value, with
-// criterion checkboxes written as unticked and evidence and residual
-// annotations removed. Two versions have the same baseline when these bytes
-// are equal.
+// criterion checkboxes written as unticked and each criterion's evidence and
+// residual annotations removed. An annotation belongs to a criterion when it
+// follows the criterion's text directly; a line of the same form anywhere
+// else in a normative section is text like any other. Two versions have the
+// same baseline when these bytes are equal.
 func Baseline(raw []byte, r *rules.Rules) []byte {
 	return Parse("", raw, r).Baseline()
 }
@@ -30,8 +32,7 @@ func (d *Doc) Baseline() []byte {
 		fmt.Fprintf(&b, "## %s\n", name)
 		for i := s.start; i < s.end; i++ {
 			l := d.lines[i]
-			if d.open(i) && d.isAnnotation(i) {
-				i = d.annotationEnd(i) - 1
+			if d.annotated[i] {
 				continue
 			}
 			if d.open(i) {

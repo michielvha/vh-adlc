@@ -22,12 +22,22 @@ type geometryHelper interface {
 	Configure(context.Context, int, []xclip.Window) error
 	Workarea(context.Context, viewport.Size) error
 }
+
+// A size that could not be confirmed is retried this often, with a pause that
+// starts at sizingPause and doubles.
+const (
+	sizingRetries = 5
+	sizingPause   = 300 * time.Millisecond
+)
+
 type geometryController struct {
 	helper            geometryHelper
 	pid               int
 	size              viewport.Size
 	confirmed         bool
 	windows, observed []xclip.Window
+	retries           int
+	retryAt           time.Time
 	owns              func() bool
 	setClip           func(context.Context, viewport.Size) error
 	readClip          func(context.Context) (viewport.Size, error)
@@ -76,6 +86,7 @@ func (c *geometryController) apply(ctx context.Context, size viewport.Size) (boo
 	}
 	if err == nil && c.eligible(ctx) && exported == size && slices.Equal(current, desired) {
 		c.size, c.confirmed, c.windows, c.observed = size, true, current, current
+		c.retries = 0
 		return false, nil
 	}
 	// Cancellation/stop prevents further mutation. Other failures get a bounded restore.
@@ -96,8 +107,29 @@ func (c *geometryController) apply(ctx context.Context, size viewport.Size) (boo
 			c.windows = back
 		}
 	}
-	c.observed, _ = c.helper.Windows(ctx, c.pid)
+	// A timeout ends this query too. An empty list would look like a change on the
+	// next check and start everything again, so the last known one stays.
+	if current, err = c.helper.Windows(ctx, c.pid); err == nil {
+		c.observed = current
+	}
 	return false, errViewportUnavailable
+}
+
+// reconcile applies the current size when the windows changed, and again while that
+// size is unconfirmed. After the last retry it waits for the next change.
+func (c *geometryController) reconcile(ctx context.Context, windows []xclip.Window) {
+	switch {
+	case !slices.Equal(windows, c.observed):
+		c.confirmed = false
+		c.observed = windows
+		c.retries = 0
+	case c.confirmed || c.retries == sizingRetries || time.Now().Before(c.retryAt):
+		return
+	default:
+		c.retries++
+	}
+	_, _ = c.apply(ctx, c.size)
+	c.retryAt = time.Now().Add(sizingPause << c.retries)
 }
 
 func (r *runtime) viewportOwned() bool {
@@ -206,12 +238,8 @@ func (r *runtime) startGeometry() {
 					g.pid = r.chrome.identity.PID
 					ctx, cancel := context.WithTimeout(r.geometryCtx, 2*time.Second)
 					windows, err := g.helper.Windows(ctx, g.pid)
-					if err == nil && !slices.Equal(windows, g.observed) {
-						g.confirmed = false
-						g.observed = windows
-						_, _ = g.apply(ctx, g.size)
-					}
 					if err == nil {
+						g.reconcile(ctx, windows)
 						r.restoreGeometryFocus(ctx, windows)
 					}
 					cancel()

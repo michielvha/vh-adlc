@@ -94,6 +94,8 @@ export function ordinaryComponentFixture(roots: string[], full = false) {
   if (full) cpSync(join(import.meta.dir, "../../../plugins/vh-adlc"), directory, { recursive: true });
   else writeFileSync(join(directory, ".claude-plugin/plugin.json"), JSON.stringify({ name: "vh-adlc", version: "0.25.0" }));
   readGit(root, "init", "--template=", "-b", "main");
+  // Automatic maintenance would change files under .git while a test walks or copies this repository.
+  readGit(root, "config", "maintenance.auto", "false");
   const identity = computeComponentIdentity(root, commit(root, "Synthetic installed component"));
   const flags = "--plugin-dir --model --session-id --output-format --available-tools --no-custom-instructions --disable-builtin-mcps";
   writeFileSync(executable, "#!/bin/sh\nprintf '%s\\n' \"$*\" >> 'CALLS'\nif [ \"$1\" = '--no-auto-update' ]; then shift; fi\nif [ \"$1\" = '--version' ]; then echo 'GitHub Copilot CLI 1.0.112.'; else echo 'FLAGS'; fi\n".replace("CALLS", calls).replace("FLAGS", flags), { mode: 0o755 });

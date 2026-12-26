@@ -201,7 +201,7 @@ describe("SEO assessment routing (AC-01)", () => {
 describe("SEO agent and skill entry (AC-02, AC-13)", () => {
   test("the agent's tools are exactly the seven", () => {
     const meta = frontMatter(raw(AGENT));
-    expect(meta.tools.split(",").map((tool) => tool.trim())).toEqual(AGENT_TOOLS);
+    expect(meta.tools.replace(/^\[|\]$/g, "").split(",").map((tool) => tool.trim())).toEqual(AGENT_TOOLS);
   });
 
   test("the agent follows the procedure and forbids the named actions", () => {

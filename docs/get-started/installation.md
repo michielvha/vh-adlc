@@ -11,7 +11,8 @@ Choose the client you use to work on a local Git repository. Check
 versions. A successful installation does not establish that every workflow works
 on that host.
 
-The binary requires Git 2.35 or newer, and its `clean` command Git 2.45. The installer uses Bash, curl, tar, and a
+The binary requires Git 2.35 or newer, and its `clean` command Git 2.45. With Git 2.38 or newer, merging the
+default branch into a feature branch does not make its implementation review stale by itself. The installer uses Bash, curl, tar, and a
 SHA-256 utility (`sha256sum` or `shasum`). It downloads releases for Linux and
 macOS on amd64 and arm64; you do not need Go to use the plugin.
 
@@ -173,6 +174,14 @@ triage's controller, provision credentials or grant remote effects merely by bei
 The other marketplace plugins install separately. Bun is required for the
 GitHub App registration scripts; installing vh-adlc does not install those scripts
 or auth-refresh.
+
+## Optional Session Cockpit
+
+Install **vh-adlc-cockpit** from the **vhco-tools** marketplace in the desktop app you use. In Claude Code, start a local session in the Code tab after installation, then select `/session-cockpit`. In Codex, open the Session Cockpit skill and copy the current chat's deep link. Use a signed vh-adlc release with `vh-adlc cockpit --help` available, then open the launcher's printed address in the built-in Browser.
+
+The cockpit starts in Observe. The desktop adapters show telemetry and manual compaction guidance while automatic actions remain unavailable. For the Codex live-activity setup, generate the project hook definitions with `vh-adlc cockpit --events-dir <private-directory> hooks-config` and review them in Codex before enabling them.
+
+Remove **vh-adlc-cockpit** from the same marketplace to remove the optional pane. Stop any open Codex launcher and remove the cockpit recorder entries you added to the project. The core **vh-adlc** plugin has a separate installation.
 
 ## Host cleanup
 

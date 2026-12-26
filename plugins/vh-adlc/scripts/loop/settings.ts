@@ -2,13 +2,14 @@
 // `.vh-adlc/loop.yaml` through the verified strict reader. A repository without
 // the file keeps the host default for every role. The reference is
 // references/loop-settings.md.
-import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { readYAML, settingsFile } from "../settings-file";
 import { resolveInside } from "../triage/settings";
 import { RUNG_STAGES, type Rung, type RungStage } from "./rungs";
 import type { ContractVerifiedMerge } from "./merge";
+import { linkTargets, treeEntries, TreeIndex, writeEntries, type TreeEntry } from "./tree-export";
 
 export const LOOP_ROLES = ["author", "implementer", "spec_reviewer", "implementation_reviewer"] as const;
 export type LoopRole = typeof LOOP_ROLES[number];
@@ -92,8 +93,8 @@ function directories(root: string, value: unknown, field: string): string[] {
 function file(root: string, value: unknown, field: string): string {
   const path = text(value, field);
   let resolved: string;
-  try { resolved = resolveInside(root, path); } catch { fail(field); }
-  if (!existsSync(resolved) || !statSync(resolved).isFile()) fail(`${field} must reference a file`);
+  try { resolved = resolveInside(root, path); } catch { fail(`${field}: ${path}`); }
+  if (!existsSync(resolved) || !statSync(resolved).isFile()) fail(`${field} must reference a file: ${path}`);
   return path;
 }
 
@@ -245,13 +246,14 @@ function applyOverride(roles: Record<LoopRole, RoleRoute>, path: string): { fall
 }
 
 /** Reads loop settings for `root`. `overridePath: null` ignores any per-user override. */
-export function loadLoopSettings(root: string, options: { settingsPath?: string; overridePath?: string | null } = {}): LoopSettings {
+export function loadLoopSettings(root: string, options: { settingsPath?: string; overridePath?: string | null; /** Told the paths the settings name before they are checked. */ named?: (paths: string[]) => void } = {}): LoopSettings {
   root = realpathSync(root);
   const inside = (path: string) => { try { return resolveInside(root, path); } catch { fail("settings path"); } };
   const settingsRead = settingsFile({ root, name: "loop", settingsPath: options.settingsPath, inside, fail });
   const input = object(settingsRead.value, "settings object");
   keys(input, LOOP_SETTINGS_KEYS, "settings");
   if (settingsRead.configured && input.schema_version !== 1) fail("schema_version must be 1");
+  options.named?.([input.project_procedure, input.analysis_dir, ...(Array.isArray(input.instruction_files) ? input.instruction_files : [])].filter(path => typeof path === "string"));
   const declared = input.roles === undefined ? {} : object(input.roles, "roles");
   keys(declared, LOOP_ROLES, "roles");
   const roles = Object.fromEntries(LOOP_ROLES.map(role =>
@@ -288,18 +290,26 @@ export function loadLoopSettingsAt(repo: string, commit: string, options: { over
   repo = realpathSync(repo);
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-adlc-loop-policy-")));
   try {
-    const archive = Bun.spawnSync(["git", "archive", "--format=tar", commit], { cwd: repo, stdout: "pipe", stderr: "pipe" });
-    if (archive.exitCode !== 0) fail(`commit ${commit} cannot be read`);
-    const tar = Bun.spawnSync(["tar", "-x", "-C", dir], { stdin: archive.stdout, stdout: "ignore", stderr: "pipe" });
-    if (tar.exitCode !== 0) fail(`commit ${commit} cannot be exported`);
-    // git archive drops a path marked export-ignore, which would otherwise read as no settings at all.
-    const entry = ".vh-adlc/loop.yaml";
-    const held = Bun.spawnSync(["git", "cat-file", "-e", `${commit}:${entry}`], { cwd: repo, stdout: "ignore", stderr: "ignore" }).exitCode === 0;
-    let exported = true;
-    try { lstatSync(join(dir, entry)); } catch { exported = false; }
-    if (held && !exported) fail(`the settings file at ${commit} is excluded from git archive (export-ignore)`);
-    // context reports the same refusal through exportIgnored, which lists this same archive.
-    const settings = loadLoopSettings(dir, options);
+    // The file could be read, but context reports an export-ignore mark as an error, so a review refuses it too.
+    const ignored = exportIgnored(repo, commit);
+    if (ignored) throw Error(ignored);
+    // Only the settings file and what it names, with the links on the way, so nothing else in the commit matters here.
+    const needed = new Map<string, TreeEntry>();
+    let index: TreeIndex, targets: ReturnType<typeof linkTargets>;
+    const reading = (step: () => void) => { try { step(); } catch (error) { fail(`commit ${commit} cannot be read: ${(error as Error).message}`); } };
+    const hold = (paths: string[]) => reading(() => {
+      const added = paths.flatMap(path => {
+        const { via, spelled } = index.follow(Buffer.from(path), targets);
+        if (spelled !== undefined) throw Error(`${path} is not in the commit, which spells it ${spelled}`);
+        return via;
+      }).filter(entry => !needed.has(entry.path.toString("latin1")));
+      for (const entry of added) needed.set(entry.path.toString("latin1"), entry);
+      for (const name of readdirSync(dir)) rmSync(join(dir, name), { recursive: true, force: true });
+      writeEntries(repo, [...needed.values()], dir);
+    });
+    reading(() => { const entries = treeEntries(repo, commit); index = new TreeIndex(entries); targets = linkTargets(repo, entries); });
+    hold(["yaml", "json", "yml"].map(suffix => `.vh-adlc/loop.${suffix}`));
+    const settings = loadLoopSettings(dir, { ...options, named: hold });
     return { ...settings, root: repo };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -311,11 +321,13 @@ export function loadLoopSettingsAt(repo: string, commit: string, options: { over
  * archive itself decides, so an export-ignore on the file or on any parent directory counts.
  */
 export function exportIgnored(repo: string, commit: string, entry = ".vh-adlc/loop.yaml"): string | null {
-  const held = Bun.spawnSync(["git", "cat-file", "-e", `${commit}:${entry}`], { cwd: repo, stdout: "ignore", stderr: "ignore" }).exitCode === 0;
-  if (!held) return null;
+  const git = (...args: string[]) => Bun.spawnSync(["git", "--no-replace-objects", ...args], { cwd: repo, stdout: "pipe", stderr: "ignore" });
+  const held = git("cat-file", "-t", `${commit}:${entry}`);
+  if (held.exitCode !== 0) return null;
+  if (held.stdout.toString().trim() !== "blob") return `invalid loop settings: ${entry} at ${commit} is not a file`;
   // Only the settings path is archived, so a large tree is never buffered; export-ignore on the file or
   // on a parent directory still leaves it out.
-  const archive = Bun.spawnSync(["git", "archive", "--format=tar", commit, "--", entry], { cwd: repo, stdout: "pipe", stderr: "ignore" });
+  const archive = git("archive", "--format=tar", commit, "--", entry);
   const listed = Bun.spawnSync(["tar", "-t"], { stdin: archive.stdout, stdout: "pipe", stderr: "ignore" });
   if (listed.exitCode !== 0) return null;
   return listed.stdout.toString().split("\n").includes(entry) ? null

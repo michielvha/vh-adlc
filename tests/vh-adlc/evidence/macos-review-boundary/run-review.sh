@@ -35,24 +35,27 @@ operation=$([ "$kind" = spec ] && echo "spec review" || echo review)
 bun "$cli" route --repo "$controller/clone" --operation "$operation" > "$out/route.json" || fail "route lookup failed"
 grep -q '"route":"command"' "$out/route.json" || fail "the route at $full is not a command route: $(cat "$out/route.json")"
 state > "$out/state-before.txt" || fail "the state before the review could not be measured"
-marker="$controller/started"; : > "$marker"
 bun "$cli" review --repo "$repo" --document docs/specs/macos-review-boundary.md --commit "$full" \
   --kind "$kind" --docs-revision "$pin" --binary "$binary" --plugin-pin "$pin" > "$out/outcome.json" 2> "$out/stderr.txt"
 echo "review_exit=$?" >> "$out/environment.txt"
 state > "$out/state-after.txt" || fail "the state after the review could not be measured"
-# The one Codex session log this invocation created for this commit.
-transcripts=$(find "$HOME/.codex/sessions" -name 'rollout-*.jsonl' -newer "$marker" 2>/dev/null | xargs grep -l "$full" 2>/dev/null)
-count=$(printf '%s' "$transcripts" | grep -c . || true)
-[ "$count" = 1 ] || fail "expected one new Codex session log for $full, found $count"
-cp "$transcripts" "$out/transcript.jsonl" && echo "transcript=$(basename "$transcripts")" >> "$out/environment.txt"
-python3 - "$out/outcome.json" "$out/records.txt" <<'PY' || fail "could not read the outcome"
+python3 - "$out/outcome.json" "$out/records.txt" "$controller/thread" <<'PY' || fail "could not read the outcome"
 import json, sys
 outcome = json.load(open(sys.argv[1]))
 open(sys.argv[2], "w").write(outcome.get("records", ""))
+open(sys.argv[3], "w").write(outcome.get("thread_id", ""))
 print(outcome.get("status"), outcome.get("model"), outcome.get("target"), outcome.get("reason", ""))
 PY
 cmp -s "$out/state-before.txt" "$out/state-after.txt" || fail "the owning worktree changed during the review"
 grep -q '"status":"ready"' "$out/outcome.json" || fail "the outcome is not ready: $(head -c 400 "$out/outcome.json")"
 grep -q "\"target\":\"$full\"" "$out/outcome.json" || fail "the outcome names another target"
-[ -s "$out/transcript.jsonl" ] || fail "no Codex session log mentions $full"
+# The session log of the thread the controller attested. Another Codex run may write its own at the same time.
+thread=$(cat "$controller/thread")
+case $thread in ''|*[!0-9A-Fa-f-]*) fail "the outcome names no attested Codex thread" ;; esac
+transcripts=$(find "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-$thread.jsonl") || fail "the Codex session directory could not be searched"
+count=$(printf '%s' "$transcripts" | grep -c . || true)
+[ "$count" = 1 ] || fail "expected one Codex session log for thread $thread, found $count"
+grep -q "$full" "$transcripts" || fail "the Codex session log for thread $thread does not mention $full"
+cp "$transcripts" "$out/transcript.jsonl" || fail "could not copy the Codex session log for thread $thread"
+echo "transcript=$(basename "$transcripts")" >> "$out/environment.txt"
 echo "result=ready, unchanged" >> "$out/environment.txt"

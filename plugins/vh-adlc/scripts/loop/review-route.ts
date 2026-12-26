@@ -1,21 +1,22 @@
 // The external command route for the two reviewer roles (references/loop-settings.md,
 // references/review-protocol.md). It runs a reviewer CLI on one exact commit and decides whether its
-// reply may be stored. A read-only spec review reads a read-only `git archive` export of the commit
-// and is launched from it; an implementation review runs in the owning worktree, which must be
+// reply may be stored. A read-only spec review reads a read-only export of the commit and is launched from it; an implementation review runs in the owning worktree, which must be
 // unchanged afterwards outside the declared scratch directories. Every outcome that is not `ready`
 // is `pending`: nothing is stored.
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pidNamespaceAvailable, resolvedPath, runOwnedClient, seatbeltAvailable } from "../triage/owned-process";
-import { nulRecords, statusEntries } from "./git-paths";
+import { byteRecords, nulRecords, statusEntries } from "./git-paths";
+import { linkTargets, treeEntries, TreeIndex, writeEntries } from "./tree-export";
 import { readablePage } from "./pages";
 import { gitEnvironment, gitReadArguments, readGitWithEnvironment } from "../git-read";
 
 export type ReviewKind = "spec" | "implementation";
 export type ReviewOutcome =
-  | { status: "ready"; model: string; target: string; records: string; isolation: "procedural"; reply: string }
+  /** `thread_id` is the Codex thread whose session log attested the model, on a `codex-session` route. */
+  | { status: "ready"; model: string; thread_id?: string; target: string; records: string; isolation: "procedural"; reply: string }
   | { status: "pending"; reason: string; reply?: string; exit_code?: number };
 export type Cleanup = (result: { survivors: number[]; confirmed: boolean }) => Promise<{ confirmed: boolean; survivors: number[] }>;
 
@@ -42,6 +43,16 @@ function git(root: string, args: string[], input?: Uint8Array): Buffer {
   const run = Bun.spawnSync(["git", ...args], { cwd: root, stdin: input, stdout: "pipe", stderr: "pipe", env: { ...process.env, ...QUIET_GIT } });
   if (run.exitCode !== 0) throw Error(`git ${args[0]} failed`);
   return run.stdout as Buffer;
+}
+/** The Git directory and common directory of `root`, or undefined when Git can't use its metadata, such as a missing HEAD. */
+function gitDirectories(root: string): { gitDir: string; commonDir: string } | undefined {
+  // Only Git's output terminator goes: a path may end in a space.
+  const path = (...args: string[]) => git(root, ["rev-parse", ...args]).toString().replace(/\n$/, "");
+  try { return { gitDir: path("--absolute-git-dir"), commonDir: path("--path-format=absolute", "--git-common-dir") }; } catch { return undefined; }
+}
+/** Why a review of `root` can't start yet, or undefined. The metadata may be back at the next try. */
+export function unreadableRepository(root: string): string | undefined {
+  return gitDirectories(root) ? undefined : "the repository's Git metadata can't be read, for example because HEAD is missing; retry the review";
 }
 const digest = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 
@@ -84,15 +95,6 @@ function logicalEnvironment() {
     GIT_CONFIG_NOSYSTEM: process.env.GIT_CONFIG_NOSYSTEM };
 }
 function logicalGit(root: string, args: string[]): Buffer { return readGitWithEnvironment(root, args, logicalEnvironment()); }
-function byteRecords(bytes: Buffer): Buffer[] {
-  const records: Buffer[] = [];
-  for (let start = 0; start < bytes.length;) {
-    const end = bytes.indexOf(0, start);
-    if (end < 0) throw Error("Incomplete logical Git snapshot records");
-    records.push(bytes.subarray(start, end)); start = end + 1;
-  }
-  return records;
-}
 
 /** Hash resolved repository/worktree-local values in memory, preserving each key's multi-value order. */
 export function repositoryConfigurationDigest(root: string): string {
@@ -210,35 +212,18 @@ export function snapshot(root: string, scratch: string[], scope: "full" | "ownin
   };
 }
 
-/** Exports `commit` read-only. Fails when a committed symlink points outside the export. */
+/** Exports `commit` read-only, exactly as its tree has it. Fails when it can't, or when a committed symlink points outside the export. */
 export function exportCommit(repo: string, commit: string): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-adlc-review-export-")));
-  const archive = git(repo, ["archive", "--format=tar", commit]);
-  const tar = Bun.spawnSync(["tar", "-x", "-C", dir], { stdin: archive, stdout: "ignore", stderr: "pipe" });
-  if (tar.exitCode !== 0) throw Error("extracting the export failed");
-  const escaping: string[] = [];
-  const walk = (path: string) => {
-    for (const name of readdirSync(join(dir, path))) {
-      const child = path ? `${path}/${name}` : name, full = join(dir, child), info = lstatSync(full);
-      if (info.isSymbolicLink()) {
-        // Follow every intermediate link: a lexical check misses chains such as d/back -> .. with
-        // leak -> d/back/../outside.txt. A link whose destination cannot be resolved cannot be shown
-        // to stay inside, so it counts as escaping too.
-        let real: string | undefined;
-        try { real = realpathSync(full); } catch { real = undefined; }
-        const rel = real === undefined ? ".." : relative(dir, real);
-        if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) escaping.push(child);
-      } else if (info.isDirectory()) walk(child);
-    }
-  };
-  walk("");
-  writeFileSync(join(dir, ".vh-adlc-export"), `${commit}\n`);
-  Bun.spawnSync(["chmod", "-R", "a-w", dir]);
-  if (escaping.length) {
-    removeExport(dir);
-    throw Error(`the export holds a committed symlink that escapes it: ${escaping.join(", ")}`);
-  }
-  return dir;
+  try {
+    const entries = treeEntries(repo, commit), index = new TreeIndex(entries), targets = linkTargets(repo, entries);
+    // A link that leads nowhere can't be shown to stay inside, so it counts as escaping too.
+    const escaping = entries.filter(entry => entry.mode === "120000" && ["outside", "absent"].includes(index.follow(entry.path, targets).end));
+    if (escaping.length) throw Error(`the export holds a committed symlink that escapes it: ${escaping.map(entry => entry.path).join(", ")}`);
+    writeEntries(repo, entries, dir);
+    if (Bun.spawnSync(["chmod", "-R", "a-w", dir]).exitCode !== 0) throw Error("the export could not be made read-only");
+    return dir;
+  } catch (error) { removeExport(dir); throw error; }
 }
 export function removeExport(dir: string) {
   Bun.spawnSync(["chmod", "-R", "u+w", dir]);
@@ -311,40 +296,96 @@ function substitute(argv: string[], values: Record<string, string>): string[] {
 }
 
 /**
- * Codex's `--json` stream names the thread; its session log under `$HOME/.codex/sessions` records the
- * model that served it. Returns the reply text (the final agent message), the attested model and whether any
- * of the reviewer's commands returned output.
+ * Whether an output holds text of the document as committed: one line of 40 characters or more, or any line that is
+ * not blank when none is that long. A diff's `+` or a line number may stand before it. This does not prove that the
+ * whole document was read, or from which file the text came.
  */
-export function codexSession(stdout: string, home: string, codexHome?: string): { reply: string; read: boolean; model?: string; error?: string } {
-  let thread: string | undefined, reply = "", read = false;
+function holdsDocument(outputs: string[], document: string): boolean {
+  const lines = document.split("\n").map(line => line.trimEnd()).filter(Boolean), long = lines.filter(line => line.length >= 40);
+  return (long.length ? long : lines).some(line => outputs.some(output => output.includes(line.trimStart())));
+}
+
+/**
+ * What Codex's `--json` stream tells: its thread, the final agent message, and whether the reviewer read the
+ * document. The commands that ended with exit 0 show that by the text they returned, however they got it.
+ */
+function codexStream(stdout: string, document = ""): { thread?: string; reply: string; read: boolean } {
+  let thread: string | undefined, reply = "";
+  const outputs: string[] = [];
   for (const line of stdout.split("\n")) {
-    let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; aggregated_output?: string } };
+    let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; exit_code?: unknown; aggregated_output?: unknown } } | null;
     try { event = JSON.parse(line); } catch { continue; }
+    if (!event) continue;
     if (event.type === "thread.started" && event.thread_id) thread = event.thread_id;
     if (event.type === "item.completed" && event.item?.type === "agent_message" && typeof event.item.text === "string") reply = event.item.text;
-    if (event.type === "item.completed" && event.item?.type === "command_execution" && event.item.aggregated_output) read = true;
+    const { type, exit_code: exit, aggregated_output: output } = event.type === "item.completed" ? event.item ?? {} : {};
+    if (type === "command_execution" && exit === 0 && typeof output === "string") outputs.push(output);
   }
+  return { thread, reply, read: holdsDocument(outputs, document) };
+}
+
+/** The text of a regular file. A link is not followed, and a FIFO or device is refused without waiting on it. */
+function regularFile(path: string): string {
+  const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    if (!fstatSync(file).isFile()) throw Error("it is not a regular file");
+    return readFileSync(file, "utf8");
+  } finally { closeSync(file); }
+}
+
+/**
+ * Codex's `--json` stream names the thread; its session log under `$HOME/.codex/sessions` records the
+ * model that served it. Returns the reply text (the final agent message), the attested model and whether the
+ * reviewer read the document whose text is given.
+ */
+export function codexSession(stdout: string, home: string, codexHome?: string, document?: string): { reply: string; read: boolean; model?: string; thread?: string; error?: string } {
+  const { thread, reply, read } = codexStream(stdout, document);
   if (!thread || !/^[0-9a-f-]{16,}$/i.test(thread)) return { reply, read, error: "the Codex stream named no thread id, so the served model cannot be attested" };
   // Codex keeps its sessions under CODEX_HOME when that is set, else under ~/.codex.
   const sessions = codexHome ? join(codexHome, "sessions") : join(home, ".codex", "sessions");
   const found: string[] = [];
   const walk = (dir: string) => {
-    let names: string[];
-    try { names = readdirSync(dir); } catch { return; }
-    for (const name of names) {
+    for (const name of readdirSync(dir)) {
       const path = join(dir, name);
-      if (lstatSync(path).isDirectory()) walk(path);
-      else if (name.startsWith("rollout-") && name.endsWith(`-${thread}.jsonl`)) found.push(path);
+      // Whatever holds the name counts, so a directory or link beside the log makes the search ambiguous.
+      if (name.startsWith("rollout-") && name.endsWith(`-${thread}.jsonl`)) found.push(path);
+      else if (lstatSync(path).isDirectory()) walk(path);
     }
   };
-  walk(sessions);
-  if (found.length !== 1) return { reply, read, error: `no single Codex session log for thread ${thread}, so the served model cannot be attested` };
-  const models = new Set<string>();
-  for (const line of readFileSync(found[0]!, "utf8").split("\n")) {
-    for (const match of line.matchAll(/"model":"([^"]+)"/g)) models.add(match[1]!);
+  // A partial search can't show that the log is the only one.
+  try { walk(sessions); } catch (error) {
+    return { reply, read, error: `the Codex session logs could not be searched (${(error as Error).message}), so the served model cannot be attested` };
   }
-  if (models.size !== 1) return { reply, read, error: `the Codex session log records ${models.size === 0 ? "no model" : "several models"}, so the served model cannot be attested` };
-  return { reply, read, model: [...models][0] };
+  if (found.length !== 1) return { reply, read, error: `no single Codex session log for thread ${thread}, so the served model cannot be attested` };
+  // Every model the log names must be the same one, and at least one turn must name it. The reasons name the
+  // records involved, so a Codex update that changes the log's format fails clearly.
+  const refuse = (why: string) => ({ reply, read, error: `${why}, so the served model cannot be attested` });
+  const models = new Map<string, string>();
+  let turn = false, log: string;
+  try { log = regularFile(found[0]!); } catch (error) { return refuse(`the Codex session log could not be read (${(error as Error).message})`); }
+  for (const [index, line] of log.split("\n").entries()) {
+    if (!line.trim()) continue;
+    let entry: { type?: unknown; payload?: { type?: unknown; model?: unknown; guardian?: { model?: unknown } } } | null = null;
+    try { entry = JSON.parse(line); } catch { /* refused below */ }
+    if (typeof entry?.type !== "string") return refuse(`the Codex session log's line ${index + 1} is not a JSON record with a type`);
+    const payload = entry.payload, record = typeof payload?.type === "string" ? `${entry.type} ${payload.type}` : entry.type;
+    if (entry.type === "turn_context" && typeof payload?.model === "string" && payload.model) turn = true;
+    // Codex asks its own helper to approve some commands and logs that answer in the reviewer's session (#398).
+    // Only the name in that exact record is left out; anywhere else it counts as a model like any other.
+    const helper = entry.type === "event_msg" && payload?.type === "raw_response_completed" && payload.guardian?.model === "codex-auto-review";
+    if (payload && typeof payload === "object" && "guardian" in payload && !helper) return refuse(`the Codex session log holds an approval helper's record the route does not know, in ${record}`);
+    const collect = (value: unknown) => {
+      if (!value || typeof value !== "object") return;
+      for (const [key, inner] of Object.entries(value)) {
+        if (key !== "model" || typeof inner !== "string") collect(inner);
+        else if (inner && !(helper && value === payload?.guardian) && !models.has(inner)) models.set(inner, record);
+      }
+    };
+    collect(entry);
+  }
+  if (!turn) return refuse(`the Codex session log records no model for a turn: no turn_context record names a model${models.size ? `; models appear only in ${[...new Set(models.values())].join(", ")}` : ""}`);
+  if (models.size !== 1) return refuse(`the Codex session log records several models: ${[...models].map(([model, record]) => `${model} in ${record}`).join(", ")}`);
+  return { reply, read, model: [...models.keys()][0], thread };
 }
 
 /** An alias matches any ID of its family; a full ID must match exactly; `unknown` never matches. */
@@ -355,7 +396,7 @@ export function modelMatches(requested: string, reported: string): boolean {
 }
 
 const NO_BOUNDARY = "no process boundary on this host keeps reviewer processes off the owning worktree after the review "
-  + "(a PID namespace through unshare on Linux, or a sandbox-exec write boundary on macOS, is required)";
+  + "(a PID namespace with its own /proc through unshare on Linux, or a sandbox-exec write boundary on macOS, is required)";
 
 /** Whether this host can enforce a Linux PID namespace or macOS sandbox-exec write boundary for command-route reviews. */
 export function reviewBoundaryAvailable(): boolean {
@@ -369,15 +410,6 @@ export function reviewBoundaryAvailable(): boolean {
  */
 export function protectedLinkCheck(root: string, scratch: string[], extra: string[],
   hooks: { afterList?: (dir: string) => void } = {}): { linked?: string; changed?: string } {
-  for (const path of extra) {
-    let info;
-    // A fresh repository may have no index yet; any other failure means the metadata changed under the check.
-    try { info = lstatSync(path); } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      return { changed: path };
-    }
-    if (info.isFile() && info.nlink > 1) return { linked: path };
-  }
   // Another session may remove or lock a file between the listing and its lstat: that is a retry, not an error.
   const walk = (path: string): { linked?: string; changed?: string } | undefined => {
     let names: string[];
@@ -393,7 +425,18 @@ export function protectedLinkCheck(root: string, scratch: string[], extra: strin
     }
     return undefined;
   };
-  return walk("") ?? {};
+  const found = walk("");
+  if (found) return found;
+  // The Git metadata comes last, so a file moved away during the walk is seen. A missing one is never taken for
+  // a repository that has none yet: nothing tells the two apart. Anything but a regular file is refused too,
+  // because a symlink's target may lie outside the protected paths.
+  for (const path of extra) {
+    let info;
+    try { info = lstatSync(path); } catch { return { changed: path }; }
+    if (!info.isFile()) return { changed: path };
+    if (info.nlink > 1) return { linked: path };
+  }
+  return {};
 }
 
 /**
@@ -401,7 +444,7 @@ export function protectedLinkCheck(root: string, scratch: string[], extra: strin
  * of one, into a Git directory, or, through a symlink, to anywhere inside a denied path. The snapshot skips
  * a scratch entry by its declared path, not by what it points at.
  */
-function scratchOverlap(allows: { entry: string; declared: string; resolved: string }[], deny: string[], gitDirs: string[],
+export function scratchOverlap(allows: { entry: string; declared: string; resolved: string }[], deny: string[], gitDirs: string[],
   stores: string[] = []): { entry: string; resolved: string } | undefined {
   const inside = (path: string, dir: string) => path === dir || dir === "/" || path.startsWith(`${dir}/`);
   const storeParents = new Set(stores.flatMap(store => {
@@ -435,16 +478,25 @@ function reviewerEnvironment(extra: Record<string, string> | undefined): Record<
 
 export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutcome> {
   const repo = realpathSync(request.repo), scratch = (request.scratch ?? []).map(dir => dir.replace(/\/+$/, ""));
+  const directories = gitDirectories(repo);
+  if (!directories) return { status: "pending", reason: unreadableRepository(repo) ?? "the repository's Git metadata changed; retry the review" };
+  const { gitDir, commonDir } = directories;
   const commit = git(repo, ["rev-parse", "--verify", `${request.commit}^{commit}`]).toString().trim();
+  const attested = request.route.model_attestation === "codex-session";
+  let text = "";
+  if (attested) try { text = git(repo, ["show", `${commit}:${request.document}`]).toString(); } catch {
+    return { status: "pending", reason: `${request.document} does not exist at ${commit}` };
+  }
+  if (attested && !text.trim()) return { status: "pending", reason: `${request.document} holds no text at ${commit}, so there is nothing to review` };
   const work = realpathSync(mkdtempSync(join(tmpdir(), "vh-adlc-review-run-")));
   let exportDir: string | undefined, cloneDir: string | undefined;
   try {
     const namespace = request.boundary !== "unavailable" && pidNamespaceAvailable();
     const seatbelt = request.boundary !== "unavailable" && !namespace && seatbeltAvailable();
     if (!namespace && !seatbelt) return { status: "pending", reason: NO_BOUNDARY };
-    // Only Git's output terminator goes: a path may end in a space.
-    const gitDir = git(repo, ["rev-parse", "--absolute-git-dir"]).toString().replace(/\n$/, "");
-    const commonDir = git(repo, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).toString().replace(/\n$/, "");
+    // An unset HOME falls back to the account's home. An empty or relative one names no credential stores to protect.
+    const reviewerHome = request.env?.HOME ?? process.env.HOME ?? homedir();
+    if (!isAbsolute(reviewerHome)) return { status: "pending", reason: `HOME is ${reviewerHome ? "not an absolute path" : "empty"}, so the reviewer's credential stores can't be found and protected; set HOME and retry the review` };
     if (seatbelt) {
       const links = protectedLinkCheck(repo, scratch, [join(gitDir, "index"), join(gitDir, "HEAD")]);
       if (links.changed) return { status: "pending", reason: `a protected file changed while the link check read it (${links.changed}); retry the review` };
@@ -463,12 +515,8 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     // profile is built from these resolved paths, after no scratch allow is shown to open a protected one.
     const deny = [repo, gitDir, commonDir, ...(cloneDir ? [cloneDir] : []), ...(exportDir ? [exportDir] : [])].map(resolvedPath);
     // The fixed credential stores under the home the reviewer gets.
-    // An unset HOME falls back to the account's home; an empty one names no home and no stores.
-    const reviewerHome = request.env?.HOME ?? process.env.HOME ?? homedir();
-    const credentials = reviewerHome
-      ? { directories: CREDENTIAL_DIRECTORIES.map(path => resolvedPath(join(reviewerHome, path))),
-          files: CREDENTIAL_FILES.map(path => resolvedPath(join(reviewerHome, path))) }
-      : { directories: [], files: [] };
+    const credentials = { directories: CREDENTIAL_DIRECTORIES.map(path => resolvedPath(join(reviewerHome, path))),
+      files: CREDENTIAL_FILES.map(path => resolvedPath(join(reviewerHome, path))) };
     // Each allow is resolved once: the overlap check and the profile see the same path.
     const allows = [...scratch.map(entry => ({ entry, declared: join(repo, entry) })),
       ...(cloneDir ? scratch.map(entry => ({ entry, declared: join(cloneDir!, entry) })) : [])]
@@ -493,20 +541,30 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     } catch (error) { return { status: "pending", reason: `the reviewer command could not start: ${(error as Error).message}` }; }
     const cleanup = request.cleanup ? await request.cleanup(result) : result;
     const raw = readFileSync(stdout, "utf8");
-    const attestation = request.route.model_attestation === "codex-session" ? codexSession(raw, request.env?.HOME ?? process.env.HOME ?? homedir(), request.env?.CODEX_HOME ?? process.env.CODEX_HOME) : undefined;
-    const reply = attestation ? attestation.reply : raw;
+    const reply = attested ? codexStream(raw).reply : raw;
     if (result.boundary === "marker") return { status: "pending", reason: NO_BOUNDARY, reply: readFileSync(stdout, "utf8") };
-    if (!cleanup.confirmed) return { status: "pending", reason: `process cleanup could not confirm every reviewer process stopped (${cleanup.survivors.join(", ") || "group"})`, reply };
+    if (!cleanup.confirmed) {
+      const unattributed = result.unattributed === "unavailable" ? "this host's processes can't be listed"
+        : result.unattributed && `processes that may be the reviewer's: ${result.unattributed.map(({ pid, program, why }) => `${program} (pid ${pid}, ${why})`).join(", ")}`;
+      return { status: "pending", reason: `process cleanup could not confirm every reviewer process stopped (${cleanup.survivors.join(", ") || unattributed || "group"})`, reply };
+    }
     const after = snapshot(repo, scratch, "owning"), cloneAfter = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;
     const changed = [...Object.keys(before).filter(key => before[key] !== after[key]),
       ...(cloneBefore && cloneAfter ? Object.keys(cloneBefore).filter(key => cloneBefore[key] !== cloneAfter[key]).map(key => `private clone ${key}`) : [])];
     if (changed.length) return { status: "pending", reason: `the reviewer changed the owning worktree: ${changed.join(", ")}`, reply };
     if (result.timed_out) return { status: "pending", reason: "the reviewer command timed out", reply };
     if (result.exit_code !== 0) return { status: "pending", reason: `the reviewer command failed with exit ${result.exit_code}`, reply, exit_code: result.exit_code };
+    // The session log is opened only now, so nothing about it can keep a cleanup or worktree failure from being reported.
+    const attestation = attested ? codexSession(raw, reviewerHome, request.env?.CODEX_HOME ?? process.env.CODEX_HOME, text) : undefined;
+    // The served model comes first, then whether the reviewer read the document, and only then what it replied.
+    if (attestation) {
+      if (attestation.error || !attestation.model) return { status: "pending", reason: `model attestation failed: ${attestation.error ?? "no model"}`, reply };
+      if (!modelMatches(request.route.model, attestation.model)) return { status: "pending", reason: `model attestation found ${attestation.model}, not the requested ${request.route.model}`, reply };
+    }
     // Codex can end its turn on a first message that no command backs, or get no output from any command (#378).
     // Such a reply is not a review, whatever it says: not even NO FINDINGS or a missing page.
     if (attestation && !attestation.read)
-      return { status: "pending", reason: "the reviewer read nothing: no command it ran returned output; run the review again", reply };
+      return { status: "pending", reason: `the route could not verify that the reviewer read ${request.document}: no successful command returned text of it; run the review again`, reply };
     const parsed = parseReply(reply, request.pagesDir);
     if ("error" in parsed) {
       // A model can stop on a page it never tried to read (#378), so the claim holds only when the route cannot read it either.
@@ -514,9 +572,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
       return { status: "pending", reason: readable ? `the reviewer stopped without a review: it reported a page as not cached, but the route can read ${readable}; claim rejected, run the review again` : parsed.error, reply };
     }
     let model = parsed.model;
-    if (attestation) {
-      if (attestation.error || !attestation.model) return { status: "pending", reason: `model attestation failed: ${attestation.error ?? "no model"}`, reply };
-      if (!modelMatches(request.route.model, attestation.model)) return { status: "pending", reason: `model attestation found ${attestation.model}, not the requested ${request.route.model}`, reply };
+    if (attestation?.model) {
       if (parsed.model !== "unknown" && !modelMatches(request.route.model, parsed.model)) return { status: "pending", reason: `the reviewer reported model ${parsed.model}, which differs from the attested ${attestation.model}`, reply };
       model = attestation.model;
     } else if (!modelMatches(request.route.model, parsed.model)) return { status: "pending", reason: `the reviewer reported model ${parsed.model}, not the requested ${request.route.model}`, reply };
@@ -525,7 +581,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     // reviewer error with nothing to store; under an older convention it is a record like any other.
     if (request.kind === "spec" && request.convention?.includes(ADVISORY_SENTENCE) && /^SEVERITY: blocking[ \t]*\r?$/m.test(parsed.records))
       return { status: "pending", reason: "an advisory spec review returned a blocking record", reply };
-    return { status: "ready", model, target: commit, records: parsed.records, isolation: "procedural", reply };
+    return { status: "ready", model, ...(attestation ? { thread_id: attestation.thread } : {}), target: commit, records: parsed.records, isolation: "procedural", reply };
   } finally {
     if (exportDir) removeExport(exportDir);
     rmSync(work, { recursive: true, force: true });

@@ -336,7 +336,8 @@ type ImplRecord struct {
 }
 
 // ImplRecords reads the implementation-review records of a subsection: each
-// record_criterion line followed by a record_verdict line. It reports false
+// record_criterion line, the criterion_continuation lines that wrap its text,
+// and a record_verdict line. It reports false
 // when there are no records or one is incomplete. Trailing spaces and tabs on
 // a verdict line are ignored. The criterion line is matched as stored: its
 // pattern requires a separator after the ID, which trimming would remove from
@@ -349,6 +350,11 @@ func (r *Rules) ImplRecords(lines []string) ([]ImplRecord, bool) {
 		if m == nil {
 			continue
 		}
+		text := line[m[1]:]
+		for i+1 < len(lines) && r.Re.Continuation.MatchString(lines[i+1]) {
+			i++
+			text += " " + lines[i]
+		}
 		if i+1 >= len(lines) {
 			return nil, false
 		}
@@ -358,7 +364,7 @@ func (r *Rules) ImplRecords(lines []string) ([]ImplRecord, bool) {
 		}
 		recs = append(recs, ImplRecord{
 			ID:      line[m[2]:m[3]],
-			Text:    Fold(line[m[1]:]),
+			Text:    Fold(text),
 			Verdict: v[1],
 		})
 		i++

@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -22,8 +23,12 @@ func TestMobileFocusRequiresAuthorizedSameOriginBrowser(t *testing.T) {
 	t.Cleanup(func() { _ = root.Close() })
 	credential := enroll(t, p, server)
 	calls := 0
+	var unavailable error
 	p.mobileLookup = func(_ context.Context, x, y int) (*mobile.Field, error) {
 		calls++
+		if unavailable != nil {
+			return nil, unavailable
+		}
 		if x != 19 || y != 27 {
 			t.Errorf("unexpected point: %d %d", x, y)
 		}
@@ -69,6 +74,12 @@ func TestMobileFocusRequiresAuthorizedSameOriginBrowser(t *testing.T) {
 	if calls != 1 {
 		t.Fatalf("lookups: %d", calls)
 	}
+	// The viewer repeats a check that failed. It ends typing on a reply without a field.
+	unavailable = errors.New("mobile-focus-unavailable")
+	if w := request(http.MethodPost, server.URL, body, true); w.Code != http.StatusServiceUnavailable || w.Body.Len() != 0 {
+		t.Fatalf("a failed check answered %d %q", w.Code, w.Body.String())
+	}
+	calls, unavailable = 1, nil
 	p.Revoke()
 	if w := request(http.MethodPost, server.URL, body, true); w.Code != 410 || calls != 1 {
 		t.Fatalf("revoked session: %d, calls: %d", w.Code, calls)

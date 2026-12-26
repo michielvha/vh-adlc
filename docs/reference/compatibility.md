@@ -10,6 +10,12 @@ Check the plugin version as well as the host: a successful run on an older versi
 does not establish support for a newer workflow. Installation instructions are in
 [Install vh-adlc](../get-started/installation.md).
 
+## Session Cockpit
+
+The optional cockpit has an in-client Observe view for ChatGPT desktop `26.1123.92249` with Codex `0.173.0-alpha.4.1`, and Claude desktop `19.9903.1` with its Code engine `2.1.345`. Both desktop trials verified child activity, exact chat binding, chat switching and reconnect. The Codex viewer can receive live project hooks after owner review. Its context, cache and plan readings display as unavailable on the tested connection. Claude Code reports its own context and usage, including estimated cache expiry where available.
+
+Both panes give manual `/compact` guidance. Automatic idle actions require verified owner control, native lifecycle and activity checks, and measured account benefit. Follow the [Session Cockpit evidence](../specs/session-cockpit.md) for the current host qualifications.
+
 ## Visual deep dive
 
 The 0.57.0 candidate passed native clean installation, upgrade from 0.56.0, installed-byte comparisons
@@ -127,7 +133,8 @@ described under [host cleanup](#host-cleanup).
 `vh-adlc-clean` needs plugin 0.13.0 and a binary with the `clean` command, installed on the shell's `PATH`
 as the [installation guide](../get-started/installation.md#host-cleanup) shows. The operation calls that
 binary unverified, so the allow rule can match it. `clean` and `env` run on Linux only, and `clean` needs
-Git 2.45 or newer, above the 2.35 the other commands need.
+Git 2.45 or newer, above the 2.35 the other commands need. `fresh`, `gate` and `next` need Git 2.38 to recognize
+changes inherited from the default branch; an older Git counts them as changes to the feature.
 
 `clean` refuses with `pid-namespace` inside a PID-namespace sandbox, because `kill` and `/proc` give
 wrong answers there. Follow the [cleanup fallback](../../plugins/vh-adlc/references/clean.md#when-the-binary-cannot-run)
@@ -191,6 +198,13 @@ Host configuration and known limits on Antigravity:
   execution active whenever a process boundary is available and fail-closed without the opt-in.
 - `scripts/host/remote-control.sh` is specific to Claude Code Remote Control and does not apply to
   Antigravity.
+- From plugin 0.58.0, the three bundled `.agent.md` files (`vh-adlc-reviewer`, `vh-adlc-blog-editor`,
+  and `vh-adlc-seo`) declare `tools` as a YAML sequence so `agy plugin validate` passes with `agents 3`
+  while Claude Code and VS Code keep working natively. Direct `agy --agent` invocation still fails at
+  runtime (`unknown component: tool "Read" not found in registry`) because Antigravity resolves every
+  `tools` entry strictly against its own tool registry. Antigravity continues using its documented
+  generic subagent fallback (`define_subagent` / `invoke_subagent` reading `agents/vh-adlc-reviewer.agent.md`)
+  until Antigravity ignores unknown tool names or supports harness-specific agent files.
 
 ## Support matrix
 

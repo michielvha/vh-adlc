@@ -17,6 +17,7 @@ ROOT = "/org/a11y/atspi/accessible/root"
 PREFIX = "/org/a11y/atspi/accessible/"
 MODES = {"text", "password", "email", "url", "tel", "search", "number"}
 PACKET_SIZE = 512
+NO_REPLY = "org.freedesktop.DBus.Error.NoReply"
 ELIGIBLE = ("EDITABLE", "FOCUSED", "VISIBLE", "SHOWING", "ENABLED")
 MATCH_ALL = int(Atspi.CollectionMatchType.ALL)
 CANONICAL = int(Atspi.CollectionSortOrder.CANONICAL)
@@ -126,11 +127,14 @@ def serve(channel, bus):
         if len(packet) > PACKET_SIZE:
             return
         sequence, pid, x, y = json.loads(packet)
+        timed_out = False
         try:
             result = focused(bus, pid, x, y)
-        except (dbus.DBusException, IndexError, TypeError, ValueError):
+        except (dbus.DBusException, IndexError, TypeError, ValueError) as error:
             result = None
-        reply = json.dumps({"sequence": sequence, "field": result}).encode()
+            # A browser that is slow to answer has not said that focus moved.
+            timed_out = isinstance(error, dbus.DBusException) and error.get_dbus_name() == NO_REPLY
+        reply = json.dumps({"sequence": sequence, "field": result, "timed_out": timed_out}).encode()
         if len(reply) > PACKET_SIZE:
             return
         channel.sendall(reply)

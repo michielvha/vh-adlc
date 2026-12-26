@@ -1,15 +1,16 @@
 name: Preview
 
-# Adding the label has no push, so rerun branch CI to tag the current head.
+# A PR's own CI run never tags. For a PR with the label, this starts CI on the branch, which tags the current head: when
+# the label is added, and at every later push.
 on:
   pull_request:
-    types: [labeled]
+    types: [labeled, synchronize]
 
 permissions: {}
 
 jobs:
   request:
-    if: ${{ github.event.label.name == 'release:preview' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'vh-adlc/work-ownership' }}
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'release:preview') && (github.event.action == 'synchronize' || github.event.label.name == 'release:preview') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'vh-adlc/work-ownership' }}
     runs-on: ubuntu-latest
     permissions:
       actions: write

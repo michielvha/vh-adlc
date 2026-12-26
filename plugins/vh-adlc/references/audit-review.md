@@ -1,11 +1,10 @@
 # Independent audit batch review
 
-Use the common `review-protocol.md` model/independence/isolation rules. This audit-specific review
-adds obligations to ordinary maintenance; do not dispatch an unchanged dependency reviewer and
-claim it covered them. Required inputs: source repository, exact final commit, audit record path,
+You are the independent reviewer. This audit-specific review adds obligations to ordinary maintenance,
+which an ordinary dependency review does not cover. Required inputs: source repository, exact final commit, audit record path,
 original selected IDs/workstream and any included carried report scope, current delivery limitations,
 engineering-docs revision and this procedure. Read applicable pinned pages and local project policy.
-Missing inputs or an unavailable independent route leave `review pending` with a complete handoff.
+If a required input is missing, return a finding and stop.
 
 Read only. Leave source, index and every ref unchanged; put scratch outside the repository. Read the
 committed Definition, every original finding and actual source evidence. Review the full publication diff

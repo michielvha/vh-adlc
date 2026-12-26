@@ -60,8 +60,9 @@ func (e *Env) Report(command string, result report.Result, findings ...report.Fi
 	return rep
 }
 
-type documentData struct {
-	Document string `json:"document"`
+type lintData struct {
+	Document       string   `json:"document"`
+	UncoveredPaths []string `json:"uncovered_paths"`
 }
 
 // LintCommand answers vh-adlc lint.
@@ -84,7 +85,7 @@ func LintCommand(ctx context.Context, ko knowledge.Options, docPath string) *rep
 		result = report.Fail
 	}
 	rep = env.Report("lint", result, findings...)
-	rep.Data = documentData{Document: d.Path}
+	rep.Data = lintData{Document: d.Path, UncoveredPaths: d.UncoveredPaths(env.K.Root)}
 	return rep
 }
 

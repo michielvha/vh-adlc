@@ -43,7 +43,10 @@ flowchart TB
 
 Scope, Design, Acceptance Criteria, Test Plan and `covers` form the normative baseline. Changing any of
 them after acceptance is a revision: the document goes back to `draft`, gets one more advisory review
-and needs your acceptance again. Context, Tasks and Deferred can change without that.
+and needs your acceptance again. Context, Tasks and Deferred can change without that. So can a criterion's
+tick and the evidence or residual line directly under it, with the plain wrapped lines that continue it. A
+list item, heading, table row or quote below it, and a line of the same form anywhere else in those sections,
+is part of the baseline.
 
 ## Frontmatter
 
@@ -58,8 +61,10 @@ covers:
 ---
 ```
 
-`covers` lists every path whose change can affect the feature. A covered change on the feature branch
-makes the implementation review stale. `issue: null` marks local-only work.
+`covers` lists every path whose change can affect the feature. A covered change made on the feature branch
+makes the implementation review stale; one
+[inherited from the default branch](reviews-and-acceptance.md#changes-merged-from-the-default-branch) by a
+clean merge does not. `issue: null` marks local-only work.
 
 ## Acceptance criteria and evidence
 
@@ -158,5 +163,5 @@ The [reviews and acceptance](reviews-and-acceptance.md) page shows the record fo
 
 ## The full format
 
-The pinned [feature document convention](https://github.com/vhco-pro/docs/blob/bde4301e1da4e73f3fb564a1323dcaa6310819f0/conventions/feature-documents.md)
+The pinned [feature document convention](https://github.com/vhco-pro/docs/blob/6be2e0614b4d69c778986319dc45a211855e3800/conventions/feature-documents.md)
 is the authoritative format, and its `vh-adlc-rules` block is what the binary reads.

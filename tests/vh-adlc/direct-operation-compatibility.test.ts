@@ -118,6 +118,136 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     expect(current.split(before + addition + after).length - 1).toBe(1);
     current = current.replace(before + addition + after, before + original + after);
   };
+  // Public marketplaces and logo (docs/specs/public-marketplaces-and-logo.md) trims vh-adlc-spec/SKILL.md
+  // below Antigravity's 24,000-byte load cap by relocating reference blocks into references/spec-reference.md.
+  // Restore them before the bounded-spec-review assertions below so step 1 matches verbatim.
+  if (name === "spec") {
+    const specRef = readFileSync(join(root, "plugins/vh-adlc/references/spec-reference.md"), "utf8");
+    expect(specRef).toContain("When the resolved template includes `### Owner summary` inside Context");
+
+    const stepsPointer = "1. Do [Before each review](#before-each-review), then commit the document and dispatch `vh-adlc-reviewer` by following steps 1 and 2 in `references/spec-reference.md` (Older-convention review steps 1 and 2).";
+    const stepsOriginal = `1. Do [Before each review](#before-each-review), then commit the document; a review targets an exact
+   commit. Call it X. When \`vh-adlc fresh\` shows the
+   spec review stale from drift alone (covered changes on the default branch, an unchanged baseline),
+   first bring that work in. With a \`branch\` field, run \`git merge origin/<default branch>\` on the feature
+   branch in its owning worktree; without one, run \`git merge --ff-only origin/<default branch>\` on the
+   default branch. Git keeps unrelated uncommitted work through either. Let Git decide whether it can: if
+   it refuses, report its message and stop, never stash or discard anything to get past it. If the merge
+   changes the normative baseline, revise instead, as below. X is then the resulting commit. If drift
+   alone prompted the re-review of a \`planned\` or \`in-progress\` spec, follow the
+   [drift re-review limit](#drift-re-reviews).
+2. Dispatch \`vh-adlc-reviewer\` as \`references/review-protocol.md\` describes, with the document, X, kind
+   \`spec\`, the docs revision, the binary path, the plugin pin and the scope
+   \`bun scripts/loop/cli.ts review-scope\` prints for X. If dispatch is impossible, write the handoff and leave
+   the review pending.`;
+    expect(current).toContain(stepsPointer);
+    expect(specRef).toContain("1. Do Before each review in `skills/vh-adlc-spec/SKILL.md`, then commit the document;");
+    expect(specRef).toContain("2. Dispatch `vh-adlc-reviewer` as `references/review-protocol.md` describes");
+    current = current.replace(stepsPointer, stepsOriginal);
+
+    const nitPointer = "   For the nit rule under an older convention (when it applies, same-commit handling, reporting, and fallback), follow `references/spec-reference.md` (Older-convention nit rule).";
+    const nitOriginal = `   The nit rule applies when the resolved \`conventions/feature-documents.md\` states it: its Review log
+   section says that a baseline nit alone never triggers a revision. A page that only
+   lists \`nit\` as a record value does not state it. When it applies, follow it in that same commit: fix
+   every nit of the pass, factual or judgement and in any section, only when the pass's blocking or
+   should-fix findings change the normative baseline, and never a free-text widening nit. Raise no nit as an Open Question. List every nit you did not apply, from every pass this run
+   handled, with its review and finding IDs and one line, in your report and the owner-facing summary, not
+   in the document; under [severity by consequence](#under-severity-by-consequence) the summary triages
+   them as that section says. When the resolved page does not state it, apply a factual nit like any other factual
+   finding and turn a judgement nit into an Open Question, as before the rule, and say in the report that
+   the nit rule needs the plugin's own pin from \`knowledge.md\`.`;
+    expect(current).toContain(nitPointer);
+    expect(specRef).toContain("The nit rule applies when the resolved `conventions/feature-documents.md` states it:");
+    current = current.replace(nitPointer, nitOriginal);
+
+    const driftPointer = "## Drift re-reviews\n\nThis section applies only under a convention without the advisory sentence. Read `references/spec-reference.md` (Drift re-reviews) for the one-revision, one-follow-up limit, out-of-scope finding rule, and plain-language blocker report.";
+    const driftOriginal = `## Drift re-reviews
+
+This section applies only under a convention without the advisory sentence.
+
+If a clean re-review leaves the accepted baseline intact, keep the acceptance and finish the review.
+When a blocking finding requires a revision, revise once against the accepted scope. Limit edits to
+what the default-branch changes affect and to defects a finding shows in the feature's behavior or
+proof. Apply the same limit to nits.
+
+If a finding calls for a new mechanism or guidance beyond the feature, leave it out of the revision.
+This includes new release or publication checks, tool pins and extra procedures. Ask the owner one
+question about the extra work and recommend dropping or deferring it. If there is no fix within scope
+for a blocking finding, wait for the owner before requesting another review.
+
+After the revision, request one independent follow-up. If it is clean, follow the acceptance step for
+any changed baseline. If it still has a blocking finding, record the pass and stop. Wait for the owner
+before revising or requesting another review. Say what the feature does, why it is blocked and what
+you propose. Usually that means returning to the accepted text with only the fixes the feature needs.
+Use plain feature terms in this report, without review IDs, finding codes or convention names.`;
+    expect(current).toContain(driftPointer);
+    expect(specRef).toContain(driftOriginal);
+    current = current.replace(driftPointer, driftOriginal);
+
+    const summaryPointer = "Write every owner question in terms of the feature and the decision the owner needs to make. Keep\nreview IDs, finding codes and convention names with the review details. Follow the checklist in\n`references/spec-reference.md` (Owner-facing summary checklist) whenever you finish spec work or\nbefore each acceptance request.";
+    const summaryOriginal = `Write every owner question in terms of the feature and the decision the owner needs to make. Keep
+review IDs, finding codes and convention names with the review details.
+
+Whenever you finish spec work, summarize the current spec in the conversation. Before each acceptance
+or renewed acceptance request, give the owner enough information to decide without reading the document
+end to end or reopening earlier progress updates. Scale the summary to the feature; use plain language
+and a few short paragraphs or bullets covering:
+
+- The problem, intended outcome and proposed user-visible behavior.
+- What is included, what stays unchanged or local, and what is excluded.
+- Significant defaults, side effects, permissions and trade-offs.
+- Migration, compatibility and rollback when relevant.
+- The validation plan, current review result, and remaining blockers, limitations or deferred tests.
+- Exactly what acceptance authorizes and which later actions still need separate approval.
+
+For a revised spec, explain what changed since the last accepted version. Distinguish planned checks
+from executed checks and spec review from implementation verification. Link the full document for
+details; a link, review verdict or list of criterion IDs does not replace the summary. The document
+remains the canonical scope and the existing acceptance and status gates still apply.`;
+    expect(current).toContain(summaryPointer);
+    expect(specRef).toContain("Whenever you finish spec work, summarize the current spec in the conversation.");
+    current = current.replace(summaryPointer, summaryOriginal);
+  }
+  // The bounded spec review (docs/internal/maintenance/bounded-spec-review.md) moves the sweep and the format
+  // checks into one section both review modes point at, and scopes a re-review to the fixes and the diff.
+  if (name === "spec") {
+    const section = `## Before each review
+
+Do this before every spec review and before you ask for acceptance. The reviewer returns no findings on
+format, so this is where format gets checked.
+
+1. Sweep every rule you changed. For each rule, limit, default, ID or term that changed since the last
+   review, or while drafting when there has been none, search the whole document for every place that states it, the Owner summary, Tasks and Deferred
+   included, and make them agree in the same commit. In your report, name each changed rule and the sections
+   you corrected.
+2. Run \`vh-adlc lint <doc>\` and fix what it reports until its result is \`pass\`.
+3. Settle \`covers\`. Lint's \`data.uncovered_paths\` lists files the normative sections and Tasks name that
+   \`covers\` leaves out. Add each one whose change can affect the feature and leave out the ones the document
+   only mentions. Compare these yourself, because the list skips them: directories, patterns, files cited with a
+   line number, new files at the repository root or without a lowercase extension, and, outside Tasks, new files
+   under a new top-level directory. A lint result without that field comes from an older binary: compare every
+   path yourself.
+4. Read the frontmatter once against the document: \`status_description\`, \`issue\` and \`goal\` are current.
+
+`;
+    removeApproved("fix what it reports before committing.\n\n", section, "## Review mode\n");
+    removeApproved("from the previous version. Put any of those choices you cannot settle into Open Questions, except\n  a compatibility-only choice the 0.x rule in Start settles.\n", "", "- Put every judgement call",
+      "- When you change a rule, limit or default, search the document for every other place that states it and\n  change them all in the same commit.\n");
+    removeApproved("you never request a second review on your own.\n\n1. ", "Do [Before each review](#before-each-review), then commit the document; a review targets an exact commit.\n   Call it X. Changes on the default branch alone", "\n   need no new review.",
+      "Commit the document first; a review targets an exact commit. Call it X. Changes on the default branch alone");
+    removeApproved("list the rest. Do", "\n   [Before each review](#before-each-review) again on the revision. Do not request another review.", "\n5. Present", " not\n   request another review.");
+    removeApproved("before the owner accepts it again. It ", "checks the earlier fixes and the diff\n`review-scope` computes, not the whole document again.", " Never ask for renewed", "covers the whole document, and its\ndispatch names the diff `review-scope` computes.");
+    removeApproved("even if\nthe spec is now in draft.\n\n1. ", "Do [Before each review](#before-each-review), then commit the document; a review targets an exact\n   commit. Call it X. When `vh-adlc fresh` shows the", "\n   spec review stale", "Commit the document first; a review targets an exact commit. Call it X. When `vh-adlc fresh` shows the");
+  }
+  // Stored records are compared with the file the review command wrote (michielvha/vh-adlc#438, F-07).
+  if (name === "review") removeApproved("isolation (`procedural` unless the host is verified to enforce the reviewer's restrictions). ",
+    "Check\n   them with `vh-adlc review check` as `references/review-protocol.md` (Records) describes, and quote its result.",
+    "\n3. For every criterion",
+    "Save the\n   stored text to a scratch file outside the repository and run\n   `vh-adlc review check <doc> --review R-<n> --returned <file>`. Quote its result.");
+  if (name === "spec") {
+    removeApproved("with a Review Log row at X, then run\n   `vh-adlc review check` ", "as `references/review-protocol.md` (Records) describes", ". A reply that holds", "against the same text");
+    removeApproved("before changing anything. Then run `vh-adlc review check` ", "as\n   `references/review-protocol.md` (Records) describes.", "\n4. Check the", "against the same text.");
+  }
   // The native harness feature check (michielvha/vh-adlc#369) adds one sentence beside the harm statement.
   const nativeCheck: Record<string, string> = {
     spec: "\n  When the design would give an agent harness a capability, record the native feature check that section\n  describes and, for a fallback, the supported harnesses that lack the feature and how the fallback is\n  retired.",

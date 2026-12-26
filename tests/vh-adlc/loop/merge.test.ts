@@ -172,6 +172,17 @@ describe("merge eligibility at the exact head", () => {
     expect(result.blocking).toEqual(["head mismatch"]);
   });
 
+  test("a recorded procedure does not count after a rung that left files behind", async () => {
+    const settings = settingsText.replace('command: "true"', 'command: "echo x > junit.xml"').replace("rungs: [docs-check]", "rungs: [unit, docs-check]");
+    const root = checkout({ ".vh-adlc/loop.yaml": settings, "docs/specs/f.md": "a\n" });
+    git(root, "init", "-q", "-b", "main"); commitAll(root, "base");
+    git(root, "switch", "-q", "-c", "feat/x"); write(root, { "docs/specs/f.md": "b\n" });
+    const head = commitAll(root, "change");
+    const result = await mergeEligibility(root, { base: "main", head, className: "follow-up-verdicts", records: new Map([["docs-check", { state: "passed", reason: "recorded: ok" }]]) });
+    expect(result.eligible).toBe(false);
+    expect(result.results.map(item => [item.name, item.state])).toEqual([["unit", "not run"], ["docs-check", "not run"]]);
+  });
+
   test("uncommitted changes are refused, since they are not what merges", async () => {
     const { root, head } = repo({ "internal/a.go": "package p\n" });
     write(root, { "internal/b.go": "package p\n" });

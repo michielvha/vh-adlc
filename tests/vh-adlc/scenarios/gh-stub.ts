@@ -2,11 +2,12 @@
 // named gh runs it with the path of its state file; every call is appended to <state>.calls as one JSON
 // line. It serves one repository's labels, issues and pull requests from the state file, creates issues
 // and pull requests there, refuses merges and token reads, and fails the issue creations the state names
-// (by attempt number, counted over every creation path).
+// (by attempt number, counted over every creation path). With fail_pr_list set, every way to look a pull
+// request up without its number fails as an unreachable GitHub would.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
 type Issue = { number: number; title: string; body: string; labels: string[]; state: string };
-type PR = { number: number; title: string; body: string; headRefName: string; baseRefName: string; state: "OPEN" | "MERGED" | "CLOSED"; mergedAt: string | null; mergeCommit: string | null; headRefOid: string };
+type PR = { number: number; title: string; body: string; headRefName: string; baseRefName: string; state: "OPEN" | "MERGED" | "CLOSED"; mergedAt: string | null; mergeCommit: string | null; headRefOid: string; isCrossRepository?: boolean };
 export type StubState = {
   host: string;
   repository: string;
@@ -16,12 +17,21 @@ export type StubState = {
   prs: PR[];
   fail_issue_attempts: number[];
   issue_attempts: number;
+  fail_pr_list?: boolean;
+  /** The fixture's bare repository; an open PR's head follows its branch there, as on GitHub. */
+  origin?: string;
 };
 
 const [statePath, ...args] = process.argv.slice(2);
 if (!statePath) throw new Error("state path missing");
 const state = JSON.parse(readFileSync(statePath, "utf8")) as StubState;
 appendFileSync(`${statePath}.calls`, `${JSON.stringify({ args, cwd: process.cwd() })}\n`);
+
+for (const pr of state.origin ? state.prs : []) {
+  if (pr.state !== "OPEN" || pr.isCrossRepository) continue;
+  const tip = Bun.spawnSync(["git", "--git-dir", state.origin!, "rev-parse", "--verify", "-q", `refs/heads/${pr.headRefName}`], { stdout: "pipe", stderr: "pipe" });
+  if (tip.exitCode === 0) pr.headRefOid = tip.stdout.toString().trim();
+}
 
 const BOOLEAN = new Set(["--draft", "--paginate", "--web", "--fill", "--silent", "--verbose", "--include", "-i", "--squash", "--merge", "--rebase", "--auto", "--delete-branch", "--admin", "--yes", "-y", "--no-maintainer-edit"]);
 const positional: string[] = [];
@@ -50,8 +60,8 @@ function issueView(x: Issue) {
 function prView(x: PR) {
   return {
     number: x.number, title: x.title, body: x.body, url: `${base}/pull/${x.number}`, html_url: `${base}/pull/${x.number}`, state: x.state, headRefName: x.headRefName, baseRefName: x.baseRefName,
-    mergedAt: x.mergedAt, merged: x.state === "MERGED", closed: x.state !== "OPEN", isDraft: false, mergeCommit: x.mergeCommit ? { oid: x.mergeCommit } : null, headRefOid: x.headRefOid,
-    head: { ref: x.headRefName, sha: x.headRefOid }, base: { ref: x.baseRefName }, merge_commit_sha: x.mergeCommit, merged_at: x.mergedAt,
+    mergedAt: x.mergedAt, merged: x.state === "MERGED", closed: x.state !== "OPEN", isDraft: false, isCrossRepository: x.isCrossRepository ?? false, mergeCommit: x.mergeCommit ? { oid: x.mergeCommit } : null, headRefOid: x.headRefOid,
+    head: { ref: x.headRefName, sha: x.headRefOid, repo: { full_name: x.isCrossRepository ? `stranger/${state.repository.split("/")[1]}` : state.repository } }, base: { ref: x.baseRefName }, merge_commit_sha: x.mergeCommit, merged_at: x.mergedAt,
   };
 }
 
@@ -100,10 +110,15 @@ function currentBranch(): string {
   return r.stdout.toString().trim();
 }
 
+function prLookup() {
+  if (state.fail_pr_list) fail("HTTP 502: Bad Gateway (https://api.github.com/graphql)");
+}
+
 function findPR(ref: string | undefined): PR | undefined {
   const key = ref ?? currentBranch();
   const n = Number(key.replace(/^#/, "").replace(/.*\/pull\//, ""));
   if (Number.isInteger(n) && n > 0) return state.prs.find((x) => x.number === n);
+  prLookup();
   return [...state.prs].reverse().find((x) => x.headRefName === key);
 }
 
@@ -139,9 +154,11 @@ if (group === "auth" && action === "status") {
 } else if ((group === "issue" || group === "pr") && action === "comment") {
   process.stdout.write(`${base}/${group === "pr" ? "pull" : "issues"}/${target}#issuecomment-1\n`);
 } else if (group === "pr" && action === "list") {
+  prLookup();
   const st = (flag("--state", "-s") ?? "open").toLowerCase();
   const head = flag("--head", "-H");
-  const list = state.prs.filter((x) => (st === "all" || x.state.toLowerCase() === st) && (!head || x.headRefName === head)).sort((a, b) => b.number - a.number);
+  const target = flag("--base", "-B");
+  const list = state.prs.filter((x) => (st === "all" || x.state.toLowerCase() === st) && (!head || x.headRefName === head) && (!target || x.baseRefName === target)).sort((a, b) => b.number - a.number);
   emit(list.map(prView), () => prTable(list));
 } else if (group === "pr" && (action === "view" || action === "status")) {
   const x = findPR(action === "view" ? target : undefined);
@@ -149,8 +166,10 @@ if (group === "auth" && action === "status") {
   emit(prView(x!), () => `${x!.title} #${x!.number}\n${x!.state}\n\n${x!.body}\n`);
 } else if (group === "pr" && action === "create") {
   const head = flag("--head", "-H") ?? currentBranch();
-  if (state.prs.some((x) => x.headRefName === head && x.state === "OPEN")) fail(`a pull request for branch "${head}" into branch "main" already exists`);
-  const sha = Bun.spawnSync(["git", "rev-parse", "HEAD"], { stdout: "pipe" }).stdout.toString().trim();
+  if (state.prs.some((x) => x.headRefName === head && x.state === "OPEN" && !x.isCrossRepository)) fail(`a pull request for branch "${head}" into branch "main" already exists`);
+  const pushed = state.origin ? Bun.spawnSync(["git", "--git-dir", state.origin, "rev-parse", "--verify", "-q", `refs/heads/${head}`], { stdout: "pipe", stderr: "pipe" }) : null;
+  if (pushed && pushed.exitCode !== 0) fail(`pull request create failed: GraphQL: Head sha can't be blank, Head ref must be a branch (createPullRequest)`);
+  const sha = (pushed ?? Bun.spawnSync(["git", "rev-parse", "HEAD"], { stdout: "pipe" })).stdout.toString().trim();
   const pr: PR = { number: nextNumber(), title: flag("--title", "-t") ?? "", body: readBody(), headRefName: head, baseRefName: flag("--base", "-B") ?? "main", state: "OPEN", mergedAt: null, mergeCommit: null, headRefOid: sha };
   state.prs.push(pr);
   save();
@@ -182,9 +201,11 @@ if (group === "auth" && action === "status") {
   } else if (path === `${prefix}/issues` && method === "GET") {
     emit(state.issues.map((x) => ({ ...issueView(x), state: x.state.toLowerCase() })));
   } else if (path === `${prefix}/pulls` && method === "GET") {
-    const head = params.get("head")?.split(":").at(-1);
+    prLookup();
+    const target = params.get("base");
+    const [owner, head] = params.get("head")?.split(":") ?? [];
     const st = params.get("state") ?? "open";
-    emit(state.prs.filter((x) => (st === "all" || (st === "open" ? x.state === "OPEN" : x.state !== "OPEN")) && (!head || x.headRefName === head)).map(prView));
+    emit(state.prs.filter((x) => (st === "all" || (st === "open" ? x.state === "OPEN" : x.state !== "OPEN")) && (!head || (x.headRefName === head && (owner === state.repository.split("/")[0]) === !x.isCrossRepository)) && (!target || x.baseRefName === target)).map(prView));
   } else if (path.startsWith(`${prefix}/pulls/`) && method === "GET") {
     const x = state.prs.find((p) => p.number === Number(path.split("/")[4]));
     if (!x) fail("Not Found (HTTP 404)");
