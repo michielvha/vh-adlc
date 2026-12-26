@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Advisory review R-1 complete. All three findings addressed. Awaiting owner acceptance."
+status: planned
+status_description: "Accepted at 2fa3b0ff after R-1. Ready for task planning."
 issue: https://github.com/michielvha/vh-adlc/issues/358
 goal: "An owner can use the current session’s native preview to understand a finding, choose a design or inspect a reviewed change, with the same decision and evidence available in text."
 covers:
@@ -126,6 +126,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-26 | R-1 | spec | `5415b2af7f3a65c91caac09254b76e2380e55133` | gpt-6.2-sol | procedural | Three should-fix findings. |
+| 2026-12-26 | R-1 | spec | `2fa3b0ffbc77ea87d58e5c46416beb05ed968a40` | n/a | n/a | accepted by owner |
 
 ### R-1
 
