@@ -1,6 +1,6 @@
 ---
 status: complete
-status_description: "Observe is implemented. Independent desktop verification and automatic policy qualification are tracked in #337 and #338."
+status_description: "Observe is implemented. Independent desktop verification is tracked in #337. The two automatic idle policies are not merged: their code stays on the branch feat/session-cockpit-idle-policies until #338 qualifies them (owner decision, 2026-12-26)."
 issue: https://github.com/michielvha/vh-adlc/issues/279
 branch: feat/session-cockpit
 goal: "Inspect the current session inside Codex or Claude Code and choose how it handles its prompt cache or context while idle."

@@ -109,7 +109,7 @@ The standalone Codex viewer can verify its thread and display live hook metadata
 
 Codex App Server `0.173.0-alpha.4.1` exposes cache counters in `thread/tokenUsage/updated`. The current viewer has no authoritative expiry or verified same-prefix renewal control. Claude Code documents that a model fork can reuse the most recent request prefix, preserve the tool definitions, and bill through the session's provider. Its result exposes the fork's usage. An authoritative expiry and a same-prefix renewal receipt for the active desktop chat remain unverified. Keep warm shows the applicable requirement in each viewer and stays unavailable. [Codex App Server](https://learn.chatgpt.com/docs/app-server) · [Claude Code mod API](https://code.claude.com/docs/en/plugins/mods/api#call-a-model)
 
-`go test ./plugins/vh-adlc-cockpit/internal/policy` uses a controlled clock and a fixture adapter to test the lead window, activity and budget holds, full-prefix hits, bounded suffix writes, and rejection of renewals with tool use, workspace access, or a new turn.
+The policy code and its tests are on the branch `feat/session-cockpit-idle-policies` and are not part of the merged plugin ([#338](https://github.com/michielvha/vh-adlc/issues/338)). There, `go test ./plugins/vh-adlc-cockpit/internal/policy` uses a controlled clock and a fixture adapter to test the lead window, activity and budget holds, full-prefix hits, bounded suffix writes, and rejection of renewals with tool use, workspace access, or a new turn.
 
 ## Compaction qualification
 
