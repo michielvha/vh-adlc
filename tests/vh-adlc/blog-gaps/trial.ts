@@ -69,7 +69,7 @@ function damagedTiff(size: number): Uint8Array {
 
 // ---- Fixtures ----
 
-export const DOCS_PIN = "bde4301e1da4e73f3fb564a1323dcaa6310819f0";
+export const DOCS_PIN = "6be2e0614b4d69c778986319dc45a211855e3800";
 const agents = `Read https://github.com/vhco-pro/docs/blob/${DOCS_PIN}/AGENTS.md.
 Articles have frontmatter status and author, followed by a descriptive H1. Write as voice.md says.
 notes.md holds the author's evidence. Images use <figure>, <img> and <figcaption>.
