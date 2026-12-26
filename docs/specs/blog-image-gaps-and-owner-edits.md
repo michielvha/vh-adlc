@@ -248,6 +248,7 @@ None.
 | 2026-12-22 | R-1 | spec | `5f39fba0c2a4af282e73cd8ce07c2c0a5ce117e6` | gpt-6.2-sol | procedural | Six should-fix findings |
 | 2026-12-22 | R-1 | spec | `0e7ecfce16a18d5477c651e4107a7eac99ef99d0` | n/a | n/a | accepted by owner |
 | 2026-12-22 | R-2 | implementation | `830cadaeced345c6d34284ebab3329f2b13946ec` | gemini-4-neon-high | procedural | AC-03 met; AC-01 and AC-02 not verified; the owner chose this reviewer order for when Codex is out of allowance |
+| 2026-12-26 | R-3 | spec | `b877b62e74a7cd8851a834e0ebdcda7dbf2da6ef` | gpt-6.2-sol | procedural | Three should-fix findings; scoped to the change since R-1 |
 
 ### R-1
 
@@ -306,6 +307,29 @@ EVIDENCE: At 830cadaeced345c6d34284ebab3329f2b13946ec, `bun test tests/vh-adlc/b
 CRITERION: AC-03 The user guide states both behaviors and the two cases in which an edit is not protected, and both plugin manifests carry the same new version.
 VERDICT: met
 EVIDENCE: At 830cadaeced345c6d34284ebab3329f2b13946ec, `bun test tests/vh-adlc/blog.test.ts --timeout 60000` passed 77 of 77 tests and `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed 122 of 122 tests. Direct inspection of `docs/user-guides/workflows.md` (lines 243-246) confirmed both behaviors and both unprotected cases (an edit saved at the same moment as the writer's save, and unsaved text). Both `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json` carry version `0.61.0`, newer than `origin/main` (`0.59.0` at `53ef6cb0`) and branch base (`0.58.0` at `ed4d90a5`). Public GitHub Actions run 51022665938 for exact `head_sha` `830cadaeced345c6d34284ebab3329f2b13946ec` completed with `conclusion: success` across all six jobs, including `checker` (job 157526388005, running `bun test tests/vh-adlc --parallel --timeout 60000`) and `checker-macos` (job 157526388145). Limits: the full suite did not run locally in this sandbox, and CI run 51022665938 ran on branch push because `.github/workflows/ci.yml` triggers on push rather than pull requests.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope; Deferred D-01; Design, Edits saved while the writer works; Design, User guide and version; Owner summary; AC-03
+EVIDENCE: R-1 F-01 still applies. “Not handled: an edit saved between the comparison and the save that follows it, because closing that gap needs a conditional save that the hosts' tools do not all offer; in-place edits keep the gap short, and the user guide states it (R-1 F-01).” An owner can save irreplaceable prose in the very passage the writer then replaces. A small edit can erase it just as a whole-file save can. D-01 defers the protection, and the guide's “at the same moment” wording understates the interval.
+PROPOSAL: Require a conditional write against the checked version and leave the repair open when the host cannot provide one. Describe the interval from comparison through save in the guide.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Edits saved while the writer works; AC-02; Test Plan AC-02; T8
+EVIDENCE: The new dependency rule requires the writer to leave caption and alt text repairs open when an image was replaced. The comparison covers only the file being saved. A writer can check and copy `screen.png`, then the owner can replace it before the writer compares `article.md`. The article still matches its baseline, so the writer can apply a caption for the wrong image. This replacement precedes the article comparison. The trial changes all three files together and would pass a writer that checks the image only before copying it.
+PROPOSAL: Require the writer to check the versions of assets a pending text repair depends on before saving that repair. Exercise an image replacement after the copy and before the article comparison.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-02; T6, steps 2 through 4
+EVIDENCE: The revised trial counts only if the editor questions the caption or alt text. `tests/vh-adlc/blog-gaps/trial.ts:272-278` checks for four phrases about the prose and posts, with no image condition. A writer whose editor omits the figure repair can preserve the fixture and pass the script without exercising the new rule. T6 sends a failed manual check to the test-fix path, although this run should be discarded and repeated.
+PROPOSAL: Check for the figure repair in the editor's return before grading the run. Treat its absence as an invalid run and repeat it.
 
 ## Sources
 
