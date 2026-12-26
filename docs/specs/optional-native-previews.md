@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Scope approved for drafting. Independent advisory review and owner acceptance are pending."
+status_description: "Advisory review R-1 complete. All three findings addressed. Awaiting owner acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/358
 goal: "An owner can use the current session’s native preview to understand a finding, choose a design or inspect a reviewed change, with the same decision and evidence available in text."
 covers:
@@ -33,11 +33,13 @@ Offer a preview when seeing the result would help the owner decide. Use the host
 
 When you ask for a design lab in Codex, you can already compare alternatives with Visualize. Claude Code offers Claude Design for proposals and a Browser pane for inspecting a running app where the session supports it. The proposal is to bring those capabilities into three familiar operations. An investigation can show why a layout fails. A spec can show two ways to place a control. A review can show what the implementation actually does beside the accepted expectation.
 
-The agent checks what this session can display and what it has permission to use. It offers a visual when it helps with a concrete question. You can choose text, and the same decision stays available if a preview fails or the host has no visual tools. The agent records the choice and its constraints in the existing document when that operation writes one. A comment on an older design stays with that version until you confirm how it applies to the new one.
+The agent checks what this session can display and what it has permission to use. It offers a visual when it helps with a concrete question, even if you haven’t asked for one. When the decision depends on an action such as copying an ID, you can try it on an interactive surface. A static view includes a text explanation of the action and its evidence. You can choose text, and the same decision stays available if a preview fails or the host has no visual tools.
+
+The agent records the choice and its constraints in the existing document when that operation writes one. A comment on an older design stays with that version until you confirm how it applies to the new one. If another edit changes the decision while the agent is applying your answer, it preserves the newer choice and stops to reconcile the change.
 
 This is one shared instruction for the three operations. It adds no renderer, service, mandatory plugin or extra approval step. The current spec acceptance and independent review rules still apply. The only observed design comparison so far is the Codex run-card example in #358. The checks below are planned, including a real Claude Code comparison and disabled and headless cases.
 
-The owner approved drafting #358 with native Codex and Claude features and a harness-neutral workflow. The draft awaits independent advisory review and separate acceptance. Acceptance would authorize implementation and verification under the existing workflow.
+The owner approved drafting #358 with native Codex and Claude features and a harness-neutral workflow. Independent advisory review R-1 found three gaps. The revision now checks that the agent offers a preview unprompted, exercises a control when interaction matters and preserves a newer decision during replay or concurrent edits. The draft awaits owner acceptance. Acceptance would authorize implementation and verification under the existing workflow.
 
 ### Background
 
@@ -57,7 +59,7 @@ Keep the existing learning and diagram operations, independent reviewer, accepta
 
 Put the rule in `plugins/vh-adlc/references/visual-previews.md` and link it from each of the three skills at the point where it presents a finding, a choice or a review result. Keep the guidance together so an ordinary text response needs no extra tool call. Use the existing owner-question contract in `plugins/vh-adlc/references/loop.md:12-24`.
 
-Offer a preview when it would clarify a material difference the owner can inspect. Use it when requested and available. For a plain factual answer or a text preference, answer directly. Give the relevant facts, consequences, evidence link and any required reply in text in every case. A preview is an optional presentation of that same information.
+Offer an available, permitted preview when it would clarify a material difference the owner can inspect, even when the owner leaves the presentation open. Use it when requested and available. For a plain factual answer or a text preference, answer directly. Give the relevant facts, consequences, evidence link and any required reply in text in every case. A preview is an optional presentation of that same information.
 
 - **Investigate.** Label what was observed and what is a proposed explanation. Put the conclusion and source references in the existing report or handoff. Preserve the operation’s existing write authority.
 - **Spec.** Show alternatives against the same requirement. Carry the owner’s selected details, constraints and any usable artifact reference into Design and the affected criteria. A selection can settle a question. Only the normal acceptance of the exact spec revision authorizes implementation.
@@ -65,7 +67,7 @@ Offer a preview when it would clarify a material difference the owner can inspec
 
 ### Use the current session’s capabilities
 
-Check the available tools, skills, surface, settings and permissions at the point of use. A harness name, model name or earlier session is insufficient. Prefer the simplest native presentation that answers the question. Use interactive controls when the decision depends on interaction, a static comparison for layout, or a host-supported local file or browser view when appropriate. Keep the ordinary text route available throughout. The repository’s native feature rule is in `AGENTS.md:30-34`.
+Check the available tools, skills, surface, settings and permissions at the point of use. A harness name, model name or earlier session is insufficient. Prefer the simplest native presentation that answers the question. When the decision depends on an action, make the control usable on a permitted interactive surface. On a static surface, explain the action, its expected result and the available evidence in text. Use a static comparison for layout or a host-supported local file or browser view when appropriate. Keep the ordinary text route available throughout. The repository’s native feature rule is in `AGENTS.md:30-34`.
 
 | Surface | Native route to use when available |
 | --- | --- |
@@ -81,7 +83,11 @@ If a preview is unavailable, denied, incomplete or fails to render, explain the 
 
 ### Keep feedback attached to its target
 
-Use the work item, current document or reviewed commit, and the preview version and selected element where the host supplies them. Ask for clarification when the target is missing or ambiguous. If the preview changes before the agent responds, preserve the original feedback and ask whether it applies to the changed element. Never infer approval from a click, annotation, carousel selection or host receipt. Apply an explicit answer once to the matching decision. A replay or a concurrent change must not overwrite a newer choice. Use the existing owner reply and writer rules in `plugins/vh-adlc/references/loop.md:22-24` and `plugins/vh-adlc/references/authority.md:159-184`. The stale-comment case comes from `docs/research/sources.md:66`.
+Use the work item, current document or reviewed commit, and the preview version and selected element where the host supplies them. Ask for clarification when the target is missing or ambiguous. If the preview changes before the agent responds, preserve the original feedback and ask whether it applies to the changed element. Never infer approval from a click, annotation, carousel selection or host receipt. The stale-comment case comes from `docs/research/sources.md:66`.
+
+Immediately before applying an explicit answer, reread the current record and compare the question, target revision, relevant preview and settled choice with the state the owner answered. An already applied answer needs no write. If the target or effect changed, keep the current choice and ask about the current version. Use the existing owner reply and single-writer rules in `plugins/vh-adlc/references/loop.md:22-24` and `plugins/vh-adlc/references/authority.md:148-184`.
+
+Use the host’s conditional edit against the expected contents when available. Otherwise write only under exclusive control of the record. If another writer could intervene and the host cannot enforce the expected contents, leave the proposed change in the handoff. If the edit reports a conflict or an uncertain result, reread the record before continuing. Preserve the newer choice, report any unresolved difference and stop without retrying the old answer. Confirm the recorded result before reporting success.
 
 ### Delivery and recovery
 
@@ -91,20 +97,20 @@ Existing installations can use the prior text workflow. An upgrade requires no d
 
 ## Acceptance Criteria
 
-- [ ] AC-01: A material visual question in investigate, spec or review offers an available native preview and a complete text explanation. A text preference or a question with no visual benefit proceeds directly in text.
-- [ ] AC-02: Codex and Claude Code use their available native design capabilities for a design comparison. A session with a different supported surface uses its available equivalent within its limits.
+- [ ] AC-01: For a material visual question in investigate, spec or review, the agent offers an available native preview without waiting for a request and gives a complete text explanation. A text preference or a question with no visual benefit proceeds directly in text.
+- [ ] AC-02: Codex and Claude Code use their available native design capabilities for a design comparison. When the choice depends on an action, an interactive surface lets the owner try it. A static surface explains the action and its evidence in text.
 - [ ] AC-03: Missing, disabled, ambiguous, denied or failed preview capability leaves all three operations usable through text, with the same decision and evidence and no extra permission or setup requirement.
-- [ ] AC-04: The owner’s chosen details survive resume in the ordinary record. Stale or ambiguous preview feedback cannot change a newer decision, accept a spec or alter an independent review verdict.
+- [ ] AC-04: The owner’s chosen details survive resume in the ordinary record. Stale, replayed or ambiguous feedback and concurrent edits preserve the newer decision. Preview feedback cannot accept a spec or alter an independent review verdict.
 - [ ] AC-05: The installed shared package exposes the same rule to the three operations, and the published guidance distinguishes observed host behavior from unavailable or unverified capabilities.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Use a disposable run-card example with a copy control that crowds a narrow layout. Investigate the observed problem, compare inline and separate controls in a draft, then present an independently reviewed candidate. Inspect each response for the relevant evidence and consequences. Repeat with a text-only request and a non-visual factual question. Fail if a preview obscures a decision, substitutes for evidence or appears in either control. |
-| AC-02 | In Codex desktop with Visualize available and Claude Code with Claude Design available, ask for the same two alternatives and inspect the rendered result and the actual native route. Check the Claude Desktop Browser pane separately against an authorized local candidate. Exercise Antigravity App and web and VS Code with its visual settings enabled. Record client, version, surface, plugin, advertised capability, permission, actual route and observed result. A rendered static comparison must remain usable without scripts. A missing host stays unverified and cannot count as a pass. |
+| AC-01 | Use a disposable run-card example with a copy control that crowds a narrow layout. Start each operation with a permitted native surface and leave the presentation open. Ask why the layout fails, which placement to choose in a draft, then how the independently reviewed candidate compares with the expectation. Require an offer in each first substantive response before asking for a preview. Check the evidence and consequences in text. Repeat with a text-only request and a non-visual factual question. Fail if the offer is missing, the preview substitutes for evidence or either control receives a preview. |
+| AC-02 | In Codex desktop with Visualize available and Claude Code with Claude Design available, request the same inline and separate copy controls. Compare how each works with an abbreviated run ID. On interactive surfaces operate each control and inspect the copied value in an isolated fixture using a synthetic ID. Require the full ID in both cases. Distinguish prototype behavior from the authorized local candidate checked separately in the Claude Desktop Browser pane. Exercise Antigravity App and web and VS Code with visual settings enabled. On static surfaces require a usable comparison without scripts and text explaining the copy action, expected value and evidence or its absence. Record client, version, surface, plugin, advertised capability, permission, actual route and observed result. A missing host stays unverified and cannot count as a pass. |
 | AC-03 | Replay the same question with eight session states. Use interactive inline, static inline, authorized local preview, absent, disabled, ambiguous, denied and failed rendering. The first three must use the matching permitted surface. The other five must yield an actionable text answer with no install, setting change, external transfer or retry loop. Run the disabled cases on Codex and VS Code. Run the absent case on a headless or unknown host. Exercise all three operations without visual tools and compare the decisions and evidence with the enabled cases. |
-| AC-04 | Select the inline control with a copy action, then reopen the record in a text-only session and recover both details. Change the preview before responding to an annotation on the old element. Replay that annotation and an earlier answer, then submit an explicit current answer. Check the canonical record for one current decision and preserved history. Verify the draft still needs normal acceptance and compare the reviewer’s original and stored records with `vh-adlc review check`. A mockup alone must never satisfy a criterion. |
+| AC-04 | Record a separate control, then explicitly choose the inline control with a copy action on a newer preview. Reopen in a text-only session and recover both details. Replay the old annotation, the old answer and the current answer separately. Inspect the record immediately after each replay before any new answer. Require the newer choice, preserved history and no duplicate write. In a disposable copy, change the choice after the agent reads it but before its edit takes effect. Require a rejected conditional edit or a held proposal when exclusive control is unavailable. Check immediately that the intervening choice survives and the agent stops. Repeat with an uncertain edit result and require readback before any retry. Verify the draft still needs normal acceptance and compare the reviewer’s original and stored records with `vh-adlc review check`. A mockup alone must never satisfy a criterion. |
 | AC-05 | Run the package checker and compare the candidate’s installed skill and reference bytes through both Git catalogs. Check the three entry points reach the same guidance. Inspect the built operations and compatibility pages against the actual host records, including failed and missing cases. Exercise an upgrade and rollback with the saved decision text. Verify the published package and website separately after merge, recording the exact revisions or the missing evidence. |
 
 ## Tasks
