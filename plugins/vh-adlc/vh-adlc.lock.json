@@ -1,29 +1,29 @@
 {
-  "version": "0.70.6",
+  "version": "0.75.1",
   "assets": {
     "darwin_amd64": {
-      "name": "vh-adlc_0.70.6_darwin_amd64.tar.gz",
-      "url": "https://github.com/michielvha/vh-adlc/releases/download/v0.70.6/vh-adlc_0.70.6_darwin_amd64.tar.gz",
-      "asset_sha256": "5d328055ccd93de897f6ff9620e40dd91de0ef0d60f351365ffe8d31e0c92f34",
-      "binary_sha256": "c1df0a58e8d7e22164e24789096a5d80ee9260be87409e90f58f3ee6858b2cf7"
+      "name": "vh-adlc_0.75.1_darwin_amd64.tar.gz",
+      "url": "https://github.com/michielvha/vh-adlc/releases/download/v0.75.1/vh-adlc_0.75.1_darwin_amd64.tar.gz",
+      "asset_sha256": "bae405b757c0dde09a2e8f28ea9cde7747e26f148a8642acc8736f40c2c9b981",
+      "binary_sha256": "00c4856936a8461d2809ee9dfcdb9027bac307fb5ae20bcd8d6bf58bf71a8c9b"
     },
     "darwin_arm64": {
-      "name": "vh-adlc_0.70.6_darwin_arm64.tar.gz",
-      "url": "https://github.com/michielvha/vh-adlc/releases/download/v0.70.6/vh-adlc_0.70.6_darwin_arm64.tar.gz",
-      "asset_sha256": "0c9802214906b55535727e847432fa53a2aa6de899f5f88a48a884694e8a7225",
-      "binary_sha256": "74864274d114f9e8a2e62c7a5832b7b915eaeb8e59f6cce16d01b502e903b6a6"
+      "name": "vh-adlc_0.75.1_darwin_arm64.tar.gz",
+      "url": "https://github.com/michielvha/vh-adlc/releases/download/v0.75.1/vh-adlc_0.75.1_darwin_arm64.tar.gz",
+      "asset_sha256": "1b6cb4faba58a6f38debf58a4df591122c69a5bf173b476e3831088c6688e7fb",
+      "binary_sha256": "c361b97146eb9fcc4c89bb8ef84d6139936cea576c48ee6fa188cd71247c8a16"
     },
     "linux_amd64": {
-      "name": "vh-adlc_0.70.6_linux_amd64.tar.gz",
-      "url": "https://github.com/michielvha/vh-adlc/releases/download/v0.70.6/vh-adlc_0.70.6_linux_amd64.tar.gz",
-      "asset_sha256": "4f976da417898dd6fc5e32c471fd52dcc8028def444352c63ef520728600bcaf",
-      "binary_sha256": "a47805f8c5ffd6e54408017663d4d7f616a31cabbe30bcaa6ece1c3fc6f84fc2"
+      "name": "vh-adlc_0.75.1_linux_amd64.tar.gz",
+      "url": "https://github.com/michielvha/vh-adlc/releases/download/v0.75.1/vh-adlc_0.75.1_linux_amd64.tar.gz",
+      "asset_sha256": "c526975ea955eb0e94ee2ad2021131839243725fb022a8014bf9576f6d2b49cc",
+      "binary_sha256": "0f2e5ffa90da5fbf75ed0d5b4a146e5fe5895cce12597fa02e8d562c6dfd35e4"
     },
     "linux_arm64": {
-      "name": "vh-adlc_0.70.6_linux_arm64.tar.gz",
-      "url": "https://github.com/michielvha/vh-adlc/releases/download/v0.70.6/vh-adlc_0.70.6_linux_arm64.tar.gz",
-      "asset_sha256": "6b51291b809cf83024829b7722fbc896bbedaba022599e728e0e6ccff3b9a3e6",
-      "binary_sha256": "5789067ce0050fc5eee381e1914c0bbfd4972678bfa23e78252e5937624fd1e0"
+      "name": "vh-adlc_0.75.1_linux_arm64.tar.gz",
+      "url": "https://github.com/michielvha/vh-adlc/releases/download/v0.75.1/vh-adlc_0.75.1_linux_arm64.tar.gz",
+      "asset_sha256": "3e43652d4583456b95c257a7bf4c051479116565076ee367fbd77fb8c04d452c",
+      "binary_sha256": "1118a5d92b96a1bf2a80199ecf4827dd568449dcddecda408d32d359f6fc585f"
     }
   }
 }

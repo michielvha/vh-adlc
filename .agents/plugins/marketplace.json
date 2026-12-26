@@ -27,6 +27,19 @@
       "category": "Productivity"
     },
     {
+      "name": "vh-adlc-cockpit",
+      "source": {
+        "source": "local",
+        "path": "./plugins/vh-adlc-cockpit"
+      },
+      "description": "Open a read-only Session Cockpit beside the current conversation.",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
       "name": "auth-refresh",
       "source": {
         "source": "url",

@@ -1,5 +1,6 @@
 {
   "name": "vhco-tools",
+  "description": "VH & Co coding-agent plugins for spec-driven development, remote GUI handoffs, Paseo hosts, SSO identity refresh, GitHub App registration, and Codex pairing.",
   "owner": {
     "name": "Michiel VH"
   },
@@ -18,6 +19,11 @@
       "name": "vh-adlc",
       "source": "./plugins/vh-adlc",
       "description": "Shared engineering lifecycle, article/promotion drafting with adopter-owned voice rules, and free-first website SEO assessment."
+    },
+    {
+      "name": "vh-adlc-cockpit",
+      "source": "./plugins/vh-adlc-cockpit/claude",
+      "description": "Open a read-only Session Cockpit beside the current conversation."
     },
     {
       "name": "auth-refresh",

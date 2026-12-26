@@ -1,0 +1,7 @@
+{
+  "name": "codex-qr-pairing",
+  "version": "0.1.1",
+  "description": "Generate a fresh QR code for pairing with the current Codex host.",
+  "logo": "assets/icon.png",
+  "author": { "name": "Michiel VH" }
+}

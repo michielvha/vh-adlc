@@ -49,17 +49,12 @@ var __toCommonJS = (from) => {
 };
 var __moduleCache;
 var __commonJS = (cb, mod) => () => (mod || cb((mod = { exports: {} }).exports, mod), mod.exports);
-var __returnValue = (v) => v;
-function __exportSetter(name, newValue) {
-  this[name] = __returnValue.bind(null, newValue);
-}
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, {
       get: all[name],
       enumerable: true,
-      configurable: true,
-      set: __exportSetter.bind(all, name)
+      configurable: true
     });
 };
 
@@ -1550,3 +1545,5 @@ async function readEntries(bytes, limits) {
     zip.close();
   }
 }
+// Annotate the CommonJS export names for ESM import in node:
+0 && (module.exports = { readEntries: null });

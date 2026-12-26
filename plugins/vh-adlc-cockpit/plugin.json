@@ -1,0 +1,8 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "vh-adlc-cockpit",
+  "version": "0.1.2",
+  "description": "Open a read-only Session Cockpit beside the current Codex conversation.",
+  "author": { "name": "Michiel VH" },
+  "license": "Apache-2.0"
+}

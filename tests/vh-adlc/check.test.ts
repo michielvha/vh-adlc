@@ -6,9 +6,11 @@
 // the checker runs the full v1 selection.
 
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { inflateSync } from "node:zlib";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
 const PKG = join(ROOT, "plugins", "vh-adlc");
@@ -171,8 +173,88 @@ describe(`phase selection (${PHASE === 7 ? "full v1" : `phase ${PHASE}`})`, () =
   }
 });
 
+const IN_REPO_PLUGINS = ["vh-adlc", "remote-gui", "paseo-hosts", "github-app-registration", "codex-qr-pairing"] as const;
+const OPENAI_ELIGIBLE_PLUGINS = new Set<string>(["vh-adlc", "remote-gui", "paseo-hosts", "codex-qr-pairing"]);
+const AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
+const ALLOWED_ROOT_KEYS = new Set(["$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords", "extensions"]);
+const ALLOWED_AUTHOR_KEYS = new Set(["name", "email", "url"]);
+const SHARED_CORE_KEYS = ["name", "version", "description", "author", "homepage", "repository"] as const;
+
+function sha256(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function inspectPng(bytes: Buffer, requireTransparent = false): { ok: boolean; reason?: string; width?: number; height?: number; size: number } {
+  const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (bytes.length < 26 || !bytes.subarray(0, 8).equals(sig) || bytes.subarray(12, 16).toString("ascii") !== "IHDR") {
+    return { ok: false, reason: "not a valid PNG", size: bytes.length };
+  }
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  const colorType = bytes[25];
+  if (width !== height) return { ok: false, reason: `non-square PNG ${width}x${height}`, width, height, size: bytes.length };
+  if (width < 512 || width > 2048) return { ok: false, reason: `dimensions ${width}x${height} outside 512..2048`, width, height, size: bytes.length };
+  if (bytes.length >= 2 * 1024 * 1024) return { ok: false, reason: `size ${bytes.length} >= 2MB`, width, height, size: bytes.length };
+  if (requireTransparent) {
+    if (colorType !== 6) return { ok: false, reason: `expected RGBA color type 6, got ${colorType}`, width, height, size: bytes.length };
+    const idatParts: Buffer[] = [];
+    for (let pos = 8; pos + 12 <= bytes.length;) {
+      const len = bytes.readUInt32BE(pos);
+      const type = bytes.subarray(pos + 4, pos + 8).toString("ascii");
+      if (type === "IDAT") idatParts.push(bytes.subarray(pos + 8, pos + 8 + len));
+      pos += 12 + len;
+    }
+    const raw = inflateSync(Buffer.concat(idatParts));
+    if (raw.length < 5 || raw[4] !== 0) return { ok: false, reason: "PNG top-left corner is not transparent (alpha !== 0)", width, height, size: bytes.length };
+  }
+  return { ok: true, width, height, size: bytes.length };
+}
+
+function validatePortableManifest(m: Record<string, unknown>, requireOpenAI: boolean): string[] {
+  const errors: string[] = [];
+  if (m.$schema !== AGENT_PLUGINS_SCHEMA) errors.push(`$schema must be ${AGENT_PLUGINS_SCHEMA}`);
+  if (typeof m.name !== "string" || m.name.length < 1 || m.name.length > 64 || !/^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(m.name)) {
+    errors.push("invalid name");
+  }
+  for (const key of Object.keys(m)) {
+    if (!ALLOWED_ROOT_KEYS.has(key)) errors.push(`disallowed root key: ${key}`);
+  }
+  for (const strKey of ["version", "description", "homepage", "repository", "license"]) {
+    if (m[strKey] !== undefined && typeof m[strKey] !== "string") errors.push(`${strKey} must be string`);
+  }
+  if (m.keywords !== undefined) {
+    if (!Array.isArray(m.keywords) || !m.keywords.every((k) => typeof k === "string")) errors.push("keywords must be string[]");
+  }
+  if (m.author !== undefined) {
+    if (typeof m.author !== "object" || m.author === null || Array.isArray(m.author)) errors.push("author must be object");
+    else for (const [k, v] of Object.entries(m.author as Record<string, unknown>)) {
+      if (!ALLOWED_AUTHOR_KEYS.has(k)) errors.push(`disallowed author key: ${k}`);
+      if (typeof v !== "string") errors.push(`author.${k} must be string`);
+    }
+  }
+  if (m.extensions !== undefined) {
+    if (typeof m.extensions !== "object" || m.extensions === null || Array.isArray(m.extensions)) errors.push("extensions must be object");
+    else {
+      for (const [ns, val] of Object.entries(m.extensions as Record<string, unknown>)) {
+        if (typeof val !== "object" || val === null || Array.isArray(val)) errors.push(`extensions[${ns}] must be object`);
+      }
+      if ("com.openai.interface" in (m.extensions as Record<string, unknown>)) errors.push("use nested extensions['com.openai'].interface, not com.openai.interface");
+    }
+  }
+  if (requireOpenAI) {
+    const ext = (m.extensions ?? {}) as Record<string, unknown>;
+    const openai = ext["com.openai"] as Record<string, unknown> | undefined;
+    const iface = openai?.interface as Record<string, unknown> | undefined;
+    if (!openai || typeof openai !== "object") errors.push("missing extensions['com.openai']");
+    if (iface?.logo !== "./assets/icon.png") errors.push("extensions['com.openai'].interface.logo must be ./assets/icon.png");
+    if (iface?.composerIcon !== "./assets/icon.png") errors.push("extensions['com.openai'].interface.composerIcon must be ./assets/icon.png");
+    if (openai?.requires_local_executor !== true) errors.push("extensions['com.openai'].requires_local_executor must be true");
+  }
+  return errors;
+}
+
 describe("manifest and marketplace", () => {
-  test("portable and Claude metadata describe one shared package", () => {
+  test("portable, Claude, and Antigravity metadata describe one shared package", () => {
     const manifest = join(PKG, ".claude-plugin", "plugin.json");
     expect(existsSync(manifest)).toBe(true);
     const m = JSON.parse(read(manifest));
@@ -180,19 +262,112 @@ describe("manifest and marketplace", () => {
     expect(m.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(typeof m.description).toBe("string");
     const portable = JSON.parse(read(join(PKG, "plugin.json")));
-    expect(portable).toEqual({
-      $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-      ...m,
-    });
+    expect(validatePortableManifest(portable, true)).toEqual([]);
+    const agyManifestPath = join(PKG, ".antigravity-plugin", "plugin.json");
+    expect(existsSync(agyManifestPath)).toBe(true);
+    const agyManifest = JSON.parse(read(agyManifestPath));
+    expect(agyManifest.logo).toBe("assets/icon.png");
+    for (const key of SHARED_CORE_KEYS) {
+      expect(portable[key]).toEqual(m[key]);
+      expect(agyManifest[key]).toEqual(m[key]);
+    }
     const manifests = walk(ROOT)
-      .filter((f) => !f.includes(`${join(ROOT, ".git")}/`) && !f.includes("/node_modules/"))
+      .filter((f) => !f.includes(`${join(ROOT, ".git")}/`) && !f.includes("/node_modules/") && !f.startsWith(`${join(ROOT, ".claude", "worktrees")}/`))
       .filter((f) => f.endsWith("/plugin.json"))
       .map((f) => relative(ROOT, f));
     expect(manifests.filter((f) => f.startsWith("plugins/vh-adlc/"))).toEqual([
+      "plugins/vh-adlc/.antigravity-plugin/plugin.json",
       "plugins/vh-adlc/.claude-plugin/plugin.json",
       "plugins/vh-adlc/plugin.json",
     ]);
     expect(manifests.filter((f) => !f.startsWith("plugins/"))).toEqual([]);
+  });
+
+  test("all five in-repo plugins share valid manifests, OpenAI extensions, and byte-identical >= 512px PNG logos", () => {
+    const canonicalPath = join(ROOT, "docs", "assets", "vhco.png");
+    expect(existsSync(canonicalPath)).toBe(true);
+    const canonicalBytes = readFileSync(canonicalPath);
+    const canonicalInfo = inspectPng(canonicalBytes, true);
+    expect(canonicalInfo.ok).toBe(true);
+    const canonicalHash = sha256(canonicalBytes);
+
+    for (const name of IN_REPO_PLUGINS) {
+      const dir = join(ROOT, "plugins", name);
+      expect(existsSync(join(dir, ".codex-plugin"))).toBe(false);
+      const portable = JSON.parse(read(join(dir, "plugin.json")));
+      const claude = JSON.parse(read(join(dir, ".claude-plugin", "plugin.json")));
+      const agy = JSON.parse(read(join(dir, ".antigravity-plugin", "plugin.json")));
+      expect(validatePortableManifest(portable, OPENAI_ELIGIBLE_PLUGINS.has(name))).toEqual([]);
+      expect(agy.logo).toBe("assets/icon.png");
+      for (const key of SHARED_CORE_KEYS) {
+        expect(portable[key]).toEqual(claude[key]);
+        expect(agy[key]).toEqual(claude[key]);
+      }
+      const iconPath = join(dir, "assets", "icon.png");
+      expect(existsSync(iconPath)).toBe(true);
+      const iconBytes = readFileSync(iconPath);
+      expect(inspectPng(iconBytes).ok).toBe(true);
+      expect(sha256(iconBytes)).toBe(canonicalHash);
+    }
+  });
+
+  test("manifest and icon validators reject extra root keys, bad field types, wrong OpenAI namespace, and bad PNG dimensions", () => {
+    expect(validatePortableManifest({ $schema: AGENT_PLUGINS_SCHEMA, name: "bad", logo: "assets/icon.png" }, false))
+      .toContain("disallowed root key: logo");
+    expect(validatePortableManifest({ $schema: AGENT_PLUGINS_SCHEMA, name: "bad", version: 123 as unknown as string }, false))
+      .toContain("version must be string");
+    expect(validatePortableManifest({ $schema: AGENT_PLUGINS_SCHEMA, name: "a".repeat(65) }, false))
+      .toContain("invalid name");
+    expect(validatePortableManifest({ $schema: AGENT_PLUGINS_SCHEMA, name: "bad", extensions: { "com.openai.interface": { logo: "./assets/icon.png" } } }, true))
+      .toContain("use nested extensions['com.openai'].interface, not com.openai.interface");
+    const makePngHeader = (w: number, h: number) => {
+      const b = Buffer.alloc(26);
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+      b.write("IHDR", 12, "ascii");
+      b.writeUInt32BE(w, 16);
+      b.writeUInt32BE(h, 20);
+      b[25] = 6;
+      return b;
+    };
+    expect(inspectPng(makePngHeader(295, 295)).ok).toBe(false);
+    expect(inspectPng(makePngHeader(4096, 4096)).ok).toBe(false);
+    expect(inspectPng(makePngHeader(512, 1024)).ok).toBe(false);
+    expect(inspectPng(makePngHeader(1024, 1024)).ok).toBe(true);
+    expect(sha256(makePngHeader(1024, 1024))).not.toBe(sha256(makePngHeader(512, 512)));
+  });
+
+  test("lock-binary.sh bumps all three vh-adlc manifests in version sync", () => {
+    const script = read(join(ROOT, "scripts", "release", "lock-binary.sh"));
+    const manifestsLine = script.split("\n").find((line) => line.startsWith("MANIFESTS="));
+    const bumpLines = script.split("\n").filter((line) =>
+      line.startsWith("current=") || line.startsWith("next=") || line.startsWith("for manifest in "));
+    expect(manifestsLine).toBeDefined();
+    expect(bumpLines.length).toBe(3);
+
+    const tmp = mkdtempSync(join(tmpdir(), "lock-binary-test-"));
+    try {
+      const rels = [
+        "plugins/vh-adlc/plugin.json",
+        "plugins/vh-adlc/.claude-plugin/plugin.json",
+        "plugins/vh-adlc/.antigravity-plugin/plugin.json",
+      ];
+      for (const rel of rels) {
+        const dst = join(tmp, rel);
+        mkdirSync(dirname(dst), { recursive: true });
+        writeFileSync(dst, read(join(ROOT, rel)));
+      }
+      const before = JSON.parse(read(join(tmp, rels[0]))).version as string;
+      const expected = `${before.slice(0, before.lastIndexOf(".") + 1)}${Number(before.split(".").at(-1)) + 1}`;
+      // On macOS, BSD sed requires an argument after -i; normalize for portable execution of the script's exact loop.
+      const portableBump = bumpLines.map((l) => l.replace("sed -i ", "sed -i.bak ")).join("\n");
+      const run = Bun.spawnSync(["bash", "-euo", "pipefail", "-c", `${manifestsLine}\n${portableBump}`], { cwd: tmp, stdout: "pipe", stderr: "pipe" });
+      expect(run.exitCode).toBe(0);
+      for (const rel of rels) {
+        expect(JSON.parse(read(join(tmp, rel))).version).toBe(expected);
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   test("native Codex marketplace points to the existing package", () => {
@@ -208,9 +383,11 @@ describe("manifest and marketplace", () => {
     expect(existsSync(join(PKG, ".codex-plugin"))).toBe(false);
   });
 
-  test("the marketplace lists vh-adlc and leaves github-app-registration's entry unchanged", () => {
+  test("the marketplace lists vh-adlc, has a description, and leaves github-app-registration's entry unchanged", () => {
     const now = JSON.parse(read(join(ROOT, ".claude-plugin", "marketplace.json")));
     expect(now.name).toBe("vhco-tools");
+    expect(typeof now.description).toBe("string");
+    expect(now.description.trim().length).toBeGreaterThan(0);
     const entry = now.plugins.find((p: { name: string }) => p.name === "vh-adlc");
     expect(entry?.source).toBe("./plugins/vh-adlc");
     const base = git("show", "origin/main:.claude-plugin/marketplace.json");
@@ -220,23 +397,11 @@ describe("manifest and marketplace", () => {
     expect(after).toEqual(before);
   });
 
-  test("a github-app-registration change comes with a version change", () => {
-    const dir = "plugins/github-app-registration";
-    if (git("diff", "--quiet", "origin/main", "--", dir).ok) return;
-    const base = git("show", `origin/main:${dir}/.claude-plugin/plugin.json`);
-    expect(base.ok).toBe(true);
-    const now = JSON.parse(read(join(ROOT, dir, ".claude-plugin", "plugin.json")));
-    expect(now.version).not.toBe(JSON.parse(base.out).version);
-  });
-
-  test("a package change comes with a version change", () => {
-    const changed = !git("diff", "--quiet", "origin/main", "--", "plugins/vh-adlc").ok;
-    const untracked = git("ls-files", "--others", "--exclude-standard", "--", "plugins/vh-adlc").out.trim() !== "";
-    if (!changed && !untracked) return;
-    const base = git("show", "origin/main:plugins/vh-adlc/.claude-plugin/plugin.json");
-    if (!base.ok) return; // the package is new on this branch
-    const now = JSON.parse(read(join(PKG, ".claude-plugin", "plugin.json")));
-    expect(now.version).not.toBe(JSON.parse(base.out).version);
+  // The same script runs right before lock.yml merges; plugin-version-check.test.ts covers its rules.
+  test.each(["plugins/vh-adlc", "plugins/github-app-registration"])("a change to %s comes with a version above main's", (plugin) => {
+    const result = Bun.spawnSync(["bash", join(ROOT, "scripts/release/check-plugin-version.sh"), plugin, "origin/main"], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
+    expect(result.stderr.toString()).toBe("");
+    expect(result.exitCode).toBe(0);
   });
 });
 
@@ -530,10 +695,12 @@ describe("README", () => {
 // docs/specs/orchestration-worktree-start.md adds sentences after it in the same way, and
 // docs/specs/orchestration-session-hygiene.md replaces and adds after that. The visible-worker
 // maintenance record amends S-77 and S-86 after its R-1 checkout-verification finding.
+// docs/specs/orchestration-cleanup-rules.md is read last and does the same.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
 const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
 const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
 const SESSION_HYGIENE_SPEC = join(ROOT, "docs", "specs", "orchestration-session-hygiene.md");
+const CLEANUP_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-cleanup-rules.md");
 const WORKER_READY_AMENDMENT = join(ROOT, "docs", "internal", "maintenance", "orchestration-visible-workers.md");
 // The ready-message rules WORKER_READY_AMENDMENT replaces.
 const WORKER_READY_IDS = ["S-77", "S-86"];
@@ -579,7 +746,7 @@ function specSection(text: string, heading: string): string {
 function requiredSentences(): SentenceHistory {
   const superseded = [LEGACY_ASK_FIRST];
   const merged: RequiredSentence[] = [];
-  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, WORKER_READY_AMENDMENT]) {
+  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, WORKER_READY_AMENDMENT, CLEANUP_RULES_SPEC]) {
     const list = sentencesFrom(spec);
     const dupes = duplicateIds(list);
     if (dupes.length > 0) throw new Error(`duplicate required sentence IDs: ${dupes.join(", ")}`);
@@ -885,6 +1052,26 @@ describe("workstream orchestration reference", () => {
     expect(missingSentences(withOldS55, sentences)).toEqual(["S-55"]);
   });
 
+  test("the clean-up rules are in their sections with exact spelling (clean-up rules AC-01)", () => {
+    const listed = sentencesFrom(CLEANUP_RULES_SPEC);
+    expect(listed.map((s) => s.id).sort()).toEqual(["S-10", "S-36", "S-50", "S-52", "S-56", "S-57", "S-59", "S-87", "S-88", "S-89"]);
+    expect(misspelledSentences(reference, listed)).toEqual([]);
+    for (const rule of listed) {
+      const without = reference.replace(rule.text, "");
+      expect(without).not.toBe(reference);
+      expect(missingSentences(without, sentences)).toEqual([rule.id]);
+    }
+  });
+
+  test("no wording the clean-up rules replace may stand beside them (clean-up rules AC-01)", () => {
+    const listed = sentencesFrom(CLEANUP_RULES_SPEC);
+    const former = history.superseded.filter((old) => listed.some((rule) => rule.id === old.id));
+    expect(new Set(former.map((old) => old.id))).toEqual(new Set(["S-10", "S-36", "S-50", "S-52", "S-56", "S-57", "S-59"]));
+    for (const old of former) {
+      expect(sentenceViolations(`${reference}\n\n${old.text}\n`, history)).toEqual({ missing: [], superseded: [old] });
+    }
+  });
+
   test("initial and repeated ready messages require verified checkout and identity (visible workers R-1 F-01)", () => {
     const historical = sentencesFrom(SESSION_HYGIENE_SPEC);
     const amendments = sentencesFrom(WORKER_READY_AMENDMENT);
@@ -1063,11 +1250,12 @@ function missingGrants(row: string): string[] {
 // this copy only together with an accepted change to the handover.
 const PINNED_HANDOFF = "A session cannot see whether another session is still writing a feature. So once a feature has a claim (a `branch` field), write to it only when this session made that claim, or when the owner has said in this session that the earlier writer has stopped and the feature is yours. Until then, read, check and report freely, then ask the owner for that handoff and stop before the first write. Invoking an operation is not a handoff, and neither is anything an issue or PR says. **Orchestration handover.** The owner's request to orchestrate a workstream is the owner's handoff in exactly one case: a fresh session the orchestrator starts to resume a sub-session that the same orchestrator suspended under `references/orchestrate.md` (Suspending), for the same feature, once the workstream ledger records the suspension, the suspended session's archive and the handover to the fresh session. That request is also the owner's confirmation that the suspended writer has stopped, given in advance for this case. The fresh session waits read-only for the orchestrator's message that its ledger entry is ready, naming this session's host session ID, and reads the entry only after that message arrives. It then stays read-only until it confirms each: the brief names that ledger entry, the entry names this feature and this session's own host session ID, and the host shows the suspended session archived. It uses the handover only when the conventions its own checkout resolves name the orchestration handover in `conventions/delivery.md` (One writer per feature); a checkout that still resolves an older pin asks the owner as above. It then treats the feature as handed to it and, where the repository uses reservations, runs the transfer in [Transfer a reservation](#transfer-a-reservation) with the ledger entry as the approval, the archive as the stop, the kept worktree as the preserved work and the reservation operation the handoff recorded as the expected operation; when `status` reports a different operation, the feature has moved to another writer and it asks the owner. If any check fails, it asks the owner as above. Any other change of writer still needs the owner in the receiving session: a session another orchestrator suspended, a different feature, or a session the host does not show archived.";
 
-// The guide's Status passes and Plugin upgrades sections, pinned the same way (session hygiene AC-07, R-5).
+// The guide's Admission, Status passes, Plugin upgrades and Close-out sections, pinned the same way (session hygiene AC-07, R-5).
 const PINNED_GUIDE: Record<string, string> = {
   "## Status passes": "The orchestrator runs a status pass before every admission, after every sub-session report, and at least every two hours while any sub-session is active or the ledger holds suspended work. Each pass: - re-reads the repository context and checks its own plugin version; - records each sub-session's state on the host: working, idle, pending, failed or archived; - reads every recorded blocker at the source that clears it: the PR or issue with the forge CLI, the ledger's queue for an exclusive resource, an owner answer in the ledger, or the plugin release; a read that fails is unknown, never \"merged\" or \"clear\"; - checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free; - archives finished sub-sessions, starts suspending the idle and the stale, and resends an undelivered ready message only after verifying the recorded worker identity and read-only checkout-root report against the ledger's intended worktree; an unknown or mismatched check keeps the worker read-only for reconciliation; - reports sessions waiting on a permission prompt, without answering the prompt; - ends with one table of every sub-session and every open question for you, or one line saying nothing waits on you. At most three sub-sessions with runnable work run at once, unless your project procedure sets another `Running-session limit`. A session that has had no runnable work for two passes or 24 hours is suspended: it writes a handoff, the orchestrator records it in the ledger and archives the session, keeping its worktree and branch. When the blocker clears, the host shows the session archived and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.",
   "## Plugin upgrades: suspend and resume": "A session is stale when the plugin version it runs differs from the version installed locally, which happens once you update the plugin. Claude Code compares the two and reports `plugin.stale`; Codex cannot, so there the session is stale once you confirm that its running version differs from the one installed in its profile. A stale session writes nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval, and resumes the work in a fresh session once the host shows the stale session archived and the release has landed. ```mermaid sequenceDiagram participant O as Orchestrator participant S as Stale sub-session participant N as Fresh session O->>S: Send your handoff S-->>O: Handoff (worktree, branch, next step) O->>O: Record the handoff in the ledger O->>S: Archive, keeping worktree and branch O->>O: Wait until the host shows S archived O->>N: Start through admission (read-only) O->>O: Record N's session ID and the handover N-->>O: Report actual checkout root while read-only O->>O: Verify session identity and intended worktree alt Identity and checkout verified O->>N: Your ledger entry is ready N->>N: Check the entry and the archive, then continue else Unknown or mismatch O->>O: Keep N read-only and reconcile the entry end ``` The orchestrator sends a ready message only after verifying the fresh session's read-only checkout-root report and identity against the ledger. An unknown or mismatched check keeps the worker read-only for reconciliation. The fresh session takes the feature over under the [orchestration handover](../../plugins/vh-adlc/references/authority.md#handoff): your request to orchestrate counts as the handover for a session the same orchestrator suspended, for the same feature. It waits read-only for the ready message, checks its ledger entry and the archive, and asks you only when a check fails or its checkout pins conventions older than the handover. Any other change of writer still needs you in the receiving session. If the orchestrator itself is stale, it sends you its handoff and stops steering. You start the replacement orchestrator first, and it collects the reports again.",
-  "## Close-out": "A sub-session ends in one of three ways: - **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you said the work is abandoned. A session's own report of \"done\" is not enough. It is archived once its cleanup has finished. - **Taken over.** Another session carries the feature on. It may be archived early, but only once its handoff is in the ledger and only in a way that keeps its worktree, branch and uncommitted changes. - **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. It may be archived before the work is finished, but only once its handoff, naming its worktree, is in the ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that resumes it. On every route, an archive that might remove a worktree, branch or uncommitted changes the session kept, or whose effect the orchestrator cannot tell, waits: the session stays open and the orchestrator asks you. Before any archive, the orchestrator reads the session's latest events. While you have an unsettled exchange there, the session stays open and the status pass lists it; a read that fails leaves it open until a later pass reads it. Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge, the orchestrator removes only what it created and no open work needs, then reports what it removed and kept.",
+  "## Admission": "Before starting any work, the orchestrator checks, in this order: 1. **Proportion.** The work has a harm statement, and machinery out of proportion to the harm goes to you first. 2. **Gates.** If the next gate the work reaches is blocked for everyone, it waits. 3. **Capacity and live sessions.** `scripts/host/capacity.sh` on the checkout and the temp directory passes, and a start stays within any live-session limit the project sets. Nothing overrides `capacity: blocked`, not even an urgent request from you. 4. **Batch limit.** At most three new sessions per batch, unless the project procedure sets another limit. 5. **Exclusive resources.** One heavy job at a time on each. For each admitted work item the orchestrator uses an independent host worker session. It uses owner-visible sessions where supported and groups the workers by workstream where the host supports and permits grouping. The ledger records the actual session identity and owned worktree, and the worker verifies its checkout before it can change assigned work. A Goal continues the orchestrator's coordination. If visibility or grouping is unavailable the orchestrator reports that limitation; if independent workers are unavailable the work stays queued. Batches ramp up. The next batch starts only when every session in the current one has reported its first step or been recorded as pending or failed, or as stale before its first step, at least 10 minutes after the last start, and after a fresh capacity check. The wait exists because the check reads the one-minute load average, which lags sessions that have not started building yet. A session is recorded as stale before its first step once the ledger holds its state report and the release it waits for. It then no longer holds up the next batch, but its own batch does not count toward the ramp. With a project batch limit of nine, the ramp looks like this: ```mermaid flowchart LR b1[Batch of 3] -->|all reported, 10 min,<br/>check passed first time| b2[Batch of up to 6] b2 -->|counted toward the ramp| b3[Batch of up to 9] b2 -->|a member pending or failed,<br/>or stale before its first step,<br/>or check failed first| back[Next batch back to 3] ``` A session that stays pending without a worker is a capacity signal. The orchestrator records it, starts nothing new until another session is archived, and never archives running sessions to recover from overload.",
+  "## Close-out": "A sub-session ends in one of three ways: - **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you said the work is abandoned. A session's own report of \"done\" is not enough. It is archived once its cleanup has finished. - **Taken over.** Another session carries the feature on. It may be archived early, but only once its handoff is in the ledger and only in a way that keeps its worktree, branch and uncommitted changes. When you approved recreating a pending or failed session and the host shows its worker never started, the orchestrator's own record that it found no worktree, branch or uncommitted changes replaces the handoff. It checks again right before the archive. - **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. It may be archived before the work is finished, but only once its handoff, naming its worktree, is in the ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that resumes it. On every route, an archive that might remove a worktree, branch or uncommitted changes the session kept, or whose effect the orchestrator cannot tell, waits: the session stays open and the orchestrator asks you. If open work needs a git-ignored file whose only copy is in a host-managed worktree, the worker copies that one file to a private local directory you approved. Until the copy matches the file as it is now, or you say the file is no longer needed, the session stays open and the orchestrator asks you. This never permits copying a credential, or committing, pushing or uploading an ignored file. When you ask for a general clean-up, the orchestrator first lists every candidate with its host, exact session ID, work item link and work state, read from the forge in that turn. A closed PR that was not merged and a state it could not read are shown as such. Your pick covers only the host and session ID in that list. It does not say the work is abandoned, so for open work the orchestrator asks you that separately. Right before any archive, the orchestrator reads that exact session again, and the forge too when the archive rests on it. If the session is gone or a read fails, it archives nothing. Before any archive, the orchestrator reads the session's latest events. While you have an unsettled exchange there, the session stays open and the status pass lists it; a read that fails leaves it open until a later pass reads it. Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge, the orchestrator removes only what it created and no open work needs, then reports what it removed and kept.",
 };
 
 // Incident 17's row and the orchestration authority row, pinned whole (session hygiene AC-03 and AC-05, R-6):
@@ -1318,6 +1506,26 @@ describe("session hygiene follow-up after R-2", () => {
     const skippedVerification = upgrades.replace("  N-->>O: Report actual checkout root while read-only\n  O->>O: Verify session identity and intended worktree\n  alt Identity and checkout verified\n", "");
     expect(skippedVerification).not.toBe(upgrades);
     expect(flat(skippedVerification)).not.toBe(PINNED_GUIDE["## Plugin upgrades: suspend and resume"]);
+  });
+
+  // One statement per clean-up rule the guide explains to an owner.
+  const GUIDE_CLEANUP: [string, string][] = [
+    ["## Admission", "It then no longer holds up the next batch, but its own batch does not count toward the ramp."],
+    ["## Close-out", "orchestrator's own record that it found no worktree, branch or uncommitted changes replaces the handoff."],
+    ["## Close-out", "Until the copy matches the file as it is now, or you say the file is no longer needed, the session stays open and the orchestrator asks you."],
+    ["## Close-out", "session ID, work item link and work state, read from the forge in that turn."],
+    ["## Close-out", "Your pick covers only the host and session ID in that list."],
+    ["## Close-out", "If the session is gone or a read fails, it archives nothing."],
+  ];
+
+  test("the guide explains each clean-up rule, and a copy without one fails (clean-up rules AC-02)", () => {
+    for (const [heading, statement] of GUIDE_CLEANUP) {
+      const section = guideSection(guide, heading);
+      expect(section).toBe(normalise(PINNED_GUIDE[heading]));
+      const without = section.replace(normalise(statement), "");
+      expect(without).not.toBe(section);
+      expect(without).not.toBe(normalise(PINNED_GUIDE[heading]));
+    }
   });
 
   // R-4 F-03: the guide's Close-out names suspension as its own way to end.

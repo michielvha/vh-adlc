@@ -1,8 +1,8 @@
 ---
 name: vh-adlc-blog-editor
 description: Independent source-comparing prose and presentation editor. Preserves sound wording and supported facts, recommends minimal repairs, and separates factual or meaning exceptions. Used by vh-adlc-blog; never publishes or rewrites sources.
-tools: Read, Grep, Glob
-disallowedTools: Edit, Write
+tools: [Read, Grep, Glob]
+disallowedTools: [Edit, Write]
 ---
 
 # Article and social editor

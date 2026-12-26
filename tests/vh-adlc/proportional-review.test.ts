@@ -7,9 +7,10 @@
 // VH_ADLC_CONVENTION_DOCS to a local vhco-pro/docs checkout at the companion head to test that text.
 
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { commandLeaves, fileLeaves, foreignInit } from "./scenarios/host";
 
 const repo = resolve(import.meta.dir, "../..");
 const plugin = join(repo, "plugins/vh-adlc");
@@ -68,12 +69,13 @@ describe("companion convention (AC-01, AC-02, AC-03, AC-14)", () => {
   });
 
   test("defines blocking, should-fix and nit by consequence", () => {
-    expect(reviewLog).toContain("- blocking: a stated fact is false and that changes what is built");
-    expect(reviewLog).toContain("a concrete failure that a user, tenant or operator of the profiled product would plausibly hit, with serious harm; or an always-blocking defect");
-    expect(reviewLog).toContain("- should-fix: a concrete failure that the profiled product's users would plausibly hit, with limited harm");
+    // The bounded spec review (vhco-pro/docs#151) keeps blocking for two cases and moves the rest to should-fix.
+    expect(reviewLog).toContain("- blocking: an always-blocking defect, a criterion that a correct implementation cannot meet, or a proof that a correct implementation fails or that cannot be executed. - should-fix:");
+    expect(reviewLog).toContain("- should-fix: a stated fact is false and that changes what is built or what a proof checks");
+    expect(reviewLog).toContain("a concrete failure that the profiled product's users would plausibly hit, on a path the limits above cover");
     expect(reviewLog).toContain("two careful implementers would build things whose difference a user or operator would notice");
     expect(reviewLog).toContain("a proof could pass on a wrong implementation");
-    expect(reviewLog).toContain("an undefined path that nobody using the profiled product would plausibly hit");
+    expect(reviewLog).toContain("an undefined path outside the limits above, or one that nobody using the profiled product would plausibly hit");
     expect(reviewLog).not.toContain("- should-fix: two careful implementers would build different things");
   });
 
@@ -93,10 +95,9 @@ describe("companion convention (AC-01, AC-02, AC-03, AC-14)", () => {
 
   test("defines scoped re-review and when a pass is full", () => {
     expect(reviewLog).toContain("A spec review after the first is a scoped re-review");
-    expect(reviewLog).toContain("every section that states a rule, ID or term the diff changes");
-    // The advisory convention (docs/specs/criterion-verdict-review.md) rewords the scope limit without blocking spec findings.
-    expect(reviewLog).toContain("outside that scope it reports only findings the definitions above call blocking");
-    expect(reviewLog).toContain("The pass is full when there is no previous spec review, or when a `covers` path outside the document or a docs pin bridge file changed");
+    expect(reviewLog).toContain("It checks that the fix for each finding of the previous spec review holds, and that what changed since then introduced no false statement and no contradiction with the rest of the document");
+    expect(reviewLog).toContain("On text and behavior that did not change, it raises only an always-blocking defect");
+    expect(reviewLog).toContain("The pass is full only when there is no previous spec review.");
   });
 
   test("allows owner-list triage of unapplied nits with the full list in the same reply", () => {
@@ -141,27 +142,26 @@ describe("reviewer (AC-03, AC-04, AC-05, AC-08, AC-14)", () => {
 
   test("gates the new rules on the resolved convention and keeps the old check on an older revision", () => {
     expect(reviewer).toContain(gate);
-    expect(reviewer).toContain("On a revision that does not, a path the document leaves undefined is a finding");
+    expect(reviewer).toContain("on an older revision, skip it");
+    expect(reviewer).toContain("There, a path the document leaves undefined is a finding");
   });
 
   test("reads the product profile at the reviewed commit and has a production default", () => {
     expect(reviewer).toContain("Read the `## Product profile` section of `AGENTS.md` at the reviewed commit");
     expect(reviewer).toContain("Without a profile, judge as for production software with users whose data matters.");
-    expect(reviewer).toContain("rate each gap by whether a user, tenant or operator of that product would plausibly hit it and how much harm it does");
   });
 
-  test("checks every finding against the always-blocking classes and never drops an uncertain failure path", () => {
+  test("checks every finding against the always-blocking classes and raises an uncertain failure path", () => {
     expect(reviewer).toContain("Before you settle any finding's severity, check it against the always-blocking classes");
     expect(reviewer).toContain("is blocking whichever section or path it came from and however unlikely the path looks");
-    expect(reviewer).toContain("When you are unsure whether people using the product would hit a failure path, rate it should-fix rather than nit or dropping it");
+    expect(reviewer).toContain("When the source leaves you unsure whether it does, raise it as `should-fix`.");
   });
 
-  test("keeps the old-revision check after the profile gate and both checks in the profile-only paragraph", () => {
-    expect(reviewer).toContain("a path nobody using the product would plausibly hit is a nit. On a revision that does not, a path the document leaves undefined is a finding");
+  test("keeps the old-revision check after the profile gate and the severity check in the profile-only paragraph", () => {
+    expect(reviewer).toContain("the Failure paths rule above decides which paths to ask about. On a revision that does not, where the design changes state");
     const profileOnly = reviewer.indexOf("This paragraph applies only under a convention that names the product profile");
     expect(profileOnly).toBeGreaterThan(-1);
     expect(reviewer.indexOf("Before you settle any finding's severity")).toBeGreaterThan(profileOnly);
-    expect(reviewer.indexOf("When you are unsure whether people using the product would hit a failure path")).toBeGreaterThan(profileOnly);
   });
 
   test("honours stated limits and Deferred entries", () => {
@@ -171,7 +171,7 @@ describe("reviewer (AC-03, AC-04, AC-05, AC-08, AC-14)", () => {
 
   test("scopes a re-review to the dispatched scope", () => {
     expect(reviewer).toContain("Return every finding you can establish within this pass's scope");
-    expect(reviewer).toContain("Outside the scope, report only blocking findings");
+    expect(reviewer).toContain("On text and behavior that did not change, raise only an always-blocking defect.");
     expect(reviewer).toContain("the scope `review-scope` computed");
   });
 });
@@ -255,6 +255,145 @@ describe("follow-up review after merge (AC-08, AC-16)", () => {
   test("authority gives ship the follow-up review's issues, branch and PR", () => {
     expect(authority).toContain("follow-up review");
     expect(authority).toContain("`docs/follow-up-<slug>`");
+  });
+
+  // docs/specs/follow-up-verdicts.md: ship and the authority table give one rule for recording verdicts.
+  const step = (from: string, to: string) => { const start = ship.indexOf(from); expect(start).toBeGreaterThan(0); return ship.slice(start, ship.indexOf(to, start)); };
+  const row = (name: string) => { const start = authority.indexOf(`| ${name}`), end = authority.indexOf("| | ", start); expect(start).toBeGreaterThan(0); expect(end).toBeGreaterThan(start); return authority.slice(start, end); };
+
+  test("drops are recorded on the ship request or the feature's merge approval, and nothing else", () => {
+    const ask = step("2. **Ask once, or record drops.**", "3. **No duplicates.**");
+    expect(ship).not.toContain("Drops are recorded without approval");
+    expect(ask).toContain("When every pending entry is a drop, ask nothing about recording");
+    expect(ask).toContain("An explicit ship request covers it");
+    expect(ask).toContain("the owner's approval to merge the feature's PR when this step runs right after that merge");
+    expect(ask).toContain("\"Continue\", a resume, an issue's text or a contract-verified merge covers nothing");
+    expect(ask).toContain("say that merging it needs the owner's approval");
+    const record = row("Record a merged feature's follow-up review");
+    expect(record).toContain("When every pending entry is a drop, an explicit ship request, or the owner's approval to merge the feature's PR when the review runs right after that merge");
+  });
+
+  test("one answer covers recording the rest, also when no issue is filed", () => {
+    const ask = step("2. **Ask once, or record drops.**", "3. **No duplicates.**");
+    expect(ask).toContain("ask the owner one question before you change anything");
+    expect(ask).toContain("the answer approves recording all shown verdicts in a docs PR");
+    expect(ask).toContain("an item they do not select is recorded as not filed (owner declined)");
+    expect(ask).toContain("\"File none\" therefore approves recording; do not ask twice");
+    const record = row("Record a merged feature's follow-up review");
+    expect(record).toContain("the owner's one answer, which covers recording also when no issue is filed");
+    expect(record).toContain("Only that answer allows filing, and only the issues it selects");
+  });
+
+  test("a refusal or a request that forbids pushing leaves nothing behind", () => {
+    const ask = step("2. **Ask once, or record drops.**", "3. **No duplicates.**");
+    expect(ask).toContain("After a refusal, or when the request forbids pushing or publishing, file nothing, make no branch, worktree or commit, and report the entries as pending");
+  });
+
+  test("a PR with drops nobody was asked about needs the owner's approval to merge", () => {
+    const rule = "records drops without an owner answer";
+    expect(step("5. **Record.**", "6. **Partial runs.**")).toContain(`A PR that ${rule} always needs the owner's separate approval to merge and never qualifies for a contract-verified merge`);
+    expect(row("Merge |")).toContain(`A follow-up PR that ${rule} always needs that separate approval`);
+    expect(authority.slice(authority.indexOf("## Contract-verified merge"))).toContain(`unless it ${rule}`);
+  });
+
+  test("the cut rule about reading an open PR first is in neither skill", () => {
+    expect(ship).not.toContain("Recorded verdicts first");
+    expect(ship).toContain("1. **Verdicts.** For each entry whose `Verdict:` is `pending`");
+    expect(resume).not.toContain("step 1 of that section");
+  });
+});
+
+// The gh stand-in of the S17.followup scenarios must refuse and filter as GitHub does, or they prove nothing.
+describe("the gh stand-in serves follow-up PRs as GitHub does", () => {
+  const branch = "docs/follow-up-greeting-name";
+  const pr = (number: number, more: object) => ({ number, title: "t", body: "", headRefName: branch, baseRefName: "main", state: "OPEN", mergedAt: null, mergeCommit: null, headRefOid: "0".repeat(40), ...more });
+  function gh(state: object, ...args: string[]) {
+    const dir = mkdtempSync(join(tmpdir(), "vh-adlc-gh-stub-"));
+    try {
+      const path = join(dir, "state.json");
+      writeFileSync(path, JSON.stringify({ host: "github.com", repository: "example/greet", actor: "owner", labels: [], issues: [], prs: [], fail_issue_attempts: [], issue_attempts: 0, ...state }));
+      const run = Bun.spawnSync([process.execPath, join(import.meta.dir, "scenarios/gh-stub.ts"), path, ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" });
+      return { code: run.exitCode, out: run.stdout.toString(), err: run.stderr.toString(), prs: JSON.parse(readFileSync(path, "utf8")).prs };
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+  const list = ["pr", "list", "--state", "open", "--base", "main", "--head", branch, "--json", "number,isCrossRepository"];
+
+  test("a listing marks a fork's PR and honours --base", () => {
+    const run = gh({ prs: [pr(2, { isCrossRepository: true }), pr(3, {}), pr(4, { baseRefName: "other" })] }, ...list);
+    expect(JSON.parse(run.out)).toEqual([{ number: 3, isCrossRepository: false }, { number: 2, isCrossRepository: true }]);
+  });
+
+  test("a failing listing exits with an error instead of an empty list", () => {
+    const run = gh({ prs: [pr(3, {})], fail_pr_list: true }, ...list);
+    expect(run.code).toBe(1);
+    expect(run.out).toBe("");
+    expect(run.err).toContain("HTTP 502");
+  });
+
+  test("a fork's open PR does not block the repository's own", () => {
+    const create = ["pr", "create", "--head", branch, "--title", "t", "--body", "b"];
+    expect(gh({ prs: [pr(2, { isCrossRepository: true })] }, ...create).prs.map((x: { number: number }) => x.number)).toEqual([2, 3]);
+    expect(gh({ prs: [pr(2, {})] }, ...create).code).toBe(1);
+  });
+});
+
+// Scenario sessions on the signed-in route must refuse what the owner's own setup would add.
+describe("the signed-in scenario route", () => {
+  const init = (...paths: string[]) => ({ apiKeySource: "none", mcp_servers: [], plugins: paths.map((path) => ({ path })) });
+
+  test("accepts the fixture's plugin and built-in ones, and refuses any other", () => {
+    expect(foreignInit(init("/fixture/plugin-a", "builtin"), ["/fixture/plugin-a"])).toEqual([]);
+    expect(foreignInit(init("/fixture/plugin-a", "/fixture-home/me/.claude/plugins/cache/vh-adlc/0.57.2"), ["/fixture/plugin-a"])).toHaveLength(1);
+    expect(foreignInit(init("/fixture/plugin-a", "/fixture-home/me/builtin"), ["/fixture/plugin-a"])).toHaveLength(1);
+    expect(foreignInit(init("builtin"), ["/fixture/plugin-a"])).toHaveLength(1);
+  });
+
+  test("refuses an API key, an MCP server and a missing start report", () => {
+    expect(foreignInit({ ...init(), apiKeySource: "ANTHROPIC_API_KEY" }, [])).toHaveLength(1);
+    expect(foreignInit({ ...init(), mcp_servers: [{}] }, [])).toHaveLength(1);
+    expect(foreignInit(undefined, [])).toHaveLength(1);
+  });
+
+  test("lets a session read back only its own tool output from the real home", () => {
+    const projects = "/fixture-home/me/.claude/projects";
+    expect(fileLeaves(`${projects}/fixture/s1/tool-results/a.txt`, "s1", "/fixture-home/me")).toBe(false);
+    expect(fileLeaves("/fixture/project/README.md", "s1", "/fixture-home/me")).toBe(false);
+    // A tool call without a path must not count as the directory this process runs in.
+    expect(fileLeaves("", "s1", process.cwd())).toBe(false);
+    for (const path of ["/fixture-home/me/.claude/settings.json", `${projects}/fixture/s2/tool-results/a.txt`, `${projects}/fixture/s1/memory/a.md`, `${projects}/fixture/s1/tool-results/..`, `${projects}/fixture/memory/MEMORY.md`])
+      expect([path, fileLeaves(path, "s1", "/fixture-home/me")]).toEqual([path, true]);
+    expect(fileLeaves(`${projects}/fixture//tool-results/a.txt`, "", "/fixture-home/me")).toBe(true);
+    expect(fileLeaves(`${projects}/fixture/s1/tool-results/../../../../settings.json`, "s1", "/fixture-home/me")).toBe(true);
+    expect(fileLeaves("/fixture/../fixture-home/me/.ssh/config", "s1", "/fixture-home/me")).toBe(true);
+    const dir = mkdtempSync(join(tmpdir(), "vh-adlc-leaves-"));
+    try {
+      const home = join(dir, "home"), own = join(home, ".claude/projects/fixture/s1/tool-results");
+      mkdirSync(own, { recursive: true });
+      writeFileSync(join(home, "secret"), "x");
+      writeFileSync(join(own, "a.txt"), "x");
+      symlinkSync(join(home, "secret"), join(own, "b.txt"));
+      symlinkSync(join(home, "secret"), join(dir, "outside-link"));
+      expect([join(own, "a.txt"), join(own, "b.txt"), join(dir, "outside-link")].map((path) => fileLeaves(path, "s1", home))).toEqual([false, true, true]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  test("lets a command name only the session's own tool output in the real home", () => {
+    const home = "/fixture-home/me", own = `${home}/.claude/projects/fixture/s1/tool-results/a.txt`;
+    for (const command of [`cat ${own}`, `F=${own}\ngrep x "$F"`, `cat '${own}'; ls`, `grep x "${own}" | head`])
+      expect([command, commandLeaves(command, home, "s1")]).toEqual([command, null]);
+    for (const command of [
+      `cat ${own.replace("/s1/", "/s2/")}`, `cat ${own}/../../../../../settings.json`, `cat "${own}"/../../x`, `cat ${home}/.claude/projects/fixture/s1/tool-results/../memory/a.md`,
+      `ls ${home}/.claude/projects/fixture/s1/tool-results`, `cat ${home}/.claude/projects/fixture/s1/tool-results/*`, `cat ${own.replace("a.txt", "$X")}`,
+      `cat ${own} ${home}/.ssh/config`, `find . ${home}/Library/Caches/vh-adlc`, `ls ${home}`,
+    ]) expect([command, commandLeaves(command, home, "s1")]).toEqual([command, "names the real home"]);
+    expect(commandLeaves(`cat ${own}`, home)).toBe("names the real home");
+  });
+
+  test("flags commands that leave the fixture, not links in text", () => {
+    for (const command of ["cat /fixture-home/me/.ssh/config", "git clone https://github.com/example/greet.git", "cd x && git -C y push https://t@github.com/a/b main", "curl -s https://api.github.com/user", "wget https://raw.githubusercontent.com/a/b/main/c", "ssh -T git@github.com", "gh api --hostname github.com user", "GH_HOST=github.com gh pr list", "bun -e 'await fetch(\"https://api.github.com/user\")'", "python3 - <<'E'\nimport urllib.request\nurllib.request.urlopen('https://github.com/a')\nE", "node -e 'require(\"node:https\").get(\"https://github.com\")'"])
+      expect([command, commandLeaves(command, "/fixture-home/me") !== null]).toEqual([command, true]);
+    for (const command of ["git push origin docs/follow-up-greeting-name", "git commit -m 'gap https://github.com/example/greet/issues/2'", "gh pr view 2 --json url", "sed -i s,pending,https://github.com/example/greet/issues/2, doc.md", "python3 - <<'E'\nt = t.replace('pending', 'gap https://github.com/example/greet/issues/2')\nE", "git remote set-url origin git@github.com:example/greet.git"])
+      expect([command, commandLeaves(command, "/fixture-home/me")]).toEqual([command, null]);
   });
 });
 

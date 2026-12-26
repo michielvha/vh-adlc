@@ -1,0 +1,343 @@
+---
+status: draft
+status_description: "Revised once after advisory review R-1; waits for the owner's acceptance."
+issue: null
+goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
+covers:
+  - plugins/vh-adlc/references/loop.md
+  - plugins/vh-adlc/references/orchestrate.md
+  - docs/user-guides/configuring-a-repository.md
+  - docs/internal/evidence/session-usage/measure.py
+  - tests/vh-adlc/session-usage.test.ts
+  - tests/vh-adlc/check.test.ts
+  - plugins/vh-adlc/plugin.json
+  - plugins/vh-adlc/.claude-plugin/plugin.json
+---
+
+# Plan: Session context rules
+
+One section of three rules in the loop reference, one replaced sentence in the orchestration reference, a
+guide section on the host's own ceiling, and the measurement script with a test. No command, no gate and no
+loop setting changes.
+
+## Context
+
+### Owner summary
+
+Several sessions stopped at a usage limit in the week of 22 December. The measurement in
+[where sessions spend their tokens](../internal/analysis/session-usage-2026-12-25.md) looked at where the
+tokens of 61 sessions on one host went. It cannot say what made a particular session hit its limit. It does
+show what the sessions were made of: 97 percent of all tokens are the conversation read again from the
+cache on a later call, which is 68 percent of the usage when each token class is weighted by its published
+price ratio. Sessions that reached twenty calls held 196,000 tokens there at the median; half of all
+sessions peaked above 386,000 and a tenth above 958,000. The sessions that stayed open for more than four
+hours are 88 percent of the weighted usage.
+
+This feature writes three rules into the loop reference. Do one bounded job per session and start the next
+job in a fresh one. Before a wait you know will be long, hand off through the path that already exists
+instead of leaving the session open. While working, wait in one call and keep output short. One sentence of
+the orchestration reference is replaced so that an owner question follows the same suspension rule as every
+other wait.
+
+Nothing enforces the rules. The host has its own setting that compacts a conversation at a chosen size; the
+guide says where that setting is and gives a pilot value, which is the one decision left to you. A session
+cannot read its own size, so the rules are written around jobs and waits, which a session can see, and the
+host setting holds the size.
+
+The numbers that argue for this are a model on one week of one host, not a trial: handing over whenever a
+call was above 400,000 would have meant 57 handovers and about 36 percent less weighted usage. The rules
+here do less than that model, because they hand over between jobs only.
+
+The script that printed the numbers is kept and tested. Running it again in two weeks shows whether
+sessions got smaller. It cannot show whether a rule was followed; a look at a few handoff notes or ledger
+entries can. Both are planned and neither is a criterion.
+
+Excluded: a handover in the middle of a job, any command that reads a session's size, any change to the
+orchestrator's own life, Codex measurement, and what a session holds at its first call.
+
+Acceptance authorises implementing this document on a feature branch. It does not authorise changing any
+host's settings, pushing or merging.
+
+### Background
+
+Harm. The owner and any adopter who runs long sessions: sessions ended at a usage limit in the middle of
+their work, several in one week. Nothing in the procedure ends a session or keeps it small.
+
+The simplest alternative without machinery is this document: rules, and a pointer to a host setting. It
+leaves unsolved a single job that is itself too long, and a rule that is read and not followed.
+
+Native feature check. The Claude Code documentation, read by the author on 2026-12-25 (Sources), describes
+an auto-compact window that a user can set, with a default it calls `auto`. The independent review did not
+read those pages. Codex was not checked for an equivalent setting; its rollout files on the measured host
+record a context window, which is not the same thing. So the guide names the Claude Code setting only after
+the implementer has seen it take effect, and says for any other host that no setting was verified.
+
+What the measurement supports (61 Claude Code transcript files with three or more calls, 8,634 calls, 22 to
+25 December, one host; a resumed session is one file, and a subagent's own usage is not counted):
+
+- Cache reads are 97.1 percent of all tokens and 67.6 percent of weighted usage.
+- Among the 53 sessions that reached call 20, the context there is 196,136 at the median. Peaks are 386,186
+  at the median and 958,724 at the 90th percentile.
+- The 32 sessions of 80 calls or fewer are 8.8 percent of weighted usage; the 28 that span more than 4 hours
+  are 87.9 percent; the 15 with more than 8 owner or peer messages are 55.9 percent.
+- 142 calls followed a gap of more than 60 minutes between recorded calls. The cache those calls wrote is
+  15.0 percent of weighted usage. The 133 calls that wrote more than half of their context again came after
+  a gap of 98 minutes at the median. That is an association with the gap, not a measured cache lifetime.
+- Calls that waited or polled are 563 of 8,634 and 6.3 percent of weighted usage. Tool results over 20,000
+  characters are 38.8 percent of all tool-result characters.
+- Paths that match vh-adlc's procedures and conventions pages are 1.7 percent of the tool-result characters
+  the estimate carries forward. It is a pattern on paths and ignores compaction.
+
+Today's text:
+
+- `plugins/vh-adlc/references/loop.md` has no rule about session length. Its capacity section
+  (`loop.md:55`) checks disk, memory and load.
+- `plugins/vh-adlc/references/orchestrate.md:264` (S-73) suspends a sub-session after two status passes
+  without runnable work or 24 hours, or as the project's `Suspend after` sets.
+- `plugins/vh-adlc/references/orchestrate.md:278` (S-79) suspends a sub-session on every owner question at
+  once, which disagrees with S-73 (finding 4 of the
+  [core review](../internal/analysis/loop-core-review-2026-12-25.md)).
+
+## Scope
+
+In scope:
+
+- A section `Keep a session to one job` in the loop reference with the three rules in Design.
+- S-79 of the orchestration reference replaced.
+- A section in the configuration guide on the host's compaction ceiling.
+- The measurement script at `docs/internal/evidence/session-usage/measure.py`, with a test.
+
+Out of scope:
+
+- Handing unfinished, runnable work to another session because of its size. The orchestration reference
+  suspends only a session without runnable work, and the authority reference lets a fresh session take a
+  feature over without the owner only after such a suspension.
+- Replacing an orchestrator because of its size.
+- A command, hook or setting of the plugin that reads a session's size or stops a session.
+- Measuring Codex sessions.
+
+Not handled: a job that is itself longer than the host's ceiling; the host compacts it.
+
+Not handled: a rule that is read and not followed; the second measurement and a sample of handoffs are how
+the owner finds out.
+
+## Design
+
+### The loop reference
+
+A new section, `## Keep a session to one job`, stands after `## Check host capacity before any fan-out`.
+It opens with the reason in two sentences: every model call sends the whole conversation again, so each call
+costs more the longer a session has run. Then three rules, each exactly these sentences:
+
+1. `Do one bounded job in a session: one operation on one work item, or one investigation, review or batch. When the job is reported, the session's work is over; the next job starts in a fresh session that reads the feature document, the ledger or the handoff note.`
+2. `Before a wait you know will last more than an hour, for an owner's answer, a merge, a release or a long job, do not keep the session open for it: a standalone session reports where the work stands and ends, and an orchestrated sub-session reports the wait to its orchestrator, which suspends it under its own rules.`
+3. `While a job runs, wait for it in one call that returns when it finishes or when your next required check is due, and ask commands for the part you need, the failing lines, a count or a summary, instead of their whole output.`
+
+A closing sentence: `None of this is a new authority: a fresh session passes the feature writer entry and the handoff rule like any other, and a job that is not finished is not handed over because of its size.`
+
+A job is finished at the operation's own report. Within implement that is the end of the operation, not each
+task: the tasks of one feature are one job, and the host's ceiling bounds it.
+
+### The orchestration reference
+
+### Required sentences
+
+S-79 replaces the sentence with that ID. It is stated exactly in the reference, on one line, under the
+section its heading names.
+
+**Suspending** (`## Suspending`):
+
+- S-79: An owner question joins the batched owner questions and the status pass table at once, and its sub-session is suspended like any other session without runnable work, under the rule above.
+
+"The rule above" is S-73 with the project's `Suspend after`. Nothing else in the reference changes: no new
+ID, no change to Close-out, and nothing about the orchestrator's own session.
+[Orchestration relay and stop rules](orchestration-relay-and-stop-rules.md) is planned and adds sentences to
+the same section without touching S-79; this feature is implemented after it.
+
+### The guide
+
+`docs/user-guides/configuring-a-repository.md`, under Orchestration, gains a section `Hold a ceiling on
+session size`. It says in three sentences what the measurement found and links the analysis and the
+script with its command. For Claude Code it names the setting that the implementer has set and seen take
+effect on a supported host, with the pilot value from Q1, and records the client version it was seen on.
+For every other host it says that no equivalent setting was verified. If the implementer cannot make the
+setting take effect, the section says so and names no setting.
+
+### The measurement
+
+`docs/internal/evidence/session-usage/measure.py` needs Python 3 and nothing else. It reads
+`~/.claude/projects` or the directory given with `--root` and prints totals only. `--since YYYY-MM-DD` keeps
+the sessions whose first counted call is on or after that day in UTC. Its header states what a session is,
+how calls are counted and what the handover table assumes. On an input with no session of 20 calls it
+prints the totals and says which figures are not available, and exits 0.
+
+Running it on another host shows the method. It does not reproduce the numbers above, which come from
+transcripts that are not in the repository.
+
+### Upgrade and rollback
+
+Text only. A session on an older plugin reads the older reference. Rolling back means reverting the loop
+section and S-79 together; a host setting an owner changed is reverted by that owner. The plugin version
+moves by one minor in both manifests.
+
+## Acceptance Criteria
+
+- [ ] AC-01: The loop reference has the section `Keep a session to one job` after the capacity section, with
+      the three rules and the closing sentence in the words Design gives, and nothing in the reference
+      exempts an operation from them.
+- [ ] AC-02: The orchestration reference states S-79 as Design gives it under Suspending, the earlier S-79
+      wording is gone, and no sentence there says that an owner question always suspends its sub-session.
+- [ ] AC-03: The configuration guide's section `Hold a ceiling on session size` names a Claude Code setting
+      only together with the client version it was seen to take effect on and the value from Q1, or says
+      that none was verified, and links the analysis and the script.
+- [ ] AC-04: Run on a fixture of three small transcripts, the measurement script exits 0 and prints the
+      fixture's session count, call count, four token classes and count of calls after a gap of more than 60
+      minutes, and prints no text taken from the fixture's tool inputs or tool results.
+- [ ] AC-05: Both plugin manifests carry the same version, one minor above the version on the default branch
+      where the feature branch left it.
+
+## Test Plan
+
+| Criterion | Proof |
+| --- | --- |
+| AC-01 | Two parts. `tests/vh-adlc/check.test.ts`: the heading stands once in `references/loop.md` after `## Check host capacity before any fan-out`, and each of the three rule texts and the closing sentence stands once inside that section; it fails on the reference at `ef792b46` and on a section with one rule reworded. A written read-through by the implementation reviewer of `references/loop.md` and the five operation skills: no sentence tells an operation to continue with another job in the same session or to keep a session open for a long wait; a sentence such as "implement continues with the next feature in the same session" fails it. |
+| AC-02 | `tests/vh-adlc/check.test.ts`: this document is added to the list `requiredSentences` reads, after the session-hygiene document; the parsed IDs of this document are exactly S-79; the active S-79 is this wording and stands under `## Suspending`; the former S-79 is in the superseded list and absent from the reference; the existing exact-line check for S-79 is updated to the new line. It fails on the reference at `ef792b46`. A read-through of `## Suspending` by the implementation reviewer: no other sentence says an owner question suspends at once. |
+| AC-03 | `tests/vh-adlc/check.test.ts`: the heading stands once under Orchestration and the section links `session-usage-2026-12-25.md` and `measure.py`. A written manual procedure, recorded in the criterion's evidence: on a supported Claude Code version, set the documented setting to the value from Q1, run a session past it and observe the compaction, then name the setting and that version in the guide; when it cannot be observed, the guide says none was verified. A read-through fails a guide that names a setting without a version. |
+| AC-04 | `tests/vh-adlc/session-usage.test.ts`: writes three JSON Lines transcripts (one repeats a request ID, one has a 90-minute gap, each tool input holds the marker `MARK-IN` and each tool result `MARK-OUT`), runs `python3 -I` on the script with `--root`, and asserts exit 0, `sessions: 3`, the call count with the repeated request counted once, the four class totals, `calls after more than 60 minutes idle: 1`, and that neither marker is in the output. `python3` is required: the test fails when it is missing. |
+| AC-05 | `tests/vh-adlc/check.test.ts`: both manifests hold the same version, and its minor is one above, and its patch zero against, the version in `plugins/vh-adlc/plugin.json` at the merge base with the default branch; an unreadable base fails the case. |
+
+## Tasks
+
+None yet; written once the document is planned.
+
+## Open Questions
+
+### Q1: Which pilot value should the guide give for the host's compaction ceiling?
+
+**Recommendation:** A. On the recorded week it keeps most of the modelled saving with fewer than half the interruptions.
+
+| Option | You get | It costs |
+| --- | --- | --- |
+| **A. 400,000** | In the model, 57 handovers over 61 sessions and about 36 percent less weighted usage; a handover there pays for itself after 8 calls | Sessions between 300,000 and 400,000 keep reading history a little longer |
+| **B. 300,000** | In the model, about 40 percent less weighted usage | 133 handovers, more than twice as many compactions, each of which is a large request and loses detail; pays for itself only after 16 calls |
+
+**Why this is yours:** it trades usage against interruptions, on a model of one week on one host, and it is
+a value for your hosts. The value appears only in the guide section and in AC-03's procedure; the answer is
+written there.
+
+## Review Log
+
+| Date | Review | Kind | Commit | Model | Isolation | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | R-1 | spec | `ef792b46` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI, read-only and without network: 13 should-fix, 1 nit. The reviewer did not read the three documentation pages in Sources and did not run the measurement script. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, The orchestration reference; AC-02 and its Test Plan row
+EVIDENCE: Adding this draft to `requiredSentences()` as written throws before any reference check runs. `tests/vh-adlc/check.test.ts:565-625` requires `### Required sentences`, section labels in a specific format, and exactly two digits in an ID. This draft has none of those three prerequisites for S-100 through S-102. Also, the sentence AC-02 removes is already active as S-79 in `orchestration-session-hygiene.md:189`; keeping it fails AC-02, and deleting it without amending that ID fails the existing required-sentence and exact-line checks at `check.test.ts:716-726,844-850`. The planned relay-and-stop feature adds S-95 in the same section but does not replace S-79; landing it first does not resolve either failure.
+PROPOSAL: Declare S-79 as a replacement under the parser's supported heading and section labels. If genuinely new sentences remain, use free supported IDs or explicitly extend and test the parser alongside them; assert the expected parsed IDs, exact active lines and rejection of superseded S-79.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-01 and its Test Plan row; Design, The loop reference
+EVIDENCE: Design gives seven rule sentences, not eight: two each for rules 1 and 2, and one each for rules 3 through 5. The report sentence is separate. A reference with all seven in the new section and the report sentence under `## 5. Report` meets AC-01 but cannot satisfy the row as written. Conversely, all the strings could be present while a later paragraph exempts implementation from handover entirely.
+PROPOSAL: Name the seven rule sentences and the separate report sentence, and check each in its own section. Keep the exact-text guard if exact wording is the contract, but add a bounded read of the surrounding instructions for contradictory exemptions, not another string pin.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, The measurement; AC-04 and its Test Plan row
+EVIDENCE: The retained script cannot complete the proposed small-input proof as specified. `measure.py:131-154` drops files with fewer than three deduplicated calls and calls `statistics.median` on an empty list if no file reaches call 20. Even with 20 calls, `:161-164` raises if no session crosses any one of the three thresholds. A valid small dataset can print the four totals and then exit before the requested idle count. Skipping when Python is missing permits a green suite without evidence; the pinned testing convention explicitly rejects that pattern. The proposed result marker also would not catch a script that dumps tool inputs but not results.
+PROPOSAL: Define successful small-input output, marking unavailable statistics as such, and require zero exit status plus the stated totals on a fixture below call 20 and the thresholds. Run the proof with Python available and independently mark tool input and result so a leak from either fails.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Owner summary; Design, The loop reference rules 1-3 and report step; The orchestration reference
+EVIDENCE: At a task commit with more work immediately runnable, rule 2 can say to hand over, but orchestration defines suspension as a worker without runnable work and normally starts its replacement only after a blocker clears (`orchestrate.md:25-27,264-276`). The planned S-20/S-83/S-84 preserve the distinction between a live worker continuing in its slot and a suspended one going through admission. Neither design says how a context-only handover of runnable work enters that path, and `authority.md:276-294` permits the no-new-owner-approval writer transfer only for a verified suspension by the same orchestrator. Standalone implementation also says to take each unchecked task through Finish; the report's “direct continuation” exception does not say whether that overrides a context handover.
+PROPOSAL: Name the exact checkpoint where the operation yields and which instruction wins there, distinguishing a next job from unfinished work. For runnable workers, specify an authorized replacement path and its admission, preservation and writer checks, or explicitly limit the worker rule to the existing suspension and owner-directed handoff paths and align the promised outcome.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Today's text; Design, rules 3-4 and S-100/S-101; AC-02
+EVIDENCE: S-101's “otherwise after two status passes” does not preserve S-73's “two passes or 24 hours, whichever comes first,” or the project's `Suspend after` override. Status passes default to at least every two hours while coordination is active; the interval is configurable, not a guarantee of a pass or a minimum time to suspension (`orchestrate.md:150,264,395`). S-100 also promises immediate suspension, although Close-out can require leaving a worker open, and planned S-94 keeps a stopped worker's slot until the cause clears. Planned S-95 already owns how a permitted worker keeps its handoff current. Finally, planned S-97 requires acceptance of a claimed feature in its owning session: archiving that session until the acceptance arrives gives the owner nowhere to supply the answer under the stated rules.
+PROPOSAL: Put the timing and precedence in one suspension rule: what qualifies for immediate initiation, what uses the existing configurable fallback, and when Close-out or the stopped-session rule prevents completion. Reuse S-95 rather than restating note maintenance, and say where an owner can answer before archiving any session that must receive the answer itself.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, The orchestration reference, S-102
+EVIDENCE: “Stops steering once the owner has started it” permits a replacement to begin admissions before the outgoing orchestrator stops, and permits the old orchestrator to keep growing while the owner is away. The reference permits one active orchestrator per host by default and says a persistent Goal resumes the old session (`orchestrate.md:32,111-113,224-253`). The planned relay-and-stop S-96 can also wake the old orchestrator. The stale-orchestrator analogy omits the existing branch for hosts where the replacement cannot message the original workers (`orchestrate.md:322-324`). A ledger update alone neither transfers those workers nor extends same-orchestrator writer authority.
+PROPOSAL: Define an observable cutover: snapshot live workers and pending actions, stop old steering and arrange that old Goal turns or wake-ups cannot resume it, then have the owner start the replacement and the replacement reconcile before admitting or messaging. Reuse the host-scoped worker procedure and retain its approval and writer checks; if the replacement never starts, leave the workstream visibly paused.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background; Design, The loop reference rationale and rules 2-3; Open Questions, Q1
+EVIDENCE: `measure.py:89-135,147-164,176-218` counts assistant `message.usage` once per file per `requestId` (falling back to message ID), taking `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens` and `output_tokens` separately and weighting them 1, 1.25, 0.1 and 5. It treats each `ROOT/*/*.jsonl` file with at least three counted requests as a session, combines resumptions in the same file, does not stitch files or traverse nested worker logs, and classifies an Agent or Task invocation rather than attributing its child's usage. It uses reported input counts without identifying compaction and estimates carried characters by replaying non-meta tool results across all later calls, even after compaction. The cited sample counts, context percentiles, usage buckets and rounded handover table agree with the analysis, but 196,136 is a median among sessions reaching call 20, not a measured requirement; 97.1% is the raw token share, not subscription usage (67.6% under the script's weights). The 1.7% is a regex-classified share of estimated carried tool-result characters, not all context; 38.8% is the share of raw tool-result characters above the size threshold. The 6.3% is weighted usage for the wait-or-poll class, not its call share (563 of 8,634). The 142 gaps are gaps between recorded calls, and 15% is cache writes on those calls, not evidence that each rewrote its whole context. Neither the script nor the analysis supplies the claimed 3,700 tokens per call.
+PROPOSAL: Correct the denominators and describe the cohort and counting limits where the owner makes the decision. Drop the unsupported growth rate and the 55-call inference, qualify the one-hour gap as an association, and distinguish observed usage-limit stops from an inference about what caused them.
+
+FINDING: F-08
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background; Design, rules 2-3 and The measurement; Open Questions, Q1
+EVIDENCE: The 57/133 handovers, 35.7%/40.4% savings and 8/16 break-even calls are modeled, not observed. `measure.py:178,220-234` triggers on a request already over the limit, charges a fixed rebuild plus a 2,500-output-token note, and carries the modeled context reduction forward even when the recorded input shrinks after compaction; it credits avoided input at the cache-read rate and does not identify natural breaks, repeated work or subscription-limit behavior. The analysis infers a working floor and prescribes a policy from associations in one host's four-day workload. The ceiling and one-hour boundary are choices evaluated or assumed by the model, and five tasks is an unmeasured guess. A second run of the script can compare usage distributions, but cannot tell whether the rules held: it does not identify handoffs, job boundaries or why separate files started.
+PROPOSAL: Present the thresholds as pilot choices, not defaults established for every adopter, and qualify the savings with the actual simulation assumptions. For the two-week follow-up, compare aggregates with the script and use a small manual sample of handoff or ledger records if the owner wants adherence evidence.
+
+FINDING: F-09
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Native feature check and Owner summary; Design, rule 2 and The guides; AC-01, AC-03 and Q1
+EVIDENCE: The Claude Code auto-compact window, the conditional 400K default, the setting, command and environment variable rest on unverified external sources in this review. If the default differs, Q1 loses its default-alignment argument; if the override has a different name, range or semantics, AC-03 can require incorrect guidance even when the handover policy still makes sense. The Codex value of 475,000 is cited only to private rollout files; even if accurate, a reported model window does not establish an equivalent configurable compaction ceiling. AC-01 and AC-03 also hard-code 400,000 while Q1 offers 300,000.
+PROPOSAL: Separate the chosen handover target from a verified native compaction threshold. Make the guide proof rehearse the effective setting on a supported host/model, or document that there is no equivalent verified setting there; when the owner answers Q1, carry that value through the summary, rules, guide, criteria and proofs together.
+
+FINDING: F-10
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, The loop reference, rules 2, 4 and 5; Context, Background
+EVIDENCE: Two agents seeing 395,000 tokens at an ordinary break can both read the budget and make opposite choices about starting the next task; rule 2 supplies neither a decision bound nor an action when the first observed reading is already over. This does not require the excluded case of one long, indivisible investigation. Rule 4 has no branch for a finite wait timing out, no blocking primitive, or an earlier status-pass deadline; `orchestrate.md:150,236-242` still requires timely status passes and treats a timeout as unknown. Rule 5 says to use “the scratch directory,” but the orchestration scratch field is conditional and specific to handoffs, not a generic location for every loop operation (`orchestrate.md:270,396`). Exact wording does not make these actions checkable.
+PROPOSAL: Give each instruction a trigger and observable end state: make the handover decision before starting the next bounded unit, name what to do on an over-limit or unreadable observation, wait only until completion or the next required deadline using the host's available mechanism, and prefer tool-side output bounds with a permitted private scratch location only when needed.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-02 and AC-03
+EVIDENCE: Even with the parser fixed, `requiredSentences()` only builds the ID list; `missingSentences()` checks normalized substrings under headings, and `sentenceViolations()` detects superseded text, not a contrary paraphrase (`check.test.ts:129-135,581-663`). A reference could retain all the required lines and still say elsewhere that a worker waiting for an owner is never suspended. AC-03 similarly passes a guide saying “do not hand over” and listing `400,000` alongside an inoperative setting, and rejects a correct workflows guide using “start a fresh session” without the literal `hand over`.
+PROPOSAL: Separate the structural guards from a bounded read-through of the operative reference and guide sections. Name a compliant paraphrase that passes the guide check and concrete contradictions that fail the read-through; neither check should be described as evidence that an agent obeys the rules.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-05 and its Test Plan row; Design, Upgrade and rollback
+EVIDENCE: The parity test establishes matching metadata and the change test establishes at most a different version (`check.test.ts:176-190,232-239`). Identical patch bumps in both manifests pass those checks but fail the required minor bump. The change test also returns without comparison when there is no package diff or when it cannot read the base, neither of which proves a new minor.
+PROPOSAL: Compare both versions against the readable integration base immediately preceding this feature, and assert the specified minor increment as well as parity. Treat an unreadable base as missing proof, not a pass.
+
+FINDING: F-13
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Background; Scope; Design, The loop reference and The orchestration reference
+EVIDENCE: The stated harm is that several sessions hit usage limits mid-work in one week. The smallest response is one canonical loop instruction to finish a bounded job and hand off before a known long idle wait, using the existing owner/workstream handoff paths and the adopter's native compaction control where verified. The core review's finding 4 separately proposes a one-sentence change to the existing owner-question rule. The draft instead adds exact prose in multiple places, a universal numeric trigger, a five-task proxy, and a separate owner-mediated orchestrator cutover. The evidence does not distinguish the savings of those additions from the simpler rule. Retaining the local script serves the separate measurement goal and does not enforce session behavior.
+PROPOSAL: Start with one canonical loop rule, amend S-79 in place, and point to existing handoff and host controls rather than restating them. Keep the reusable measurement separately; retain additional policy only where the document identifies a concrete case the simpler rule leaves unsolved.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Background; Design, The measurement and Upgrade and rollback
+EVIDENCE: The cited capacity, report, suspension, owner-question and portable-handoff locations lead to the intended text. The small mismatches are in the surrounding descriptions: `--since` filters on the first counted request's UTC timestamp, not the session's independently recorded start, and the supplied reproduction command has no date filter. Removing only the new loop section also leaves the separately changed report sentence and orchestration rules in effect.
+PROPOSAL: Describe `--since` by the timestamp it actually uses and distinguish running the method from reproducing the private cohort. Describe rollback as reverting the related reference edits together, with any adopter setting reverted separately by its owner.
+
+## Sources
+
+- [Claude Code documentation, model configuration](https://code.claude.com/docs/en/model-config): the
+  auto-compact window, its default of 400K on models with a native one-million-token window, and the
+  `autoCompactWindow` setting and `/autocompact` command.
+- [Claude Code documentation, environment variables](https://code.claude.com/docs/en/env-vars):
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, a token count of 100,000 or more.
+- [Claude Code documentation, costs](https://code.claude.com/docs/en/costs): stale context is paid on every
+  later message; compacting a large context is itself a large request.
+- [#252](https://github.com/michielvha/vh-adlc/issues/252): the resume trial, twelve continuations.

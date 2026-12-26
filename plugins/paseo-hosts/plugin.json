@@ -1,7 +1,16 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "paseo-hosts",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "description": "Onboard Linux servers as SSH-only Paseo daemons and link the macOS and Windows Paseo desktop apps to them.",
-  "author": { "name": "Michiel VH" }
+  "author": { "name": "Michiel VH" },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png"
+      },
+      "requires_local_executor": true
+    }
+  }
 }

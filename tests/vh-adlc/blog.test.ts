@@ -32,7 +32,7 @@ describe("shared article and promotion contract", () => {
 
   test("editor can accept unchanged prose and must return exceptions, not a replacement", () => {
     const editor = read("agents/vh-adlc-blog-editor.agent.md");
-    expect(editor).toContain("disallowedTools: Edit, Write");
+    expect(editor).toMatch(/disallowedTools: \[?Edit, Write\]?/);
     expect(editor).toMatch(/unchanged.*pass|pass.*unchanged/i);
     expect(editor).toContain("Copy repairs");
     expect(editor).toContain("Exceptions");
