@@ -275,7 +275,7 @@ The main adaptation for vh-adlc is to make important domain invariants explicit 
 
 Received 2026-12-17. Codewire provides persistent local and hosted Linux VMs with command sessions, guest Docker and published ports. Its credential proxy can keep supported provider keys outside the guest. The selected folder in a local live mount is writable from inside the VM. [Product site](https://codewire.sh/), [source repository](https://github.com/codewiresh/codewire), [environments](https://codewire.sh/docs/environments), [security model](https://codewire.sh/docs/reference/security).
 
-The [workspace comparison](../internal/analysis/codewire-workspace-trial.md) covers Stackweaver's worktree and Compose slots and a proposed trial of local Codewire VMs with Codex and Claude Code. The [dispatch pilot](https://github.com/michielvha/vh-adlc/issues/320) and [execution and evidence follow-up](https://github.com/michielvha/vh-adlc/issues/353) provide the native baseline.
+The [workspace comparison](../internal/analysis/codewire-workspace-trial.md) covers Stackweaver's worktree and Compose slots and a proposed trial of local Codewire VMs with Codex and Claude Code. The [dispatch pilot](https://github.com/michielvha/vh-adlc/issues/320) and [execution and evidence follow-up](https://github.com/michielvha/vh-adlc/issues/353) provide the native baseline. [Trial issue](https://github.com/michielvha/vh-adlc/issues/483).
 
 ## GitHub pull request artifacts
 
