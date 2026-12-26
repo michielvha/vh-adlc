@@ -107,9 +107,23 @@ robots.txt and sitemaps included, and go one at a time per origin.
 
 ### Diagnostic crawler probes
 
-As an explicit exception to the `-A 'vh-adlc-seo'` and once-only homepage request rules above, after `GET /robots.txt` the run may send at most one bounded `GET <origin>/` per named provider search-crawler token (`OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`, `Googlebot`, `Bingbot`) using:
+As an explicit exception to the `-A 'vh-adlc-seo'` and once-only homepage request rules above, after `GET /robots.txt` the run may send at most one bounded `GET <origin>/` per named provider crawler token (`OAI-SearchBot`, `ChatGPT-User`, `Claude-SearchBot`, `Claude-User`, `PerplexityBot`, `Perplexity-User`, `Googlebot`, `Bingbot`) using:
 `curl -q -g -s --max-time 20 -A '<token>' -H 'Accept-Encoding: identity' -w '\n%{http_code}\n%header{content-type}\n%header{x-robots-tag}\n%header{link}\nvh-adlc-seo-end\n' <origin>/`
 never in a pipeline, with no saved body and no header outside the allowlist. Compare probes from their printed output; a temporary file is a saved body too. Skip any token whose `robots.txt` group disallows `/` under RFC 9309. Each diagnostic probe counts toward the origin's 50-request cap. Use the probe only to detect WAF status blocks (such as HTTP 403) or challenge or error bodies under HTTP 200, and record the results strictly as diagnostic user-agent checks, never as verified provider crawler traffic or server logs.
+
+Report one row per token with its outcome: the status code; `skipped: robots` when
+its group disallows `/`; or `gap` with the curl exit code for a transfer failure. A
+probe body is a challenge when its status is 2xx and it lacks the `<title>` text the
+default `vh-adlc-seo` request received for the same URL.
+
+For each provider with both a search token and a user-fetcher token in the table
+under [AI-search providers](#ai-search-providers), compare the two outcomes:
+
+| Check | `not met` when | `unknown` when | Evidence |
+| --- | --- | --- | --- |
+| R1 provider access | both tokens were probed and their status codes differ or exactly one body is a challenge | either token was skipped or is a gap; say which | both tokens and both outcomes |
+
+R1 is `met` otherwise.
 
 ## AI-search providers
 
@@ -123,6 +137,10 @@ Last checked: `2026-12-09`. Distinguish search crawlers, training crawlers and u
 | Anthropic (Claude) | `Claude-SearchBot` | `Claude-User` | `ClaudeBot` | Separate search, user and training tokens; no public URL-submission webmaster console as of `2026-12-09`. |
 | Perplexity | `PerplexityBot` | `Perplexity-User` | n/a | Search and user fetchers; no public URL-submission webmaster console as of `2026-12-09`. |
 | xAI (Grok) | unverified | unverified | unverified | No official public crawler token list or webmaster submission portal found as of `2026-12-09`; mark unverified until official documentation is checked. |
+
+When the run date is more than 90 days after `Last checked`, `## Coverage` says the
+provider table was last checked on that date and may be stale. At 90 days or fewer it
+says nothing. Probes run either way.
 
 Parse `robots.txt` groups separately for search crawlers, training crawlers and wildcard `*`, noting Cloudflare Managed Content or `Content-Signal` directives when present. Preserve the effective AI-training crawler policy for every path a repair touches. Do not broaden or narrow training access as a side effect of allowing search crawlers.
 
