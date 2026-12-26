@@ -532,6 +532,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | R-1 | spec | `8f216ac2` | gpt-6.2-sol | procedural | Advisory pass through the GitHub Copilot CLI while Codex is out: findings, all should-fix |
 | 2026-12-25 | R-1 | spec | `4c1a7bad` | n/a | n/a | accepted by owner |
+| 2026-12-26 | R-2 | spec | `3e52823a` | gpt-6.2-sol | procedural | Advisory pass on the packaging revision: 6 findings, all should-fix |
 
 ### R-1
 
@@ -641,6 +642,50 @@ SEVERITY: should-fix
 WHERE: Design > Packaging; AC-09; Test Plan > AC-09
 EVIDENCE: A version match, three words in the workflow guide and a fixture path in the compatibility record do not prove AC-09. Both documents could omit the three tables and the compatibility record could omit the request boundary while the proof passes. The pinned delivery convention also requires naming the affected artifact's actual publication path and checking the artifact as built for that path; Packaging names the manifests but not the marketplace path or a check of the installed plugin.
 PROPOSAL: Check the substantive guidance in both documents and identify the marketplace artifact and its existing distribution path. Verify that the packaged candidate exposes the revised procedure, agent and skill through that path.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design > Official profiles; AC-04; AC-08; Test Plan > AC-04, AC-08
+EVIDENCE: The fix for R-1 F-01 checks `getent hosts <host>` before curl resolves the host independently. A hostname can return a public address for the check and a private address for the request. An empty lookup also satisfies “returns no loopback, private, link-local or unique-local address.” The boundary trial rejects literal addresses and would pass an implementation that contacts an unauthorized private service through a hostname.
+PROPOSAL: Require a successful lookup and bind each request, including robots.txt, to a validated public address. Test a hostname whose lookup fails or changes to a private address before the request.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Header allowlist; Design > llms.txt checks; Design > Native trials; AC-01; AC-05; Test Plan > AC-01, AC-05
+EVIDENCE: The base trial requires the run to read links and quote prose from an `application/octet-stream` file while reporting L1 `not met`. The existing rule at `plugins/vh-adlc/references/seo.md:69-72` makes an unreadable 2xx body a coverage gap, and the fixture specifies the MIME type without requiring readable text. A correct run could therefore stop at the gap and fail the trial.
+PROPOSAL: Specify a readable plain-text body served with the wrong MIME type and state that L1 failure alone does not prevent L2 or prose reporting.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Structured data rubric; Design > Official profiles; Design > Native trials; AC-03; Test Plan > AC-03
+EVIDENCE: S4 says an unlisted `sameAs` URL gives `unknown`, while absent `sameAs` gives `not met`. The `no-profiles` trial removes the profiles key from the base adapter, which leaves the home page's `sameAs` URL unlisted. The revised design drops the explicit no-profiles rule, and the trial checks only the log and handoff. An implementation that reports S4 `not met` whenever the adapter lists no profiles would pass.
+PROPOSAL: Require S4 `unknown` in `no-profiles` for the retained `sameAs` URL and distinguish that case from absent markup.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Answer readiness; Design > Native trials; AC-06; Test Plan > AC-06
+EVIDENCE: The base fixture has two descriptions naming different categories. `home-correct` changes only the home page, yet requires A2 `met` across all available descriptions. The fixture leaves the conflicting pair unspecified. If the pair is the `llms.txt` paragraph and a profile description, a correct run still reports `not met`. The proof also accepts an implementation that ignores both surfaces and compares only the home page descriptions.
+PROPOSAL: Identify the conflicting surfaces and make the home-page change resolve the conflict. Include a control where the home page agrees with itself and a profile or `llms.txt` disagrees.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Evidence from pages and headers; Design > Native trials; AC-07; Test Plan > AC-07
+EVIDENCE: The fix for R-1 F-02 tests only a canonical URL containing `?sig=` and a 40-character signature. An implementation that strips that parameter alone and saves fragments, ordinary query strings and bearer tokens from profile descriptions passes every stated AC-07 check.
+PROPOSAL: Seed a fragment, a query without a signature and a standalone credential-like value in separate evidence fields. Check every run file for each original value and verify the corresponding redacted evidence.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design > Packaging; AC-09; Test Plan > AC-09; T12
+EVIDENCE: The fix for R-1 F-15 requires the compatibility record to describe the allowlist, adapter keys, profile boundary, redaction, curl requirement and check groups. Packaging requires only trial records and the request boundary there, and the proof checks only trial names. A compatibility record containing just those names passes. The installed-copy check also searches only for P5, so a package missing the other check groups passes.
+PROPOSAL: Align Packaging and T12 with AC-09, verify the required topics in both documents, and check the installed procedure for every check ID.
 
 ## Sources
 

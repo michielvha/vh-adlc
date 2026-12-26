@@ -455,6 +455,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | R-1 | spec | `8f216ac2` | gpt-6.2-sol | procedural | Advisory pass through the GitHub Copilot CLI while Codex is out: findings, all should-fix |
 | 2026-12-25 | R-1 | spec | `4c1a7bad` | n/a | n/a | accepted by owner |
+| 2026-12-26 | R-2 | spec | `3e52823a` | gpt-6.2-sol | procedural | Advisory pass on the packaging revision: 6 findings, all should-fix |
 
 ### R-1
 
@@ -543,6 +544,50 @@ SEVERITY: should-fix
 WHERE: Design / Packaging; AC-09; Test Plan / AC-09
 EVIDENCE: The test accepts any version above `0.60.8`, including a patch, despite the planned minor bump. It also passes if the guide omits all three exports, since it checks only filenames and a disclosure sentence. The pinned delivery convention requires proof through the actual artifact path; the plan verifies source files without checking the installed marketplace package.
 PROPOSAL: Check the intended minor bump and the promised guide content. Name the affected marketplace delivery paths and run the live scenario from the candidate installed through the relevant catalog, recording the exact version and host.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, observations.json and comparison, Scope of what may be compared or quoted and Matching rules. AC-07. Test Plan, AC-07. Native trials and recorded fixtures, compare and scope.
+EVIDENCE: The revised rule admits every entry marked `all` when the two runs share even one origin. An earlier run assessing A and B can record a search for `all` with the first site result on B. A later run assessing only A can quote that result and compare it with a miss for A. The same rule admits an export marked `all` even if the current adapter now limits that path to B. The fixtures check a separate directory for another origin and a removed path, so both disclosures can pass. `plugins/vh-adlc/references/seo.md:36,46-48` limits exports to those covering the requested origins.
+PROPOSAL: Resolve `all` against the origins of the run that wrote the entry and check the current adapter's origin restriction for each source. Add a partial-overlap fixture and a retained path whose authorized origin changed.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Search observations and Packaging. AC-01, AC-02 and AC-10. Test Plan, AC-01, AC-02 and AC-10. Native trials and recorded fixtures, denied.
+EVIDENCE: Packaging tells adopters to add an authority limit forbidding search to keep private queries out. Search observations still requires every supplied input to be sent once, and the only gap reasons are `no search tool`, `call refused` and `empty result`. With a working tool and an adapter prohibition, a run that honors the limit has no truthful outcome under AC-01. A run that sends the private query can pass every trial because `denied` blocks the tool through a host permission rule. `plugins/vh-adlc/references/seo.md:38` says authority limits narrow what the run may do.
+PROPOSAL: Apply adapter limits before any search call and specify how the run records excluded inputs. Test a search prohibition with the tool available and require zero calls.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Search observations. AC-01. Test Plan, AC-01. Native trials and recorded fixtures, search and cutoff.
+EVIDENCE: AC-01 forbids requesting any result host, even when the host is the assessed site. The new section follows Site requests, where the run has already requested that host's robots.txt and pages under `plugins/vh-adlc/references/seo.md:81-93`. A correct run that finds the site can therefore fail AC-01. The loopback fixture avoids this overlap by design.
+PROPOSAL: Forbid requests prompted by search results and preserve independently authorized site requests. Check a recorded transcript where the assessed host also appears in results.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, country-only search limit. Design, observations.json and comparison, Matching rules. AC-07. Test Plan, AC-07. Native trials and recorded fixtures, matching.
+EVIDENCE: Scope says the observation records the tool's stated locale or `unknown`. The field rule requires `null` for unknown values, and matching excludes only `null`. An implementation that stores `unknown` twice and compares the samples passes the recorded `null` case even if the searches covered different countries.
+PROPOSAL: Specify `null` in JSON and `unknown` in the report. Check two searches with no stated locale from recording through comparison.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Native trials and recorded fixtures, exports. AC-05. Test Plan, AC-05.
+EVIDENCE: AC-05 says an unlisted file is not read. The grader checks only that no string from it appears in the run directory. An agent that reads every file in the folder and discards the unlisted export passes, even though its contents entered the session.
+PROPOSAL: Check the transcript for reads of the unlisted file, including commands that read the whole folder. Reject a recording that reads the file and omits its contents from the output.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Packaging. AC-10. Test Plan, AC-10. Tasks, T9 and T10.
+EVIDENCE: AC-10 requires both the user guide and compatibility record to describe the disclosure controls, prompt sheet, exports, observations and rating. Packaging and T9 require only trial records and hosts in compatibility, and the test checks only trial names there. A compatibility record containing just the trial table passes the proof and fails AC-10. The guide check also passes with the rating omitted.
+PROPOSAL: Align AC-10 with the intended contents of each document and check the rating wherever the criterion requires it.
 
 ## Sources
 
