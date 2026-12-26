@@ -16,6 +16,17 @@ The optional cockpit has an in-client Observe view for ChatGPT desktop `26.1123.
 
 Both panes give manual `/compact` guidance. Automatic idle actions require verified owner control, native lifecycle and activity checks, and measured account benefit. Follow the [Session Cockpit evidence](../specs/session-cockpit.md) for the current host qualifications.
 
+## Visual deep dive
+
+The 0.57.0 candidate passed native clean installation, upgrade from 0.56.0, installed-byte comparisons
+and skill discovery on Codex CLI 0.167.2 and Claude Code 2.1.348 through a disposable local Git catalog.
+Its explicit invocation metadata is present in both packages. The skill can use host-supported visual
+artifacts and the bundled Archify renderer. The latter requires a
+supported local runtime, browser and verifiable source evidence for repository-backed diagrams. A host
+without a usable visual route can provide a text diagram. The bundled renderer passed a separate
+source-backed sequence diagram check. Native model replies and actual visual delivery from the skill
+remain unverified. See the [feature evidence](../specs/deep-dive.md) for the exact candidate and qualification.
+
 ## Projects coordinator candidate
 
 The candidate operation requires Git, authenticated `gh`, Bun and explicit project configuration.
@@ -122,10 +133,12 @@ described under [host cleanup](#host-cleanup).
 `vh-adlc-clean` needs plugin 0.13.0 and a binary with the `clean` command, installed on the shell's `PATH`
 as the [installation guide](../get-started/installation.md#host-cleanup) shows. The operation calls that
 binary unverified, so the allow rule can match it. `clean` and `env` run on Linux only, and `clean` needs
-Git 2.45 or newer, above the 2.35 the other commands need.
+Git 2.45 or newer, above the 2.35 the other commands need. `fresh`, `gate` and `next` need Git 2.38 to recognize
+changes inherited from the default branch; an older Git counts them as changes to the feature.
 
 `clean` refuses with `pid-namespace` inside a PID-namespace sandbox, because `kill` and `/proc` give
-wrong answers there; run the command in a terminal then. On Codex CLI 0.163.0 the documented allow rule
+wrong answers there. Follow the [cleanup fallback](../../plugins/vh-adlc/references/clean.md#when-the-binary-cannot-run)
+to preview in a terminal and apply only after the preview succeeds. On Codex CLI 0.163.0 the documented allow rule
 ran `clean` outside the default `workspace-write` sandbox, while the same command inside `codex sandbox`
 reported `pid-namespace`. `DOCKER_HOST` values other than `unix://`, and Docker contexts, read as no engine. Age is the only
 protection against other users' processes, same-user processes whose `/proc` entries cannot be read,
@@ -159,6 +172,32 @@ ledger entry, and checks the running-session limit before a dependent session he
 cleared. The handover applies only when the conventions the receiving checkout resolves name it, which
 needs `vhco-pro/docs` revision `bde4301` or later; on an older pin the session asks the owner. The plugin's
 fallback pin moves to that revision.
+
+## Antigravity
+
+On macOS with plugin 0.56.0, verified operations are binary bootstrap (`scripts/ensure-vh-adlc.sh`),
+knowledge resolution (`vh-adlc knowledge`), loop context (`scripts/loop/cli.ts context`), host capacity
+checks (`scripts/host/capacity.sh`), feature ownership checks (`scripts/ownership/cli.ts`, with native
+session identity from [issue #343](https://github.com/michielvha/vh-adlc/issues/343)), and native
+sub-session orchestration (`invoke_subagent`, `send_message`, and `manage_subagents` `list` and `kill`).
+Earlier CLI and App smoke runs are recorded in the [Support matrix](#support-matrix) below.
+
+Host configuration and known limits on Antigravity:
+
+- Native subagents are parent-scoped and do not transfer across an orchestrator restart; follow the
+  parent-scoped handoff rule in the
+  [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md#plugin-upgrades).
+- `manage_subagents` `kill` removes host-managed `share` and `branch` workspaces. Workstreams that
+  suspend and resume sub-sessions should use `Worktree provisioning` (external worktrees on disk with
+  `Workspace: "inherit"`) so each worktree, branch and uncommitted change stays on disk; see the
+  [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md#the-brief).
+- On macOS hosts where an outer Seatbelt sandbox prevents `sandbox-exec` from nesting, setting
+  `fallback_to_host_without_boundary: true` in `~/.config/vh-adlc/loop.local.yaml`
+  ([issue #341](https://github.com/michielvha/vh-adlc/issues/341)) routes `command`-route reviews to
+  the host's own default reviewer instead of leaving them pending, while keeping `command`-route
+  execution active whenever a process boundary is available and fail-closed without the opt-in.
+- `scripts/host/remote-control.sh` is specific to Claude Code Remote Control and does not apply to
+  Antigravity.
 
 ## Support matrix
 
@@ -236,16 +275,30 @@ An unavailable write-like-me retrieval integration remains unverified even when
 drafting from supplied voice references works. The operation can use the pinned
 prose guide when the humanizer skill is unavailable.
 
+The discoverability review and several drafts from one article were observed on Claude Code 2.1.332 for
+macOS on 22 December 2026 with plugin 0.58.0, on synthetic articles through
+`tests/vh-adlc/content-discoverability/run.ts`. The independent editor ran in each trial. Other hosts are
+unverified for both.
+
 Continue with [your first feature](../get-started/first-feature.md) or
 [review requirements](../concepts/reviews-and-acceptance.md).
 
 ## SEO assessment
 
-`vh-adlc-seo` is written for Claude Code and has not yet been observed in a forward run.
+`vh-adlc-seo` was observed on Claude Code 2.1.332 for macOS on 22 December 2026. The run assessed a
+synthetic loopback site with plugin 0.58.0 and mapped four category queries from the adapter to the
+pages it read, without requesting the pages `robots.txt` blocks. Run it again with
+`tests/vh-adlc/content-discoverability/run.ts`, which keeps the transcript, the report and the request
+record in a new temporary directory. No public website and no other host has been observed, and neither
+have improvement mode, reader questions given in a request or a run with no questions.
+
 It is a written procedure with no packaged helper: the session fetches the site's own
 pages with `curl` and reads the dated exports the adopter's adapter lists. Its
 instructions forbid calling a paid API. The host's own permission settings are the
-boundary; the procedure's rules are instructions, not enforcement.
+boundary; the procedure's rules are instructions, not enforcement. Ordinary runs remain
+report-only; explicit `vh-adlc-seo improve` requests route reproduced repository repairs
+through the consumer's existing vh-adlc maintenance or accepted-feature lifecycle while
+keeping out-of-repo WAF, CDN, DNS, account signup and live IndexNow actions manual.
 
 The static checks in `tests/vh-adlc/seo.test.ts` confirm the procedure, agent and skill
 text only. No live Google, Bing, Ahrefs or Semrush integration has been exercised, and

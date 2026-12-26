@@ -23,7 +23,7 @@ Independent read-only review does not acquire a reservation.
 
 This operation's loop role and route come from `.vh-adlc/loop.yaml` through
 `bun scripts/loop/cli.ts route` (`references/loop-settings.md`); without the file, every role keeps the
-host default. Before acting, run `bun scripts/loop/cli.ts context --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names: the repository's instruction
+host default. Before acting, run `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names: the repository's instruction
 files and its project procedure, whose local rules apply alongside this procedure. If its `plugin.stale` is true, stop before any write and report its `warning`: the session runs an older plugin than the host has installed. If it reports `plugin.binary_warning`, run only the binary `scripts/ensure-vh-adlc.sh` prints, never a `vh-adlc` found on PATH. A reviewer role's `command` route runs through `bun scripts/loop/cli.ts review` in place
 of the host dispatch described below, as `references/review-protocol.md` (Routes) describes: a `ready`
 outcome is stored like a host reviewer's records, and a `pending` outcome leaves the review pending. A
@@ -71,9 +71,8 @@ commit X, the repository directory, the document, the docs revision, the binary 
    When the protocol leaves the review pending, store nothing: report the pending handoff and stop.
 2. Otherwise store the returned text after its `MODEL:` line, byte for byte, under the next `### R-<n>`,
    with a Review Log row at X recording the kind, the model that valid header names and the
-   isolation (`procedural` unless the host is verified to enforce the reviewer's restrictions). Save the
-   stored text to a scratch file outside the repository and run
-   `vh-adlc review check <doc> --review R-<n> --returned <file>`. Quote its result.
+   isolation (`procedural` unless the host is verified to enforce the reviewer's restrictions). Check
+   them with `vh-adlc review check` as `references/review-protocol.md` (Records) describes, and quote its result.
 3. For every criterion the review did not return as `met`, untick it and add an evidence line naming
    `R-<n>` and the verdict. Leave a criterion it returned as `met` as it is, with its own evidence line.
 4. Run `vh-adlc lint <doc>`, edit the commit message and the Review Log outcome with

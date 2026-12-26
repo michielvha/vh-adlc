@@ -19,6 +19,10 @@ Onboard Linux servers as SSH-only Paseo daemons and link the Paseo desktop app o
 
 ## Install
 
+**Upgrade Go to 1.27.5 or newer first.** Since version 0.2.0, `paseo-hosts` refuses an older Go, because it builds on your
+machine and 1.27.5 fixes security flaws in Go's standard library. Check with `go version`. This is needed on the
+operator host only.
+
 Install `paseo-hosts` from the vhco-tools marketplace. For Claude Code:
 
 ```sh
@@ -32,7 +36,7 @@ In Codex desktop, add `michielvha/vh-adlc` as a marketplace and select `paseo-ho
 
 ## Requirements
 
-- Operator host: the Go version in `go.mod`, Node and npm, and `ssh` with a working alias for every server and client. The CLI installs the pinned `@getpaseo/cli` into `runtime/<version>/` under `PASEO_HOSTS_CACHE` the first time a command needs it, and uses it to hash passwords and verify servers.
+- Operator host: Go 1.27.5 or newer, the version in `go.mod`, Node and npm, and `ssh` with a working alias for every server and client. The CLI installs the pinned `@getpaseo/cli` into `runtime/<version>/` under `PASEO_HOSTS_CACHE` the first time a command needs it, and uses it to hash passwords and verify servers.
 - Server: Linux with OpenSSH 7.8 or later, Node, npm, Git, user lingering for systemd user units and the agent CLIs on `PATH`. Tailscale is needed only for `--publish`.
 - Client: macOS, or Windows with OpenSSH Server. For the app step, the Paseo desktop app installed and, on Windows, the user signed in to a desktop session.
 

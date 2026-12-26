@@ -53,6 +53,24 @@ func (e *Evaluator) Reason(cond string) string { return e.reasons[cond] }
 // FreshFindings returns the findings freshness produced, if it was computed.
 func (e *Evaluator) FreshFindings() []report.Finding { return e.findings }
 
+// DiagnosticFindings returns the freshness findings a caller reports
+// without them changing its verdict: an invalid freshness declaration. It
+// computes freshness when no condition needed it, so a verdict reached
+// before any freshness rule still reports the declaration; an error there
+// leaves the diagnostics empty and the verdict as it was.
+func (e *Evaluator) DiagnosticFindings() []report.Finding {
+	if e.fresh == nil {
+		_, _ = e.freshness()
+	}
+	var out []report.Finding
+	for _, f := range e.findings {
+		if f.Code == report.CodeFreshSettingsInvalid {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 func (e *Evaluator) freshness() (*fresh.Result, error) {
 	if e.fresh == nil {
 		res, findings, err := fresh.Compute(e.ctx, e.g, e.d)
@@ -93,7 +111,11 @@ func (e *Evaluator) eval(cond string) (bool, string, error) {
 		if rv == nil {
 			return false, "there is no spec review", nil
 		}
-		return e.specClean(rv), fmt.Sprintf("spec review %s is not well formed or has a blocking finding", rv.ID), nil
+		why := fmt.Sprintf("spec review %s is not well formed or has a blocking finding", rv.ID)
+		if s := d.SubsectionFor(rv.ID); s != nil && s.Cut != "" {
+			why = fmt.Sprintf("spec review %s may not be complete: %s", rv.ID, s.Cut)
+		}
+		return e.specClean(rv), why, nil
 	case "accepted":
 		return e.accepted()
 	case "tasks_populated":
@@ -137,7 +159,7 @@ func settled(c doc.Criterion) bool { return c.Ticked && c.Evidence || residualis
 
 func (e *Evaluator) specClean(rv *doc.Review) bool {
 	s := e.d.SubsectionFor(rv.ID)
-	return s != nil && e.r.SpecRecords(s.Lines).Clean()
+	return s != nil && s.Cut == "" && e.r.SpecRecords(s.Lines).Clean()
 }
 
 func (e *Evaluator) accepted() (bool, string, error) {
@@ -149,7 +171,30 @@ func (e *Evaluator) accepted() (bool, string, error) {
 	if rv == nil || rv.Kind != rules.KindSpec || !e.specClean(rv) {
 		return false, fmt.Sprintf("the acceptance names %s, which is not a clean spec review", a.ID), nil
 	}
-	raw, err := e.g.Run(e.ctx, "show", a.Commit+":"+e.d.Path)
+	if rv.Dirty {
+		return false, fmt.Sprintf("the acceptance names %s, which reviewed uncommitted work (%s); review and accept a commit", rv.ID, rv.RawCommit), nil
+	}
+	// A missing reviewed commit is tolerated: old branches disappear, and the
+	// accepted commit below still has to exist and hold the current text.
+	if _, why, err := fresh.ResolveCommit(e.ctx, e.g, rv.Commit); err != nil {
+		return false, "", err
+	} else if why != "" && why != fresh.CommitMissing {
+		return false, fmt.Sprintf("the acceptance names %s, whose commit %s %s", rv.ID, rv.Commit, why), nil
+	}
+	if a.Dirty {
+		return false, fmt.Sprintf("the acceptance names uncommitted work (%s), and only a commit can be accepted", a.RawCommit), nil
+	}
+	commit, why, err := fresh.ResolveCommit(e.ctx, e.g, a.Commit)
+	if err != nil {
+		return false, "", err
+	}
+	if why != "" {
+		return false, fmt.Sprintf("the accepted commit %s %s", a.Commit, why), nil
+	}
+	raw, err := e.g.Run(e.ctx, "show", commit+":"+e.d.Path)
+	if err != nil && gitcmd.ExitCode(err) < 0 {
+		return false, "", fmt.Errorf("reading %s at the accepted commit %s: %w", e.d.Path, a.Commit, err)
+	}
 	if err != nil || !bytes.Equal(doc.Baseline(raw, e.r), e.d.Baseline()) {
 		return false, fmt.Sprintf("the normative baseline changed since the accepted commit %s", a.Commit), nil
 	}
@@ -164,6 +209,9 @@ func (e *Evaluator) implClean() (bool, string, error) {
 	s := e.d.SubsectionFor(rv.ID)
 	if s == nil {
 		return false, fmt.Sprintf("implementation review %s has no records", rv.ID), nil
+	}
+	if s.Cut != "" {
+		return false, fmt.Sprintf("implementation review %s may not be complete: %s", rv.ID, s.Cut), nil
 	}
 	recs, ok := e.r.ImplRecords(s.Lines)
 	if !ok {
@@ -236,6 +284,7 @@ func Evaluate(ctx context.Context, g gitcmd.Git, d *doc.Doc, target, revision st
 		}
 	}
 	failures = append(failures, data.Failing...)
+	findings = append(findings, e.DiagnosticFindings()...)
 	short := revision
 	if len(short) > 7 {
 		short = short[:7]

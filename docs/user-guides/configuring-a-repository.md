@@ -167,10 +167,16 @@ roles:
   prompt can pass Linux's 128 KiB argument limit.
 - `model_attestation: codex-session` reads the served model from Codex's session log and needs `--json`.
 - On macOS, add `-s danger-full-access` to the Codex arguments: the route runs Codex inside its own
-  `sandbox-exec` profile, where Codex's sandbox cannot start.
-- On Linux the route needs unprivileged user namespaces. Ubuntu 23.10 and later restrict them through
-  AppArmor; allow them, for example with
-  `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+  `sandbox-exec` profile, where Codex's sandbox cannot start. On Linux the route limits no files and no
+  network, so choose Codex's sandbox there. The
+  [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#claiming-and-isolation) says what
+  each host limits and has an `argv` that serves both.
+- On Linux the route needs plugin 0.60.2 or later for Codex's sandbox, and unprivileged user namespaces that
+  may mount their own `/proc`. Ubuntu 23.10 and later restrict user namespaces through AppArmor; allow them, for
+  example with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+- On Linux, also give Codex `--ignore-user-config` and `--ignore-rules`, so that a user's configuration can't widen
+  its sandbox. Settings from the user's `config.toml`, such as the model provider or the reasoning effort, then apply
+  on macOS only.
 - `review_scratch` lists directories a reviewer may write to without leaving the review pending, such as
   build output.
 
@@ -205,6 +211,36 @@ Every rung a class names must be declared under `verification_rungs`. Paths unde
 `.github/workflows/`, every `AGENTS.md` and `CLAUDE.md`, the project procedure and instruction files
 always need you. [Authority](../concepts/authority.md#contract-verified-merge) explains the conditions.
 
+## Leave release version bumps out of freshness
+
+A feature that ships with a package usually lists its manifest in `covers`, so every release's
+version bump would make the feature's reviews stale. `.vh-adlc/fresh.yaml` lists the JSON files whose
+version moves on each release:
+
+```yaml
+schema_version: 1
+version_only:
+  - path: plugins/vh-adlc/plugin.json
+    version: version
+  - path: plugins/vh-adlc/vh-adlc.lock.json
+    version: version
+    with: [name, url, asset_sha256, binary_sha256]
+```
+
+Each entry names one file (`path`, no globs), the top-level key that holds its version (`version`)
+and, optionally, the other keys the release writes with it (`with`). A change to that file leaves a
+review current only when:
+
+- the version is a string at both commits and changed;
+- the file is otherwise byte for byte the same once the string values of the `version` and `with`
+  keys are blanked, so a reformatted file, a removed version or a new digest under the same version
+  still counts;
+- both the reviewed commit's `fresh.yaml` and the current one list the entry. Adding an entry later
+  grants an older review nothing, and removing one withdraws it.
+
+`vh-adlc fresh` lists each file it left out under `version_only`. An invalid file is reported as
+`fresh-settings-invalid` by `fresh`, `gate` and `next`, and every covered change then counts.
+
 ## Other options
 
 | Setting | Effect |
@@ -223,6 +259,7 @@ Other operations read their own settings files in `.vh-adlc/`:
 | `docs-drift.yaml` | Documentation drift | [docs-drift settings](../../plugins/vh-adlc/references/docs-drift-settings.md) |
 | `docs-truth.md` | Documentation truth review | [docs-truth procedure](../../plugins/vh-adlc/references/docs-truth.md) |
 | `projects.yaml` | Projects | [projects reference](../../plugins/vh-adlc/references/projects.md) |
+| `fresh.yaml` | Freshness of reviews | [above](#leave-release-version-bumps-out-of-freshness) |
 | `cleanup.yaml` | Clean | [clean reference](../../plugins/vh-adlc/references/clean.md) |
 | `work-ownership.yaml` | Feature reservations | [reservation adoption](../../plugins/vh-adlc/references/authority.md#reservation-adoption) |
 

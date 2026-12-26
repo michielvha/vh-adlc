@@ -5,6 +5,11 @@ The optional `.vh-adlc/loop.yaml` is data, schema_version 1, written as block YA
 `triage-settings.md`: a settings file under another suffix fails and names `.vh-adlc/loop.yaml`. With
 no settings file, every loop role keeps the host default and no binary is needed.
 
+Settings read at a commit, for a review or a merge check, come from that commit's own files. Their paths must then match
+the commit's exact letter case on every host, the settings file's own path included. A path the commit has only in
+another letter case is refused, with both spellings in the reason. This comes before the check on the suffix, so a
+leftover such as `.vh-adlc/loop.YML` is refused for its letter case.
+
 ## Terms
 
 | Term | Meaning |
@@ -37,7 +42,7 @@ Resume takes the route of the operation it continues.
 | `roles.<role>.route` | `host` or `command`. A role that is not listed uses `host` with no model. |
 | `roles.<role>.model` | Optional for `host`, passed to the host as a requested model under `review-protocol.md`. Required for `command`. |
 | `roles.<role>.argv` | `command` only: the executable, then its arguments. It must contain `{prompt}` or `{prompt_file}`, and may use `{model}` and `{export_dir}`. No other placeholder is accepted. `{prompt}` passes the whole prompt as one argument, which Linux limits to 128 KiB, and a scoped spec re-review's prompt carries the document diff, so a large revision can pass that limit. Prefer `{prompt_file}`, for example `sh -c 'f=$1; shift; exec "$@" - < "$f"' sh {prompt_file} codex exec ...` for a CLI that reads `-` from standard input. |
-| `roles.<role>.model_attestation` | Optional, `command` only: `codex-session` reads the served model from Codex's session log for the run's thread id instead of the reviewer's self-report; the `argv` must include `--json`. A missing log, no or several recorded models, or a mismatch leaves the review pending. |
+| `roles.<role>.model_attestation` | Optional, `command` only: `codex-session` reads the served model from Codex's session log for the run's thread id instead of the reviewer's self-report; the `argv` must include `--json`. A missing log, no turn that names a model, several recorded models, or a mismatch leaves the review pending. The one name left out is `codex-auto-review` in the record Codex writes when its own approval helper answers. |
 | `review_scratch` | Optional list of directories inside the checkout left out of the before-and-after check: build output a shell-enabled implementation reviewer may write to, and ignored directories other sessions or tools write while a review runs, such as other worktrees, temp roots and `node_modules`. Changes there do not leave the review pending. The settings check an entry by its path alone, so it may be a symlink, such as a worktree's shared `node_modules`; under the macOS boundary the route also resolves it and leaves the review pending when it points onto a protected path. Never `.`, an absolute path, `..` or `.git`. |
 | `project_procedure` | Optional contained file of local rules. Every SDD operation reads it before acting. |
 | `instruction_files` | Optional contained files, such as `AGENTS.md` and `CLAUDE.md`. Every SDD operation reads them, and every spec review checks the document against them. |
@@ -57,7 +62,13 @@ Resume takes the route of the operation it continues.
 
 Before merge the feature delta is the branch against its merge base with the default branch, plus every
 uncommitted change; after merge it is the merge commit against its first parent. Every applicable rung
-must pass at the commit being pushed or delivered; a result recorded at another commit does not count. The
+must pass at the commit being pushed or delivered; a result recorded at another commit does not count. At
+the completion stage, a staged, unstaged or untracked file that Git does not ignore leaves every rung not run,
+recorded procedures included, and no allowance applies. A command that leaves such a file behind or moves
+`HEAD` blocks too, and the rungs after it do not run. Commit or undo only what the feature or its checks changed;
+when any of it is other work, leave it alone and run the stage in a clean worktree at the same commit. Send a
+report that a check generates outside the checkout or to an ignored path, or every run is stopped by it. The task stage still runs
+and lists such files under `uncommitted`; the task's commit must hold them. The
 one exemption is ship's completion commit: ship runs the completion stage just before its Gate step, and
 pushes the completion commit that follows without a second run when that commit changes only the feature
 document and the push happens in the same ship run. A retried or resumed push runs the completion stage
@@ -154,7 +165,13 @@ it), or reject.
 `bun scripts/loop/cli.ts claim` claims a planned feature from any worktree at the freshly fetched
 default-branch tip with no tracked change, whether `HEAD` is detached, on the default branch or on a
 branch this session created or was handed (`--owned`). It refuses an unrelated branch, a stale tip or a
-stray change before writing anything; the fetch may move only remote-tracking refs. It pushes the claim
+stray change before writing anything; the fetch may move only remote-tracking refs. Before
+it reserves or writes anything, it refuses a branch name that is invalid or that exists on `origin` or locally,
+also as a parent or child of another branch and in other letter case. It refuses a document that is not `planned`
+or names another branch. It sets `status`, `status_description` and `branch`, and only where each stands at most
+once, on one line, as a plain or quoted value without a comment; for any other form it names the line. It does not
+judge the rest of the document: run `vh-adlc gate in-progress <doc>` first. A document that changes during the
+claim is left alone and the claim is refused. It pushes the claim
 with `git push origin HEAD:<default branch>` and then creates the feature branch in that worktree. A
 rejected push keeps the local claim commit, creates no feature branch and reports the claim pending.
 `bun scripts/loop/cli.ts isolation --host-worktree-tool true|false` says whether to continue, to ask the
@@ -162,11 +179,11 @@ host's own worktree tool for a worktree, or to stop before writing.
 
 `bun scripts/loop/cli.ts context --repo <dir> [--default-branch <branch>]` prints the reading list
 (instruction files, then the project procedure), the lenses, `freshness` (see Instruction freshness
-below), and `plugin`, which includes the running plugin version. When the applicable Claude Code
-install record names a different version, `plugin.stale` is true and operations stop before writing.
-When a Codex session marker is present, including when both clients' markers are set, context omits
-`plugin.installed` and returns `plugin.stale: false`. The install comparison is unavailable in that
-case, including after a Codex plugin update. When a `vh-adlc`
+below), and `plugin`, which includes the running plugin version. In a Claude Code session, when the
+applicable Claude Code install record names a different version, `plugin.stale` is true and
+operations stop before writing. On other hosts, including Codex, Antigravity, plain shells, or a nested non-Claude host that
+inherited Claude markers, context omits `plugin.installed` and returns `plugin.stale: false`; the
+install comparison is unavailable in those cases, including after a non-Claude plugin update. When a `vh-adlc`
 on PATH is not the plugin's locked binary, because its digest does not match the lock, `plugin.binary_warning`
 says so and `plugin.path_binary` is `unverified`, and operations run only the binary
 `scripts/ensure-vh-adlc.sh` prints. Neither the context command nor the installer ever runs an unverified
@@ -177,29 +194,88 @@ Only `spec_reviewer` and `implementation_reviewer` accept a `command` route; set
 
 A command route keeps every process its CLI starts, even one that left its group and cleared its
 environment, from changing the owning worktree or the private clone after the review has been judged.
-On Linux it runs the CLI in its own PID namespace (`unshare --user --pid`), so all of them stop when the
-CLI exits. On macOS it runs the CLI under a `sandbox-exec` profile that denies every process it starts
+On Linux it runs the CLI in its own PID namespace (`unshare --user --pid --mount-proc`), so all of them stop
+when the CLI exits. A host that refuses the namespace its own `/proc`, such as some containers, has no
+boundary. On macOS it runs the CLI under a `sandbox-exec` profile that denies every process it starts
 writes to the owning worktree, its Git directory and common Git directory, the private clone or export,
 and each of their parent directories, outside `review_scratch`. Everything else stays writable, such as
-the temporary directory, `~/.codex` and build caches, and a process that outlives the review is not
-stopped there. On macOS a review also stays pending when a protected file already has a second hard
-link, when a `review_scratch` entry resolves onto a protected path, and when a protected file disappears
-or can't be read while the route checks for hard links, which is worth a retry. On a host with neither
+the temporary directory, `~/.codex` and build caches. After the CLI exits, the route stops the CLI's own
+process group. On Linux it also stops every process that still carries the review's owner marker. On macOS
+it stops nothing else, because it can't prove that another process belongs to the review. It names any that
+may, and leaves the review pending: a process that shows the marker, a detached one that started during the
+review from the same terminal or app, and one the system won't describe. Another program's process can match
+too. A process list that can't be read has the same result.
+On macOS a review also stays pending when a protected file already has a second hard
+link, when a `review_scratch` entry resolves onto a protected path, and when a protected file, the
+index included, is missing or can't be read while the route checks for hard links, which is worth a retry.
+An index or `HEAD` that is a symlink is refused the same way. On a host with neither
 boundary, including a process already inside another Seatbelt sandbox, a command-route review stays
 pending.
 
-Seatbelt profiles do not nest, which has two consequences on macOS. A Codex route passes
-`-s danger-full-access`, because Codex's own sandbox cannot start inside the route's profile; its tool
-commands can then write outside the protected paths and reach the network. And a reviewer inside the
-profile cannot run tests that start their own `sandbox-exec`, such as the route's own boundary tests;
-those tests need a run outside any sandbox, and run inside one they report a single "unsandboxed run"
-failure.
+Codex can end its turn on its first message, before it has run a command, and return a reply that
+reviewed nothing. Give each Codex route this pair of arguments, which makes it inspect first:
+
+```text
+-c
+developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."
+```
+
+In the `argv` it also covers a prompt written by hand and run with the same arguments. With
+`model_attestation: codex-session`, the route leaves a review pending unless one of the reviewer's successful commands returned
+text of the document (`references/review-protocol.md`, Routes).
+
+The route's boundary limits different things on each host, so the sandbox Codex needs differs too:
+
+| | macOS | Linux |
+| --- | --- | --- |
+| The route itself | Refuses writes to the protected paths, and any access to the credential stores listed below. Does not limit other files or the network. | Stops leftover processes. Does not limit files or the network. |
+| Codex argument | `-s danger-full-access`: Codex's own sandbox cannot start inside the route's profile. | `-s workspace-write` for an implementation review, `-s read-only` for a spec review. |
+| Commands Codex runs can write | Everywhere else, such as the home directory. | `workspace-write`: `/tmp`, `$TMPDIR` and the private clone, but not its `.git`. A checkout kept under `/tmp` is writable too. `read-only`: nowhere. |
+| Commands Codex runs can reach the network | Yes. | No, not even a server on the same machine. |
+| Commands Codex runs can read | Everything except those stores. | Everything the user can, those stores included. |
+
+On Linux, `workspace-write` in a spec review makes every command exit with an error, because the export is
+read-only and Codex cannot clean up in it. Update the plugin to 0.60.2 or later on every Linux
+host before a repository relies on Codex's sandbox; 0.60.1 is not enough. An older route keeps the host's `/proc`, where Codex's
+commands hang and the review ends pending.
+
+Configuration can widen Codex's sandbox or run commands outside it: the user's `config.toml`, profiles, `allow` rules
+and MCP servers, and a `.codex` directory in the reviewed commit. A route that relies on the sandbox leaves both out:
+
+| Argument | What it does |
+| --- | --- |
+| `--ignore-user-config` | Codex does not read the user's `config.toml`, so no setting, profile, MCP server or plugin there applies. The user's trust in a directory is kept there too, and without it Codex does not load the reviewed commit's `.codex` directory. OpenAI's documentation says that authentication still uses `CODEX_HOME`. Other settings there, such as the model provider, the reasoning effort and where credentials are stored, no longer apply either. One the whole repository needs goes into the committed `argv` with `-c`; `loop.local.yaml` takes no arguments, so a single user's own setting has no place on Linux. |
+| `--ignore-rules` | Codex reads no command rules, the user's or the commit's. |
+
+The three `-c` values in the example below, for approvals, network and writable directories, repeat Codex's own defaults
+once the user's configuration is ignored. They state what the route relies on; they do not replace the two arguments above.
+
+These were checked with Codex 0.167.2 and 0.179.0. The sandbox covers the commands Codex runs; Codex itself and its web
+search run outside it. Not checked: hooks, skills and `AGENTS.md` files in the user's Codex directory, configuration an administrator
+installs for the whole system, and signing in with a real model under these arguments. A check that needs
+the network, a local server or a cache under the home directory fails in the Linux sandbox; for Go, set `GOCACHE` to a
+directory under `/tmp`.
+
+One settings file can serve both hosts by choosing in the route's shell script, as an implementation reviewer's
+`argv` does here:
+
+```yaml
+argv: [sh, -c, 'f=$1; shift; case $(uname -s) in Darwin) set -- "$@" -s danger-full-access ;; *) set -- "$@" -s workspace-write --ignore-user-config --ignore-rules -c approval_policy=never -c sandbox_workspace_write.network_access=false -c "sandbox_workspace_write.writable_roots=[]" ;; esac; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -m, "{model}", --skip-git-repo-check, --json]
+```
+
+A spec reviewer's script has `-s read-only` instead, and leaves out the two `sandbox_workspace_write` values.
+
+Seatbelt profiles do not nest, so a reviewer inside the macOS profile cannot run tests that start their
+own `sandbox-exec`, such as the route's own boundary tests; those tests need a run outside any sandbox, and
+run inside one they report a single "unsandboxed run" failure.
 
 The reviewer CLI never inherits the controller's environment, which holds the session's credentials: it
 gets `PATH`, `HOME`, `TMPDIR`, `USER`, `LOGNAME`, `SHELL`, `LANG`, every `LC_*`, `TERM`, `CODEX_HOME` and
 the `XDG_*` base directories, when set, and nothing else. On macOS the profile also refuses reads, writes
 and renames of a fixed list of credential stores under the reviewer's home: `.ssh`, `.aws`, `.kube`,
-`.docker`, `.config/gh`, `.config/gcloud`, `.netrc` and `.git-credentials`. A `review_scratch` entry that
+`.docker`, `.config/gh`, `.config/gcloud`, `.netrc` and `.git-credentials`. On either system the review
+stays pending, and the CLI never starts, when `HOME` is empty or a relative path, because those stores
+can't be found; an unset `HOME` falls back to the account's home. A `review_scratch` entry that
 equals, contains or lies inside one of those stores, or equals a store's parent, leaves the review
 pending. The macOS Keychain stays reachable, because denying it also breaks Codex's network connections,
 so a token kept there can still be read by a reviewer command; other readable files stay readable; and on
@@ -219,23 +295,33 @@ listed file with that tip and with the merge base of `HEAD` and the tip:
 | State | When | `read` |
 | --- | --- | --- |
 | `current` | The local copy equals the tip's | the path |
-| `edited` | The local copy differs from the tip's and from the merge base's: this branch changed it | the path |
+| `edited` | The local copy differs from the tip's and from the merge base's: this branch changed it | the path, or `null` with a `reason` when the local copy is absent |
 | `stale` | The local copy equals the merge base's, and the tip changed it | `<tip sha>:<path>` |
 | `removed` | The local copy equals the merge base's, and the tip deleted it | `null` |
-| `unverified` | No tip or merge base could be found; `freshness.reason` says why | the path |
+| `unverified` | No tip or merge base could be found, and `freshness.reason` says why; or the entry's own `reason` says why this path cannot be read | the path, or `null` when the entry has its own `reason` |
 
-When the settings file itself is `stale`, the reading list and lenses come from the tip's settings, so
-a rule file added on the default branch is listed too. If the tip's settings fail to load,
-`freshness.settings.error` says why and the local list stays.
+The settings file is compared at `.vh-adlc/loop.yaml` itself, so deleting a symlinked settings file
+reads as `removed` even when its target stays. When the settings file is `stale` or `removed`, the
+reading list and lenses come from the tip's settings, so a rule file added on the default branch is
+listed too, and a deleted settings file leaves an empty list. If the tip's settings fail to load, for
+example because the tip renamed the file or marked it `export-ignore`, `freshness.settings.error` says
+why, the local list stays, and `freshness.settings.read` names the local settings file. A tip that marks
+an unchanged settings file, or a directory holding it, `export-ignore` gets the same error, because a review of that commit would
+refuse it.
+
+A path in a commit is resolved one component at a time, following symlinks inside the tree, so a
+`stale` entry's `read` names the file `git show` prints. A directory or submodule counts as no file. A
+working-tree copy that resolves outside the checkout or into `.git`, or a committed symlink that leaves
+the tree, makes the entry `unverified` with a `reason` and nothing to read.
 
 Every operation that reads these files follows the same rule:
 
-- Run `context` with `--default-branch <default branch>`. Without it, `context` uses `origin/HEAD` or
-  asks origin with `git ls-remote`.
-- Read each entry of `freshness.files` at its `read` value: a path with the file tools, a revision with
-  `git show <read>`. Skip `removed` entries. On `unverified`, read the local copies and open the report
-  with a line naming `freshness.reason`. `freshness.settings` is not read; it says which settings
-  supplied the list.
+- Run `context` with `--repo <checkout>` and `--default-branch <default branch>`. Without the branch,
+  `context` uses `origin/HEAD` or asks origin with `git ls-remote`.
+- Read each entry of `freshness.files` as its `read` value says: skip the entry when `read` is `null`,
+  read a path with the file tools and a revision with `git show <read>`. Open the report with one notice
+  line for each of `freshness.reason`, every entry `reason` and `freshness.settings.error` that is
+  present. `freshness.settings` is not read; it says which settings supplied the list.
 - The conventions revision is always the one `vh-adlc knowledge` resolves from the checkout. A pin line
   in a copy read from the tip changes neither the revision the operation follows nor the one it passes
   to the binary and reviewers, so the operation and the binary's gates judge by the same conventions.
@@ -244,10 +330,13 @@ Every operation that reads these files follows the same rule:
 
 The executable path in `argv` is machine-specific. A file outside every repository,
 `$XDG_CONFIG_HOME/vh-adlc/loop.local.yaml` (default `~/.config/vh-adlc/loop.local.yaml`), may replace
-it and nothing else:
+a command route's executable and may opt into falling back to the host's default reviewer when no
+command-route process boundary is available on the machine (for example, inside an outer macOS
+Seatbelt sandbox where `sandbox-exec` cannot nest):
 
 ```yaml
 schema_version: 1
+fallback_to_host_without_boundary: true
 roles:
   spec_reviewer:
     executable: /home/me/bin/copilot
@@ -255,4 +344,8 @@ roles:
 
 The file serves every repository on the machine, so an entry for a role that this repository routes
 to the host is ignored. One naming a model or arguments is refused.
-The model, the arguments and the role mapping always come from the committed file.
+The model, the arguments and the role mapping always come from the committed file. When
+`fallback_to_host_without_boundary` is `true` and the host has neither a Linux PID namespace with its own `/proc` nor a
+macOS `sandbox-exec` write boundary, `cli.ts route` and `cli.ts review` return `route: host` with
+`fallback: no-process-boundary` instead of leaving the command-route review pending; on hosts that
+have a boundary, or when the flag is absent or `false`, the committed command route stays unchanged.

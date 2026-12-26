@@ -1,6 +1,6 @@
 // The owned-process runner stops everything a client left behind, including helpers that left its group.
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { markedProcesses, pidNamespaceAvailable, runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
@@ -15,16 +15,56 @@ function probingAllowed(): boolean {
   const child = Bun.spawn(["sleep", "2"], { detached: true, stdout: "ignore", stderr: "ignore" });
   try { process.kill(-child.pid, 0); return true; } catch { return false; } finally { try { process.kill(-child.pid, "SIGKILL"); } catch { /* gone */ } }
 }
-/** The marker scan needs to read this host's own children's environments (some sandboxes hide /proc). */
-function markerVisible(): boolean {
+/**
+ * The marker scan needs to read this host's own children's environments (some sandboxes hide /proc). A child that has
+ * just started can still have an empty environment for some milliseconds, so the probe looks again until `wait_ms`.
+ */
+async function markerVisible(argv = ["sleep", "10"], owner = true, wait_ms = 2_000): Promise<boolean> {
   const marker = `probe-${crypto.randomUUID()}`;
-  const child = Bun.spawn(["sleep", "2"], { env: { ...process.env, VH_ADLC_OWNED_PROCESS: marker }, stdout: "ignore", stderr: "ignore" });
-  try { return markedProcesses(marker).includes(child.pid); } finally { child.kill("SIGKILL"); }
+  const child = Bun.spawn(argv.map((part) => part.replace("{marker}", marker)), { env: { ...process.env, ...(owner ? { VH_ADLC_OWNED_PROCESS: marker } : {}) }, stdout: "ignore", stderr: "ignore" });
+  const end = Date.now() + wait_ms;
+  try {
+    do {
+      if (markedProcesses(marker).includes(child.pid)) return true;
+      // macOS never lists a marked process, so there is nothing to wait for.
+      if (process.platform === "darwin") return false;
+      await Bun.sleep(10);
+    } while (Date.now() < end);
+    return false;
+  } finally { child.kill("SIGKILL"); }
 }
-const PROBING = probingAllowed() && markerVisible();
-const confirmable = PROBING ? test : test.skip;
-if (!PROBING) console.warn("owned-process: this host forbids probing process groups or hides its children's environments, so confirmed-cleanup fixtures are skipped; cleanup reports unconfirmed here.");
-const namespaced = PROBING && pidNamespaceAvailable() ? test : test.skip;
+const groupAvailable = probingAllowed();
+const markerAvailable = groupAvailable ? await markerVisible() : undefined;
+const namespaceAvailable = markerAvailable ? pidNamespaceAvailable() : undefined;
+const confirmable = markerAvailable ? test : test.skip;
+const namespaced = namespaceAvailable ? test : test.skip;
+
+if (!namespaceAvailable) {
+  function status(available: boolean | undefined): string {
+    if (available === undefined) return "not checked";
+    return available ? "available" : "unavailable";
+  }
+  const diagnostic = `owned-process: cleanup fixtures skipped (process group ${status(groupAvailable)}, `
+    + `child marker ${status(markerAvailable)}, PID namespace ${status(namespaceAvailable)})`;
+  if (process.env.VH_ADLC_REQUIRE_OWNED_PROCESS_TESTS === "1") {
+    test("the Linux checker can run its required cleanup fixtures", () => { throw new Error(diagnostic); });
+  } else {
+    console.warn(diagnostic);
+  }
+}
+
+describe("the marker probe", () => {
+  // The process gets its marker only when the shell replaces itself, which makes the late start certain.
+  confirmable("waits for a child whose environment comes late", async () => {
+    expect(await markerVisible(["sh", "-c", "sleep 0.3; VH_ADLC_OWNED_PROCESS={marker} exec sleep 10"], false)).toBe(true);
+  });
+
+  confirmable("gives up on a child that never carries the marker", async () => {
+    const start = Date.now();
+    expect(await markerVisible(["sleep", "10"], false, 200)).toBe(false);
+    expect(Date.now() - start).toBeLessThan(5_000);
+  });
+});
 
 describe("cleanup", () => {
   confirmable("a successful client leaves nothing running and cleanup is confirmed", async () => {
@@ -77,6 +117,28 @@ describe("the PID namespace boundary", () => {
     expect(result).toMatchObject({ timed_out: true, confirmed: true, boundary: "pid-namespace" });
     await Bun.sleep(1_300);
     expect(existsSync(late)).toBe(false);
+  });
+
+  // Codex's own Linux sandbox is bubblewrap, which looks its child up in /proc by the namespace's process number.
+  namespaced("the client sees its own namespace's /proc, so a bubblewrap sandbox can start inside it", async () => {
+    const dir = scratch();
+    const script = `read -r pid rest </proc/self/stat; echo "$$ $pid"; bwrap --ro-bind / / --unshare-user --unshare-pid --proc /proc -- /usr/bin/true && echo nested`;
+    const result = await runOwnedClient(["bash", "-c", script], { cwd: dir, env: env(), stdout: join(dir, "o"), stderr: join(dir, "e"), pidNamespace: true }, limits);
+    expect(result).toMatchObject({ exit_code: 0, confirmed: true, boundary: "pid-namespace" });
+    const [own, nested] = readFileSync(join(dir, "o"), "utf8").trim().split("\n");
+    expect(own!.split(" ")[1]).toBe(own!.split(" ")[0]!);
+    expect(nested).toBe("nested");
+  });
+
+  // The stub refuses the mount the way a container does, and would run the client without it.
+  test("a host that refuses the namespace its own /proc has no PID namespace boundary, so a review stays pending", () => {
+    const dir = scratch(), bin = join(dir, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "unshare"), `#!/bin/sh\nfor a; do [ "$a" = --mount-proc ] && { echo "unshare: mount /proc failed: Operation not permitted" >&2; exit 1; }; done\nexit 0\n`, { mode: 0o700 });
+    const module = join(import.meta.dir, "../../../plugins/vh-adlc/scripts/triage/owned-process.ts");
+    const run = Bun.spawnSync([process.execPath, "-e", `console.log((await import(${JSON.stringify(module)})).pidNamespaceAvailable())`],
+      { cwd: dir, env: { ...env(), PATH: `${bin}:${process.env.PATH}` }, stdout: "pipe", stderr: "pipe" });
+    expect([run.exitCode, run.stdout.toString().trim()]).toEqual([0, "false"]);
   });
 
   // A fresh subprocess, because the probe caches its answer per process and this file may have probed already.

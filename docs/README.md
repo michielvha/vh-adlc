@@ -59,4 +59,5 @@ flowchart TB
 - [Contributing](../CONTRIBUTING.md): project layout and local checks.
 - [Publishing releases](internal/releasing.md): CI, preview versions and signing.
 - [Feature documents](specs/): the plans, decisions and acceptance evidence behind each capability.
+- [Research sources](research/sources.md): papers, tools and the vh-adlc decisions or trials they informed.
 - [Host evidence](../tests/vh-adlc/evidence/): recorded validation runs.

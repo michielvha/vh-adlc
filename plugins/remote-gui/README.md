@@ -12,6 +12,22 @@ If the prompt dims, wait for the viewer to verify the field again. If it disappe
 
 New browser sessions use this flow when the host has `dbus-daemon`, `at-spi2-registryd`, and Python 3 with the D-Bus and AT-SPI GI bindings. These are optional. Install them through the host’s package manager if they are missing. Stock Chromium registers with a private per-session accessibility bus. Desktop viewing and control stay available when the mobile helper is unavailable.
 
+## Accented letters and other scripts
+
+A browser session prepares these characters when it starts, for any keyboard layout or phone:
+
+- `à á â ã ä å æ ç è é ê ë ì í î ï ñ ò ó ô õ ö ø ù ú û ü œ` and their capitals
+- `ß € £ ’ ‘ “ ” ¿ ¡` and the separate combining acute accent
+
+They cover everyday French, German, Dutch, Spanish, Portuguese, Italian, Danish, Norwegian and Swedish. They sit on media keys of the remote display that nothing uses. A page receives the right letter in `KeyboardEvent.key`. Its `code` is empty or the name of an extra function key (`F13` to `F18`, `F21` or `F22`), so a page that reads only `code` doesn't recognise these letters.
+
+Every other character that isn't on a US keyboard, such as `«`, `ł`, `ř`, `ğ`, Greek, Cyrillic or an emoji, is added when you first type it. That has two limits:
+
+- It can occasionally get lost the first time. Type it again.
+- Only a limited number of different ones fit in a session. It was about 17 in our test setup and depends on the host. Each separate character counts, so a capital counts apart from its small letter. Further new ones don't appear, and nothing tells you so. Characters that already worked keep working. For other text, use the [Clipboard panel](#clipboard-panel).
+
+If remote-gui can't prepare the letters, or some of those media keys have another use on the host, the session starts anyway, without a message. The letters that are missing then follow the two limits above.
+
 ## Viewer sizing
 
 New browser sessions adapt to the viewer's available space below its toolbar. Text uses normal CSS-pixel sizing, including on high-density screens. Resizing the viewer or rotating the device keeps the browser process, tabs and form state.
@@ -23,6 +39,10 @@ The exported size ranges from 320 by 240 to 4096 by 4096. Larger viewers scale p
 If the viewer reports `Automatic sizing unavailable; fitting the shared browser.`, the connection remains available. Resize the viewer or refocus it to retry. Clipboard fields keep their keyboard focus during sizing. Existing supervisors keep their original behavior; updating the plugin changes new sessions only.
 
 ## Install and activate
+
+**Upgrade Go to 1.27.5 or newer first.** Since version 0.6.0, `remote-gui` refuses an older Go, because it builds on your
+machine and 1.27.5 fixes security flaws in Go's standard library. Check with `go version`. If a newer Go is
+installed outside `PATH`, set `REMOTE_GUI_GO` to it.
 
 Install `remote-gui` independently from the vhco-tools marketplace. For Claude Code:
 
@@ -58,7 +78,7 @@ flowchart LR
     A --> E
 ```
 
-Use human mode for an unfamiliar login or MFA. Keep the connection tab open and open the authorized website in a new tab inside the shared browser. The agent pauses input while the owner signs in. After confirmation, `handoff` gracefully closes only the owned Chromium process and relaunches it with native session restoration. Tabs, session cookies and tab-scoped storage remain in that session's profile. The viewer URL, expiry, display and pinned owner stay fixed.
+Use human mode for an unfamiliar login or MFA. Start with `--browser-mode human --login-url https://identity.example/login` to open the provider in a second tab before sharing the viewer. Pass the public HTTPS sign-in page without credentials, a query string or a fragment. Keep the connection tab open for the handoff check. The agent pauses input while the owner signs in. After confirmation, `handoff` gracefully closes only the owned Chromium process and relaunches it with native session restoration. Tabs, session cookies and tab-scoped storage remain in that session's profile. The viewer URL, expiry, display and pinned owner stay fixed.
 
 Ordinary inspection and non-login forms can start in agent mode. A later credential challenge requires a transition to human mode before entry. Legacy `start` and records without a mode retain agent behavior.
 
@@ -154,7 +174,7 @@ Privacy and clearing rules:
 
 ## Existing host tools
 
-The runtime supports Linux amd64 and the Go version declared in `go.mod`. The Bash helper builds the complete installed module in a private source-keyed cache with `GOTOOLCHAIN=local`, module downloads disabled and VCS stamping disabled. It works outside a Git checkout. If PATH selects an older Go launcher, set `REMOTE_GUI_GO` to the existing matching executable. Nothing is downloaded.
+The runtime supports Linux amd64 and needs Go 1.27.5 or newer, the version declared in `go.mod`. The Bash helper builds the complete installed module in a private source-keyed cache with `GOTOOLCHAIN=local`, module downloads disabled and VCS stamping disabled. It works outside a Git checkout. If PATH selects an older Go launcher, set `REMOTE_GUI_GO` to the existing matching executable. Nothing is downloaded.
 
 Service sharing needs no GUI tools. Tailscale mode needs an existing signed-in installation, tailnet HTTPS, conditional LocalAPI ETag/If-Match updates and authorization to manage Unix-backed Serve targets. `doctor` reads capabilities and the selected owner; it cannot prove write permission without a mutation. A missing owner or unsupported peer/Unix capability blocks startup. The tool never switches to an identity-trusting TCP backend.
 

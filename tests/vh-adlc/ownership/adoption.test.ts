@@ -40,9 +40,9 @@ test("CI and preview dispatch keep the reservation branch out of tag routing", (
   const preview = Bun.YAML.parse(readFileSync(`${workflows}/preview.yml`, "utf8")) as { jobs: { request: { if: string } } };
   const release = Bun.YAML.parse(readFileSync(`${workflows}/release.yml`, "utf8")) as { on: { push: Record<string, unknown> } };
   const branch = REF.slice("refs/heads/".length);
-  expect(ci.on.push.branches).toEqual(["**", `!${branch}`]);
+  expect(ci.on.push.branches).toEqual(["main"]);
   expect(Object.hasOwn(ci.on, "workflow_dispatch")).toBe(true);
-  expect(ci.jobs.version.if).toBe(`github.ref != '${REF}'`);
+  expect(ci.jobs.version.if.startsWith(`github.ref != '${REF}' && `)).toBe(true);
   expect(preview.jobs.request.if).toContain(`github.event.pull_request.head.ref != '${branch}'`);
   expect(release.on.push).toEqual({ tags: ["v*.*.*"] });
 });

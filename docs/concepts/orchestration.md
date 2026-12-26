@@ -61,9 +61,15 @@ Before starting any work, the orchestrator checks, in this order:
    limit.
 5. **Exclusive resources.** One heavy job at a time on each.
 
+For each admitted work item the orchestrator uses an independent host worker session. It uses owner-visible sessions where supported and groups the workers by workstream where the host supports and permits grouping. The ledger records the actual session identity and owned worktree, and the worker verifies its checkout before it can change assigned work. A Goal continues the orchestrator's coordination. If visibility or grouping is unavailable the orchestrator reports that limitation; if independent workers are unavailable the work stays queued.
+
 Batches ramp up. The next batch starts only when every session in the current one has reported its first
-step or been recorded as pending or failed, at least 10 minutes after the last start, and after a fresh capacity check. The wait exists because
+step or been recorded as pending or failed, or as stale before its first step, at least 10 minutes after
+the last start, and after a fresh capacity check. The wait exists because
 the check reads the one-minute load average, which lags sessions that have not started building yet.
+
+A session is recorded as stale before its first step once the ledger holds its state report and the release
+it waits for. It then no longer holds up the next batch, but its own batch does not count toward the ramp.
 
 With a project batch limit of nine, the ramp looks like this:
 
@@ -71,7 +77,7 @@ With a project batch limit of nine, the ramp looks like this:
 flowchart LR
   b1[Batch of 3] -->|all reported, 10 min,<br/>check passed first time| b2[Batch of up to 6]
   b2 -->|counted toward the ramp| b3[Batch of up to 9]
-  b2 -->|a member pending or failed,<br/>or check failed first| back[Next batch back to 3]
+  b2 -->|a member pending or failed,<br/>or stale before its first step,<br/>or check failed first| back[Next batch back to 3]
 ```
 
 A session that stays pending without a worker is a capacity signal. The orchestrator records it, starts
@@ -108,8 +114,9 @@ every two hours while any sub-session is active or the ledger holds suspended wo
   that fails is unknown, never "merged" or "clear";
 - checks the running-session limit before it tells a dependent session that its blocker cleared, and
   suspends that session instead when no slot is free;
-- archives finished sub-sessions, starts suspending the idle and the stale, and resends a ready message
-  that never reached a resumed session;
+- archives finished sub-sessions, starts suspending the idle and the stale, and resends an undelivered
+  ready message only after verifying the recorded worker identity and read-only checkout-root report against
+  the ledger's intended worktree; an unknown or mismatched check keeps the worker read-only for reconciliation;
 - reports sessions waiting on a permission prompt, without answering the prompt;
 - ends with one table of every sub-session and every open question for you, or one line saying nothing
   waits on you.
@@ -119,6 +126,20 @@ At most three sub-sessions with runnable work run at once, unless your project p
 suspended: it writes a handoff, the orchestrator records it in the ledger and archives the session,
 keeping its worktree and branch. When the blocker clears, the host shows the session archived and a slot
 is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.
+
+## Automatic Goal continuation
+
+A persistent Goal records a blocked status when the host's blocked-audit threshold is met and no meaningful work can advance.
+The orchestrator checks the current ledger and live state before each continuation, works on any
+runnable item and waits on verified live handles in the same turn. It records unchanged blockers and
+honors an owner's pause. Unchanged automatic status reports stay out of chat. The ledger retains the
+full status table, and explicit status requests still receive it. A Goal is complete only when the
+original outcome is verified.
+
+A paused Goal still permits explicitly authorized recovery tasks in a new owner turn. The orchestrator
+executes and verifies that task under its own approval while the workstream Goal stays paused.
+When a delivery is held, it verifies the reason and continues any separately authorized local work
+that does not depend on that delivery. Recovery keeps the owner's selected model and reasoning effort.
 
 ## Messages, not interrupts
 
@@ -148,11 +169,21 @@ sequenceDiagram
   O->>O: Record the handoff in the ledger
   O->>S: Archive, keeping worktree and branch
   O->>O: Wait until the host shows S archived
-  O->>N: Start through admission
+  O->>N: Start through admission (read-only)
   O->>O: Record N's session ID and the handover
-  O->>N: Your ledger entry is ready
-  N->>N: Check the entry and the archive, then continue
+  N-->>O: Report actual checkout root while read-only
+  O->>O: Verify session identity and intended worktree
+  alt Identity and checkout verified
+    O->>N: Your ledger entry is ready
+    N->>N: Check the entry and the archive, then continue
+  else Unknown or mismatch
+    O->>O: Keep N read-only and reconcile the entry
+  end
 ```
+
+The orchestrator sends a ready message only after verifying the fresh session's read-only checkout-root
+report and identity against the ledger. An unknown or mismatched check keeps the worker read-only for
+reconciliation.
 
 The fresh session takes the feature over under the
 [orchestration handover](../../plugins/vh-adlc/references/authority.md#handoff): your request to
@@ -173,6 +204,9 @@ A sub-session ends in one of three ways:
   cleanup has finished.
 - **Taken over.** Another session carries the feature on. It may be archived early, but only once its
   handoff is in the ledger and only in a way that keeps its worktree, branch and uncommitted changes.
+  When you approved recreating a pending or failed session and the host shows its worker never started, the
+  orchestrator's own record that it found no worktree, branch or uncommitted changes replaces the handoff.
+  It checks again right before the archive.
 - **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. It may
   be archived before the work is finished, but only once its handoff, naming its worktree, is in the
   ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that
@@ -181,12 +215,25 @@ A sub-session ends in one of three ways:
 On every route, an archive that might remove a worktree, branch or uncommitted changes the session kept,
 or whose effect the orchestrator cannot tell, waits: the session stays open and the orchestrator asks you.
 
+If open work needs a git-ignored file whose only copy is in a host-managed worktree, the worker copies that
+one file to a private local directory you approved. Until the copy matches the file as it is now, or you say
+the file is no longer needed, the session stays open and the orchestrator asks you. This never permits
+copying a credential, or committing, pushing or uploading an ignored file.
+
+When you ask for a general clean-up, the orchestrator first lists every candidate with its host, exact
+session ID, work item link and work state, read from the forge in that turn. A closed PR that was not merged
+and a state it could not read are shown as such. Your pick covers only the host and session ID in that list.
+It does not say the work is abandoned, so for open work the orchestrator asks you that separately.
+
+Right before any archive, the orchestrator reads that exact session again, and the forge too when the
+archive rests on it. If the session is gone or a read fails, it archives nothing.
+
 Before any archive, the orchestrator reads the session's latest events. While you have an unsettled
 exchange there, the session stays open and the status pass lists it; a read that fails leaves it open
 until a later pass reads it.
 
 Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge,
-the orchestrator removes what it created and runs `vh-adlc clean`.
+the orchestrator removes only what it created and no open work needs, then reports what it removed and kept.
 
 ## Project settings
 

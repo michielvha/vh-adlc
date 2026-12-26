@@ -75,8 +75,23 @@ Each column is one gate. A tick means that gate checks the condition.
 
 A review is stale when the normative baseline changed after it, when it targeted uncommitted work
 (`+dirty`), when its row is missing, or when its commit is no longer an ancestor of the branch. An
-implementation review also goes stale when a `covers` path changes after it. Changes on the default
-branch alone keep an acceptance valid while the baseline is unchanged.
+implementation review also goes stale when a `covers` path changes after it, with two exceptions: a change
+[inherited from the default branch](reviews-and-acceptance.md#changes-merged-from-the-default-branch) by a
+clean merge, and a version bump in a file `.vh-adlc/fresh.yaml` declares, with nothing else changed. Changes on the
+default branch alone keep an acceptance valid while the baseline is unchanged.
+
+### What a gate reads in the document
+
+- A stored review runs from its `### R-<n>` heading to the next one or to the next `## ` heading. A criterion, task
+  or other heading that a reviewer quotes in between is part of the review only. When a quoted heading may have cut
+  a review short, the gate fails and names the line: a repeated `### R-<n>`, one without a review row, or a
+  `## ` heading with more records below it.
+- The latest acceptance is the one of the review with the highest number, wherever its row stands in the table.
+- A Commit cell counts only when it is the commit's own ID, such as `` `0123abc` ``. `HEAD`, a branch and a tag are
+  refused, because they can move to work nobody reviewed. An accepted review may name an old commit that is gone;
+  the accepted commit must exist.
+- A second section with the name of a required one makes the document `malformed`. So does a `# ` heading after the
+  first section, because the text under it would belong to no section that you accepted.
 
 ## What the binary prints
 
@@ -113,5 +128,5 @@ that matches:
 `vh-adlc-resume` uses this answer to pick up a feature where it stopped.
 
 The rules come from the `vh-adlc-rules` block in the pinned
-[feature document convention](https://github.com/vhco-pro/docs/blob/bde4301e1da4e73f3fb564a1323dcaa6310819f0/conventions/feature-documents.md#rules).
+[feature document convention](https://github.com/vhco-pro/docs/blob/6be2e0614b4d69c778986319dc45a211855e3800/conventions/feature-documents.md#rules).
 The [CLI reference](../reference/cli.md) lists every command and exit code.

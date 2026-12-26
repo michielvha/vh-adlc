@@ -8,7 +8,7 @@ nav_order: 4
 
 | Page | Look up |
 | --- | --- |
-| [Operations](operations.md) | What each of the 22 operations does, its inputs, changes and limits. |
+| [Operations](operations.md) | What each of the 23 operations does, its inputs, changes and limits. |
 | [Agents and roles](agents-and-roles.md) | The packaged agents, the four loop roles and where each runs. |
 | [CLI reference](cli.md) | The `vh-adlc` binary's commands, JSON output and exit codes. |
 | [Compatibility](compatibility.md) | Tested hosts, plugin versions and known limits. |

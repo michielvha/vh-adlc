@@ -1,7 +1,7 @@
 # Repository instructions
 
 Read the personal conventions at
-https://github.com/vhco-pro/docs/blob/bde4301e1da4e73f3fb564a1323dcaa6310819f0/AGENTS.md
+https://github.com/vhco-pro/docs/blob/6be2e0614b4d69c778986319dc45a211855e3800/AGENTS.md
 and follow the task routes there before implementation.
 
 For all code, read conventions/coding.md at that revision. Before diagnosing a failure,
@@ -17,11 +17,21 @@ Load only the relevant documents. If they are inaccessible, report it and stop.
 Preserve this repository's local instructions; report a conflict instead of
 silently overriding either source.
 
+When the owner shares a source for vh-adlc, record it in the [research source index](docs/research/sources.md).
+
 ## Product profile
 
 An open-source agent workflow plugin and Go binary, used by a few developers on their own machines and
 repositories. Alpha, on 0.x. At stake are the user's repositories, branches and credentials, and the
 correctness of the gates other projects rely on.
+Breaking changes may enter accepted vh-adlc features. Record each breaking change and required operator
+action in the changelog.
+
+## Native harness features
+
+When a supported harness provides a native feature for something vh-adlc needs, use it. Build vh-adlc
+fallback machinery only for supported harnesses that lack the capability, and retire that fallback once
+they cover it.
 
 ## Local commands and constraints
 
@@ -30,5 +40,6 @@ Feature documents: docs/specs/
 - The vh-adlc binary: `go test ./...`, `go vet ./...`, `golangci-lint config verify` and
   `golangci-lint run` (v2.15.0), and `go mod tidy -diff`.
 - The vh-adlc plugin checker: `bun test tests/vh-adlc --parallel --timeout 60000`, with `go` on
-  PATH and network access to GitHub. CI runs the same command.
+  PATH and network access to GitHub. CI runs the same command by itself on pull requests and `main`, so open a draft PR to have
+  a branch checked.
 - The github-app-registration plugin: `bun test --cwd plugins/github-app-registration/skills/github-app-registration/scripts`.

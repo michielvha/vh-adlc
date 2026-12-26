@@ -30,6 +30,8 @@ Input: an issue, a failure, a question or a document. Follow `references/loop.md
    `references/loop.md` (Weigh the harm before building machinery) describes. Recommend machinery only
    when it clearly beats that alternative; otherwise the recommendation is the alternative. Put both in
    any findings document and issue.
+   When the fix would give an agent harness a capability, include the native feature check that section
+   describes.
 6. Never fix, commit code or ship from this operation. If a fix is wanted, the next step is
    `/vh-adlc-spec`.
 
@@ -41,7 +43,7 @@ view, the smallest next decision, and the page and revision used to edit the pro
 
 This operation's loop role and route come from `.vh-adlc/loop.yaml` through
 `bun scripts/loop/cli.ts route` (`references/loop-settings.md`); without the file, every role keeps the
-host default. Before acting, run `bun scripts/loop/cli.ts context --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names: the repository's instruction
+host default. Before acting, run `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names: the repository's instruction
 files and its project procedure, whose local rules apply alongside this procedure. If its `plugin.stale` is true, stop before any write and report its `warning`: the session runs an older plugin than the host has installed. If it reports `plugin.binary_warning`, run only the binary `scripts/ensure-vh-adlc.sh` prints, never a `vh-adlc` found on PATH. A `host` route that names a model runs with it as a requested model.
 
 With `findings_document: always` in loop settings, invoking this operation is the request to write the

@@ -41,7 +41,11 @@ export function createLedgerCandidate(config: Settings, snap: Snapshot, options:
   if (!assessed.pass) fail("assessment evidence is incomplete");
   return renderCandidate(config, snap, options, readFileSync(join(config.root, config.ledger_path), "utf8"));
 }
-function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOptions, original: string): Candidate {
+/** Earlier ledger renderings, by the plugin version that replaced them. They only verify reports already committed;
+ *  every new candidate uses the current one. Add an entry here whenever the rendered bytes change. */
+const EARLIER_RENDERINGS = ["before-0.57.3", "before-0.57.15"] as const;
+type Rendering = "current" | typeof EARLIER_RENDERINGS[number];
+function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOptions, original: string, rendering: Rendering = "current"): Candidate {
   if (snap.inventory.diagnostics.some(row => row.code === "unsupported-markdown-structure")) fail("unsupported Markdown structure requires explicit reconciliation");
   if (!snap.scope_baseline) fail("a reachable next scope baseline is required for this update");
   const lines = original.split("\n");
@@ -70,6 +74,7 @@ function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOpt
     lines[index] = replaceCell(lines[index], column, title ? raw => raw + ` - ${marker(row.verdict)} **${row.verdict} (${options.at})**` : row.verdict);
   }
   // Append dated notes inside each finding section, without rewriting prior content or anchors.
+  const statusMarkers = new Map<string, string>();
   const rows = [...options.document.assessments].filter(row => snap.inventory.findings.find(f => f.id === row.id)?.identity_valid).sort((a, b) =>
     snap.inventory.findings.find(f => f.id === b.id)!.entry_lines[0] - snap.inventory.findings.find(f => f.id === a.id)!.entry_lines[0]);
   for (const row of rows) {
@@ -91,7 +96,17 @@ function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOpt
       "Scenario: " + safe(row.reason), "Evidence: " + row.evidence.map(e => safe(e.path + (e.line === undefined ? "" : ":" + e.line) + "#" + e.symbol)).join(", "),
       "Checks: " + row.checks.map(c => safe(c.name + " exit " + c.exit_code)).join(", "),
       "Residuals: " + (row.residuals.map(safe).join("; ") || "none recorded"), "");
-    if (datedLayout && finding.recorded_status !== row.verdict) lines.splice(finding.entry_lines[0], 0, "", `${stateMarker} **${row.verdict} (${options.at})** <!-- audit-status:${options.run_id}:${row.id} --> Current status; supersedes any historical heading annotation.`, "");
+    // The dated layout treats an OPEN finding that is still present as unchanged; the minimal one records the new status.
+    if (datedLayout ? !unchangedState(finding.recorded_status, row.verdict) : finding.recorded_status !== row.verdict) {
+      const current = `${stateMarker} **${row.verdict} (${options.at})** <!-- audit-status:${options.run_id}:${row.id} --> Current status; supersedes any historical heading annotation.`;
+      if (rendering === "before-0.57.3") {
+        if (datedLayout) lines.splice(finding.entry_lines[0], 0, "", current, "");
+        continue;
+      }
+      const heading = sections.get(finding.entry_lines[0] - 1);
+      if (!heading) fail("finding heading changed");
+      statusMarkers.set(heading.title, current);
+    }
   }
   const gaps = options.document.assessments.filter(row => !snap.inventory.findings.find(f => f.id === row.id)?.identity_valid);
   if (gaps.length) {
@@ -115,8 +130,21 @@ function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOpt
     const present = options.document.assessments.filter(row => row.verdict === "STILL_PRESENT").map(row => row.id);
     lines.push("", "Assessed still present: " + (present.join(", ") || "none in the selected scope") + ".", "Unselected findings retain their recorded history; this pass does not freshly verify them.", "");
   }
-  let bytes = options.new_findings?.length ? appendBytes(config, snap, lines.join("\n"), options.new_findings) : lines.join("\n");
-  if (options.section_notes?.length) bytes = addSectionNotes(config,snap,bytes,options.section_notes,{at:options.at,run_id:options.run_id,ids:[...snap.selected_ids,...(options.new_findings??[]).map(row=>row.id)]});
+  let bytes = options.new_findings?.length ? appendBytes(config, snap, lines.join("\n"), options.new_findings, original, rendering !== "current") : lines.join("\n");
+  if (options.section_notes?.length) bytes = addSectionNotes(config,snap,bytes,options.section_notes,{at:options.at,run_id:options.run_id,ids:[...snap.selected_ids,...(options.new_findings??[]).map(row=>row.id)],original,added:(options.new_findings??[]).map(row=>row.id),earlier:rendering!=="current"});
+  // Place the current marker before any section updates at the same heading.
+  if (statusMarkers.size) {
+    const updatedLines = bytes.split("\n");
+    const headings = [...markdownSections(bytes).headings.values()].filter(heading => heading.level === config.profile.finding_level);
+    for (const heading of headings.reverse()) {
+      const current = statusMarkers.get(heading.title);
+      if (!current) continue;
+      updatedLines.splice(heading.afterHeading, 0, "", current, "");
+      statusMarkers.delete(heading.title);
+    }
+    if (statusMarkers.size) fail("finding heading changed");
+    bytes = updatedLines.join("\n");
+  }
   verifyRenderedInventory(config, snap, original, bytes, (options.new_findings ?? []).map(f => f.id), options.document.assessments.map(row => row.id));
   const body = { schema_version: 1 as const, run_id: options.run_id, at: options.at, snapshot_digest: snap.digest,
     assessments_digest: digest(options.document), source_target: snap.source.commit, scope_baseline: snap.scope_baseline,
@@ -144,12 +172,20 @@ export function validateLedgerCandidate(config: Settings, snap: Snapshot, candid
     return { valid: canonicalJSON(candidate) === canonicalJSON(expected), reason: "Candidate must exactly match the checked deterministic proposal." };
   } catch { return { valid: false, reason: "Candidate evidence or source changed." }; }
 }
-export function validateHistoricalCandidate(config: Settings, snap: Snapshot, candidate: Candidate, document: Document) {
+/** Verify a report against its original evidence. `commit` names the commit that holds the report; only a report
+ *  committed there byte for byte may also match an earlier rendering. */
+export function validateHistoricalCandidate(config: Settings, snap: Snapshot, candidate: Candidate, document: Document, commit?: string) {
   try {
     if (!["reverify", "full"].includes(snap.mode) || !evaluateCommittedAssessments(config, snap, document).pass) return false;
-    const expected = renderCandidate(config, snap, { document, at: candidate.at, run_id: candidate.run_id, new_findings: candidate.new_findings, section_notes: candidate.section_notes },
-      gitBytes(config.root, "show", `${snap.source.commit}:${config.ledger_path}`).toString());
-    return canonicalJSON(candidate) === canonicalJSON(expected);
+    const original = gitBytes(config.root, "show", `${snap.source.commit}:${config.ledger_path}`).toString();
+    const matches = (rendering: Rendering) => {
+      try {
+        return canonicalJSON(candidate) === canonicalJSON(renderCandidate(config, snap, { document, at: candidate.at, run_id: candidate.run_id, new_findings: candidate.new_findings, section_notes: candidate.section_notes }, original, rendering));
+      } catch { return false; } // This rendering refuses the ledger; another one may have produced the report.
+    };
+    if (matches("current")) return true;
+    if (commit === undefined || !gitBytes(config.root, "show", `${commit}:${config.ledger_path}`).equals(Buffer.from(candidate.bytes))) return false;
+    return EARLIER_RENDERINGS.some(matches);
   } catch { return false; }
 }
 /** Reconstruct a provisional fix proposal from immutable frozen-source Git objects. */
@@ -163,7 +199,7 @@ export function validateFrozenFixCandidate(config: Settings, snap: Snapshot, can
     return canonicalJSON(expected) === canonicalJSON(candidate);
   } catch { return false; }
 }
-function appendBytes(config: Settings, snap: Snapshot, original: string, findings: NewFinding[]) {
+function appendBytes(config: Settings, snap: Snapshot, original: string, findings: NewFinding[], ledger = original, earlier = false) {
   if (snap.inventory.diagnostics.some(row => row.code === "unsupported-markdown-structure")) fail("unsupported Markdown structure requires explicit reconciliation");
   if (!["full", "reverify"].includes(snap.mode) || snap.inventory.next_id === null || !findings.length) fail("new findings require a selected audit pass and safe allocation");
   const delta = snap.mode === "reverify" && snap.history.status === "scoped" && snap.history.baseline ?
@@ -195,7 +231,7 @@ function appendBytes(config: Settings, snap: Snapshot, original: string, finding
     return extra.get(cell.toLowerCase())??"";
   }).join(" | ") + " |"; });
   lines.splice(end, 0, ...rows);
-  return insertEntries(config,lines,findings);
+  return insertEntries(config,lines,findings,ledger,earlier);
 }
 export function appendFindings(config: Settings, snap: Snapshot, findings: NewFinding[]) {
   if (!checkSnapshot(config, snap).current) fail("new-finding source changed");

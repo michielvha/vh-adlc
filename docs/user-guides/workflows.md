@@ -15,15 +15,19 @@ Use vh-adlc to repair this regression and finish locally.
 ```
 
 Or name an operation, such as `/vh-adlc:vh-adlc-triage`. The [operations reference](../reference/operations.md)
-lists all 22. A generic request grants only the work you asked for; publication needs its own request
+lists all 23. A generic request grants only the work you asked for; publication needs its own request
 (see [authority](../concepts/authority.md)). Check [compatibility](../reference/compatibility.md) for what
 has been tested on your host.
+
+The online guides follow the product repository’s `main` branch. Documentation updates can go live
+without a new CLI or plugin release.
 
 ## Choosing the work
 
 | Work | What happens |
 | --- | --- |
 | A question | The agent inspects the source and answers. A saved artifact needs a request. |
+| Visual learning | Explicitly request a [deep dive](#visual-deep-dive). Explore a system through visuals at your own pace. |
 | Diagnosis | [Investigate](../reference/operations.md#vh-adlc-investigate) and report. A report-only request never becomes a fix. |
 | Documentation edit | The agent edits the document and checks it. No feature document is needed to store prose. |
 | Small maintenance | The agent keeps the public contract, writes a short task record, runs the checks and gets an independent review. |
@@ -184,10 +188,16 @@ Dependabot config and no Renovate. See the
 Use vh-adlc-clean to free space.
 ```
 
-The operation runs `vh-adlc clean --dry-run`, shows the plan, and applies it when you asked for cleanup
-or the session is blocked because `/tmp` is full. By default it removes only `/tmp` entries and the
-project's temp root. Name `--compose` or `--kind` to also remove an abandoned Compose project or a kind
-cluster whose runs have all ended.
+The operation runs `vh-adlc clean --dry-run` when you ask for cleanup or the session is blocked on
+space. It reports the plan and applies it with the same cleanup flags only after the dry run answers
+without a failing finding. By default it removes only `/tmp` entries and the project's temp root.
+When you ask for cleanup, it adds `--siblings`,
+which removes old entries beside the repository that the project's `siblings` rules match, such as an
+abandoned run folder or old reviews in an archive. Ask for `--compose` or `--kind` by flag to include
+all eligible matches for that engine. Operations keep their scratch
+under the temp root or `/tmp`, so new runs leave nothing beside the repository. Add a `siblings` rule
+only once every host that uses the repository runs a binary that accepts
+`vh-adlc clean --dry-run --siblings`; an older binary refuses the whole manifest.
 
 A project opts in with `.vh-adlc/cleanup.yaml` on its default branch. The binary's own `go-build*` and
 `gopls-tempmod*` globs apply in every repository. Build and test scripts can take their temp directory
@@ -230,6 +240,14 @@ no treatment and only reports presentation gaps; adding visuals to an existing a
 request. Private preview links stay in the owner handoff. When no independent editor can run, the
 handoff says the edit was a self-edit.
 
+To check that an article answers what its readers ask, request a discoverability review and give the
+reader questions, for example `vh-adlc-blog review the discoverability of <article> for "<question>"`.
+The writer and the editor report, per question, whether the article already answers it, the smallest
+repair, or the evidence that is missing. Protected wording stays as it is, and ordinary requests skip
+this review. A `promote` request can also ask for several drafts from one article. Each draft makes its
+own point from the article; when the article supports fewer distinct points than you asked for, you get
+fewer drafts and the reason.
+
 Keep personal samples and site-specific frontmatter in the site repository. Publication, commits and
 posting stay outside the operation. The full procedure is in the
 [article reference](../../plugins/vh-adlc/references/blog.md).
@@ -254,7 +272,17 @@ No paid API is called. Keep the host's approval prompts on, paid-provider creden
 every paid-provider connector disabled in `/mcp` or denied by a `deny` rule for its `mcp__<server>`
 tools. The run asks you to confirm this before any request. Do not confirm while `/mcp` is still
 loading or unavailable. Response headers are not checked, and a redirected robots.txt leaves its origin
-a coverage gap. See the [SEO procedure](../../plugins/vh-adlc/references/seo.md), and the
+a coverage gap.
+
+Assessment runs also check AI-search provider crawler rules, bounded diagnostic homepage probes (detecting WAF blocks such as HTTP 403 while respecting `robots.txt` disallows), entity and JSON-LD alignment, answer-first positioning, optional `llms.txt` and IndexNow readiness, and a provider registration checklist in `## Owner handoff`. Use `vh-adlc-seo improve <repository and scope>` (or an equivalent explicit repair request) to route reproduced repository fixes through bounded maintenance or an accepted consumer feature; defects caused outside the repository (such as Cloudflare WAF, CDN or DNS settings) remain in `## Owner handoff` unless managed as code in the repository.
+
+When your request or adapter lists reader questions or unbranded category queries, the report maps each
+one to the pages the run read: answered, partial, absent in inspected pages, or unknown when a page that
+might answer it was blocked or not read. It also proposes internal links and article briefs you can hand
+to the blog workflow. The mapping adds no requests, and without questions the assessment runs as usual
+and says that coverage was not assessed.
+
+See the [SEO procedure](../../plugins/vh-adlc/references/seo.md), and the
 [compatibility record](../reference/compatibility.md#seo-assessment) for what has been observed.
 
 ## Reserve a feature while you work
@@ -345,3 +373,29 @@ It needs a local draw.io Desktop executable and a graphical environment, Bun, `x
 no-replace support, the local XML schema and provider shape assets with their expected SHA-256 digests.
 The [diagram procedure](../../plugins/vh-adlc/references/diagram.md) details the inputs and the export
 command.
+
+For an interactive diagram that readers can explore offline, use the bundled
+[Archify renderer](../../plugins/vh-adlc/vendor/archify/README.md). It takes a JSON
+diagram with references to a pinned source revision and produces standalone HTML.
+
+## Visual deep dive
+
+When you want to understand a part of your system in detail, select and submit
+`vh-adlc:vh-adlc-deep-dive` in Codex with a topic, or invoke the skill in Claude Code.
+
+```text
+/vh-adlc:vh-adlc-deep-dive How does a request travel through our cache?
+```
+
+The agent starts with the actual code or design and one visual example. You can ask what happens on a
+cache miss, choose a particular component to explore, request a failure-path diagram, or compare
+alternatives. The explanation stays grounded in the available evidence. Proposed behavior and unknowns
+are identified.
+
+For a complex view, ask to explore the diagram interactively. Where its prerequisites and source evidence
+are available, the bundled Archify renderer creates offline HTML. If the host cannot render or deliver a
+view, the agent uses a text diagram and describes the limitation. Visual artifacts stay local by default.
+
+Finish whenever you have enough understanding. Ask for a learning summary if you want to carry the
+evidence, decisions and open questions into a later specification. Deep dives are optional and have no
+effect on feature status or normal approval requirements.

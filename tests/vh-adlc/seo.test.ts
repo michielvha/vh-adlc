@@ -305,9 +305,11 @@ describe("documentation and packaging (AC-10)", () => {
 
   test("the compatibility record's SEO assessment section", () => {
     const compatibility = flat(section(raw("docs/reference/compatibility.md"), "## SEO assessment"));
-    expect(compatibility).toContain(
-      "`vh-adlc-seo` is written for Claude Code and has not yet been observed in a forward run.",
-    );
+    // A native trial has now run, so the record names its host, fixture and limits (content-discoverability AC-04).
+    expect(compatibility).not.toContain("has not yet been observed in a forward run");
+    expect(compatibility).toMatch(/observed on Claude Code 2\.1\.332[^.]*\. The run assessed a synthetic loopback site/);
+    expect(compatibility).toContain("`tests/vh-adlc/content-discoverability/run.ts`");
+    expect(compatibility).toMatch(/No public website and no other host has been observed/);
     expect(compatibility).toContain("Its instructions forbid calling a paid API.");
     expect(compatibility).toContain(
       "The host's own permission settings are the boundary; the procedure's rules are instructions, not enforcement.",
@@ -383,5 +385,249 @@ describe("public site content and the Identity rule (AC-16)", () => {
     expect(identity).toContain(
       "Reading what a public site serves to any anonymous visitor is not printing a credential; output still quotes no token, key or signed URL from it.",
     );
+  });
+});
+
+const AI_TERMINOLOGY_ROWS = [
+  "| Technical readiness | Observed ability for search and AI-retrieval crawlers to discover and read public content under the tested request conditions. |",
+  "| Citation observation | A preserved dated record of one provider answer, its prompt, exposed run configuration, cited URLs and whether the brand or product was mentioned. |",
+  "| Improvement mode | An explicit `vh-adlc-seo improve` request (or equivalent explicit natural-language request) that routes authorized repository repairs into existing vh-adlc procedures. |",
+];
+
+const MUST_ROUTE_IMPROVE_EXAMPLES = [
+  "\"vh-adlc-seo improve <repo> fix missing canonical on homepage\"",
+  "\"fix the missing canonical and Organization JSON-LD in <repo> using vh-adlc-seo\"",
+  "\"apply the approved SEO metadata repairs to <repo>\"",
+];
+
+const MUST_STAY_ASSESSMENT_EXAMPLES = [
+  "\"vh-adlc-seo https://example.com\"",
+  "\"what could improve SEO and AI discovery on example.com?\"",
+  "\"audit AI crawler access for example.com\"",
+];
+
+describe("AI discovery and improvement routing (seo-search-ai-discovery AC-01)", () => {
+  test("SKILL.md documents assessment vs. improve mode and concrete routing examples", () => {
+    const skill = read(SKILL);
+    expect(skill).toContain("vh-adlc-seo improve <repository and scope>");
+    expect(skill).toContain("If scope is missing, run assessment and propose the concrete repair set before any edit.");
+    for (const example of MUST_ROUTE_IMPROVE_EXAMPLES) expect(skill).toContain(example);
+    for (const example of MUST_STAY_ASSESSMENT_EXAMPLES) expect(skill).toContain(example);
+  });
+
+  test("lifecycle.md and authority.md distinguish assessment from explicit improvement routing", () => {
+    const lifecycle = read("plugins/vh-adlc/references/lifecycle.md");
+    expect(lifecycle).toContain("vh-adlc-seo improve");
+    const authority = read("plugins/vh-adlc/references/authority.md");
+    expect(authority).toContain("vh-adlc-seo improve");
+  });
+
+  test("seo.md defines the three AI-discovery terminology rows", () => {
+    const terminology = section(raw(SEO), "## Terminology").split("\n");
+    for (const row of AI_TERMINOLOGY_ROWS) expect(terminology).toContain(row);
+  });
+});
+
+describe("AI-search provider matrix and diagnostic crawler probes (seo-search-ai-discovery AC-02)", () => {
+  test("seo.md includes all six provider families with dated citations and marks xAI unverified", () => {
+    const matrix = flat(section(raw(SEO), "## AI-search providers"));
+    for (const token of [
+      "Googlebot",
+      "Google-Extended",
+      "Bingbot",
+      "Bing AI Performance",
+      "OAI-SearchBot",
+      "ChatGPT-User",
+      "GPTBot",
+      "Claude-SearchBot",
+      "Claude-User",
+      "ClaudeBot",
+      "PerplexityBot",
+      "Perplexity-User",
+      "xAI (Grok)",
+      "unverified",
+      "2026-12-09",
+    ]) {
+      expect(matrix).toContain(token);
+    }
+  });
+
+  test("seo.md states the exact diagnostic curl exception and training-policy preservation", () => {
+    const requests = flat(section(raw(SEO), "## Site requests"));
+    expect(requests).toContain(
+      "curl -q -g -s --max-time 20 -A '<token>' -H 'Accept-Encoding: identity' -w '\\n%{http_code}\\n' <origin>/",
+    );
+    expect(requests).toContain("Skip any token whose `robots.txt` group disallows `/` under RFC 9309.");
+    expect(requests).toContain("Each diagnostic probe counts toward the origin's 50-request cap.");
+    expect(requests).toContain("never as verified provider crawler traffic");
+    expect(requests).toContain("HTTP 403");
+    expect(requests).toContain("Compare probes from their printed output; a temporary file is a saved body too.");
+    const matrix = flat(section(raw(SEO), "## AI-search providers"));
+    expect(matrix).toContain("Preserve the effective AI-training crawler policy for every path a repair touches.");
+  });
+});
+
+describe("entity clarity, positioning and provider registration (seo-search-ai-discovery AC-03)", () => {
+  test("seo.md defines entity clarity, answer-first positioning, llms.txt, IndexNow and registration rules", () => {
+    const seo = flat(raw(SEO));
+    for (const phrase of [
+      "JSON-LD",
+      "agree with visible content",
+      "brand-to-product",
+      "answer-first",
+      "llms.txt",
+      "never claim a ranking boost",
+      "IndexNow",
+      "Google Search Console",
+      "Bing Webmaster Tools",
+      "utm_source=chatgpt.com",
+      "chatgpt.com/merchants",
+      "creating accounts, logging into portals, editing DNS and firing live submissions remain manual owner actions",
+    ]) {
+      expect(seo).toContain(phrase);
+    }
+  });
+});
+
+describe("exports provenance and citation observations (seo-search-ai-discovery AC-04)", () => {
+  test("seo.md defines export provenance, null unavailable dimensions and comparable citation-observation rules", () => {
+    const seo = flat(raw(SEO));
+    for (const phrase of [
+      "Bing AI Performance",
+      "`null`",
+      "branded or unbranded",
+      "cited URLs",
+      "completed versus failed counts",
+      "Keep mismatched runs separate without a comparative improvement claim.",
+      "Never infer a fixed prompt suite from a domain",
+    ]) {
+      expect(seo).toContain(phrase);
+    }
+  });
+});
+
+describe("improvement mode repair route and recovery (seo-search-ai-discovery AC-05)", () => {
+  test("seo.md and agent define maintenance vs. feature route, out-of-repo WAF handoff and no replayed authority", () => {
+    const improve = flat(section(raw(SEO), "## Improvement mode"));
+    for (const phrase of [
+      "Run assessment first",
+      "bounded maintenance",
+      "accepted consumer feature",
+      "outside the consumer repository",
+      "never substitute a `robots.txt` or training-policy edit",
+      "infrastructure-as-code",
+      "Observe a failing baseline",
+      "canonical source inputs",
+      "single-writer",
+      "base commit",
+      "never replays an earlier ship or IndexNow submission permission",
+    ]) {
+      expect(improve).toContain(phrase);
+    }
+    const agent = read(AGENT);
+    expect(agent).toContain("vh-adlc-seo improve");
+  });
+});
+
+const COVERAGE_ROWS = [
+  "| answered | At least one inspected readable page gives a substantive answer; name the page and the passage. |",
+  "| partial | An inspected readable candidate addresses the question but omits or conflicts with a material part of the reader's task; name the gap and the evidence. |",
+  "| absent in inspected pages | No answer was found in the named inspected pages, and no candidate is unresolved; state the inspected scope and its limits. |",
+  "| unknown | Relevant evidence is unavailable, such as an uninspected, blocked, redirected, truncated or unreadable candidate, or the language or intent is ambiguous; state the reason. |",
+];
+
+describe("question coverage (content-discoverability AC-03)", () => {
+  const coverage = () => section(raw(SEO), "#### Question coverage");
+
+  test("either reader questions or category queries activate coverage, with their source and wording kept", () => {
+    const text = flat(coverage());
+    expect(text).toMatch(/Map coverage when the request or adapter supplies reader questions, target unbranded category queries or both/);
+    expect(text).toMatch(/category query[^.]*exact supplied wording/);
+    expect(text).toMatch(/suggested question[^.]*never as a measured query/);
+    expect(flat(section(raw(SEO), "## Adapter"))).toMatch(/Optional adapter keys[^.]*reader questions/);
+  });
+
+  test("without either input the assessment continues and records the gap", () => {
+    expect(flat(coverage())).toMatch(/With neither, continue the assessment, record in `## Coverage` that question coverage was not assessed[^.]*and run no extra query or request/);
+  });
+
+  test("the four coverage values are defined", () => {
+    const lines = coverage().split("\n");
+    for (const row of COVERAGE_ROWS) expect(lines).toContain(row);
+  });
+
+  test("one precedence order combines candidates and keeps each candidate's gap", () => {
+    const text = flat(coverage());
+    const order = [
+      "a substantive answer on a readable inspected page makes the question `answered`",
+      "an unavailable or ambiguous candidate that could answer it makes it `unknown`",
+      "a candidate that answers it incompletely makes it `partial`",
+      "otherwise it is `absent in inspected pages`",
+    ].map((part) => text.indexOf(part));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text).toMatch(/List every candidate's own gap[^.]*even when the question is answered/);
+  });
+
+  test("the report table records origin, language, candidates, value and evidence", () => {
+    const text = flat(coverage());
+    expect(text).toMatch(/`## Findings` of `report\.md`/);
+    expect(text).toContain("| Question | Origin | Language | Candidate URLs | Coverage | Evidence |");
+    expect(text).toMatch(/initial HTML[^.]*URL, request time and status/);
+  });
+
+  test("absence, age, overlap and links are claimed only on evidence", () => {
+    const text = flat(coverage());
+    expect(text).toMatch(/never that the site lacks an answer/);
+    expect(text).toMatch(/outdated only on dated source evidence, never on a page's age/);
+    expect(text).toMatch(/overlap[^.]*shared intent/i);
+    expect(text).toMatch(/link opportunity names the observed source page, the target page and why the reader needs the target[^.]*broken link/);
+  });
+
+  test("coverage uses the existing request, output and authority limits", () => {
+    const text = flat(coverage());
+    expect(text).toMatch(/adds no site request/);
+    expect(text).toMatch(/Never request a blocked candidate/);
+    expect(text).toMatch(/existing `findings\.json` fields/);
+    expect(text).toMatch(/`unknown` stays in the table and `## Owner handoff`/);
+    expect(text).toMatch(/intended question and the source evidence[^.]*blog workflow/);
+    expect(text).toMatch(/never edits an article or invokes the writer/);
+  });
+
+  test("the agent and skill entry name question coverage", () => {
+    expect(read(AGENT)).toContain("Question coverage");
+    expect(read(SKILL)).toMatch(/reader questions[^.]*Question coverage in `references\/seo\.md`/);
+  });
+});
+
+describe("manifest version bump and documentation agreement (seo-search-ai-discovery AC-06)", () => {
+  test("both plugin manifests carry the same bumped version above 0.48.0", () => {
+    const v1 = JSON.parse(raw("plugins/vh-adlc/plugin.json")).version as string;
+    const v2 = JSON.parse(raw("plugins/vh-adlc/.claude-plugin/plugin.json")).version as string;
+    expect(v1).toBe(v2);
+    const [maj, min, pat] = v1.split(".").map(Number);
+    expect(maj > 0 || min > 48 || (min === 48 && pat > 0)).toBe(true);
+  });
+
+  test("both manifests ship content discoverability from 0.58.0 (content-discoverability AC-04)", () => {
+    for (const path of ["plugins/vh-adlc/plugin.json", "plugins/vh-adlc/.claude-plugin/plugin.json"]) {
+      const [major, minor] = (JSON.parse(raw(path)).version as string).split(".").map(Number);
+      expect(major > 0 || minor >= 58).toBe(true);
+    }
+  });
+
+  test("the workflows SEO section describes question coverage (content-discoverability AC-04)", () => {
+    const workflows = flat(section(raw("docs/user-guides/workflows.md"), "## Website SEO assessment"));
+    expect(workflows).toMatch(/reader questions or unbranded category queries/);
+    for (const value of ["answered", "partial", "absent in inspected pages", "unknown"]) expect(workflows).toContain(value);
+    expect(workflows).toMatch(/adds no requests/);
+  });
+
+  test("workflows.md and compatibility.md document assessment vs. improvement mode and AI discovery", () => {
+    const workflows = flat(section(raw("docs/user-guides/workflows.md"), "## Website SEO assessment"));
+    expect(workflows).toContain("vh-adlc-seo improve");
+    expect(workflows).toContain("AI-search");
+    const compat = flat(section(raw("docs/reference/compatibility.md"), "## SEO assessment"));
+    expect(compat).toContain("vh-adlc-seo improve");
   });
 });

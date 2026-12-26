@@ -20,7 +20,7 @@ A development workflow for coding agents, from first question to reviewed pull r
 </div>
 
 vh-adlc is a plugin that gives coding agents in Codex, Claude Code and VS Code Local chat a fixed way
-to work. Describe the work, or choose one of its 22 operations yourself.
+to work. Describe the work, or choose one of its 23 operations yourself.
 
 For a feature, one Markdown document holds the spec, the plan, the evidence and every review. A small Go
 binary checks that document before each status change. Independent reviewers check the spec and the

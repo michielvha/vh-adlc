@@ -35,9 +35,21 @@ test("authored repair review binds both source and Definition while bot-only bat
   const lifecycle = read("references/lifecycle.md"), record = read("references/maintenance-record.md"), review = read("references/maintenance-review.md");
   for (const text of [lifecycle, record, review]) { expect(text).toContain("source_target"); expect(text).toContain("record_target"); }
   for (const term of ["Task base", "post-aggregation", "Verification inputs", "source_target", "record_target"]) expect(record).toContain(term);
-  for (const term of ["single-target", "Definition", "verification inputs", "MODEL:", "NO FINDINGS", "handoff"]) expect(review).toContain(term);
+  for (const term of ["single-target", "Definition", "verification inputs", "MODEL:", "NO FINDINGS"]) expect(review).toContain(term);
   expect(review).toMatch(/paired/i);
   expect(record).toContain("`chore/maintenance-evidence-<run-id>`");
   expect(record).not.toContain("maintenance-evidence-<run-id>-<task-id>");
   expect(read("references/maintenance.md")).toContain("Pure bot aggregation");
+});
+
+// A reviewer gets these pages as its prompt. Advice for a session without a reviewer probably made one report that
+// there was none instead of reviewing (#400), so that advice is in the dispatching session's page.
+test("the reviewer's pages speak only to the reviewer, and the review protocol tells a session without one what to do", () => {
+  for (const page of ["references/maintenance-review.md", "references/audit-review.md"]) {
+    const text = read(page).replace(/\s+/g, " ");
+    expect({ page, reader: text.includes("You are the independent reviewer") }).toEqual({ page, reader: true });
+    expect({ page, found: text.match(/review pending|independent route|missing reviewer|self-review|another CLI|do not dispatch|review-protocol|review protocol/gi) }).toEqual({ page, found: null });
+  }
+  const protocol = read("references/review-protocol.md").replace(/\s+/g, " ");
+  for (const term of ["maintenance or audit review", "source/record repositories, exact targets, record path/Definition, task base, scope, checks", "Do not self-review or launch another CLI automatically", "separate operator"]) expect(protocol).toContain(term);
 });

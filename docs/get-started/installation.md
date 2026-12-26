@@ -11,7 +11,8 @@ Choose the client you use to work on a local Git repository. Check
 versions. A successful installation does not establish that every workflow works
 on that host.
 
-The binary requires Git 2.35 or newer, and its `clean` command Git 2.45. The installer uses Bash, curl, tar, and a
+The binary requires Git 2.35 or newer, and its `clean` command Git 2.45. With Git 2.38 or newer, merging the
+default branch into a feature branch does not make its implementation review stale by itself. The installer uses Bash, curl, tar, and a
 SHA-256 utility (`sha256sum` or `shasum`). It downloads releases for Linux and
 macOS on amd64 and arm64; you do not need Go to use the plugin.
 
@@ -119,12 +120,13 @@ Independent reviews run through Antigravity's generic subagent fallback reading 
 
 ## What the plugin installs
 
-The package's twenty-two skills include the generic `vh-adlc` entry,
-eleven engineering operations and eight content operations. `vh-adlc-blog` drafts articles and promotion
+The package's twenty-three skills include the generic `vh-adlc` entry,
+eleven engineering operations and nine content operations. `vh-adlc-blog` drafts articles and promotion
 copy, `vh-adlc-diagram` draws architecture diagrams, `vh-adlc-docs-impact` reviews
 docs affected by a change, `vh-adlc-docs-drift` audits a documentation corpus,
 `vh-adlc-docs-truth` reviews factual claims, `vh-adlc-retro` runs session retrospectives, `vh-adlc-seo` assesses website search readiness,
-and `vh-adlc-handoff` returns a Markdown note for continuing a task in a fresh session.
+`vh-adlc-handoff` returns a Markdown note for continuing a task in a fresh session, and
+`vh-adlc-deep-dive` provides an optional visual learning conversation about a technical topic.
 The remaining skills are the one coordination operation, `vh-adlc-orchestrate`, and
 `vh-adlc-clean` for host cleanup. The package includes
 separate feature-reviewer, prose-editor and SEO assessor definitions. Its first operation
@@ -200,8 +202,9 @@ any session can run the operation without a prompt:
 - Codex, in `~/.codex/rules/default.rules`:
   `prefix_rule(pattern=["vh-adlc", "clean"], decision="allow")`
 
-The rule also allows `--compose` and `--kind`; the operation adds those only when
-you ask. A command other than `vh-adlc clean`, such as `rm`, still goes to the
+The rule also allows `--compose`, `--kind` and `--siblings`; the operation adds the
+first two only when you ask for the corresponding flag, and `--siblings` when you ask
+for cleanup. A command other than `vh-adlc clean`, such as `rm`, still goes to the
 client's own approval.
 
 Continue with [your first feature](first-feature.md). For an existing installation,

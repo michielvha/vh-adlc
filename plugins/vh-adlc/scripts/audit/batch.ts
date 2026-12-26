@@ -133,8 +133,8 @@ export function checkBatch(config: Settings, input: {
       const carried = JSON.parse(readFileSync(join(input.snapshot.artifact_root, def.carried.evidence_artifact.path), "utf8"));
       if (carried.snapshot?.digest !== def.carried.report_snapshot_digest || carried.snapshot?.source.commit !== def.scope_baseline ||
           digest(carried.candidate?.ids?.slice().sort()) !== digest(def.carried.ids.slice().sort()) ||
-          !validateHistoricalCandidate(config, carried.snapshot, carried.candidate, carried.document) ||
-          gitBytes(config.root, "show", `${def.carried.commit}:${config.ledger_path}`).toString() !== carried.candidate.bytes) errors.push("Every carried finding needs its original checked report/source/challenge evidence.");
+          !validateHistoricalCandidate(config, carried.snapshot, carried.candidate, carried.document, def.carried.commit) ||
+          !gitBytes(config.root, "show", `${def.carried.commit}:${config.ledger_path}`).equals(Buffer.from(carried.candidate.bytes))) errors.push("Every carried finding needs its original checked report/source/challenge evidence.");
     } else if (input.selection.carried !== null || def.task_base !== def.scope_baseline) errors.push("Unapproved pre-repair publication changes are not hidden behind Task base.");
     if (gitBytes(config.root, "show", `${def.source_target}:${config.ledger_path}`).toString() !== gitBytes(config.root, "show", `${def.task_base}:${config.ledger_path}`).toString()) errors.push("Frozen source must retain the selected Task-base ledger before provisional updates.");
     const provisional = input.provisional;

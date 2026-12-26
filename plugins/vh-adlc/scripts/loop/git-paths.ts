@@ -37,3 +37,14 @@ export function rangePaths(repo: string, range: string): string[] {
   const commits = run(repo, ["rev-list", range]).split("\n").filter(Boolean);
   return [...new Set(commits.flatMap(commit => nulRecords(repo, ["diff-tree", "--root", "--diff-merges=first-parent", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z", commit])))];
 }
+
+/** NUL-delimited records as bytes, for paths that are not valid UTF-8. */
+export function byteRecords(bytes: Buffer): Buffer[] {
+  const records: Buffer[] = [];
+  for (let start = 0; start < bytes.length;) {
+    const end = bytes.indexOf(0, start);
+    if (end < 0) throw Error("Incomplete logical Git snapshot records");
+    records.push(bytes.subarray(start, end)); start = end + 1;
+  }
+  return records;
+}

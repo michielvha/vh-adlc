@@ -9,6 +9,7 @@ import (
 	"github.com/michielvha/vh-adlc/internal/gitcmd"
 	"github.com/michielvha/vh-adlc/internal/report"
 	"github.com/michielvha/vh-adlc/internal/rules"
+	"go.yaml.in/yaml/v4"
 )
 
 func (d *Doc) finding(line int, code, format string, a ...any) report.Finding {
@@ -63,6 +64,8 @@ func Lint(ctx context.Context, g gitcmd.Git, d *Doc, r *rules.Rules) ([]report.F
 	}
 
 	out = append(out, d.lintReviews(r)...)
+	out = append(out, d.strayReviewRows(r)...)
+	out = append(out, d.emptyFrontmatter(r)...)
 
 	for _, c := range d.Covers {
 		if strings.Contains(c, "**") {
@@ -136,6 +139,9 @@ func (d *Doc) lintReviews(r *rules.Rules) []report.Finding {
 			add(d.finding(rv.Line, report.CodeReviewSubsectionMissing, "review %s has no ### %s subsection with its records", rv.ID, rv.ID))
 			continue
 		}
+		if s.Cut != "" {
+			add(d.finding(s.Line, report.CodeReviewRecordsMalformed, "review %s may not be complete: %s", rv.ID, s.Cut))
+		}
 		switch rv.Kind {
 		case rules.KindSpec:
 			recs := r.SpecRecords(s.Lines)
@@ -149,6 +155,50 @@ func (d *Doc) lintReviews(r *rules.Rules) []report.Finding {
 			if _, ok := r.ImplRecords(s.Lines); !ok {
 				add(d.finding(s.Line, report.CodeReviewRecordsMalformed, "review %s does not hold complete criterion records", rv.ID))
 			}
+		}
+	}
+	return out
+}
+
+// strayReviewRows reports review rows below the Review Log table that a blank
+// or other line cut off from it. The parser reads the table only, so such a
+// row would be ignored without a word.
+func (d *Doc) strayReviewRows(r *rules.Rules) []report.Finding {
+	if d.ReviewLog == nil {
+		return nil
+	}
+	review := slices.Index(r.ReviewLogColumns, colReview)
+	if review < 0 {
+		return nil
+	}
+	var out []report.Finding
+	for i := d.ReviewLog.Line + 1 + len(d.ReviewLog.Rows); i < len(d.lines); i++ {
+		if !d.open(i) || !strings.HasPrefix(d.lines[i], "|") {
+			continue
+		}
+		if row := cells(d.lines[i]); len(row) >= len(r.ReviewLogColumns) && r.Re.ReviewID.MatchString(row[review]) {
+			out = append(out, d.finding(i+1, report.CodeReviewRowMalformed, "Review Log row for %s is cut off from the table, so it is not read; remove the lines between them", row[review]))
+		}
+	}
+	return out
+}
+
+// emptyFrontmatter reports required frontmatter fields that are present but
+// hold nothing. An issue may be null, covers may be an explicit empty list, and
+// Parse already checks the status.
+func (d *Doc) emptyFrontmatter(r *rules.Rules) []report.Finding {
+	var out []report.Finding
+	for _, f := range d.requiredFrontmatter() {
+		n, ok := d.fields[f]
+		if !ok || f == "issue" || f == "status" {
+			continue
+		}
+		empty := strings.TrimSpace(d.scalar(f)) == ""
+		if f == "covers" {
+			empty = n.Kind != yaml.SequenceNode
+		}
+		if empty {
+			out = append(out, d.finding(1, report.CodeFrontmatterFieldMissing, "frontmatter field %q has no value", f))
 		}
 	}
 	return out

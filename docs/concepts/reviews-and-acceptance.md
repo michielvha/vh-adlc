@@ -57,6 +57,20 @@ A spec gets one advisory review before you accept it. The reviewer reads the who
 checks its claims against the code and the cited sources, and asks whether the feature, built exactly as
 written, solves the stated problem.
 
+What it raises is limited:
+
+- It asks about concurrency, retries, partial failure and upgrades only where the path reaches
+  authorization, a credential or secret, the tenant boundary, data loss or the feature's goal. Any other path
+  is at most a nit that suggests a stated limit.
+- For each criterion and its proof it asks whether a correct implementation could fail it, and whether a
+  wrong one could pass it.
+- It raises nothing about document format. The agent checks that before the review with `vh-adlc lint`, and
+  sweeps the document for every place that states a rule it changed.
+
+If a document is reviewed again, the reviewer checks that the earlier fixes hold and that what changed
+introduced no false statement or contradiction. On unchanged text it raises only a security, credential,
+data-loss or tenant-isolation defect.
+
 It returns complete finding records, or exactly `NO FINDINGS`:
 
 ```text
@@ -74,9 +88,8 @@ what the product is, who uses it, its stage and what is at stake. Without a prof
 production software whose users' data matters.
 
 Three kinds of defect are serious on every product, whatever the profile says: a security defect, a
-data-loss defect and a tenant-isolation defect. Any finding the convention would call blocking,
-including these three, a false fact that changes what gets built and an unmeetable criterion, is rated
-`should-fix` and listed first.
+data-loss defect and a tenant-isolation defect. The reviewer rates these, and a criterion or proof that a
+correct implementation cannot meet, `should-fix` and lists them first.
 
 ### What the author does with the findings
 
@@ -97,7 +110,8 @@ your call.
 
 A repository whose conventions pin predates the advisory review keeps the older loop. The reviewer rates
 each finding blocking, should-fix or nit by its consequence for your product, and a blocking pass is
-cleared only by a new independent pass. The agent applies each pass's findings as one revision, after
+cleared only by a new independent pass. If that pin already names the product profile as the context for
+severity, the limits above apply and only the defects listed first above are blocking. The agent applies each pass's findings as one revision, after
 asking you about any question that remains. A nit never causes a revision on its own: when a pass's
 blocking or should-fix findings change the document, the same commit fixes that pass's nits. An extra the
 agent added on its own, which no criterion, decision of yours or public contract needs, is removed
@@ -115,7 +129,7 @@ Your acceptance authorizes building that scope on a feature branch. It does not 
 branch, opening a pull request or merging; those need their own requests.
 
 A later change to Scope, Design, criteria, Test Plan or `covers` moves the document back to `draft`. It
-gets one more advisory review of the change, and you accept again.
+gets one more advisory review of the fixes and the change, and you accept again.
 
 ### Harm before machinery
 
@@ -124,6 +138,11 @@ whether it heals on its own) and the simplest alternative without new machinery,
 a manual step or documentation. Machinery is any new code, workflow, credential, gate or signal between
 systems. The design must beat that alternative, and the reviewer flags a missing harm statement or
 machinery out of proportion to the harm.
+
+The same check covers machinery that would give an agent harness a capability, such as scheduling or
+messaging between sessions: use a native feature of the harnesses your repository supports where one
+exists. A design that builds a fallback names the supported harnesses that lack the feature and says how
+the fallback is retired, and the reviewer flags a duplicate of a native feature that does not.
 
 ## The implementation review
 
@@ -168,10 +187,52 @@ flowchart LR
 ## Freshness
 
 A review only counts while it is current. `vh-adlc fresh <doc>` reports whether each review is stale. A
-review goes stale when the normative baseline changes after it, when a covered file changes after an
-implementation review, when it targeted uncommitted work (a `+dirty` commit) or when its commit is no
+review goes stale when the normative baseline changes after it, when a covered file changes on the
+feature's side after an implementation review, when it targeted uncommitted work (a `+dirty` commit) or when its commit is no
 longer reachable. Default-branch work is brought into a feature branch by merge, never by rebase, so
 every reviewed commit stays reachable.
+
+### Changes merged from the default branch
+
+After you merge the default branch into a feature branch, `fresh` compares the branch with the merge Git
+itself would produce from the reviewed commit. A covered file that equals that clean merge is an inherited
+change: it came from the default branch, and it leaves the implementation review current. `fresh` lists these
+files under `inherited`. This includes a file both sides changed, when Git merges it without a conflict, so
+run your checks on the merged commit before you ship.
+
+The implementation review still goes stale for a covered file when:
+
+- a commit on the feature branch changes it, before or after the merge;
+- the merge commit itself edits it, or drops the default branch's change to it;
+- merging the default branch into the reviewed commit conflicts in it, however you resolve the conflict;
+- its change comes from another branch that is not on the default branch;
+- the default branch deleted or moved it, and any other file differs from the clean merge, even one `covers` does
+  not name. The feature document itself does not count.
+
+When that merge has a conflict in any file, a covered file that the default branch deleted or moved also counts,
+because Git does not always say which old file a conflict belongs to. These two rules can ask for a review that
+turns out unnecessary; they never skip one.
+
+The comparison looks at the final content. If you edit a file after the review and then resolve a conflict by
+taking the default branch's version, nothing of your edit is left, so the file is inherited.
+
+`covers` works by path. If the default branch moves a covered file and puts a different file at its old path,
+`fresh` sees only the new file there and misses your later edits to the moved one. Add the new path to `covers`
+when that happens.
+
+Every change to a covered file counts when the reviewed commit is already on the default branch, when the two
+branches have more than one merge base, when the clone is shallow, when Git is older than 2.38, or when Git
+cannot compute the merge. In a partial clone, that includes a merge that needs a file version the clone does not
+have, because the comparison never fetches.
+
+### Version bumps
+
+A release's version bump does not make a review stale when the repository declares the file in
+`.vh-adlc/fresh.yaml` and nothing else in it changed: the version string changed, and the file is
+otherwise byte for byte the same apart from the values of the keys the declaration lists. Both the
+reviewed commit's declaration and the current one must list the file. `fresh` names each file it left
+out under `version_only`. See
+[configuring a repository](../user-guides/configuring-a-repository.md#leave-release-version-bumps-out-of-freshness).
 
 ## Model and isolation
 

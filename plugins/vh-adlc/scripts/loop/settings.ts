@@ -2,13 +2,14 @@
 // `.vh-adlc/loop.yaml` through the verified strict reader. A repository without
 // the file keeps the host default for every role. The reference is
 // references/loop-settings.md.
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { readYAML, settingsFile } from "../settings-file";
 import { resolveInside } from "../triage/settings";
 import { RUNG_STAGES, type Rung, type RungStage } from "./rungs";
 import type { ContractVerifiedMerge } from "./merge";
+import { linkTargets, treeEntries, TreeIndex, writeEntries, type TreeEntry } from "./tree-export";
 
 export const LOOP_ROLES = ["author", "implementer", "spec_reviewer", "implementation_reviewer"] as const;
 export type LoopRole = typeof LOOP_ROLES[number];
@@ -17,7 +18,7 @@ const REVIEWER_ROLES: readonly LoopRole[] = ["spec_reviewer", "implementation_re
 export type HostRoute = { route: "host"; model?: string };
 export type CommandRoute = { route: "command"; model: string; argv: string[]; model_attestation?: "codex-session" };
 export type Route = HostRoute | CommandRoute;
-export type RoleRoute = { route: "host" | "command"; model?: string; argv?: string[]; model_attestation?: "codex-session" };
+export type RoleRoute = { route: "host" | "command"; model?: string; argv?: string[]; model_attestation?: "codex-session"; fallback?: "no-process-boundary" };
 
 export type LoopOperation = "spec" | "spec review" | "tasks" | "implement" | "review" | "ship" | "investigate" | "resume";
 const OPERATION_ROLE: Record<Exclude<LoopOperation, "resume">, LoopRole> = {
@@ -30,6 +31,8 @@ export type LoopSettings = {
   root: string;
   configured: boolean;
   settings_path: string;
+  /** The settings path the loader was asked for, before following a symlink: `.vh-adlc/loop.yaml` by default. */
+  settings_entry: string;
   roles: Record<LoopRole, RoleRoute>;
   /** Directories a shell-enabled reviewer may write to without leaving the review pending. */
   review_scratch: string[];
@@ -51,6 +54,8 @@ export type LoopSettings = {
   implement_worktree: "shared" | "isolated";
   /** The repository's opt-in to merging contract-verified changes without a separate owner approval. */
   contract_verified_merge?: ContractVerifiedMerge;
+  /** Per-user opt-in from loop.local.yaml to fall back to route: host when no command-route boundary exists. */
+  fallback_to_host_without_boundary: boolean;
 };
 export type Lens = { name: string; check: string; severity: "blocking" | "should-fix" | "nit" };
 
@@ -88,8 +93,8 @@ function directories(root: string, value: unknown, field: string): string[] {
 function file(root: string, value: unknown, field: string): string {
   const path = text(value, field);
   let resolved: string;
-  try { resolved = resolveInside(root, path); } catch { fail(field); }
-  if (!existsSync(resolved) || !statSync(resolved).isFile()) fail(`${field} must reference a file`);
+  try { resolved = resolveInside(root, path); } catch { fail(`${field}: ${path}`); }
+  if (!existsSync(resolved) || !statSync(resolved).isFile()) fail(`${field} must reference a file: ${path}`);
   return path;
 }
 
@@ -210,17 +215,20 @@ function route(role: LoopRole, value: unknown): RoleRoute {
   return { route: "command", model, argv, ...(item.model_attestation === undefined ? {} : { model_attestation: "codex-session" as const }) };
 }
 
-/** The per-user override file: outside every repository, it may only replace a command route's executable. */
+/** The per-user override file: outside every repository, it may replace a command route's executable or opt into host fallback without a boundary. */
 export function defaultOverridePath(): string {
   const base = process.env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
   return join(base, "vh-adlc", "loop.local.yaml");
 }
 
-function applyOverride(roles: Record<LoopRole, RoleRoute>, path: string) {
-  if (!existsSync(path)) return;
+function applyOverride(roles: Record<LoopRole, RoleRoute>, path: string): { fallbackToHostWithoutBoundary: boolean } {
+  if (!existsSync(path)) return { fallbackToHostWithoutBoundary: false };
   const input = object(readYAML(readFileSync(path), reason => fail(`override ${reason}`)), "override object");
-  keys(input, ["schema_version", "roles"], "override");
+  keys(input, ["schema_version", "roles", "fallback_to_host_without_boundary"], "override");
   if (input.schema_version !== 1) fail("override schema_version must be 1");
+  if (input.fallback_to_host_without_boundary !== undefined && typeof input.fallback_to_host_without_boundary !== "boolean") {
+    fail("override fallback_to_host_without_boundary must be a boolean");
+  }
   const entries = object(input.roles ?? {}, "override roles");
   keys(entries, LOOP_ROLES, "override roles");
   for (const [role, value] of Object.entries(entries) as [LoopRole, unknown][]) {
@@ -234,22 +242,24 @@ function applyOverride(roles: Record<LoopRole, RoleRoute>, path: string) {
     if (current.route !== "command" || !current.argv) continue;
     roles[role] = { ...current, argv: [executable, ...current.argv.slice(1)] };
   }
+  return { fallbackToHostWithoutBoundary: input.fallback_to_host_without_boundary === true };
 }
 
 /** Reads loop settings for `root`. `overridePath: null` ignores any per-user override. */
-export function loadLoopSettings(root: string, options: { settingsPath?: string; overridePath?: string | null } = {}): LoopSettings {
+export function loadLoopSettings(root: string, options: { settingsPath?: string; overridePath?: string | null; /** Told the paths the settings name before they are checked. */ named?: (paths: string[]) => void } = {}): LoopSettings {
   root = realpathSync(root);
   const inside = (path: string) => { try { return resolveInside(root, path); } catch { fail("settings path"); } };
   const settingsRead = settingsFile({ root, name: "loop", settingsPath: options.settingsPath, inside, fail });
   const input = object(settingsRead.value, "settings object");
   keys(input, LOOP_SETTINGS_KEYS, "settings");
   if (settingsRead.configured && input.schema_version !== 1) fail("schema_version must be 1");
+  options.named?.([input.project_procedure, input.analysis_dir, ...(Array.isArray(input.instruction_files) ? input.instruction_files : [])].filter(path => typeof path === "string"));
   const declared = input.roles === undefined ? {} : object(input.roles, "roles");
   keys(declared, LOOP_ROLES, "roles");
   const roles = Object.fromEntries(LOOP_ROLES.map(role =>
     [role, declared[role] === undefined ? { route: "host" } : route(role, declared[role])])) as Record<LoopRole, RoleRoute>;
   const overridePath = options.overridePath === undefined ? defaultOverridePath() : options.overridePath;
-  if (overridePath !== null) applyOverride(roles, overridePath);
+  const override = overridePath !== null ? applyOverride(roles, overridePath) : { fallbackToHostWithoutBoundary: false };
   const review_scratch = input.review_scratch === undefined ? [] : directories(root, input.review_scratch, "review_scratch");
   const instruction_files = input.instruction_files === undefined ? [] : (() => {
     if (!Array.isArray(input.instruction_files)) fail("instruction_files");
@@ -258,7 +268,8 @@ export function loadLoopSettings(root: string, options: { settingsPath?: string;
     return out;
   })();
   const declaredRungs = rungs(input.verification_rungs);
-  return { schema_version: 1, root, configured: settingsRead.configured, settings_path: settingsRead.path, roles, review_scratch,
+  return { schema_version: 1, root, configured: settingsRead.configured, settings_path: settingsRead.path,
+    settings_entry: options.settingsPath ?? ".vh-adlc/loop.yaml", roles, review_scratch,
     ...(input.project_procedure === undefined ? {} : { project_procedure: file(root, input.project_procedure, "project_procedure") }),
     instruction_files, lenses: lenses(input.lenses), verification_rungs: declaredRungs,
     ...(input.contract_verified_merge === undefined ? {} : { contract_verified_merge: contractVerifiedMerge(input.contract_verified_merge, declaredRungs) }),
@@ -267,7 +278,8 @@ export function loadLoopSettings(root: string, options: { settingsPath?: string;
     implement_worktree: input.implement_worktree === undefined ? "shared" : input.implement_worktree === "isolated" || input.implement_worktree === "shared" ? input.implement_worktree : fail("implement_worktree must be shared or isolated"),
     findings_document: input.findings_document === undefined ? "on_request" : input.findings_document === "always" || input.findings_document === "on_request" ? input.findings_document : fail("findings_document must be on_request or always"),
     analysis_dir: input.analysis_dir === undefined ? "docs/analysis" : (() => { const dir = text(input.analysis_dir, "analysis_dir").replace(/\/+$/, ""); try { resolveInside(root, dir); } catch { fail("analysis_dir"); } return dir; })(),
-    skip_ci_paths: input.skip_ci_paths === undefined ? [] : (Array.isArray(input.skip_ci_paths) ? input.skip_ci_paths.map((p, i) => text(p, `skip_ci_paths[${i}]`)) : fail("skip_ci_paths")) };
+    skip_ci_paths: input.skip_ci_paths === undefined ? [] : (Array.isArray(input.skip_ci_paths) ? input.skip_ci_paths.map((p, i) => text(p, `skip_ci_paths[${i}]`)) : fail("skip_ci_paths")),
+    fallback_to_host_without_boundary: override.fallbackToHostWithoutBoundary };
 }
 
 /**
@@ -278,19 +290,53 @@ export function loadLoopSettingsAt(repo: string, commit: string, options: { over
   repo = realpathSync(repo);
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-adlc-loop-policy-")));
   try {
-    const archive = Bun.spawnSync(["git", "archive", "--format=tar", commit], { cwd: repo, stdout: "pipe", stderr: "pipe" });
-    if (archive.exitCode !== 0) fail(`commit ${commit} cannot be read`);
-    const tar = Bun.spawnSync(["tar", "-x", "-C", dir], { stdin: archive.stdout, stdout: "ignore", stderr: "pipe" });
-    if (tar.exitCode !== 0) fail(`commit ${commit} cannot be exported`);
-    const settings = loadLoopSettings(dir, options);
+    // The file could be read, but context reports an export-ignore mark as an error, so a review refuses it too.
+    const ignored = exportIgnored(repo, commit);
+    if (ignored) throw Error(ignored);
+    // Only the settings file and what it names, with the links on the way, so nothing else in the commit matters here.
+    const needed = new Map<string, TreeEntry>();
+    let index: TreeIndex, targets: ReturnType<typeof linkTargets>;
+    const reading = (step: () => void) => { try { step(); } catch (error) { fail(`commit ${commit} cannot be read: ${(error as Error).message}`); } };
+    const hold = (paths: string[]) => reading(() => {
+      const added = paths.flatMap(path => {
+        const { via, spelled } = index.follow(Buffer.from(path), targets);
+        if (spelled !== undefined) throw Error(`${path} is not in the commit, which spells it ${spelled}`);
+        return via;
+      }).filter(entry => !needed.has(entry.path.toString("latin1")));
+      for (const entry of added) needed.set(entry.path.toString("latin1"), entry);
+      for (const name of readdirSync(dir)) rmSync(join(dir, name), { recursive: true, force: true });
+      writeEntries(repo, [...needed.values()], dir);
+    });
+    reading(() => { const entries = treeEntries(repo, commit); index = new TreeIndex(entries); targets = linkTargets(repo, entries); });
+    hold(["yaml", "json", "yml"].map(suffix => `.vh-adlc/loop.${suffix}`));
+    const settings = loadLoopSettings(dir, { ...options, named: hold });
     return { ...settings, root: repo };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
+/**
+ * Why `loadLoopSettingsAt` refuses `commit` because `git archive` drops its settings file, or null. The
+ * archive itself decides, so an export-ignore on the file or on any parent directory counts.
+ */
+export function exportIgnored(repo: string, commit: string, entry = ".vh-adlc/loop.yaml"): string | null {
+  const git = (...args: string[]) => Bun.spawnSync(["git", "--no-replace-objects", ...args], { cwd: repo, stdout: "pipe", stderr: "ignore" });
+  const held = git("cat-file", "-t", `${commit}:${entry}`);
+  if (held.exitCode !== 0) return null;
+  if (held.stdout.toString().trim() !== "blob") return `invalid loop settings: ${entry} at ${commit} is not a file`;
+  // Only the settings path is archived, so a large tree is never buffered; export-ignore on the file or
+  // on a parent directory still leaves it out.
+  const archive = git("archive", "--format=tar", commit, "--", entry);
+  const listed = Bun.spawnSync(["tar", "-t"], { stdin: archive.stdout, stdout: "pipe", stderr: "ignore" });
+  if (listed.exitCode !== 0) return null;
+  return listed.stdout.toString().split("\n").includes(entry) ? null
+    : `invalid loop settings: the settings file at ${commit} is excluded from git archive (export-ignore)`;
+}
+
 /** The role and route an operation runs on. Resume follows the operation it continues. */
-export function routeFor(settings: LoopSettings, operation: LoopOperation, options: { continues?: Exclude<LoopOperation, "resume"> } = {}): RoleRoute & { role: LoopRole } {
+export function routeFor(settings: LoopSettings, operation: LoopOperation,
+  options: { continues?: Exclude<LoopOperation, "resume">; boundaryAvailable?: boolean } = {}): RoleRoute & { role: LoopRole } {
   let target: Exclude<LoopOperation, "resume">;
   if (operation === "resume") {
     if (options.continues === undefined) throw Error("invalid loop route: resume needs the operation it continues");
@@ -298,5 +344,9 @@ export function routeFor(settings: LoopSettings, operation: LoopOperation, optio
   } else target = operation;
   const role = OPERATION_ROLE[target];
   if (role === undefined) throw Error(`invalid loop route: unknown operation ${String(target)}`);
-  return { role, ...settings.roles[role] };
+  const chosen = settings.roles[role];
+  if (chosen.route === "command" && settings.fallback_to_host_without_boundary && options.boundaryAvailable === false) {
+    return { role, route: "host", model: chosen.model, fallback: "no-process-boundary" };
+  }
+  return { role, ...chosen };
 }

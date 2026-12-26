@@ -16,16 +16,23 @@ Before dispatching, read the reviewer role's route:
   `AGENTS.md` at X or at the revision routes to. The revision's `AGENTS.md` routes through its relative
   Markdown links too, root pages such as `README.md` included, and a root page it links adds the pages
   that page links, one level deep; a broken link there leaves every review at that revision pending.
-  A page that cannot be cached leaves the review pending
+  A page that cannot be cached and read leaves the review pending
   before the CLI starts, because a command-route reviewer often cannot fetch one itself. Then: a spec review reads a read-only export of X and is launched
-  from it; an implementation review runs in a private clone of X. Afterwards the clone, and the owning
+  from it. The export holds every path of X's tree and nothing else, each file with its committed bytes whatever
+  Git attributes say, and a submodule as an empty directory; a difference leaves the review
+  pending and names the path. An implementation review runs in a private clone of X. Afterwards the clone, and the owning
   worktree's files, index, HEAD and branch, must be unchanged outside `review_scratch`. The CLI runs
   inside the process boundary [loop-settings.md](loop-settings.md) describes: a PID namespace on Linux, a
   `sandbox-exec` write profile on macOS; without one the review stays pending. A route with `model_attestation: codex-session` takes the served model from
   Codex's own session log, so a `MODEL: unknown` self-report is accepted only when that attested model
-  matches the request. Its JSON `status` is `ready` or `pending`. On `ready`, store its `records`
-  under `### R-<n>` with a Review Log row naming its `model` and isolation `procedural`, then run
-  `review check` against the same text. On `pending`, store nothing and report a line that starts with
+  matches the request; a `ready` outcome then names that session as `thread_id`. On that route a reply is
+  `pending`, whatever it says, `NO FINDINGS` included, unless the reviewer's commands returned text of the
+  document: one that ended with exit 0 printed at least one line of it as committed, of 40 characters or more, or any
+  line that is not blank when it has none that long. A diff or a part of the document counts. This does not prove that
+  the whole was read, or from which file the text came. It is checked before a `PAGE NOT CACHED` claim. A document that
+  is empty or missing at X leaves the review pending before the reviewer starts. Its JSON `status` is `ready` or `pending`. On `ready`, store its `records`
+  under `### R-<n>` with a Review Log row naming its `model` and isolation `procedural`, then check them as
+  [Records](#records) describes. On `pending`, store nothing and report a line that starts with
   `review pending`, followed by its `reason`, with the raw `reply` in the handoff. A reviewer that cannot
   read a page from the cache, after its own `knowledge` call for that revision where it can make one,
   replies `PAGE NOT CACHED: <page>` instead of records and never reads it from a local clone. The
@@ -33,14 +40,16 @@ Before dispatching, read the reviewer role's route:
   `NO FINDINGS` has that line in any case and spacing, allowing list or quote markers, emphasis,
   backticks, a colon, a dash or nothing after the words, code fences, a line of prose before it and
   trailing text after it. A record that quotes the line stays a
-  record. It also returns `pending` for any other reply whose body is neither finding or criterion records
+  record. The route tries to read the named page itself: when the page is readable in the cache, the
+  `reason` says the claim is rejected, and the same review can be run again. It also returns `pending`
+  for any other reply whose body is neither finding or criterion records
   nor the single line `NO FINDINGS`. A host dispatch also stores
   nothing and reports `review pending` with that page.
 
 For a spec review, both routes take its scope from one computation:
 `bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <X>` prints the previous spec
-review, the document diff since it without the Review Log, and whether the pass is full and why. A host
-dispatch passes that JSON to the reviewer. The `review` command computes it itself and puts it in the
+review, the document diff since it without the Review Log, and in `reason` any covered or pin file that
+changed since. A document with no previous spec review gets a full pass. A host dispatch passes that JSON to the reviewer. The `review` command computes it itself and puts it in the
 command route's prompt, because that route's export has no Git history.
 
 ## Independence
@@ -55,8 +64,8 @@ If that canonical file cannot be read, leave the review pending rather than inve
 Both routes receive the repository directory, document path, exact commit, review kind, resolved docs
 revision, verified binary path and plugin pin, and a spec review also receives its scope. A dispatch never
 tells the reviewer to skip a check, except the scope `review-scope` computes, which the reviewer applies
-only when the resolved convention defines scoped re-review and is not the advisory convention described
-under Records; nor does it tell the reviewer to judge from
+when the resolved convention defines scoped re-review, the advisory convention described under Records
+included; nor does it tell the reviewer to judge from
 stored results instead of running it. Neither route creates or switches a worktree. If the
 host has neither independent route, or dispatch fails, write a self-contained
 handoff the owner runs elsewhere and leave the review visibly pending: whenever no review is stored, the
@@ -67,6 +76,12 @@ The target is an exact commit. A completion-eligible implementation review runs 
 the feature's owning worktree with `feature_tree_clean` true. An uncommitted diagnostic review is recorded
 with a `+dirty` commit and never counts as current. The reviewer uses the host's existing worktree; it does
 not create one.
+
+When the host has no independent route for a maintenance or audit review, leave `review pending` with a
+self-contained handoff. It names the requested model, source/record repositories, exact targets, record
+path/Definition, task base, scope, checks, engineering revision and the reviewer's instructions,
+`maintenance-review.md` or `audit-review.md`. Do not self-review or launch another CLI automatically. A
+separate operator can return a real independent artifact; resume by checking its identity/targets and storing its raw records before any permitted publication.
 
 ## Models
 
@@ -137,7 +152,20 @@ The reviewer returns records in the formats the feature-document standard define
 section, at the resolved revision, after its `MODEL:` line: complete finding records or the single
 `NO FINDINGS` for a spec review, and one criterion record per current criterion for an implementation
 review. Store what it returned after that line, byte for byte, under `### R-<n>` before acting on any of
-it, then confirm with `review check` against the same text. Review IDs continue from the highest one in
+it. Then check that they were stored unchanged with
+`vh-adlc review check <doc> --review R-<n> --returned <file>`:
+
+- After a `command` route, `<file>` is the outcome's `records_file`, which the command wrote from the reviewer's
+  reply. Never write to it. Remove its directory when the check has passed.
+- After a `host` route, or when the outcome has `records_file_error` instead, save the returned text to a scratch
+  file outside the repository before you store it, and use that file.
+
+The check finds a slip in storing, and nothing in it stops someone who replaces the file: the file is only
+write-protected, and `review check` does not compare it with the outcome's `records_sha256`. A run that dies leaves
+the `vh-adlc-review-records-*` directory in the temporary directory; `vh-adlc clean` removes it only where the
+repository's `.vh-adlc/cleanup.yaml` declares that glob.
+
+Review IDs continue from the highest one in
 the document.
 
 After a spec review, follow the [spec skill's review mode](../skills/vh-adlc-spec/SKILL.md#review-mode)
@@ -147,8 +175,8 @@ did not return as `met` and add an evidence line naming the review and its verdi
 When the resolved `conventions/feature-documents.md` contains `A spec review is one advisory pass.`, a spec
 review is advisory: the reviewer rates its findings `should-fix` or `nit`, a reply with a `SEVERITY: blocking`
 spec record is a reviewer error that is stored nowhere, and each draft gets at most one spec review before the
-owner accepts it. There the reviewer reviews the whole document whatever scope the dispatch carries, and the
-computed scope only names the diff since the previous spec review. An implementation review that re-checks criteria after a fix runs the `review` command with
+owner accepts it, unless the owner asks for one more. The first review covers the whole document. A later one
+checks the earlier fixes and the diff since the previous spec review, as the reviewer's own instructions say. An implementation review that re-checks criteria after a fix runs the `review` command with
 `--recheck <AC-NN,...>` and `--since <commit>`, or passes those two values in a host dispatch.
 
 Under a convention without that sentence, spec reviews keep the older loop. Only a new independent pass clears

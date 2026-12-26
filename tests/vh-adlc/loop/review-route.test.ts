@@ -1,10 +1,10 @@
 // The external command route for reviews: which replies may be stored, and how the
 // owning worktree is protected from a reviewer that can run commands.
 import { afterAll, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
+import { codexSession, runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
 import { pidNamespaceAvailable, seatbeltAvailable } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 import { pagesStub } from "./pages-stub";
 
@@ -80,10 +80,10 @@ test("ignored-content exclusion is opt-in and preserves the lifecycle snapshot d
   expect(snapshot(root, [], "owning", { ignored: "exclude" })).toEqual(excluded);
 });
 
-async function review(root: string, commit: string, script: string, options: { kind?: "spec" | "implementation"; scratch?: string[]; timeoutMs?: number; model?: string } = {}): Promise<ReviewOutcome> {
+async function review(root: string, commit: string, script: string, options: { kind?: "spec" | "implementation"; scratch?: string[]; timeoutMs?: number; model?: string; pagesDir?: string } = {}): Promise<ReviewOutcome> {
   return runReviewRoute({ repo: root, commit, kind: options.kind ?? "implementation", document: "docs/specs/feature.md",
     route: { model: options.model ?? "gpt-6.1-sol", argv: [script, "{model}", "{prompt_file}", "{export_dir}"] },
-    prompt: `Review docs/specs/feature.md at ${commit}.`, scratch: options.scratch ?? ["build"], timeoutMs: options.timeoutMs ?? 10_000 });
+    prompt: `Review docs/specs/feature.md at ${commit}.`, scratch: options.scratch ?? ["build"], timeoutMs: options.timeoutMs ?? 10_000, pagesDir: options.pagesDir });
 }
 function pending(outcome: ReviewOutcome, reason: string) {
   expect(outcome.status).toBe("pending");
@@ -137,6 +137,65 @@ describe("replies", () => {
     const { root, commit } = repository();
     pending(await review(root, commit, stub("sleep 30", ok(commit)), { timeoutMs: 1_000 }), "timed out");
   });
+});
+
+// A model may stop on a page without trying to read it (#378), so the route reads the named page itself.
+describe("a missing-page claim is checked against the cache", () => {
+  const PAGE = "conventions/feature-documents.md";
+  function cache(state: "readable" | "absent" | "unreadable") {
+    const parent = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-pages-")));
+    made.push(parent);
+    // A home or cache directory may hold a space.
+    const dir = join(parent, "My Cache");
+    mkdirSync(join(dir, "conventions"), { recursive: true });
+    if (state === "readable") writeFileSync(join(dir, PAGE), "# Feature documents\n");
+    // A directory at the page's path fails to read for every user, root included, unlike a mode change.
+    if (state === "unreadable") mkdirSync(join(dir, PAGE));
+    return dir;
+  }
+  const headers = (commit: string) => `MODEL: gpt-6.1-sol\nTARGET: ${commit}\n\n`;
+
+  for (const [name, claim] of [["its page path", () => PAGE], ["a path that starts with ./", () => `./${PAGE}`], ["its absolute path", (dir: string) => join(dir, PAGE)]] as const)
+    routed(`a readable page named by ${name} rejects the claim, and nothing is stored`, async () => {
+      const { root, commit } = repository(), pagesDir = cache("readable");
+      const outcome = await review(root, commit, stub("", `${headers(commit)}PAGE NOT CACHED: ${claim(pagesDir)}`), { pagesDir });
+      pending(outcome, "claim rejected");
+      pending(outcome, join(pagesDir, PAGE));
+      expect(outcome).not.toHaveProperty("records");
+      expect(outcome).toMatchObject({ reply: expect.stringContaining("PAGE NOT CACHED") });
+    });
+
+  for (const state of ["absent", "unreadable"] as const)
+    routed(`an ${state} page leaves the review pending on that page`, async () => {
+      const { root, commit } = repository(), pagesDir = cache(state);
+      expect(await review(root, commit, stub("", `${headers(commit)}PAGE NOT CACHED: ${PAGE}`), { pagesDir }))
+        .toMatchObject({ status: "pending", reason: `the reviewer stopped: page not cached: ${PAGE}` });
+    });
+
+  routed("a readable file outside the cache does not reject the claim", async () => {
+    const { root, commit } = repository(), pagesDir = cache("readable");
+    pending(await review(root, commit, stub("", `${headers(commit)}PAGE NOT CACHED: ${join(root, "README.md")}`), { pagesDir }), "the reviewer stopped: page not cached");
+  });
+
+  routed("a record that quotes the claim about a readable page is stored", async () => {
+    const { root, commit } = repository(), records = `FINDING: F-01\nEVIDENCE: the reply was\nPAGE NOT CACHED: ${PAGE}\n`;
+    expect(await review(root, commit, stub("", `${headers(commit)}${records.trimEnd()}`), { pagesDir: cache("readable") }))
+      .toMatchObject({ status: "ready", records });
+  });
+});
+
+describe("Git metadata that is missing before the route starts", () => {
+  for (const [name, checkout] of [["the repository's", (root: string) => root], ["a linked worktree's", (root: string) => {
+    const linked = join(realpathSync(mkdtempSync(join(tmpdir(), "vh-review-linked-"))), "wt");
+    made.push(dirname(linked));
+    git(root, "worktree", "add", "-q", "--detach", linked);
+    return linked;
+  }]] as const)
+    routed(`${name} missing HEAD leaves the review pending for a retry`, async () => {
+      const { root, commit } = repository(), repo = checkout(root);
+      rmSync(join(git(repo, "rev-parse", "--absolute-git-dir"), "HEAD"));
+      pending(await review(repo, commit, stub("", ok(commit))), "Git metadata can't be read");
+    });
 });
 
 describe("the owning worktree is preserved", () => {
@@ -227,8 +286,14 @@ describe("file-only spec reviews read the committed export", () => {
 });
 
 describe("model attestation through the Codex session log", () => {
-  /** A Codex-style stub: prints a JSON stream with a thread id and the reply as the final agent message, and writes a session log. */
-  function codex(reply: string, sessionModel: string | null, home: string, writeLog = true) {
+  const command = (type: "item.started" | "item.completed", output: string, text = "sed -n 1,200p docs/specs/feature.md", exit = 0) => JSON.stringify({ type, item: { id: "c", type: "command_execution",
+    command: text, aggregated_output: output, exit_code: type === "item.started" ? null : exit, status: type === "item.started" ? "in_progress" : "completed" } });
+  const READ = [command("item.started", ""), command("item.completed", "# Feature\n")];
+  /**
+   * A Codex-style stub: prints a JSON stream with a thread id, the reviewer's commands and the reply as the final
+   * agent message, and writes a session log.
+   */
+  function codex(reply: string, sessionModel: string | null, home: string, writeLog = true, commands = READ) {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-codex-")));
     made.push(dir);
     const script = join(dir, "codex.sh"), thread = crypto.randomUUID(), replyFile = join(dir, "reply.txt");
@@ -239,6 +304,7 @@ describe("model attestation through the Codex session log", () => {
 ${writeLog ? `mkdir -p ${dirname(log)}; printf '%s\\n' '${meta}' > ${log}` : ""}
 printf '%s\\n' '{"type":"thread.started","thread_id":"${thread}"}'
 printf '%s\\n' '{"type":"turn.started"}'
+${commands.map(event => `printf '%s\\n' '${event}'`).join("\n")}
 python3 -c 'import json,sys; print(json.dumps({"type":"item.completed","item":{"id":"i","type":"agent_message","text":open(sys.argv[1]).read()}}))' ${replyFile}
 printf '%s\\n' '{"type":"turn.completed"}'
 `);
@@ -252,11 +318,159 @@ printf '%s\\n' '{"type":"turn.completed"}'
   }
   const homeDir = () => { const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-home-"))); made.push(dir); return dir; };
 
+  test("a session log that cannot be read is refused, and a stream line that is not an event is skipped", () => {
+    const home = homeDir(), thread = crypto.randomUUID(), sessions = join(home, ".codex", "sessions");
+    mkdirSync(sessions, { recursive: true });
+    symlinkSync(join(home, "gone"), join(sessions, `rollout-fixture-${thread}.jsonl`));
+    const result = codexSession(`null\n${JSON.stringify({ type: "thread.started", thread_id: thread })}`, home);
+    expect(result).toMatchObject({ reply: "", read: false, error: expect.stringContaining("the Codex session log could not be read") });
+  });
+
+  test("a directory with a matching log name makes the search ambiguous", () => {
+    const home = homeDir(), thread = crypto.randomUUID(), sessions = join(home, ".codex", "sessions"), name = `rollout-fixture-${thread}.jsonl`;
+    mkdirSync(join(sessions, "other", name), { recursive: true });
+    writeFileSync(join(sessions, name), JSON.stringify(turn("gpt-6.2-sol")));
+    const result = codexSession(JSON.stringify({ type: "thread.started", thread_id: thread }), home);
+    expect(result.model).toBeUndefined();
+    expect(result.error).toContain("no single Codex session log");
+  });
+
+  // Reading shows in what the commands returned: one line of the document as committed, 40 characters or longer.
+  const LINE = "| AC-01 | A row of the reviewed document's own table |", LONG = ["# Feature", "", LINE, "short", "  An indented line of exactly 40 characters"].join("\n") + "\n";
+  const reads = (outputs: { output?: unknown; exit?: unknown; command?: unknown }[], text: string | undefined = LONG) => codexSession(outputs.map(({ output, exit = 0, command: run = "cat docs/specs/feature.md" }) =>
+    JSON.stringify({ type: "item.completed", item: { type: "command_execution", command: run, exit_code: exit, aggregated_output: output } })).join("\n"), homeDir(), undefined, text).read;
+
+  test("only text a successful command returned counts as reading", () => {
+    for (const output of [undefined, null, "", 1, true, {}, ["text"], [LINE], "text"]) expect([output, reads([{ output }])]).toEqual([output, false]);
+    for (const exit of [1, null, "0"]) expect([exit, reads([{ output: LONG, exit }])]).toEqual([exit, false]);
+    expect(reads([{ output: LONG }])).toBe(true);
+  });
+
+  test("any way of printing text of the document counts, a diff or a part included", () => {
+    const numbered = LONG.split("\n").map((text, i) => `${String(i + 1).padStart(6)}\t${text}`).join("\n");
+    for (const [command, output] of [["cd docs && cat feat*.md", LONG], ["sh reader.sh", LONG], ["nl -ba 'docs/owner'\\''s feature.md'", numbered], [undefined, LONG],
+      ["cat docs/specs/feature.md", LONG.replaceAll("\n", "\r\n")], ["git diff HEAD~1 -- docs/specs/feature.md", `@@ -3 +3 @@\n-| AC-01 | old |\n+${LINE}\n`], ["git diff HEAD~1", `@@ -1,3 +1,4 @@\n ${LINE}\n+short\n`],
+      ["sed -n 3p docs/specs/feature.md", LINE], ["head -c 90 docs/specs/feature.md", `${LINE}\n... 900 tokens truncated ...`], ["tail -1 docs/specs/feature.md", "  An indented line of exactly 40 characters"]])
+      expect([command, reads([{ command, output }])]).toEqual([command, true]);
+  });
+
+  test("a failed command, a listing, a short or cut line and another document do not count", () => {
+    for (const [command, output] of [["cat examples/feature.md", "# Feature\n\nAnother document with a long line of its own text.\nshort\n"], ["pwd", "/work/docs/specs/feature.md"], ["ls docs/specs", "feature.md\n"],
+      ["head -1 docs/specs/feature.md", "# Feature\n"], ["head -c 40 docs/specs/feature.md", LINE.slice(0, 39)], ["git diff HEAD~1", `-${LINE.replace("A row", "The old row")}\n`]])
+      expect([command, reads([{ command, output }])]).toEqual([command, false]);
+    expect(reads([{ command: "cat /nope/feature-documents.md", output: "No such file or directory", exit: 1 }])).toBe(false);
+  });
+
+  test("a document without a line of 40 characters counts by any line that is not blank", () => {
+    expect(reads([{ output: "short\n" }], "# Small\n\nshort\n")).toBe(true);
+    expect(reads([{ output: "\n\n" }], "# Small\n\nshort\n")).toBe(false);
+    expect(reads([{ output: "text" }], "")).toBe(false);
+  });
+
+  // A FIFO would block a plain read for good, so this test also ends only when the log is never waited on.
+  for (const kind of ["link", "fifo"] as const)
+    test(`a session log that is a ${kind} is refused without being read`, () => {
+      const home = homeDir(), thread = crypto.randomUUID(), sessions = join(home, ".codex", "sessions");
+      mkdirSync(sessions, { recursive: true });
+      const log = join(sessions, `rollout-fixture-${thread}.jsonl`), real = join(home, "real.jsonl");
+      writeFileSync(real, JSON.stringify(turn("gpt-6.2-sol")));
+      if (kind === "link") symlinkSync(real, log); else expect(Bun.spawnSync(["mkfifo", log]).exitCode).toBe(0);
+      const result = codexSession(JSON.stringify({ type: "thread.started", thread_id: thread }), home);
+      expect(result.model).toBeUndefined();
+      expect(result.error).toContain("the Codex session log could not be read");
+    });
+
+  // Each reply below also fails every later check, so losing or reordering a check changes the reason.
+  for (const [name, model, commands, body, expected] of [
+    ["the served model, before anything else", "gpt-5.3-codex", [], "PAGE NOT CACHED: README.md", "model attestation found gpt-5.3-codex"],
+    ["whether the reviewer read anything, before its reply", "gpt-6.1-sol", [], "PAGE NOT CACHED: README.md", "could not verify that the reviewer read"],
+    ["the reply, once the model and the reading are settled", "gpt-6.1-sol", READ, "PAGE NOT CACHED: README.md", "page not cached: README.md"],
+  ] as const)
+    routed(`the route checks ${name}`, async () => {
+      const { root, commit } = repository(), home = homeDir();
+      pending(await attested(root, commit, codex(`MODEL: unknown\nTARGET: ${commit}\n\n${body}`, model, home, true, [...commands]), home), expected);
+    });
+
+  // Synthetic records in the shape Codex 0.179.0 writes; no session content.
+  const turn = (model: string) => ({ type: "turn_context", payload: { turn_id: "t1", model } });
+  const usage = (model: string) => ({ type: "token_usage_record", payload: { turn_id: "t1", response_id: "r1", model, usage: {} } });
+  const approval = (model: string) => ({ type: "event_msg", payload: { type: "raw_response_completed", response_id: "r2",
+    guardian: { parent_turn_id: "t1", model, incomplete_error: false }, token_usage: {}, usage_metadata: null } });
+
+  /** Attests a log of these records; a string is written as the line it is. */
+  function attestLog(events: unknown[]) {
+    const home = homeDir(), thread = crypto.randomUUID(), sessions = join(home, ".codex", "sessions");
+    mkdirSync(sessions, { recursive: true });
+    writeFileSync(join(sessions, `rollout-fixture-${thread}.jsonl`), events.map(event => typeof event === "string" ? event : JSON.stringify(event)).join("\n"));
+    return codexSession(JSON.stringify({ type: "thread.started", thread_id: thread }), home);
+  }
+
+  test("Codex's own approval helper beside the reviewer's turns leaves the reviewer's model attested", () => {
+    expect(attestLog([turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), approval("codex-auto-review"), approval("codex-auto-review")]))
+      .toMatchObject({ reply: "", read: false, model: "gpt-6.2-sol" });
+  });
+
+  for (const [name, events] of [
+    ["a second model in another turn", [turn("gpt-6.2-sol"), turn("gpt-6.1-sol"), approval("codex-auto-review")]],
+    ["a response served by a model other than the turn's", [turn("gpt-6.2-sol"), usage("gpt-6.1-sol"), approval("codex-auto-review")]],
+    ["the helper's name on a response of the review itself", [turn("gpt-6.2-sol"), usage("codex-auto-review")]],
+    ["the helper's name in an event that is not its approval record", [turn("gpt-6.2-sol"), { type: "event_msg", payload: { type: "raw_response_completed", model: "codex-auto-review" } }]],
+  ] as const)
+    test(`${name} cannot be attested`, () => {
+      expect(attestLog([...events]).error).toContain("several models");
+    });
+
+  for (const [name, event] of [
+    ["another model", approval("some-other-helper")],
+    ["the reviewer's own model", approval("gpt-6.2-sol")],
+    ["no model", { type: "event_msg", payload: { type: "raw_response_completed", guardian: { parent_turn_id: "t1" } } }],
+    ...[null, false, 0, ""].map(guardian => [`the malformed value ${JSON.stringify(guardian)}`, { type: "event_msg", payload: { type: "raw_response_completed", guardian } }] as const),
+    ["both type names in one field", { type: "event_msg raw_response_completed", payload: { guardian: { model: "codex-auto-review" } } }],
+  ] as const)
+    test(`an approval helper's record with ${name} is not one the route knows, so nothing is attested`, () => {
+      const result = attestLog([turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), event]);
+      expect(result.model).toBeUndefined();
+      expect(result.error).toContain("holds an approval helper's record the route does not know, in event_msg raw_response_completed");
+    });
+
+  test("the models are read from the records, however their JSON is spaced", () => {
+    const spaced = (event: unknown) => JSON.stringify(event, null, 1).replace(/\n */g, " ");
+    expect(spaced(turn("m"))).toContain('"model": "m"');
+    expect(attestLog([turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), approval("codex-auto-review")].map(spaced)).model).toBe("gpt-6.2-sol");
+    expect(attestLog([turn("gpt-6.2-sol"), spaced(usage("gpt-6.1-sol"))]).error).toContain("several models: gpt-6.2-sol in turn_context, gpt-6.1-sol in token_usage_record");
+  });
+
+  // A Codex update may change the log's format, so the reason names the record that was not understood.
+  for (const [name, events, reason] of [
+    ["a model in a record it does not know", [turn("gpt-6.2-sol"), { type: "event_msg", payload: { type: "helper_answered", helper: { model: "codex-auto-review" } } }], "codex-auto-review in event_msg helper_answered"],
+    ["turns recorded under another name", [{ type: "turn_started", payload: { model: "gpt-6.2-sol" } }], "no turn_context record names a model; models appear only in turn_started"],
+    ["a line that is not JSON", [turn("gpt-6.2-sol"), "model=gpt-6.2-sol"], "line 2 is not a JSON record"],
+    ["a line that is JSON but no record", [turn("gpt-6.2-sol"), "null"], "line 2 is not a JSON record"],
+  ] as const)
+    test(`a log with ${name} cannot be attested, and the reason names it`, () => {
+      const result = attestLog([...events]);
+      expect(result.model).toBeUndefined();
+      expect(result.error).toContain(reason);
+    });
+
+  for (const [name, events] of [
+    ["only the approval helper", [approval("codex-auto-review")]],
+    ["a model in the session settings but no turn", [{ type: "session_meta", payload: { base_instructions: { provenance: { model: "gpt-6.2-sol" } } } }]],
+    ["a turn that names no model", [{ type: "turn_context", payload: { turn_id: "t1" } }, approval("codex-auto-review")]],
+  ] as const)
+    test(`a log with ${name} cannot be attested`, () => {
+      expect(attestLog([...events]).error).toContain("no model");
+    });
+
   routed("a session log that records the requested model lets a MODEL: unknown reply be stored, recording the attested model", async () => {
     const { root, commit } = repository(), home = homeDir();
     const outcome = await attested(root, commit, codex(`MODEL: unknown\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home), home);
     // Since T55 records keep their exact bytes; this stub's reply has no final newline.
     expect(outcome).toMatchObject({ status: "ready", model: "gpt-6.1-sol", records: "NO FINDINGS" });
+    // The attested thread names the one session log that belongs to this review (#194).
+    const [log] = [...new Bun.Glob("**/rollout-*.jsonl").scanSync(join(home, ".codex/sessions"))];
+    expect(outcome.status === "ready" && outcome.thread_id).toBeTruthy();
+    expect(log).toEndWith(`-${outcome.status === "ready" && outcome.thread_id}.jsonl`);
   });
   routed("a session log under CODEX_HOME attests the model when HOME holds no .codex", async () => {
     const { root, commit } = repository(), codexParent = homeDir(), emptyHome = homeDir();
@@ -278,10 +492,44 @@ printf '%s\\n' '{"type":"turn.completed"}'
     const { root, commit } = repository(), home = homeDir();
     pending(await attested(root, commit, codex(`MODEL: unknown\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home, false), home), "attest");
   });
+  routed("a session directory that can't be searched leaves the review pending, because it may hold a second log", async () => {
+    const { root, commit } = repository(), home = homeDir(), locked = join(home, ".codex/sessions/locked");
+    mkdirSync(locked, { recursive: true });
+    chmodSync(locked, 0o000);
+    try {
+      pending(await attested(root, commit, codex(`MODEL: unknown\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home), home), "could not be searched");
+    } finally { chmodSync(locked, 0o700); }
+  });
   routed("a self-report naming a different model leaves the review pending even when the log attests the requested one", async () => {
     const { root, commit } = repository(), home = homeDir();
     pending(await attested(root, commit, codex(`MODEL: claude-opus-5-5\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home), home), "model");
   });
+  // #378: Codex can end its turn on a first message that nothing backs, or get no output from any command.
+  for (const [name, commands] of [
+    ["ran no command", []],
+    ["started a command that never completed", [command("item.started", "")]],
+    ["got no output from any command", [command("item.started", ""), command("item.completed", "")]],
+    ["only failed to open a page", [command("item.completed", "No such file or directory", "cat /nope/feature-documents.md", 1)]],
+    ["read another file of the same name", [command("item.completed", "# Another feature", "cat examples/feature.md")]],
+    ["never opened the document", [command("item.completed", "committed instructions", "cat AGENTS.md")]],
+  ] as const) for (const body of ["NO FINDINGS", "PAGE NOT CACHED: conventions/feature-documents.md"])
+    routed(`a Codex reviewer that ${name} leaves "${body}" pending`, async () => {
+      const { root, commit } = repository(), home = homeDir();
+      const script = codex(`MODEL: unknown\nTARGET: ${commit}\n\n${body}`, "gpt-6.1-sol", home, true, [...commands]);
+      pending(await attested(root, commit, script, home), "could not verify that the reviewer read docs/specs/feature.md");
+    });
+
+  for (const [document, why] of [["docs/specs/absent.md", "does not exist at"], ["docs/specs/empty.md", "holds no text at"]] as const)
+    routed(`${document} leaves the review pending before the reviewer starts, because it ${why} the commit`, async () => {
+      const { root, commit } = repository(dir => writeFileSync(join(dir, "docs/specs/empty.md"), " \n\n")), home = homeDir(), started = join(home, "started");
+      const script = join(home, "codex.sh");
+      writeFileSync(script, `#!/bin/bash\ntouch ${started}\n`);
+      chmodSync(script, 0o700);
+      pending(await runReviewRoute({ repo: root, commit, kind: "implementation", document,
+        route: { model: "gpt-6.1-sol", argv: [script, "--json", "{prompt}"], model_attestation: "codex-session" },
+        prompt: "p", scratch: [], timeoutMs: 10_000, env: { HOME: home } }), `${document} ${why} ${commit}`);
+      expect(existsSync(started)).toBe(false);
+    });
 });
 
 describe("preservation hardening", () => {
@@ -337,6 +585,7 @@ describe("review policy comes from the reviewed commit", () => {
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def"], { stdout: "pipe", stderr: "pipe", timeout: 60_000,
       env: { ...process.env, XDG_CONFIG_HOME: join(stubDir, "no-override"), ...pages.env } });
     const outcome = JSON.parse(run.stdout.toString() || "{}");
+    if (outcome.records_file) made.push(dirname(outcome.records_file));
     expect(outcome).toMatchObject({ status: "ready", records: "NO FINDINGS\n" });
   });
 });
@@ -409,7 +658,7 @@ describe("reply bytes", () => {
       ["MODEL: m\nTARGET: abcdef1\n\n```\nPAGE NOT CACHED: README.md\n```\n", "README.md"], ["I could not read the page from the cache.\nPAGE NOT CACHED: README.md", "README.md"],
       ["MODEL: m\nTARGET: abcdef1\n\nPage not cached: README.md\n", "README.md"], ["MODEL: m\nTARGET: abcdef1\n\n**PAGE NOT CACHED**: README.md\n", "README.md"],
       ["MODEL: m\nTARGET: abcdef1\n\nPAGE NOT CACHED - README.md\n", "README.md"], ["MODEL: m\nTARGET: abcdef1\n\nPAGE  NOT CACHED README.md\n", "README.md"]] as const)
-      expect([reply, parseReply(reply)]).toEqual([reply, { error: `the reviewer stopped: page not cached: ${page}` }]);
+      expect([reply, parseReply(reply)]).toEqual([reply, { error: `the reviewer stopped: page not cached: ${page}`, page: page === "unnamed" ? undefined : page }]);
     // Only the first line after the header lines can stop the review: a record that quotes the marker,
     // inside a line or on a continuation line of its own, is still a record.
     for (const reply of ["MODEL: m\nTARGET: abcdef1\n\nFINDING: F-01\nEVIDENCE: the reviewer prompt says PAGE NOT CACHED: README.md\n",
@@ -418,10 +667,10 @@ describe("reply bytes", () => {
       expect([reply, parseReply(reply)]).toMatchObject([reply, { model: "m", target: "abcdef1" }]);
     // Prose that starts with NO FINDINGS is not a record, so a stop line after it still stops the review (R-2 F-03).
     const prose = "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS because I could not read the conventions.\nPAGE NOT CACHED: README.md\n";
-    expect([prose, parseReply(prose)]).toEqual([prose, { error: "the reviewer stopped: page not cached: README.md" }]);
+    expect([prose, parseReply(prose)]).toEqual([prose, { error: "the reviewer stopped: page not cached: README.md", page: "README.md" }]);
     // The body is classified once, after the real header lines; a repeated TARGET: line is body text (R-3 F-02).
     const repeated = "MODEL: m\nTARGET: abcdef1\n\nTARGET: abcdef1\nFINDING: is the required format.\nPAGE NOT CACHED: README.md\n";
-    expect([repeated, parseReply(repeated)]).toEqual([repeated, { error: "the reviewer stopped: page not cached: README.md" }]);
+    expect([repeated, parseReply(repeated)]).toEqual([repeated, { error: "the reviewer stopped: page not cached: README.md", page: "README.md" }]);
   });
   test("a reply whose records are neither finding or criterion records nor a single NO FINDINGS line gives no records to store (#184)", async () => {
     const { parseReply } = await import("../../../plugins/vh-adlc/scripts/loop/review-route");
@@ -455,13 +704,25 @@ const darwin = process.platform === "darwin" && ROUTE_BOUNDARY ? test : test.ski
 /**
  * A late writer: forks a process that leaves the session and clears its environment. It waits for the test
  * to create `release`, which the test does only after the route has returned, then runs `command` and
- * writes `done`. It gives up after ten seconds without a release.
+ * writes `done`. It gives up after ten seconds without a release. It records its process id in `done`.pid once it
+ * has left the group.
  */
 function lateWriter(command: string, release: string, done: string) {
   const wait = `n=0; while [ ! -e ${release} ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n+1)); done; [ -e ${release} ] || exit 0`;
   // Double-quoted for the stub's bash, with `$`, `"`, `\` and backquotes escaped so only the writer's sh expands them.
   const script = `${wait}; ${command}; echo done > ${done}`.replace(/["\\$`]/g, "\\$&");
-  return `perl -MPOSIX -e 'if (fork() == 0) { POSIX::setsid(); exec("/usr/bin/env", "-i", "/bin/sh", "-c", $ARGV[0]); }' "${script}"`;
+  // The parent waits for that record; otherwise the group stop could still reach the writer.
+  return `perl -MPOSIX -e 'pipe(R, W); if (fork() == 0) { close(R); POSIX::setsid(); open(F, ">", $ARGV[1]); print F $$; close(F); close(W); exec("/usr/bin/env", "-i", "/bin/sh", "-c", $ARGV[0]); } close(W); <R>;' "${script}" ${done}.pid`;
+}
+/** The writer outlives the review, so its cleanup can't be confirmed (#186) and the reason names the writer. */
+function outlived(outcome: ReviewOutcome, done: string) {
+  const pid = readFileSync(`${done}.pid`, "utf8");
+  if (outcome.status === "ready") {
+    let state = "alive";
+    try { process.kill(Number(pid), 0); } catch { state = "gone"; }
+    throw Error(`the review is ready although writer ${pid} had detached; it is now ${state}`);
+  }
+  expect(outcome.reason).toMatch(new RegExp(`processes that may be the reviewer's: .*pid ${pid}, detached during the run`));
 }
 /** Waits for a late writer's `done` record, up to a deadline. */
 async function finished(done: string, deadlineMs = 10_000) {
@@ -500,7 +761,7 @@ describe("the macOS write boundary", () => {
   darwin("a detached writer that cleared its environment cannot write into the owning worktree after the review", async () => {
     const { wt, commit } = linkedWorktree();
     const late = join(wt, "src/late.txt"), done = recordFile(), release = recordFile();
-    expect((await review(wt, commit, stub(lateWriter(`echo late > ${late}`, release, done), ok(commit)))).status).toBe("ready");
+    outlived(await review(wt, commit, stub(lateWriter(`echo late > ${late}`, release, done), ok(commit))), done);
     writeFileSync(release, "go\n");
     await finished(done);
     expect(existsSync(late)).toBe(false);
@@ -510,7 +771,7 @@ describe("the macOS write boundary", () => {
     const { top, wt, commit } = linkedWorktree();
     const rec = join(top, "rename-record"), late = join(wt, "src/late.txt"), done = join(top, "done"), release = join(top, "release");
     const body = lateWriter(`if mv ${top}/a ${top}/ax 2>/dev/null; then echo renamed > ${rec}; echo late > ${top}/ax/b/wt/src/late.txt; mv ${top}/ax ${top}/a; else echo refused > ${rec}; fi`, release, done);
-    expect((await review(wt, commit, stub(body, ok(commit)))).status).toBe("ready");
+    outlived(await review(wt, commit, stub(body, ok(commit))), done);
     writeFileSync(release, "go\n");
     await finished(done);
     expect(readFileSync(rec, "utf8")).toBe("refused\n");
@@ -521,7 +782,7 @@ describe("the macOS write boundary", () => {
     const { top, main, gitDir, wt, commit } = linkedWorktree();
     const rec = join(top, "rename-record"), index = join(gitDir, "index"), before = contentDigest(index), done = join(top, "done"), release = join(top, "release");
     const body = lateWriter(`if mv ${main} ${main}x 2>/dev/null; then echo renamed > ${rec}; echo junk >> ${main}x/.git/worktrees/wt/index; mv ${main}x ${main}; else echo refused > ${rec}; fi`, release, done);
-    expect((await review(wt, commit, stub(body, ok(commit)))).status).toBe("ready");
+    outlived(await review(wt, commit, stub(body, ok(commit))), done);
     writeFileSync(release, "go\n");
     await finished(done);
     expect(readFileSync(rec, "utf8")).toBe("refused\n");
@@ -608,10 +869,15 @@ describe("scratch directories that resolve onto protected paths", () => {
       const { root, commit } = repository();
       const ran = recordFile();
       symlinkSync(target(root), join(root, "alias"));
-      // An empty reviewer HOME means no credential stores, so only the protected-path containment can refuse this.
-      pending(await reviewWithHome(root, commit, "", `echo ran > ${ran}`, ["alias"]), "alias");
+      pending(await reviewWithHome(root, commit, fakeHome().home, `echo ran > ${ran}`, ["alias"]), "alias");
       expect(existsSync(ran)).toBe(false);
     });
+
+  test("the filesystem root is refused by the protected paths alone, without any credential store", async () => {
+    // Every home lies under the root, so the route test above can't tell this check from the store check.
+    const { scratchOverlap } = await import("../../../plugins/vh-adlc/scripts/loop/review-route");
+    expect(scratchOverlap([{ entry: "alias", declared: "/repo/alias", resolved: "/" }], ["/repo"], ["/repo/.git"])).toEqual({ entry: "alias", resolved: "/" });
+  });
 
   darwin("a real scratch directory and a scratch symlink to a disjoint directory stay writable", async () => {
     const { root, commit } = repository();
@@ -646,10 +912,15 @@ describe("the link check over the owning worktree", () => {
     } finally { chmodSync(join(locked, "git"), 0o700); }
   });
 
-  test("a missing HEAD or index of a fresh repository is not a change", async () => {
+  // Nothing tells an index that was moved away from one that never existed, so both are a retry (#194).
+  test("an index that is missing, or moved away during the check, gives a retryable result", async () => {
     const { protectedLinkCheck } = await import("../../../plugins/vh-adlc/scripts/loop/review-route");
-    const { root } = repository();
-    expect(protectedLinkCheck(root, [], [join(root, ".git/no-such-index")])).toEqual({});
+    const { root } = repository(), index = join(root, ".git/index");
+    expect(protectedLinkCheck(root, [], [index])).toEqual({});
+    expect(protectedLinkCheck(root, [], [index], { afterList: dir => { if (dir === "src") renameSync(index, `${index}.away`); } })).toEqual({ changed: index });
+    expect(protectedLinkCheck(root, [], [index])).toEqual({ changed: index });
+    symlinkSync(`${index}.away`, index);
+    expect(protectedLinkCheck(root, [], [index])).toEqual({ changed: index });
   });
 
   test("a file with a second hard link is reported by path", async () => {
@@ -793,6 +1064,25 @@ if cat "${home}/.ssh/id_test" >/dev/null 2>&1; then echo "read ssh" >> ${rec}; e
     expect(result.exit_code).not.toBe(0);
     expect(existsSync(out)).toBe(false);
     expect(readFileSync(join(top, "o"), "utf8")).not.toContain("SECRET");
+  });
+
+  for (const home of ["", "relative/home"])
+    routed(`a HOME of ${JSON.stringify(home)} names no credential stores, so the reviewer never starts`, async () => {
+      const { root, commit } = repository();
+      const ran = recordFile();
+      pending(await reviewWithHome(root, commit, home, `echo ran > ${ran}`), "HOME");
+      expect(existsSync(ran)).toBe(false);
+    });
+
+  routed("an empty HOME inherited from the controller is refused too", async () => {
+    const { root, commit } = repository();
+    const ran = recordFile(), saved = process.env.HOME;
+    process.env.HOME = "";
+    let outcome: ReviewOutcome;
+    try { outcome = await review(root, commit, stub(`echo ran > ${ran}`, ok(commit))); }
+    finally { if (saved === undefined) delete process.env.HOME; else process.env.HOME = saved; }
+    pending(outcome, "HOME");
+    expect(existsSync(ran)).toBe(false);
   });
 
   darwin("with HOME unset, the stores of the account's home are still protected", async () => {
