@@ -57,12 +57,8 @@ const RULES: Record<string, string[]> = {
     "Without that confirmation, or if the session sees a paid-provider tool, the run stops.",
   ],
   "## Site requests": [
-    "Site requests go only to site origins, as GET with `curl -q -g -s --max-time 20 -A 'vh-adlc-seo' -H 'Accept-Encoding: identity' -w '\\n%{http_code}\\n' <url>`, never in a pipeline: the body and then the final status code are printed, and no header reaches the session.",
-    "Response headers, `X-Robots-Tag` included, are not checked, and the report's Coverage says so.",
     "A non-zero exit is a transfer failure, named by its exit code.",
     "A 2xx body that is not readable text is a coverage gap for that URL.",
-    "If the printed output is cut short or lacks the final status line, that URL is a coverage gap, and for robots.txt so is its origin.",
-    "The run saves no response body or header.",
     "A redirect is recorded by its status, and its target is not requested.",
     "A URL with user information, a query string, or a `.` or `..` path segment is never requested.",
     "Robots rules are matched against the path sent, with RFC 9309's comparison rules; the once-only rule compares paths as sent.",
@@ -454,9 +450,7 @@ describe("AI-search provider matrix and diagnostic crawler probes (seo-search-ai
 
   test("seo.md states the exact diagnostic curl exception and training-policy preservation", () => {
     const requests = flat(section(raw(SEO), "## Site requests"));
-    expect(requests).toContain(
-      "curl -q -g -s --max-time 20 -A '<token>' -H 'Accept-Encoding: identity' -w '\\n%{http_code}\\n' <origin>/",
-    );
+    // The probe command itself is asserted under seo-answer-engine-readiness AC-01.
     expect(requests).toContain("Skip any token whose `robots.txt` group disallows `/` under RFC 9309.");
     expect(requests).toContain("Each diagnostic probe counts toward the origin's 50-request cap.");
     expect(requests).toContain("never as verified provider crawler traffic");
@@ -468,13 +462,12 @@ describe("AI-search provider matrix and diagnostic crawler probes (seo-search-ai
 });
 
 describe("entity clarity, positioning and provider registration (seo-search-ai-discovery AC-03)", () => {
-  test("seo.md defines entity clarity, answer-first positioning, llms.txt, IndexNow and registration rules", () => {
+  test("seo.md defines entity clarity, llms.txt, IndexNow and registration rules", () => {
     const seo = flat(raw(SEO));
     for (const phrase of [
       "JSON-LD",
       "agree with visible content",
       "brand-to-product",
-      "answer-first",
       "llms.txt",
       "never claim a ranking boost",
       "IndexNow",
@@ -598,6 +591,200 @@ describe("question coverage (content-discoverability AC-03)", () => {
     expect(read(AGENT)).toContain("Question coverage");
     expect(read(SKILL)).toMatch(/reader questions[^.]*Question coverage in `references\/seo\.md`/);
   });
+});
+
+const WRITE_OUT =
+  "-w '\\n%{http_code}\\n%header{content-type}\\n%header{x-robots-tag}\\n%header{link}\\nvh-adlc-seo-end\\n'";
+const REQUEST_COMMAND = `curl -q -g -s --max-time 20 -A 'vh-adlc-seo' -H 'Accept-Encoding: identity' ${WRITE_OUT} <url>`;
+const PROBE_COMMAND = `curl -q -g -s --max-time 20 -A '<token>' -H 'Accept-Encoding: identity' ${WRITE_OUT} <origin>/`;
+const PROBE_TOKENS = [
+  "OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User",
+  "PerplexityBot", "Perplexity-User", "Googlebot", "Bingbot",
+];
+
+/** Whether a request command reads the three allowlisted headers and exposes no other one. */
+function readsOnlyAllowlist(command: string): boolean {
+  return command.includes(WRITE_OUT) && !/\s-(?:D|i|I)(?:\s|$)/.test(command);
+}
+
+const READINESS_RULES: Array<{ criterion: string; heading: string; rules: string[] }> = [
+  {
+    criterion: "AC-01",
+    heading: "## Before any request",
+    rules: ["Below 7.84.0 the run stops before any request and names the version it needs."],
+  },
+  {
+    criterion: "AC-01",
+    heading: "## Site requests",
+    rules: [
+      "The output ends with five lines: the status code, one line each for `content-type`, `x-robots-tag` and `link`, empty when the header is absent, and `vh-adlc-seo-end`.",
+      "If the printed output is cut short or lacks the final `vh-adlc-seo-end` line, that URL is a coverage gap, and for robots.txt so is its origin.",
+      "`## Coverage` says on every run that only the first instance of a repeated header is read.",
+      "The run saves no response body, and no header value beyond the evidence a check quotes.",
+      "Whether a body is readable text depends on its bytes, whatever its `content-type` says.",
+    ],
+  },
+  {
+    criterion: "AC-07",
+    heading: "## Run output",
+    rules: [
+      "quote only the element, header value or sentence the verdict rests on, at most 300 characters;",
+      "a URL inside quoted evidence is written without its query string and fragment, as `<scheme>://<host><path>?[query removed]` when it had a query string;",
+      "is replaced by `[redacted]`;",
+    ],
+  },
+  {
+    criterion: "AC-02",
+    heading: "## AI-search providers",
+    rules: [
+      "When the run date is more than 90 days after `Last checked`, `## Coverage` says the provider table was last checked on that date and may be stale.",
+      "At 90 days or fewer it says nothing.",
+    ],
+  },
+  {
+    criterion: "AC-08",
+    heading: "## Site requests",
+    rules: [
+      "Site requests go only to site origins. Profile requests go only to the official profiles the adapter lists, as [Official profiles](#official-profiles) says.",
+    ],
+  },
+];
+
+// Each check by the group that defines it, with a condition its table row must state.
+const CHECKS: Array<{ criterion: string; group: string; rows: Record<string, string> }> = [
+  {
+    criterion: "AC-01",
+    group: "H",
+    rows: {
+      "H1 content type": "whose type is not `text/*`, `application/xml`, `application/atom+xml`, `application/rss+xml` or `application/json`",
+      "H2 indexing": "carries `noindex` in `x-robots-tag` or in a robots meta tag",
+      "H3 snippet": "`nosnippet` or `max-snippet:0`",
+      "H4 canonical agreement": "differs from its `<link rel=\"canonical\">`",
+    },
+  },
+  {
+    criterion: "AC-02",
+    group: "R",
+    rows: { "R1 provider access": "their status codes differ or exactly one body is a challenge" },
+  },
+  {
+    criterion: "AC-03",
+    group: "S",
+    rows: {
+      "S1 parses": "is valid JSON",
+      "S2 product entity": "`unknown` when the adapter lists none",
+      "S3 publisher": "A bare string or an `@id` no node defines is `not met`",
+      "S4 identity links": "`not met` when `sameAs` is absent",
+      "S5 article identity": "its dates equal the visible dates",
+      "S6 coverage": "at least one JSON-LD node",
+      "S7 agreement": "contradicts the visible title, main heading, description or date",
+    },
+  },
+  {
+    criterion: "AC-04",
+    group: "P",
+    rows: {
+      "P1 reachable": "Status 2xx with a readable text body",
+      "P2 names the product": "`unknown` when the adapter lists none",
+      "P3 links back": "a link whose origin is the official origin",
+      "P4 describes it": "present and not empty",
+      "P5 linked from the site": "in the initial HTML of an inspected page of the site",
+    },
+  },
+  {
+    criterion: "AC-05",
+    group: "L",
+    rows: {
+      "L1 content type": "neither `text/plain` nor `text/markdown`",
+      "L2 links": "a status other than 2xx or a `content-type` outside the H1 list",
+    },
+  },
+  {
+    criterion: "AC-06",
+    group: "A",
+    rows: {
+      "A1 definition": "Within the first 150 words",
+      "A2 consistency": "`unknown` when fewer than two are available",
+      "A3 direct answers": "within the first third of that page's visible text",
+      "A4 comparison": "links to the alternative's own site",
+      "A5 dates": "a publication or update date appears in its visible text",
+    },
+  },
+];
+
+const READINESS_TERMS = [
+  "| Official profile | A page about the product or its publisher on a host the adopter does not own, which the adopter controls or maintains, listed in the adapter with its kind. |",
+  "| Header allowlist | The three response headers a run may read: `content-type`, `x-robots-tag` and `link`. |",
+];
+
+describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () => {
+  /** Every curl command the procedure gives, whichever section holds it. */
+  const commands = () => [...raw(SEO).matchAll(/`(curl -q [^`]+)`/g)].map((match) => match[1]);
+
+  test("AC-01: the site request command reads exactly the header allowlist", () => {
+    expect(commands()).toContain(REQUEST_COMMAND);
+  });
+
+  test("AC-01: the probe command reads exactly the header allowlist", () => {
+    expect(commands()).toContain(PROBE_COMMAND);
+  });
+
+  test("AC-01: no request command exposes another header", () => {
+    expect(commands().length).toBeGreaterThan(0);
+    expect(commands().filter((command) => !readsOnlyAllowlist(command))).toEqual([]);
+  });
+
+  test("AC-01: the command check refuses a status-only write-out and a header dump", () => {
+    expect(readsOnlyAllowlist(REQUEST_COMMAND)).toBe(true);
+    expect(readsOnlyAllowlist("curl -q -g -s -w '\\n%{http_code}\\n' <url>")).toBe(false);
+    for (const flag of ["-D -", "-i", "-I"]) {
+      expect(readsOnlyAllowlist(REQUEST_COMMAND.replace("-q", `-q ${flag}`))).toBe(false);
+    }
+  });
+
+  test("AC-02: the probe list names exactly the eight tokens", () => {
+    const probes = flat(section(raw(SEO), "### Diagnostic crawler probes"));
+    const list = probes.match(/crawler token \(([^)]+)\)/)?.[1] ?? "";
+    expect([...list.matchAll(/`([^`]+)`/g)].map((match) => match[1])).toEqual(PROBE_TOKENS);
+  });
+
+  for (const { criterion, heading, rules } of READINESS_RULES) {
+    for (const rule of rules) {
+      test(`${criterion}: ${heading} states: ${rule.slice(0, 70)}`, () => {
+        expect(flat(section(raw(SEO), heading))).toContain(rule);
+      });
+    }
+  }
+
+  test("AC-08: the agent requests only site origins and listed profiles", () => {
+    const agent = read(AGENT);
+    expect(agent).toContain(
+      "Request only site origins and the official profiles the adapter lists, as `references/seo.md` says.",
+    );
+    expect(agent).not.toContain("any public URL");
+  });
+
+  for (const term of READINESS_TERMS) {
+    test(`Terminology defines ${term.split("|")[1].trim()}`, () => {
+      expect(section(raw(SEO), "## Terminology").split("\n")).toContain(term);
+    });
+  }
+
+  for (const { criterion, group, rows } of CHECKS) {
+    test(`${criterion}: the procedure's tables define exactly the ${group} checks`, () => {
+      const names = raw(SEO)
+        .split("\n")
+        .map((line) => line.match(/^\| ([A-Z]\d [^|]+?) \|/)?.[1])
+        .filter((name) => name?.startsWith(group));
+      expect(names).toEqual(Object.keys(rows));
+    });
+    for (const [name, condition] of Object.entries(rows)) {
+      test(`${criterion}: ${name} states its condition`, () => {
+        const row = raw(SEO).split("\n").find((line) => line.startsWith(`| ${name} |`));
+        expect(row).toContain(condition);
+      });
+    }
+  }
 });
 
 describe("manifest version bump and documentation agreement (seo-search-ai-discovery AC-06)", () => {
