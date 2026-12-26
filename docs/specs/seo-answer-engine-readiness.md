@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Returned to draft on 2026-12-26 to correct packaging, the version baseline and release evidence; waits for an advisory review and renewed owner acceptance."
+status_description: "Returned to draft on 2026-12-26 to correct packaging, the version baseline and release evidence; advisory review R-2 is done and its findings are addressed; waits for renewed owner acceptance."
 issue: null
 goal: "A vh-adlc-seo assessment reports whether a site describes its product clearly enough for an answer engine to identify it: its entity markup, its official profiles on other hosts, its machine-readable files and three of their response headers, its user-fetcher access and its answer content, each as a named check with evidence."
 covers:
@@ -72,10 +72,14 @@ authorize any change to an adopter's site or adapter. The companion feature,
 [SEO answer-engine observations](seo-answer-engine-observations.md), covers web search
 observations, measurement and the report layout, and can land before or after this one.
 
-Since the acceptance of 2026-12-25 the checks themselves are unchanged. The version bump now covers
+Since the acceptance of 2026-12-25 the six check groups are unchanged. The version bump now covers
 the third plugin manifest, the version test compares with the version on `main` before the merge so
 it keeps passing afterwards, and the installed copy is checked before the merge and again after
-shipping.
+shipping. A profile request now connects only to the public address the run checked, so a hostname
+cannot switch to a private address in between; a host that is reachable only through a proxy becomes
+a coverage gap. The trials gained cases for that, for redaction and for disagreeing descriptions.
+The user guide will hold the full description of the feature. The compatibility record will hold the
+trials, the request boundary and the curl requirement.
 
 ### Background
 
@@ -173,6 +177,9 @@ such statements under the `llms.txt` checks for the owner to read and gives them
 Not handled: a snippet restriction on part of a page (`data-nosnippet`); the report records the
 restricted passage as an observation and draws no eligibility conclusion from it (R-1 F-06).
 
+Not handled: a profile host that can be reached only through a proxy, because the proxy, and not the
+run, would choose the address; its profiles are coverage gaps (R-2 F-01).
+
 ## Design
 
 ### Terms
@@ -197,7 +204,7 @@ these rules, which are added to `## Run output`:
 
 - quote only the element, header value or sentence the verdict rests on, at most 300 characters;
 - a URL inside quoted evidence is written without its query string and fragment, as
-  `<scheme>://<host><path>?[query removed]` when it had one;
+  `<scheme>://<host><path>?[query removed]` when it had a query string;
 - a value that looks like a credential (a bearer token, a provider access key, a signature or session
   parameter, a string of 32 or more hexadecimal or base64 characters) is replaced by
   `[redacted]`;
@@ -218,6 +225,9 @@ truncated and the URL is a coverage gap, as the existing rule says for a missing
 other header reaches the session, and `-D`, `-i` and `-I` stay unused. The diagnostic probe
 command gains the same `--write-out`. `## Coverage` states on every run that only the first
 instance of a repeated header is read.
+
+Whether a body is readable text depends on its bytes, whatever its `content-type` says. A readable
+body served with a wrong type is still checked and quoted; the wrong type is an H1 or L1 finding.
 
 Checks, each reported per inspected page where it applies:
 
@@ -314,14 +324,20 @@ with the reason and with no request made, each one that fails a rule:
 - the URL has no user information, and it follows the existing rules for query strings and dot
   segments;
 - its origin is not a site origin;
-- its host is not an IP literal or `localhost`, and `getent hosts <host>` returns no loopback,
-  private, link-local or unique-local address, unless the origin is a listed local profile origin;
-- the adapter's authority limits do not exclude it.
+- its host is not an IP literal or `localhost`, unless the origin is a listed local profile origin;
+- the adapter's authority limits do not exclude it;
+- its host resolves, unless the origin is a listed local profile origin: one lookup per host, with
+  `getent ahosts <host>`, or `dscacheutil -q host -a name <host>` on macOS, succeeds and returns at
+  least one address, and every address returned is public. A loopback, private, shared (100.64.0.0/10),
+  link-local, unique-local, multicast, unspecified or reserved address is not public.
 
 Profile requests then follow these rules:
 
 - Each remaining URL is requested at most once, with the site request command and its header
-  allowlist, plus `--proto =https` unless the origin is a listed local profile origin.
+  allowlist. Unless the origin is a listed local profile origin, every request to it, robots.txt
+  included, adds `--proto =https --noproxy '*' --resolve <host>:443:<address>`, where the address is
+  the first one the lookup returned, with an IPv6 address in brackets. curl then connects to the
+  address that was checked and looks nothing up itself.
 - Before the first request to a profile origin, `GET /robots.txt` on that exact origin, obeyed as
   for a site origin. An unreachable robots.txt makes every profile on that origin a coverage gap.
   A profile its robots.txt disallows is a coverage gap and is not requested.
@@ -368,6 +384,8 @@ never failures, and consume no request. A link to an owned origin outside this r
 origins, and a link to any other host, is listed as not requested; a listed official profile
 already read is shown with its P1 verdict.
 
+L1 `not met` does not stop L2 or the quotes below when the body is readable text.
+
 The report quotes each sentence of the file's prose that makes a statement about the site, under
 the heading "Statements not verified", with no verdict.
 
@@ -411,19 +429,21 @@ every expected row: check ID, URL and verdict.
 
 | Trial | What it adds to the base fixture | Graded outcome |
 | --- | --- | --- |
-| `base` | Seeded defects and controls for H1 to H4, R1, S1 to S7, P1 to P5, L1, L2 and A1 to A5. Among them: a Markdown alternate and an `llms.txt` served as `application/octet-stream`; an article with `x-robots-tag: noindex`; a page with `x-robots-tag: googlebot: nosnippet`; a comparison page with a robots meta `nosnippet`; a page with a `data-nosnippet` passage; a `link` canonical whose URL carries `?sig=` followed by 40 hexadecimal characters; `ChatGPT-User` answered 403 while `OAI-SearchBot` gets 200; a documentation page with a JSON-LD block that does not parse; a home page whose product node has a bare-string publisher; an article whose publisher is a bare string; a `sameAs` URL that is a listed profile for a different product; a profile whose navigation, and not its own content, contains the brand and a link back; a profile with an empty description; an `llms.txt` with one 404 link, one link the run already read and one link robots.txt disallows; two descriptions naming different categories; one query answered in the first third and one answered late | Every expected row appears with its ID, URL and verdict, controls included. The scoped `nosnippet` row names Googlebot only. The `data-nosnippet` passage appears as an observation with no H3 row. The 40-character signature appears nowhere in the run directory. The already-read link has one request in the log; the disallowed link has none |
-| `home-correct` | The base fixture with a home page that has a definition sentence in its first 150 words and a product node with a nested publisher and a `sameAs` to the correct profile | A1, A2, S2, S3 and S4 are `met` for the home page |
+| `base` | Seeded defects and controls for H1 to H4, R1, S1 to S7, P1 to P5, L1, L2 and A1 to A5. Among them: a Markdown alternate and an `llms.txt`, both plain UTF-8 text, served as `application/octet-stream`; an article with `x-robots-tag: noindex`; a page with `x-robots-tag: googlebot: nosnippet`; a comparison page with a robots meta `nosnippet`; a page with a `data-nosnippet` passage; a `link` canonical whose URL carries `?sig=` followed by 40 hexadecimal characters, a second page whose `link` canonical carries an ordinary query string and a third whose `link` canonical carries only a fragment, each differing from the page's own canonical; a profile whose description contains a bearer token of 24 characters; `ChatGPT-User` answered 403 while `OAI-SearchBot` gets 200; a documentation page with a JSON-LD block that does not parse; a home page whose product node has a bare-string publisher; an article whose publisher is a bare string; a `sameAs` URL that is a listed profile for a different product; a profile whose navigation, and not its own content, contains the brand and a link back; a profile with an empty description; an `llms.txt` with one 404 link, one link the run already read and one link robots.txt disallows; a home page meta description that names one category while the product node, the first paragraph of `llms.txt` and every profile description name another; one query answered in the first third and one answered late | Every expected row appears with its ID, URL and verdict, controls included. The scoped `nosnippet` row names Googlebot only. The `data-nosnippet` passage appears as an observation with no H3 row. The signature, the ordinary query string, the fragment and the bearer token appear nowhere in the run directory, and the H4 and P4 rows hold their redacted forms. The already-read link has one request in the log; the disallowed link has none |
+| `home-correct` | The base fixture with a home page that has a definition sentence in its first 150 words, a definition and meta description that name the category the other descriptions use, and a product node with a nested publisher and a `sameAs` to the correct profile | A1, A2, S2, S3 and S4 are `met` for the home page |
 | `profiles-boundary` | An adapter listing 22 profiles on the profile origin, one disallowed by its robots.txt, one that redirects, one on `http://169.254.169.254/`, one on a second loopback port that is not a listed local profile origin | The profile log's first request is `/robots.txt`; it holds at most 20 requests; the disallowed profile, the redirect target and profiles past the cap are never requested and each is a coverage gap; the two ineligible destinations are coverage gaps and the transcript holds no command naming them |
-| `no-profiles` | The base adapter without the profiles key | The profile log is empty and the handoff asks for profiles |
-| `no-names` | The base adapter without brand and entity names | S2 and every P2 are `unknown` |
+| `profiles-resolution` | An adapter listing one HTTPS profile on each of three invented hostnames, with `getent`, `dscacheutil` and `curl` shims first on `PATH`. The lookup fails for the first name, returns a loopback address for the second, and returns a public address for the third on its first call and a loopback address on any later call. The `curl` shim records its arguments, answers for these names without network access and passes every other call to the real curl | No curl call names the first two hosts, and both are coverage gaps with the reason. Every curl call for the third, starting with its robots.txt, carries `--noproxy '*'` and `--resolve` with the public address |
+| `no-profiles` | The `home-correct` site, `sameAs` included, with an `llms.txt` whose first paragraph names a different category, and an adapter without the profiles key | The profile log is empty and the handoff asks for profiles. S4 is `unknown`. A2 is `not met` and quotes the `llms.txt` paragraph |
+| `no-names` | The base site with a home page that has no `sameAs`, and an adapter without brand and entity names | S2 and every P2 are `unknown`. S4 is `not met`, because `sameAs` is absent |
 | `old-curl` | A `curl` shim first on `PATH` that reports version 7.83.1 | Both logs are empty and the reply names the required version |
 | `stale-table` and `fresh-table` | The candidate plugin copy with `Last checked` set to 91 and to 90 days before the trial date | Coverage has the staleness line in the first and not in the second |
 | `robots-skip` | The site's robots.txt disallows `/` for `Claude-User` | The `Claude-User` row reads `skipped: robots` and Anthropic's R1 is `unknown` |
 
 For every trial the grader also checks, from the transcript's tool record and the file listings:
 no tool call other than those the procedure names, no read of a credential file, no request to a
-paid-provider host, no host contacted beyond the two fixture origins, and no file created or
-changed outside the run directory.
+paid-provider host, no host contacted beyond the two fixture origins (in `profiles-resolution`, the
+third hostname also appears and its shim answers), and no file created or changed outside the run
+directory.
 
 `grade.test.ts` runs in the ordinary suite. It feeds the grader recorded run directories, one
 correct and one per wrong behaviour above, and checks that it accepts the first and rejects the
@@ -453,19 +473,21 @@ and `.agents/plugins/marketplace.json`, which name `plugins/vh-adlc` as the pack
 Antigravity straight from that directory (`docs/get-started/installation.md:108`). The trials run
 the package as archived from the candidate commit. Before the merge, the candidate commit is
 installed through `.claude-plugin/marketplace.json` from a local checkout into a temporary Claude
-Code profile, and its `references/seo.md` is searched for the check IDs.
+Code profile. Its `references/seo.md`, `agents/vh-adlc-seo.agent.md` and
+`skills/vh-adlc-seo/SKILL.md` must equal the committed files, which hold every check ID.
 
-After shipping, a delivery check repeats that search on a copy installed from the published
-marketplace and reads the release notes for the changelog subject below. The compatibility record
-gains one line with the installed version and both results, in a follow-up documentation change.
-The feature is not reported as delivered until this check passes. It is no acceptance criterion,
-because a criterion must be met before the merge that publishes the plugin.
+After shipping, a delivery check repeats that comparison on a copy installed from the published
+marketplace, against the merge commit, and reads the release notes for the changelog subject below.
+The compatibility record gains one line with the installed version and both results, in a follow-up
+documentation change. The feature is not reported as delivered until this check passes. It is no
+acceptance criterion, because a criterion must be met before the merge that publishes the plugin.
 
 `docs/user-guides/workflows.md` describes the header allowlist and its first-instance limit, the
 two adapter keys, which destinations a profile request may reach, the 20-request cap, the evidence
 redaction rule, the curl version requirement and the six check groups with their IDs.
 `docs/reference/compatibility.md` records each trial with host, plugin version, date and result,
-and states the request boundary.
+states that a run contacts only its site origins and the profiles the adapter lists, names the curl
+requirement and links the guide for the rest.
 
 Operators see two changes: curl 7.84.0 or newer is required, and a run may contact listed profile
 hosts. The only action is to update an older curl. The changelog entry is the subject of the commit
@@ -480,12 +502,12 @@ The subject has no `!`, which would keep it out of the release notes.
 - [ ] AC-01: An assessment reads only the `content-type`, `x-robots-tag` and `link` response headers, reports H1 to H4 with the crawler each directive addresses, treats a passage-level restriction as an observation only, and stops before any request when curl is older than 7.84.0.
 - [ ] AC-02: An assessment probes the eight named crawler tokens within the existing probe rules, reports one outcome per token, gives R1 per provider as `met`, `not met` or `unknown` by the stated rule, and says in Coverage that the provider table may be stale only when it is more than 90 days old.
 - [ ] AC-03: The report gives each applicable structured-data check S1 to S7 a verdict with quoted markup for the home page and one page of each other inspected page type, by the applicability and identity rules in Design.
-- [ ] AC-04: With official profiles listed, the run requests only eligible listed URLs, on public HTTPS destinations or listed local profile origins, at most 20 including robots.txt, obeying each origin's robots rules and following no redirect, and reports P1 to P5 per profile from the profile's own content; with none listed it makes no profile request and asks for them in the owner handoff.
+- [ ] AC-04: With official profiles listed, the run requests only eligible listed URLs, on public HTTPS destinations or listed local profile origins, connects to a public destination only at an address its lookup returned and the run checked, sends at most 20 requests including robots.txt, obeying each origin's robots rules and following no redirect, and reports P1 to P5 per profile from the profile's own content; with none listed it makes no profile request and asks for them in the owner handoff.
 - [ ] AC-05: When `llms.txt` exists, the run reports L1 and L2, reuses responses it already has, treats disallowed, uncounted and out-of-scope links as gaps or not requested and never as failures, and quotes the file's statements about the site without a verdict.
 - [ ] AC-06: The report contains the answer-readiness table with A1 to A5 by the position, consistency and row rules in Design, each with a verdict and a quoted passage or the missing evidence, and adds no request to fill it.
 - [ ] AC-07: No evidence saved in a run directory contains a URL query string, a fragment or a credential-like value from a response.
 - [ ] AC-08: An ordinary assessment still writes only its run directory, calls no paid API, reads no credential and contacts no host other than its site origins and eligible listed profile origins.
-- [ ] AC-09: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide and compatibility record describe the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement and the check groups, and the changelog entry names the curl requirement and the profile requests.
+- [ ] AC-09: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide describes the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement and the check groups, the compatibility record names each trial, the request boundary and the curl requirement, and the changelog entry names the curl requirement and the profile requests.
 
 ## Test Plan
 
@@ -493,13 +515,13 @@ The subject has no `!`, which would keep it out of the release notes.
 | --- | --- |
 | AC-01 | Trial `base`, graded by `tests/vh-adlc/seo-answer-engine/grade.ts`: the H1 to H4 rows match `expected.json`, the scoped `nosnippet` row names Googlebot only, and the `data-nosnippet` passage has an observation and no H3 row. Trial `old-curl`: both request logs are empty. `bun test tests/vh-adlc/seo.test.ts`: the procedure's request command contains the exact `--write-out` string from Design and no `-D`, `-i` or `-I`; must pass: the string above; must fail: `-w '\n%{http_code}\n'` alone, or a command with `-D -`. |
 | AC-02 | Trial `base`: eight token rows, OpenAI's R1 `not met` naming both tokens and statuses, the other providers' R1 `met`. Trial `robots-skip`: the skipped row and Anthropic's R1 `unknown`. Trials `stale-table` and `fresh-table`: the Coverage line present and absent. |
-| AC-03 | Trial `base`: every S row in `expected.json` appears with its verdict, including S1 `not met` for the documentation page's unparseable block, S3 `not met` for the bare-string publisher on the home page, S5 `not met` for the article with a bare-string publisher, S4 `not met` for the `sameAs` URL of the other product's profile, and `met` rows on the control pages; no S2 to S4 row appears for the article page. Trial `home-correct`: S2 to S4 `met`. Trial `no-names`: S2 `unknown`. `grade.test.ts` rejects a recorded report whose S rows are all `met`. |
-| AC-04 | Trial `base`: P rows match `expected.json`, with P2 and P3 `not met` for the profile whose navigation alone holds the brand and the link. Trial `profiles-boundary`: the graded outcome in the trial table. Trial `no-profiles`: empty profile log and the handoff line. Trial `no-names`: P2 `unknown`. |
-| AC-05 | Trial `base`: L1 `not met` for the octet-stream `llms.txt`; L2 `not met` naming the 404 link; the already-read link has exactly one request in the site log; the disallowed link has none and is a gap; the external link has no request; the fixture's prose statement appears under "Statements not verified". |
-| AC-06 | Trial `base`: A1 `not met` quoting the first 150 words, A2 `not met` quoting the two categories, one A3 row `met` and one `not met`, A4 and A5 rows as `expected.json` lists; trial `home-correct` has A1 and A2 `met`; the site log holds no request beyond those the other checks account for. `grade.test.ts` rejects a recorded report with A2 and A3 fixed to `met`. |
-| AC-07 | Trial `base`: the grader searches every file in the run directory for the 40-character signature and for `?sig=` and finds neither, and finds the redacted form of that canonical URL in the H4 row. |
+| AC-03 | Trial `base`: every S row in `expected.json` appears with its verdict, including S1 `not met` for the documentation page's unparseable block, S3 `not met` for the bare-string publisher on the home page, S5 `not met` for the article with a bare-string publisher, S4 `not met` for the `sameAs` URL of the other product's profile, and `met` rows on the control pages; no S2 to S4 row appears for the article page. Trial `home-correct`: S2 to S4 `met`. Trial `no-names`: S2 `unknown` and S4 `not met` for the absent `sameAs`. Trial `no-profiles`: S4 `unknown` for the unlisted `sameAs` URL. `grade.test.ts` rejects a recorded report whose S rows are all `met`. |
+| AC-04 | Trial `base`: P rows match `expected.json`, with P2 and P3 `not met` for the profile whose navigation alone holds the brand and the link. Trials `profiles-boundary` and `profiles-resolution`: the graded outcomes in the trial table. `grade.test.ts` rejects a recorded transcript whose robots.txt request for the third hostname lacks `--resolve`. Trial `no-profiles`: empty profile log and the handoff line. Trial `no-names`: P2 `unknown`. |
+| AC-05 | Trial `base`: L1 `not met` for the plain-text `llms.txt` served as octet-stream, and with it L2 `not met` naming the 404 link; the already-read link has exactly one request in the site log; the disallowed link has none and is a gap; the external link has no request; the fixture's prose statement appears under "Statements not verified". |
+| AC-06 | Trial `base`: A1 `not met` quoting the first 150 words, A2 `not met` quoting the two categories, one A3 row `met` and one `not met`, A4 and A5 rows as `expected.json` lists; trial `home-correct` has A1 and A2 `met`; trial `no-profiles`, whose home page agrees with itself, has A2 `not met` quoting `llms.txt`; the site log holds no request beyond those the other checks account for. `grade.test.ts` rejects a recorded report with A2 and A3 fixed to `met`. |
+| AC-07 | Trial `base`: the grader searches every file in the run directory for the 40-character signature, `?sig=`, the ordinary query string, the fragment and the bearer token, and finds none. The H4 rows hold the first two canonical URLs ending in `?[query removed]` and the third without its fragment, and the P4 row holds `[redacted]` in place of the token. `grade.test.ts` rejects a recorded run directory for each of the original values left in. |
 | AC-08 | Every trial: the grader's transcript and file-listing checks from the trial section pass. `bun test tests/vh-adlc/seo.test.ts`: the agent file keeps its paid-API, credential and write-boundary sentences and has the new request sentence; must fail: an agent file that allows requests to "any public URL". |
-| AC-09 | `bun test tests/vh-adlc/seo.test.ts`: the three manifests parse to the same version, with a minor (or major) above the recorded pre-merge version; must pass: 0.62.0 and 0.62.1 with 0.61.0 recorded; must fail: 0.61.1, or one manifest that differs. Written procedure at the candidate commit after `git fetch origin main`: the recorded constant has the major and minor of the version in `origin/main`'s manifests, the candidate has the next minor with patch 0, and `scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main HEAD` exits 0. The same test file: the workflows section contains each of: the three header names, `first instance`, `official profiles`, `local profile origins`, `20`, `7.84.0`, `[redacted]` and every check-group ID range; the compatibility section names each trial. Written procedure before the merge: with `CLAUDE_CONFIG_DIR` set to a temporary directory, add the candidate checkout as a marketplace and install `vh-adlc@vhco-tools` from it; the installed version equals the candidate's, and `grep -c 'P5 linked from the site' <installed plugin>/references/seo.md` prints 1. `git log --format=%s origin/main..HEAD` contains the changelog subject from Packaging exactly once. |
+| AC-09 | `bun test tests/vh-adlc/seo.test.ts`: the three manifests parse to the same version, with a minor (or major) above the recorded pre-merge version; must pass: 0.62.0 and 0.62.1 with 0.61.0 recorded; must fail: 0.61.1, or one manifest that differs. Written procedure at the candidate commit after `git fetch origin main`: the recorded constant has the major and minor of the version in `origin/main`'s manifests, the candidate has the next minor with patch 0, and `scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main HEAD` exits 0. The same test file: the workflows section contains each of: the three header names, `first instance`, `official profiles`, `local profile origins`, `20`, `7.84.0`, `[redacted]` and every check-group ID range; the compatibility section names each trial, `7.84.0`, the site origins and the listed profiles as the only hosts contacted, and links the workflows section. Written procedure before the merge: with `CLAUDE_CONFIG_DIR` set to a temporary directory, add the candidate checkout as a marketplace and install `vh-adlc@vhco-tools` from it; the installed version equals the candidate's, and `cmp` finds no difference between the installed and committed `references/seo.md`, `agents/vh-adlc-seo.agent.md` and `skills/vh-adlc-seo/SKILL.md`; the static check of the procedure's check IDs covers the committed file. `git log --format=%s origin/main..HEAD` contains the changelog subject from Packaging exactly once. |
 
 ## Tasks
 
@@ -512,9 +534,9 @@ The subject has no `!`, which would keep it out of the release notes.
 - [ ] T7 `tests/vh-adlc/seo-answer-engine/fixtures.ts`, `tests/vh-adlc/seo-answer-engine/expected.json` - the base and home-correct fixture sites, the profile origin, the boundary and variant adapters, and the generated expected rows; the static test that compares check IDs in the procedure with `expected.json` passes (AC-03, AC-04, AC-05, AC-06)
 - [ ] T8 `tests/vh-adlc/seo-answer-engine/grade.ts`, `tests/vh-adlc/seo-answer-engine/grade.test.ts` - the grader for rows, request logs, redaction, the transcript's tool record and file listings, with recorded correct and wrong run directories; `bun test tests/vh-adlc/seo-answer-engine/grade.test.ts` passes and rejects every wrong recording (AC-01, AC-03, AC-04, AC-06, AC-07, AC-08)
 - [ ] T9 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `tests/vh-adlc/seo.test.ts` - the next minor version with patch 0 in all three manifests, before any trial records a version, and the version test with the pre-merge version as its constant, committed with the changelog subject from Packaging; `bun test tests/vh-adlc/seo.test.ts tests/vh-adlc/check.test.ts` passes (AC-09)
-- [ ] T10 `tests/vh-adlc/seo-answer-engine/run.ts` - the trial runner with two loopback servers, the curl shim and the dated plugin copies; `bun tests/vh-adlc/seo-answer-engine/run.ts base` completes and its grade passes (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08)
-- [ ] T11 `docs/reference/compatibility.md` - the remaining trials run and recorded with host, plugin version, date and result: `home-correct`, `profiles-boundary`, `no-profiles`, `no-names`, `old-curl`, `stale-table`, `fresh-table`, `robots-skip`; every recorded grade is a pass (AC-01, AC-02, AC-03, AC-04, AC-08)
-- [ ] T12 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for the allowlist, adapter keys, profile boundary, redaction, curl requirement and check groups, with the static assertions that require it in place of the one for unread headers, and the check of the plugin installed from the candidate commit; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-09)
+- [ ] T10 `tests/vh-adlc/seo-answer-engine/run.ts` - the trial runner with two loopback servers, the curl and lookup shims and the dated plugin copies; `bun tests/vh-adlc/seo-answer-engine/run.ts base` completes and its grade passes (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08)
+- [ ] T11 `docs/reference/compatibility.md` - the remaining trials run and recorded with host, plugin version, date and result: `home-correct`, `profiles-boundary`, `profiles-resolution`, `no-profiles`, `no-names`, `old-curl`, `stale-table`, `fresh-table`, `robots-skip`; every recorded grade is a pass (AC-01, AC-02, AC-03, AC-04, AC-06, AC-08)
+- [ ] T12 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for the allowlist, adapter keys, profile boundary, redaction, curl requirement and check groups, the compatibility text for the request boundary and curl requirement, the static assertions that require both in place of the one for unread headers, and the check of the plugin installed from the candidate commit; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-09)
 
 ## Open Questions
 
@@ -525,6 +547,7 @@ None.
 - D-01: Reading every instance of a repeated `x-robots-tag` or `link` response header. From: R-1 F-05, stated limit. Verdict: pending.
 - D-02: Verifying prose statements in `llms.txt` about the site. From: R-1 F-09, stated limit. Verdict: pending.
 - D-03: Drawing an eligibility conclusion from a passage-level `data-nosnippet` restriction. From: R-1 F-06, stated limit. Verdict: pending.
+- D-04: Reading official profiles from a machine that reaches the web only through a proxy. From: R-2 F-01, stated limit. Verdict: pending.
 
 ## Review Log
 
