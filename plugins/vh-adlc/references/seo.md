@@ -212,7 +212,31 @@ Google's crawler.
 A restriction on part of a page (`data-nosnippet`) is an observation that quotes the
 restricted passage. It gives no H3 row and no eligibility conclusion.
 
-Check entity clarity and machine-readable signals in initial HTML: canonical link, title, description, main heading, and JSON-LD structured data (`Organization`, `Person`, `SoftwareApplication`, `Product`, `FAQPage`, `TechArticle`). Structured data must agree with visible content; flag missing canonicals, generic titles or descriptions, missing entity schema, and broken brand-to-product links across owned origins.
+Check entity clarity and machine-readable signals in initial HTML: canonical link, title, description, main heading, and JSON-LD structured data as the rubric below says. Structured data must agree with visible content; flag missing canonicals, generic titles or descriptions, missing entity schema, and broken brand-to-product links across owned origins.
+
+#### Structured data rubric
+
+State once, above the table, that Google does not require structured data for its
+generative AI features. The rubric checks that the markup a site has chosen to publish
+identifies the product unambiguously for any reader.
+
+Apply it to the home page and to one inspected page of each other page type the site
+has: article, documentation, and product or comparison. Report each row per page with
+a verdict and the quoted markup, and omit a check that does not apply to the page type.
+
+| Check | Applies to | Met when |
+| --- | --- | --- |
+| S1 parses | every inspected page | Every `application/ld+json` block on the page is valid JSON. |
+| S2 product entity | home | One node describes the product (`SoftwareApplication`, `Product` or `Service`) with `name`, `description` and `url`, and its `name` is a brand or entity name the adapter lists. `unknown` when the adapter lists none. |
+| S3 publisher | home | The product node's `publisher`, `creator`, `author`, `provider` or `brand` is a nested node, or an `@id` that a node on the same page defines, of type `Organization` or `Person` with `name` and `url`. A bare string or an `@id` no node defines is `not met`. |
+| S4 identity links | home | The product or publisher node has `sameAs`, and every `sameAs` URL is a listed official profile whose P2 is `met`. `not met` when `sameAs` is absent or one URL is a listed profile whose P2 is `not met`; `unknown` when a URL is not a listed profile or its P2 is `unknown`. |
+| S5 article identity | article | The page has an article node (`Article`, `BlogPosting`, `NewsArticle` or `TechArticle`) with `headline`, `datePublished`, an `author` that is a node with `name` and `url`, and a `publisher` that is a node with `name` and `url` or an `@id` defined on the same page; and its dates equal the visible dates. A bare string author or publisher, or an undefined `@id`, is `not met`. |
+| S6 coverage | every inspected page | The page carries at least one JSON-LD node. |
+| S7 agreement | every inspected page with markup | No `name`, `headline`, `description` or date in the markup contradicts the visible title, main heading, description or date on the same page; the row quotes both when one does. |
+
+No check requires `FAQPage`. Where a page has visible questions and answers without it,
+the report may list it as an optional opportunity and says that Google shows the FAQ
+rich result only for government and health sites.
 
 Evaluate answer-first positioning against the adopter's declared user tasks and unbranded category queries in initial HTML (flagging pages that rely on client-side JavaScript to render core copy). Keep product claims grounded in canonical repository source; introduce no unsupported capability, testimonial, review score or commercial claim.
 
