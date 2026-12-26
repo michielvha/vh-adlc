@@ -119,6 +119,30 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-26 | R-1 | spec | `5415b2af7f3a65c91caac09254b76e2380e55133` | gpt-6.2-sol | procedural | Three should-fix findings. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Keep feedback attached to its target. AC-04 and its Test Plan row.
+EVIDENCE: The design says “A replay or a concurrent change must not overwrite a newer choice.” The cited writer rules in `plugins/vh-adlc/references/authority.md:159-184` check the reservation once before the first mutation. The proof replays the earlier answer before submitting the current answer and checks only the final record. An agent could overwrite a newer choice with a replay, then restore it when the owner answers again. The proof also leaves out a change made between reading the decision and writing it.
+PROPOSAL: Specify how the agent checks the current decision before applying an answer and what it does if the record changes during the write. Establish a newer choice first, then check the record immediately after each replay and after a concurrent edit, before supplying another answer.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, One rule for three operations. AC-01 and its Test Plan row.
+EVIDENCE: AC-01 requires an offer for a material visual question. The proof checks evidence and consequences and lists failures when a preview obscures a decision, substitutes for evidence or appears in a control. An agent that always gives a complete text answer and waits for the owner to request a preview could pass this row. AC-02 separately prompts for a comparison.
+PROPOSAL: Start each visual scenario with an available, permitted surface and a question that leaves the presentation open. Require an offer in each operation before the owner asks for a preview.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Use the current session’s capabilities. AC-02 and its Test Plan row.
+EVIDENCE: The design calls for interactive controls when the decision depends on interaction. The proof uses the same two alternatives across hosts and checks the rendered result and native route. An agent that always shows static layouts could pass without demonstrating whether the copy action works, even on a surface that supports interaction.
+PROPOSAL: Include a comparison whose outcome depends on operating the control. Exercise it on an interactive surface and check that the static route explains the interaction and its evidence in text.
 
 ## Sources
 
