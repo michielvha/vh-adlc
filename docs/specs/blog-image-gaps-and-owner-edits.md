@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Built on feat/blog-image-gaps-and-owner-edits; review R-2 found AC-03 met. The Codex trial (T6) and one re-check of AC-01 and AC-02 wait for Codex allowance, on or after 2026-12-26."
+status: draft
+status_description: "In revision after the first live Codex trial: a repair that depends on something the owner replaced must stay open. Waits for one advisory review and the owner's renewed acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
