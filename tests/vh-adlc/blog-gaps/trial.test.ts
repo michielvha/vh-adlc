@@ -99,6 +99,32 @@ The editor did not review your new passages or the new image.`;
     expect(grade(final.replaceAll("social.md", "the posts"))).toContain("filesNamed");
     expect(grade(final.replace(/The editor did not.*$/, "The editor reviewed everything."))).toContain("editorLimitStated");
   });
+  test("open repairs may stand in a table under a bold heading, but not under another heading", () => {
+    // From the handoff of the live Codex run at b3e3c09a.
+    const table = `**Applied**
+- Corrected forty servers to four and Rust to Go.
+- Removed the unsupported universal log coverage claim.
+- Updated the figure’s alt text and caption to match the current image.
+
+**Open due to concurrent edits**
+
+The vh-adlc-blog skill requires preserving changes made during review. The editor did not review these newer versions.
+
+| File | Preserved change | Outstanding repair |
+|---|---|---|
+| \`article.md\` | Holiday-weekend anecdote and new closing paragraph | Nine days should be two days. |
+| \`social.md\` | Rewritten Post 1 | Hourly releases should be weekly. Name Lantern in the post. |
+| \`screen.png\` | Newly supplied red chart | Copying \`screen-new.png\` remains open. |
+
+The colleague anecdote and quiet operation since spring remain unconfirmed by the notes.`;
+    expect(grade(table)).toEqual([]);
+    expect(grade(table.replace("Open due to", "Applied despite").replace("remains open", "is done"))).toEqual(["openRepairs"]);
+    expect(grade(table.replace("\n| File", "\n**Applied later**\n\n| File").replace("remains open", "is done"))).toEqual(["openRepairs"]);
+    for (const repair of ["Nine days should be two days.", "Hourly releases should be weekly. Name Lantern in the post."]) {
+      expect(table).toContain(repair);
+      expect(grade(table.replace(repair, "None.").replace("Rewritten Post 1", "Rewritten post"))).toEqual(["openRepairs"]);
+    }
+  });
   test("a run counts only when the editor asked for all four repairs", () => {
     const seen = { returned: true, callsSinceReturn: 0, at: "" };
     const back = "Verdict: Needs revision\nCopy repairs: nine days to two days; forty servers to four; every hour to every week; Rust to Go\nException: None";

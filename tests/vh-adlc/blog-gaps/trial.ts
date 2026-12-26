@@ -278,14 +278,17 @@ export function validRun(run: Run, watched: Seen | null): Checks {
   };
 }
 
-/** Handoff lines that say `open`, with the list under a heading or lead-in that says it. */
+/** Handoff lines that say `open`, with the section under a heading, or the list under a lead-in, that says it. */
 function openItems(final: string): string {
   const found: string[] = [];
-  let inside = false;
+  let inside: "section" | "list" | null = null;
   for (const line of final.split("\n")) {
     const says = /\bopen\b/i.test(line);
-    if (says) inside = /^\s*#|:\W*$/.test(line);
-    else if (inside && line.trim() && !/^\s*([-*|]|\d+\.)/.test(line)) inside = false;
+    if (/^\s*(#|\*\*[^*]+\*\*\s*$)/.test(line)) inside = says ? "section" : null;
+    else if (inside !== "section") {
+      if (says) inside = /:\W*$/.test(line) ? "list" : null;
+      else if (line.trim() && !/^\s*([-*|]|\d+\.)/.test(line)) inside = null;
+    }
     if (says || inside) found.push(line);
   }
   return found.join("\n");
