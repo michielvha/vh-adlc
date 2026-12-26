@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted at 2fa3b0ff after R-1. Ready for task planning."
+status: in-progress
+status_description: "Implementing shared optional previews and checking the supported host surfaces."
 issue: https://github.com/michielvha/vh-adlc/issues/358
+branch: feat/optional-native-previews
 goal: "An owner can use the current session’s native preview to understand a finding, choose a design or inspect a reviewed change, with the same decision and evidence available in text."
 covers:
   - plugins/vh-adlc/references/visual-previews.md
