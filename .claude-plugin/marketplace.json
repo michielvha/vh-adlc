@@ -21,6 +21,11 @@
       "description": "Shared engineering lifecycle, article/promotion drafting with adopter-owned voice rules, and free-first website SEO assessment."
     },
     {
+      "name": "vh-adlc-cockpit",
+      "source": "./plugins/vh-adlc-cockpit/claude",
+      "description": "Open a read-only Session Cockpit beside the current conversation."
+    },
+    {
       "name": "auth-refresh",
       "source": {
         "source": "url",

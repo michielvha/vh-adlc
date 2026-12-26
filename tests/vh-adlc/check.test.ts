@@ -397,23 +397,11 @@ describe("manifest and marketplace", () => {
     expect(after).toEqual(before);
   });
 
-  test("a github-app-registration change comes with a version change", () => {
-    const dir = "plugins/github-app-registration";
-    if (git("diff", "--quiet", "origin/main", "--", dir).ok) return;
-    const base = git("show", `origin/main:${dir}/.claude-plugin/plugin.json`);
-    expect(base.ok).toBe(true);
-    const now = JSON.parse(read(join(ROOT, dir, ".claude-plugin", "plugin.json")));
-    expect(now.version).not.toBe(JSON.parse(base.out).version);
-  });
-
-  test("a package change comes with a version change", () => {
-    const changed = !git("diff", "--quiet", "origin/main", "--", "plugins/vh-adlc").ok;
-    const untracked = git("ls-files", "--others", "--exclude-standard", "--", "plugins/vh-adlc").out.trim() !== "";
-    if (!changed && !untracked) return;
-    const base = git("show", "origin/main:plugins/vh-adlc/.claude-plugin/plugin.json");
-    if (!base.ok) return; // the package is new on this branch
-    const now = JSON.parse(read(join(PKG, ".claude-plugin", "plugin.json")));
-    expect(now.version).not.toBe(JSON.parse(base.out).version);
+  // The same script runs right before lock.yml merges; plugin-version-check.test.ts covers its rules.
+  test.each(["plugins/vh-adlc", "plugins/github-app-registration"])("a change to %s comes with a version above main's", (plugin) => {
+    const result = Bun.spawnSync(["bash", join(ROOT, "scripts/release/check-plugin-version.sh"), plugin, "origin/main"], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
+    expect(result.stderr.toString()).toBe("");
+    expect(result.exitCode).toBe(0);
   });
 });
 

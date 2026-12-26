@@ -175,6 +175,14 @@ The other marketplace plugins install separately. Bun is required for the
 GitHub App registration scripts; installing vh-adlc does not install those scripts
 or auth-refresh.
 
+## Optional Session Cockpit
+
+Install **vh-adlc-cockpit** from the **vhco-tools** marketplace in the desktop app you use. In Claude Code, start a local session in the Code tab after installation, then select `/session-cockpit`. In Codex, open the Session Cockpit skill and copy the current chat's deep link. Use a signed vh-adlc release with `vh-adlc cockpit --help` available, then open the launcher's printed address in the built-in Browser.
+
+The cockpit starts in Observe. The desktop adapters show telemetry and manual compaction guidance while automatic actions remain unavailable. For the Codex live-activity setup, generate the project hook definitions with `vh-adlc cockpit --events-dir <private-directory> hooks-config` and review them in Codex before enabling them.
+
+Remove **vh-adlc-cockpit** from the same marketplace to remove the optional pane. Stop any open Codex launcher and remove the cockpit recorder entries you added to the project. The core **vh-adlc** plugin has a separate installation.
+
 ## Host cleanup
 
 `vh-adlc-clean` calls `vh-adlc` from the shell's `PATH`, which the installer does not

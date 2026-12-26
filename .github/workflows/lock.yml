@@ -88,6 +88,10 @@ jobs:
           PR: ${{ steps.pull.outputs.url }}
           PR_HEAD: ${{ steps.pull.outputs.head }}
           VERSION: ${{ steps.lock.outputs.version }}
+        # Another merge can take this PR's plugin version while its CI runs, and Git reports no conflict then. The checkout's
+        # token may have expired by now, so the fetch of this public repository goes without one.
         run: |
+          git -c http.https://github.com/.extraheader= fetch -q origin +refs/heads/main:refs/remotes/origin/main
+          bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main "$PR_HEAD"
           gh pr merge "$PR" --merge --delete-branch --match-head-commit "$PR_HEAD" \
             --subject "chore(vh-adlc): lock the $VERSION binary"
