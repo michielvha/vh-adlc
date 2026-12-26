@@ -89,11 +89,12 @@ try {
   must(ROOT, "go", "build", "-o", binary, "./cmd/vh-adlc");
   must(ROOT, binary, "knowledge", "--repo", ROOT, "--plugin-pin", pin, "--page", "guides/humanize-prose.md");
   // The trial source is the plugin's own revision plus one rule. Nothing in the scratch repository mentions the
-  // rule, so only a reviewer that read this source can cite it.
-  const standard = readFileSync(join(docsCache(pin), "conventions/feature-documents.md"), "utf8"), marker = "Required, in this order:";
-  if (standard.split(marker).length !== 2) throw Error("the standard's Sections text changed; update the marker");
+  // rule, so only a reviewer that read this source can cite it. The rule opens the page, because a reviewer may read
+  // only part of a page: this proof is about which source it reads, not how much of it.
+  const standard = readFileSync(join(docsCache(pin), "conventions/feature-documents.md"), "utf8"), marker = "\n# Feature documents\n";
+  if (standard.split(marker).length !== 2) throw Error("the standard's title changed; update the marker");
   put(join(cache, "conventions/feature-documents.md"), standard.replace(marker,
-    `Scope must contain one line that starts with \`${RULE}\` and says how long the feature keeps data, or \`none\`. A\ndocument without that line gets a \`should-fix\` finding.\n\n${marker}`));
+    `${marker}\nEvery feature document's Scope must contain one line that starts with \`${RULE}\` and says how long the feature\nkeeps data, or \`none\`. A spec review returns a \`should-fix\` finding for a document without that line.\n`));
   put(join(cache, "guides/humanize-prose.md"), readFileSync(join(docsCache(pin), "guides/humanize-prose.md"), "utf8"));
   put(join(cache, "AGENTS.md"), "# Trial conventions\n\nRead conventions/feature-documents.md.\n");
   cpSync(cache, join(out, "source"), { recursive: true });
