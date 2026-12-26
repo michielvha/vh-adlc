@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Built, with the proof through the Codex route recorded; waits for a re-check of AC-01, AC-05 and AC-06 (see Handoff under Tasks)."
+status_description: "Built, with the proof through the Codex route recorded; R-3 found every criterion met except AC-05, which it could not run inside the review sandbox (see Handoff under Tasks)."
 issue: https://github.com/michielvha/vh-adlc/issues/361
 branch: feat/conventions-source
 goal: "A repository selects its own public, version-pinned conventions repository with one line in AGENTS.md, and every vh-adlc operation, check and review uses exactly that source or stops."
@@ -231,10 +231,11 @@ team that rolls back should expect them.
       Evidence: `TestConventionsSourceUnavailable` passes in CI run https://github.com/michielvha/vh-adlc/actions/runs/51030663047 at `d24dbdfc56b5cc4f0ea2e8ee2a065ca772ba08e4`, with the default source usable in every case; the stop list in `plugins/vh-adlc/references/loop.md` names `malformed`.
 - [x] AC-04: Without a declaration, pins, the plugin default, links to other repositories and existing caches behave as before, and the output differs only by the `conventions_repository` field.
       Evidence: the earlier `internal/knowledge` tests pass unchanged, with the added case of a link without a declaration, and the golden files changed only by the new field; CI run https://github.com/michielvha/vh-adlc/actions/runs/51030663047 at `d24dbdfc56b5cc4f0ea2e8ee2a065ca772ba08e4`.
-- [x] AC-05: An independent review in a repository with a declared source applies the conventions of that source, and stays pending when the dispatched source differs from the one the checkout declares, whether or not its pages are cached. The skip-CI check and the confined triage run read their pages from the declared source too.
+- [ ] AC-05: An independent review in a repository with a declared source applies the conventions of that source, and stays pending when the dispatched source differs from the one the checkout declares, whether or not its pages are cached. The skip-CI check and the confined triage run read their pages from the declared source too.
       Evidence: `pages.test.ts`, `cli.test.ts`, `delivery.test.ts` and `engineering-inputs.test.ts` pass at `777fad9c4df2166ac4e8e83c1fee970c511513d3`, after main's changes to the review route. The spec review through the configured Codex route passed at the same commit: `gpt-6.2-sol`, attested from its session log, returned a should-fix finding against Scope for the missing `Retention period:` line, a rule that only the declared source holds (T9). Its trial source was placed in the cache, so this run fetched nothing from GitHub.
+      Evidence: R-3 at `af66b948` returned not verified: the reviewer ran inside the route's macOS sandbox, where the route cannot start a second reviewer, so it could not observe the run with the source's own rule. The mismatch, skip-CI and triage checks passed in that review.
 - [x] AC-06: The public documentation shows how to declare a conventions source, which pages it must contain, what happens when it is invalid or unavailable, the limits in Scope, which policies stay with the plugin and the required version, and uses "conventions source" as the glossary defines it.
-      Evidence: the four pages read against the Design and the glossary after the merge of main. The eight listed pages still match a search of `plugins/vh-adlc`, because main added no convention page name, and no public page says that only `vhco-pro/docs` can be used. The compatibility page names the required release by its line in the release notes, because the number exists only after the merge (T13). R-2 returned not met for a predicted version, so the re-check decides.
+      Evidence: the four pages read against the Design and the glossary after the merge of main. The eight listed pages still match a search of `plugins/vh-adlc`, because main added no convention page name, and no public page says that only `vhco-pro/docs` can be used. The compatibility page names the required release by its line in the release notes, because the number exists only after the merge (T13). R-2 returned not met for a predicted version, so the re-check decided: R-3 at `af66b948` returned met.
 
 ## Test Plan
 
@@ -299,9 +300,10 @@ judged. `pages.ts` changed only by T11.
 Left, in this order. The plugin version 0.62.0 is a placeholder; the manifests are outside `covers`, so setting the
 final number does not make the re-check stale.
 
-1. Re-check with `cli.ts review --kind implementation --recheck AC-01,AC-05,AC-06
-   --since f1323e3e5129ffc430e848f65b70f518ffccee16`. It is the second and last implementation review the convention
-   allows without the owner's yes. Store it as R-3 and run `vh-adlc review check`.
+1. AC-05 needs a review that can start the Codex route itself. R-3 could not, because macOS sandbox profiles do not
+   nest, so another run through the same route ends the same way. It would be the third implementation review, which
+   needs the owner's yes. The reviewer then runs outside the route's sandbox and runs
+   `tests/vh-adlc/conventions-source/run.ts` and the four test files of AC-05 itself.
 2. With every criterion `met`, run `git fetch origin main` and `vh-adlc gate complete`, set `complete`, remove this
    subsection and commit with the gate's line.
 3. Set the final plugin version, push and mark the PR ready. The owner decides the merge.
@@ -321,6 +323,7 @@ None.
 | 2026-12-22 | R-1 | spec | `762ff836` | gpt-6.2-sol | procedural | 6 should-fix: 5 applied, 1 answered with a stated limit (F-02). F-01 compares with the checkout, not the reviewed commit, as loop-settings.md already requires |
 | 2026-12-22 | R-1 | spec | `11787f3b1d4982ce284e7005427b4d1406eb3e38` | n/a | n/a | accepted by owner |
 | 2026-12-22 | R-2 | implementation | `f1323e3e` | gemini-4-neon-high | procedural | AC-01 to AC-04 met, AC-05 not verified (the Codex run), AC-06 not met (a predicted version); 1 should-fix and 1 nit, both applied in T11. The orchestrator ran it from its own session in place of the configured Codex route, as the owner chose, and added one paragraph of facts to the prompt: no full suite in that sandbox, public CI runs and no Codex until 26 December. The reply says `MODEL: unknown`; the name comes from the event log |
+| 2026-12-27 | R-3 | implementation | `af66b948` | gpt-6.2-sol | procedural | Re-check of AC-01, AC-05 and AC-06 through the configured Codex route: AC-05 not verified, because the reviewer's sandbox cannot start the route a second time; the other five met; no findings |
 
 ### R-1
 
@@ -405,3 +408,29 @@ SEVERITY: nit
 WHERE: docs/user-guides/configuring-a-repository.md:89
 EVIDENCE: The required-pages table says `conventions/documentation-impact.md` is read by "Documentation impact and drift checks", while `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:28` and `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:29` also add `conventions/documentation-impact.md` to every knowledge request when `Documentation impact roots` is declared.
 PROPOSAL: Mention implement and ship (when `Documentation impact roots` is set) in the `conventions/documentation-impact.md` row of the required-pages table.
+
+### R-3
+
+CRITERION: AC-01 In a repository whose `AGENTS.md` declares a public conventions source, every `vh-adlc` command that reads conventions uses the pages and rules of that repository at that commit and reports the repository's name; two sources with the same SHA string stay separate, online and from the cache.
+VERDICT: met
+EVIDENCE: `go test -count=1 ./cmd/vh-adlc -run TestConventionsSourceCommands` passed. All seven commands reported the declared repository and SHA. The same document passed `gate planned` under one source and failed on `all_met` under the other. `TestConventionsSource` passed against an HTTP test server and then offline with the shared cache, resolving different feature roots for the same SHA. I built the reviewed binary and ran `knowledge --page README.md` against `Michielvha/VH-ADLC` at the target commit with a fresh cache. The cached file under `sources/michielvha/vh-adlc/<sha>/` matched the checkout byte for byte. The command returned `missing-page` for the absent feature document standard. The two complete sources were served locally.
+
+CRITERION: AC-02 A malformed declaration, or declarations and pins that name different sources, makes those commands answer `invalid-pin` without any network request, with a message that names the problem.
+VERDICT: met
+EVIDENCE: `go test -count=1 ./internal/knowledge ./cmd/vh-adlc -run "TestConventionsSource|TestGolden|TestPin|TestKnowledge|TestSchema"` passed the `internal/knowledge` package, including `TestConventionsSourceInvalid`. The cases checked the result, diagnostic and zero requests to the test server. I traced `knowledge`, `find` and the document commands through `knowledge.Resolve` in `internal/knowledge/knowledge.go` and `internal/doc/command.go`. Pin errors return before the fetcher runs.
+
+CRITERION: AC-03 When the declared source or one of its pages cannot be read, those commands answer `missing-page` or `unreachable` naming that repository, and never use pages from the default source; a source whose feature document standard has no usable rules block gives `malformed`, and operations stop on it.
+VERDICT: met
+EVIDENCE: `TestConventionsSourceUnavailable` passed in the `internal/knowledge` run. With default pages available, the test checked 404, 500, a closed server, a cold offline cache, a missing rules block and an unknown schema. It checked the result, repository name and absence of default requests. The live `knowledge --page README.md` run also named `michielvha/vh-adlc` in its `missing-page` finding. `plugins/vh-adlc/references/loop.md:124` directs operations to stop on `malformed`, and `scripts/loop/pages.ts` rejects any knowledge result other than `answered`.
+
+CRITERION: AC-04 Without a declaration, pins, the plugin default, links to other repositories and existing caches behave as before, and the output differs only by the `conventions_repository` field.
+VERDICT: met
+EVIDENCE: The `internal/knowledge` run passed the pin, cache and undeclared-link cases. I compared all 21 changed golden JSON files with `777fad9c^2`, the merged main parent. Removing `knowledge.conventions_repository` with value `vhco-pro/docs` made every pair equal. The document and settings golden tests passed. The wider Go command failed on `TestGoldenCleanAndEnv` because both commands returned `unsupported-platform` on macOS. Those commands read no conventions.
+
+CRITERION: AC-05 An independent review in a repository with a declared source applies the conventions of that source, and stays pending when the dispatched source differs from the one the checkout declares, whether or not its pages are cached. The skip-CI check and the confined triage run read their pages from the declared source too.
+VERDICT: not verified
+EVIDENCE: The four-file Bun run passed 108 tests and failed 7. The mismatch cases passed with empty and populated caches, as did the skip-CI and confined triage checks. Calling `reviewPrompt` directly printed the declared repository and its cache path. The command-route tests returned `pending` because the host lacked the required process boundary. A separate `pages.test.ts` run reproduced that result for the matching source. The route stopped before launching a reviewer, so I could not observe the source-only `Retention period:` finding required by `tests/vh-adlc/conventions-source/run.ts`.
+
+CRITERION: AC-06 The public documentation shows how to declare a conventions source, which pages it must contain, what happens when it is invalid or unavailable, the limits in Scope, which policies stay with the plugin and the required version, and uses "conventions source" as the glossary defines it.
+VERDICT: met
+EVIDENCE: I read the relevant sections of `docs/user-guides/configuring-a-repository.md`, `docs/concepts/how-the-loop-works.md`, `docs/reference/cli.md` and `docs/reference/compatibility.md` against Design and Scope. The plugin search matched the eight listed pages plus the optional audit example, onboarding guide and fixed security policy. The public docs search found no restriction to `vhco-pro/docs`. The compatibility page identifies the minimum release by its notes and the following plugin update. `git show -s --format=%s 2f857ef1` confirmed the quoted change title. The current plugin lock names 0.75.1, and its tagged resolver lacks declaration support. The future release number remains unspecified.
