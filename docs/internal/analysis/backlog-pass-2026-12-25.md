@@ -21,19 +21,19 @@ comment. Where a claim was checked by running something, the row says so.
 | Verdict | Issues | Meaning |
 | --- | ---: | --- |
 | Done | 7 | The work is on the default branch, or in a pull request that only waits for a merge. Close after a look. |
-| Covered | 14 | A named feature document holds it. No new document is needed. |
+| Covered | 15 | A named feature document holds it. No new document is needed. |
 | Bounded fix | 22 | One commit or one short task, with a brief below. No document is needed. |
-| Needs a spec | 2 | No document covers it and it is too large or too risky for a brief. |
-| Needs the owner | 24 | A hands-on check, a decision between named options, or a "not now" that only the owner can give. |
+| Needs a spec | 0 | No document covers it and it is too large or too risky for a brief. After this pass one draft was written, for [#80](https://github.com/michielvha/vh-adlc/issues/80). |
+| Needs the owner | 25 | A hands-on check, a decision between named options, or a "not now" that only the owner can give. |
 | Close | 14 | Overtaken, delivered, parked with its parent, or an accepted limit with no planned work. |
 | Keep | 5 | A ledger, a recorded verdict or deferred research. No work attached. |
 
 What this means for the question:
 
-1. **Little is unspecified.** Two issues need a document: usage measurement
-   ([#80](https://github.com/michielvha/vh-adlc/issues/80)) and wording-only corrections
-   ([#169](https://github.com/michielvha/vh-adlc/issues/169)). The review-route issues are bounded fixes that
-   belong in one batch, not a feature.
+1. **Almost nothing is unspecified.** One issue needed a document, usage measurement
+   ([#80](https://github.com/michielvha/vh-adlc/issues/80)); it is measured and drafted now. Wording-only
+   corrections ([#169](https://github.com/michielvha/vh-adlc/issues/169)) need a decision and three
+   sentences, not a document. The review-route issues are bounded fixes that belong in one batch.
 2. **A quarter of the backlog is waiting on the owner, not on work.** Seven of those are hands-on GUI,
    device or account checks from October to December that nothing depends on. One decision on the supported
    hosts ([#3](https://github.com/michielvha/vh-adlc/issues/3)) settles three issues.
@@ -59,7 +59,7 @@ What this means for the question:
 | [#52](https://github.com/michielvha/vh-adlc/issues/52) | Explore evidence-based observability and continuous improvement for... | Needs the owner | An exploration with no accepted scope. The retrospective and its adoption tracking shipped since ([#101](https://github.com/michielvha/vh-adlc/issues/101) and [#220](https://github.com/michielvha/vh-adlc/issues/220) are closed). The measurable part, usage per role and per workflow, moves into the usage document proposed below. Recommend closing this in favour of that document and [#283](https://github.com/michielvha/vh-adlc/issues/283). |
 | [#71](https://github.com/michielvha/vh-adlc/issues/71) | Add the paseo-hosts plugin for Paseo server onboarding | Close | [#94](https://github.com/michielvha/vh-adlc/pull/94) merged on 2026-11-16 and [paseo-hosts](../../specs/paseo-hosts.md) is complete. Only AC-12 is left and [#77](https://github.com/michielvha/vh-adlc/issues/77) tracks it. |
 | [#77](https://github.com/michielvha/vh-adlc/issues/77) | paseo-hosts: check the marketplace install after merge (AC-12) | Needs the owner | A marketplace install in two hosts on the operator host, then one agent request. About ten minutes of hands-on work, or one authorised session on that host. |
-| [#80](https://github.com/michielvha/vh-adlc/issues/80) | Measure where vh-adlc sessions spend tokens before adopting terse o... | Needs a spec | No measurement exists per operation. The resume trial in [#252](https://github.com/michielvha/vh-adlc/issues/252) measured one part. Proposed below as the first new document. |
+| [#80](https://github.com/michielvha/vh-adlc/issues/80) | Measure where vh-adlc sessions spend tokens before adopting terse output | Covered | Measured in [where sessions spend their tokens](session-usage-2026-12-25.md): 97 percent of tokens are cache reads, and the procedure text is under 2 percent of what sessions carry. [session-context-rules](../../specs/session-context-rules.md) is the draft that follows from it. |
 | [#85](https://github.com/michielvha/vh-adlc/issues/85) | Prove the shared loop's agent-run criteria in live sessions after i... | Needs the owner | The live run of 2026-11-16 proved AC-02, AC-03 and AC-14, and AC-08 and AC-12 for the commands it used. AC-07, AC-17 and AC-18 are not proven. Recommend the owner accepts the three as residuals that stay with the adopter and closes this. |
 | [#100](https://github.com/michielvha/vh-adlc/issues/100) | Agent document writing: pinned guide and trial-gated skill rewrites | Needs the owner | [agent-document-writing](../../specs/agent-document-writing.md) is still a draft. Its Codex trial finished on 2026-12-21: the median saving was 12.2 percent against a threshold of 15 percent, and the spread between baseline runs was larger than the saving. The Claude Code arm never ran. Recommend abandoning the rewrite and keeping the pinned guide, which already exists in the conventions. |
 | [#118](https://github.com/michielvha/vh-adlc/issues/118) | Explore a review queue and PR demos from verification runs | Needs the owner | No accepted scope. [pr-visual-record](../../specs/pr-visual-record.md) is a cut-down draft of its first stage and waits for a review. Not now. |
@@ -68,7 +68,7 @@ What this means for the question:
 | [#158](https://github.com/michielvha/vh-adlc/issues/158) | Website release check: opt-in Firefox runner | Close | Its parent, [website-release-check](../../specs/website-release-check.md), has been parked since 2026-11-23. Close it and reopen it with the parent. |
 | [#163](https://github.com/michielvha/vh-adlc/issues/163) | remote-gui: TestRealReusableProfileCookieSetBeforeStop lost a cooki... | Bounded fix | A real flake: seen again on 2026-12-23 at load 0.72, inside the load the test guarantees. Cause unknown. Brief below: diagnose first. |
 | [#168](https://github.com/michielvha/vh-adlc/issues/168) | feat(seo): measured SEO change loop on the SEO assessment | Needs the owner | The `blocked` label is stale: its prerequisite merged in [#76](https://github.com/michielvha/vh-adlc/pull/76). The owner settled the metric on 2026-12-12. It needs a document, and it needs Search Console access that only the owner can give. Not now, unless the owner wants SEO work ahead of the loop. |
-| [#169](https://github.com/michielvha/vh-adlc/issues/169) | Accept wording-only corrections to normative sections without a new... | Needs a spec | Not covered. [recheck-approval-and-covers-additions](../../specs/recheck-approval-and-covers-additions.md) handles covers additions only, and [strict-gate-rules](../../specs/strict-gate-rules.md) makes a changed spec need a new review, which makes this case more frequent. Proposed below. |
+| [#169](https://github.com/michielvha/vh-adlc/issues/169) | Accept wording-only corrections to normative sections without a new review round | Needs the owner | No document needed. The issue's own design lets the session that wants the change declare it harmless, which no gate can check. A three-sentence rule does the same work without touching a gate; it needs the owner's yes because it adds an exception to "never edit the accepted text". Brief and options below. |
 | [#170](https://github.com/michielvha/vh-adlc/issues/170) | Test-value audit: measure what each test costs and proves, and prop... | Close | The audit ran here in two phases ([#231](https://github.com/michielvha/vh-adlc/pull/231) and its follow-ups) and its report is `docs/internal/analysis/test-value-audit.md`. The continuous operation the title asks for was never specified. Close this; [#230](https://github.com/michielvha/vh-adlc/issues/230) and [#223](https://github.com/michielvha/vh-adlc/issues/223) hold what is left. The `blocked` label is stale. |
 | [#172](https://github.com/michielvha/vh-adlc/issues/172) | Finish the proportional review Codex replay when usage returns | Close | The owner recorded on 2026-11-28 that no fix is planned for D-17, D-18 and D-19. `docs/internal/analysis/proportional-review-label-losses.md` holds the findings. An issue with no planned work can close with that link. |
 | [#176](https://github.com/michielvha/vh-adlc/issues/176) | Explore broader host portability and lower-friction adoption (inclu... | Needs the owner | Exploration, labelled needs-decision. [conventions-source](../../specs/conventions-source.md) removes the largest adoption obstacle it names. Not now. |
@@ -294,24 +294,52 @@ These prove something a test cannot. Each needs a signed-in client and the owner
 
 ## What still needs a document
 
-Two, in this order.
+One did, and it is drafted: [session context rules](../../specs/session-context-rules.md), from the
+measurement in [where sessions spend their tokens](session-usage-2026-12-25.md). It answers
+[#80](https://github.com/michielvha/vh-adlc/issues/80), takes the measurable part of
+[#52](https://github.com/michielvha/vh-adlc/issues/52) and uses the result of
+[#252](https://github.com/michielvha/vh-adlc/issues/252). The measurement also settles
+[#100](https://github.com/michielvha/vh-adlc/issues/100): shorter skills do not save usage.
 
-1. **Usage per operation** ([#80](https://github.com/michielvha/vh-adlc/issues/80), with the measurable part
-   of [#52](https://github.com/michielvha/vh-adlc/issues/52) and the result of
-   [#252](https://github.com/michielvha/vh-adlc/issues/252)). Several sessions stopped at a usage limit this
-   week. Nobody can say which operation, role or loaded file the usage went to, so every proposal to cut it
-   is a guess. The one controlled trial of a shorter skill
-   ([#100](https://github.com/michielvha/vh-adlc/issues/100)) saved less than its own noise.
-2. **Wording-only corrections** ([#169](https://github.com/michielvha/vh-adlc/issues/169)). Today a one-word
-   fix to an accepted Test Plan row needs a new review and a new acceptance. The strict gate rules make that
-   stricter. The workaround, a dated note on the evidence line, leaves the accepted text wrong.
+### Wording-only corrections need a decision, not a document
+
+[#169](https://github.com/michielvha/vh-adlc/issues/169): a one-word fix to an accepted Test Plan row needs a
+return to draft, a review, a new acceptance and a reset of every tick and evidence line. The strict gate
+rules will also refuse a re-acceptance without a newer review.
+
+The issue proposes a correction record that `fresh` and `accepted` treat as preserving the baseline. The
+session that writes the record is the one that wants the change, and nothing in a gate can tell a wording
+change from a weaker guarantee. That is a way past the gate by declaration.
+
+Three options for the owner:
+
+| Option | What happens on wording drift | Cost |
+| --- | --- | --- |
+| A. Note it on the evidence line (recommended) | The accepted text stays. The implementer adds a dated note to the evidence line of the criterion the drift touches: what the text says, what was built, why the guarantee is the same. The implementation reviewer, who runs anyway, returns the criterion as not met when the note changes what is guaranteed. | The accepted text stays literally out of date until the next real revision folds the notes in. |
+| B. An owner-accepted correction | The text is edited, the owner accepts the exact old and new text in session, and a new row kind lets `accepted` and the coming `revision_reviewed` pass without a review. Ticks and evidence stay. | A change to the rules block, the binary and the conventions page, and one owner turn per correction. |
+| C. Leave it | Every wording fix is a revision. | The cost the issue describes. |
+
+Brief for option A, three commits or one:
+
+- `P/skills/vh-adlc-implement/SKILL.md`, after "Never edit a criterion, the Test Plan, Scope, Design or
+  `covers` to fit what was built": when the accepted text only names an order, a file or a symbol that
+  changed while every criterion, guarantee and proof stays the same, leave the text, add a dated note to the
+  evidence line of the criterion it touches, and continue. Anything that changes behaviour, a guarantee, a
+  proof's strength, Scope or `covers` still routes to `/vh-adlc-spec`.
+- `P/agents/vh-adlc-reviewer.agent.md`, criterion-verdict review: an evidence line may carry such a note;
+  judge the criterion by its accepted text read with the note, and return it as not met when the note
+  changes what is guaranteed or weakens its proof.
+- `P/references/orchestrate.md`: an orchestrator does not offer a spec revision or a rerun for wording-only
+  drift; it points the sub-session at the implement rule.
+- Text tests for the three sentences in `tests/vh-adlc/check.test.ts`.
 
 Not a document: the review route that survives interruptions. Its issues
 ([#431](https://github.com/michielvha/vh-adlc/issues/431), [#443](https://github.com/michielvha/vh-adlc/issues/443),
 [#445](https://github.com/michielvha/vh-adlc/issues/445), [#454](https://github.com/michielvha/vh-adlc/issues/454),
 [#461](https://github.com/michielvha/vh-adlc/issues/461)) are independent defects with a known fix each, and
 [#378](https://github.com/michielvha/vh-adlc/issues/378) is repaired. A feature around them would add review
-rounds and no design.
+rounds and no design. The retry rule they lack is finding 3 of the
+[core review](loop-core-review-2026-12-25.md).
 
 Not a document either: an isolated database for the reviewer
 ([#373](https://github.com/michielvha/vh-adlc/issues/373)).

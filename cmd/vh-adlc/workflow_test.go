@@ -257,6 +257,24 @@ func TestLockWorkflowWaitsForItsPullRequestRun(t *testing.T) {
 	}
 }
 
+// Another merge can take the lock PR's plugin version while its CI runs, and the two then merge without a conflict.
+func TestLockWorkflowChecksThePluginVersionRightBeforeItMerges(t *testing.T) {
+	w, _ := readWorkflow(t, "lock.yml")
+	for _, run := range runs(w) {
+		merge := strings.Index(run, "gh pr merge ")
+		if merge < 0 {
+			continue
+		}
+		fetch := strings.Index(run, "fetch -q origin +refs/heads/main:refs/remotes/origin/main")
+		check := strings.Index(run, "check-plugin-version.sh plugins/vh-adlc origin/main \"$PR_HEAD\"")
+		if fetch < 0 || check < fetch || merge < check {
+			t.Errorf("the merge step must fetch main, check the plugin version and then merge, got:\n%s", run)
+		}
+		return
+	}
+	t.Error("lock.yml has no step that merges its pull request")
+}
+
 func TestGoReleaserPublicationPolicy(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", ".goreleaser.yml"))
 	if err != nil {
