@@ -115,7 +115,8 @@ Existing installations can use the prior text workflow. An upgrade requires no d
 
 ## Tasks
 
-None yet. Plan tasks after acceptance.
+- [ ] T1 `tests/vh-adlc/check.test.ts`, `plugins/vh-adlc/references/visual-previews.md`, `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - run the package checker with the shared presentation routes missing, then verify all three reach one rule and both manifests agree (AC-01, AC-02, AC-03, AC-04, AC-05)
+- [ ] T2 `tests/vh-adlc/evidence/optional-native-previews/`, `docs/reference/operations.md`, `docs/reference/compatibility.md` - exercise the disposable comparison and recovery cases, verify both marketplace installs and check the rendered documentation against the observed host results, recording unavailable surfaces separately (AC-01, AC-02, AC-03, AC-04, AC-05)
 
 ## Open Questions
 
