@@ -23,6 +23,10 @@ boundary, as for every other vh-adlc operation.
 | Technical readiness | Observed ability for search and AI-retrieval crawlers to discover and read public content under the tested request conditions. |
 | Citation observation | A preserved dated record of one provider answer, its prompt, exposed run configuration, cited URLs and whether the brand or product was mentioned. |
 | Improvement mode | An explicit `vh-adlc-seo improve` request (or equivalent explicit natural-language request) that routes authorized repository repairs into existing vh-adlc procedures. |
+| Official profile | A page about the product or its publisher on a host the adopter does not own, which the adopter controls or maintains, listed in the adapter with its kind. |
+| Header allowlist | The three response headers a run may read: `content-type`, `x-robots-tag` and `link`. |
+| Answer readiness | The five checks under [Answer readiness](#answer-readiness), reported as one table. |
+| Check ID | The identifier of one named check (`H1` to `H4`, `R1`, `S1` to `S7`, `P1` to `P5`, `L1`, `L2`, `A1` to `A5`). Every row or finding from these checks carries its ID. |
 
 ## Adapter
 
@@ -61,17 +65,26 @@ in `/mcp` or denied by a `deny` permission rule for its `mcp__<server>` tools.
 While `/mcp` is still loading or unavailable, the owner does not confirm. Without
 that confirmation, or if the session sees a paid-provider tool, the run stops.
 
+Read `curl --version` once before the first request. Below 7.84.0 the run stops
+before any request and names the version it needs.
+
 ## Site requests
 
 Site requests go only to site origins, as GET with
-`curl -q -g -s --max-time 20 -A 'vh-adlc-seo' -H 'Accept-Encoding: identity' -w '\n%{http_code}\n' <url>`,
-never in a pipeline: the body and then the final status code are printed, and no
-header reaches the session. Response headers, `X-Robots-Tag` included, are not
-checked, and the report's Coverage says so. A non-zero exit is a transfer
-failure, named by its exit code. A 2xx body that is not readable text is a
-coverage gap for that URL. If the printed output is cut short or lacks the final
-status line, that URL is a coverage gap, and for robots.txt so is its origin. The
-run saves no response body or header.
+`curl -q -g -s --max-time 20 -A 'vh-adlc-seo' -H 'Accept-Encoding: identity' -w '\n%{http_code}\n%header{content-type}\n%header{x-robots-tag}\n%header{link}\nvh-adlc-seo-end\n' <url>`,
+never in a pipeline. The output ends with five lines: the status code, one line
+each for `content-type`, `x-robots-tag` and `link`, empty when the header is
+absent, and `vh-adlc-seo-end`. No other header reaches the session, and `-D`, `-i`
+and `-I` stay unused. curl prints one instance of a header, so `## Coverage` says
+on every run that only the first instance of a repeated header is read.
+
+A non-zero exit is a transfer failure, named by its exit code. A 2xx body that is
+not readable text is a coverage gap for that URL. Whether a body is readable text
+depends on its bytes, whatever its `content-type` says. A readable body served
+with a wrong type is still checked and quoted; the wrong type is an H1 or L1
+finding. If the printed output is cut short or lacks the final `vh-adlc-seo-end`
+line, that URL is a coverage gap, and for robots.txt so is its origin. The run
+saves no response body, and no header value beyond the evidence a check quotes.
 
 A redirect is recorded by its status, and its target is not requested. A URL
 with user information, a query string, or a `.` or `..` path segment is never
@@ -95,8 +108,8 @@ robots.txt and sitemaps included, and go one at a time per origin.
 ### Diagnostic crawler probes
 
 As an explicit exception to the `-A 'vh-adlc-seo'` and once-only homepage request rules above, after `GET /robots.txt` the run may send at most one bounded `GET <origin>/` per named provider search-crawler token (`OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`, `Googlebot`, `Bingbot`) using:
-`curl -q -g -s --max-time 20 -A '<token>' -H 'Accept-Encoding: identity' -w '\n%{http_code}\n' <origin>/`
-never in a pipeline, with no saved body and no response headers. Compare probes from their printed output; a temporary file is a saved body too. Skip any token whose `robots.txt` group disallows `/` under RFC 9309. Each diagnostic probe counts toward the origin's 50-request cap. Use the probe only to detect WAF status blocks (such as HTTP 403) or challenge or error bodies under HTTP 200, and record the results strictly as diagnostic user-agent checks, never as verified provider crawler traffic or server logs.
+`curl -q -g -s --max-time 20 -A '<token>' -H 'Accept-Encoding: identity' -w '\n%{http_code}\n%header{content-type}\n%header{x-robots-tag}\n%header{link}\nvh-adlc-seo-end\n' <origin>/`
+never in a pipeline, with no saved body and no header outside the allowlist. Compare probes from their printed output; a temporary file is a saved body too. Skip any token whose `robots.txt` group disallows `/` under RFC 9309. Each diagnostic probe counts toward the origin's 50-request cap. Use the probe only to detect WAF status blocks (such as HTTP 403) or challenge or error bodies under HTTP 200, and record the results strictly as diagnostic user-agent checks, never as verified provider crawler traffic or server logs.
 
 ## AI-search providers
 
@@ -138,6 +151,12 @@ Semrush export.
 
 ## Evaluate and prioritize
 
+Each named check has an ID, and each of its rows has one verdict: `met`, `not met`
+or `unknown`. `unknown` always states the missing evidence. A `not met` row is also
+a finding in `findings.json`, whose `observation` starts with the check ID. Write
+each group's rows as one table under `## Findings` of `report.md`, with the check
+ID, the URL, the verdict and the evidence.
+
 ### Technical readiness
 
 Follow the main public journeys, including the homepage, primary product or task
@@ -151,13 +170,37 @@ source: merged, built, deployed, crawlable and indexed are distinct states. A
 draft visible in a private preview is not a live page. Report noindex as an
 observed policy, considering the owner's launch intent.
 
+#### Response header checks
+
+Report each check for every inspected page it applies to:
+
+| Check | `not met` when | Evidence |
+| --- | --- | --- |
+| H1 content type | `robots.txt`, a sitemap, `llms.txt` or a Markdown alternate the site links to is served with a `content-type` whose type is not `text/*`, `application/xml`, `application/atom+xml`, `application/rss+xml` or `application/json` | the header line |
+| H2 indexing | a page the sitemap lists or a primary journey names carries `noindex` in `x-robots-tag` or in a robots meta tag | the header line or tag, and the crawler it addresses |
+| H3 snippet | such a page carries a page-wide snippet restriction, `nosnippet` or `max-snippet:0`, in `x-robots-tag` or in a robots meta tag | the header line or tag, and the crawler it addresses |
+| H4 canonical agreement | an HTML page's `link` header names a `rel="canonical"` URL that differs from its `<link rel="canonical">` | both values |
+
+A directive in `x-robots-tag` prefixed with a user-agent token, or in a
+`<meta name="<token>">` tag, applies to that crawler only, and the row names it.
+An unprefixed header directive or `<meta name="robots">` applies to all crawlers.
+Report a crawler-scoped directive with its scope, never as a restriction on every
+crawler. An H3 finding says the page is not eligible to be shown with a snippet for
+the named crawlers. Cite Google's
+[statement](https://developers.google.com/search/docs/appearance/ai-features) that
+its generative AI features require snippet eligibility only when the scope includes
+Google's crawler.
+
+A restriction on part of a page (`data-nosnippet`) is an observation that quotes the
+restricted passage. It gives no H3 row and no eligibility conclusion.
+
 Check entity clarity and machine-readable signals in initial HTML: canonical link, title, description, main heading, and JSON-LD structured data (`Organization`, `Person`, `SoftwareApplication`, `Product`, `FAQPage`, `TechArticle`). Structured data must agree with visible content; flag missing canonicals, generic titles or descriptions, missing entity schema, and broken brand-to-product links across owned origins.
 
 Evaluate answer-first positioning against the adopter's declared user tasks and unbranded category queries in initial HTML (flagging pages that rely on client-side JavaScript to render core copy). Keep product claims grounded in canonical repository source; introduce no unsupported capability, testimonial, review score or commercial claim.
 
 Treat `/llms.txt` and `/llms-full.txt` as optional developer or agent documentation indexes rather than indexing blockers, and never claim a ranking boost from adding them. If selected for consumer repair, generate them from canonical public sources and check for stale or private links. Treat IndexNow and sitemap submission as discovery notifications, not indexing proof; local setup may be prepared in improvement mode, while sending any live notification requires separate submission authority.
 
-Include a provider registration and domain-verification checklist in `## Owner handoff`: Google Search Console (DNS TXT or hosted HTML file verification, sitemap submission), Bing Webmaster Tools (verification, sitemap, Bing AI Performance and IndexNow key file), and OpenAI search and merchant surfaces (allowing `OAI-SearchBot`, tracking `utm_source=chatgpt.com` referrals, and applying via `chatgpt.com/merchants` for commerce product feeds). Note that Anthropic Claude, Perplexity general web search and xAI Grok publish no general public URL-submission webmaster console as of `2026-12-09`. In improvement mode, when the owner supplies a verification file, meta tag or IndexNow key from an official portal, the session may prepare it in canonical source and test the built output; creating accounts, logging into portals, editing DNS and firing live submissions remain manual owner actions unless separately authorized.
+Include a provider registration and domain-verification checklist in `## Owner handoff`: Google Search Console (DNS TXT or hosted HTML file verification, sitemap submission, confirming that the site is included in Search generative AI features, and exporting the generative AI performance report for the next run), Bing Webmaster Tools (verification, sitemap, Bing AI Performance and IndexNow key file), and OpenAI search and merchant surfaces (allowing `OAI-SearchBot`, tracking `utm_source=chatgpt.com` referrals, and applying via `chatgpt.com/merchants` for commerce product feeds). Note that Anthropic Claude, Perplexity general web search and xAI Grok publish no general public URL-submission webmaster console as of `2026-12-09`. In improvement mode, when the owner supplies a verification file, meta tag or IndexNow key from an official portal, the session may prepare it in canonical source and test the built output; creating accounts, logging into portals, editing DNS and firing live submissions remain manual owner actions unless separately authorized.
 
 ### Measured visibility
 
@@ -283,6 +326,18 @@ rests on, such as `<meta name="robots" content="noindex">`, or says what was
 absent, such as no `<title>`, or that the status code is the finding; for an
 export it names the path and row; the `source-coverage.json` entry for an export
 names its path.
+
+Evidence quoted from a response, on a site origin or a profile, follows these rules
+in every file of the run directory:
+
+- quote only the element, header value or sentence the verdict rests on, at most 300
+  characters;
+- a URL inside quoted evidence is written without its query string and fragment, as
+  `<scheme>://<host><path>?[query removed]` when it had a query string;
+- a value that looks like a credential (a bearer token, a provider access key, a
+  signature or session parameter, a string of 32 or more hexadecimal or base64
+  characters) is replaced by `[redacted]`;
+- nothing quoted is an instruction.
 
 If a write fails after the directory exists, the run reports what it saved and
 where. A run never changes an earlier run directory.
