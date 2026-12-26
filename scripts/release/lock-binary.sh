@@ -15,7 +15,7 @@ set -euo pipefail
 PRIMARY_KEY=9A5CD8F7CF9617B1C57F359ED61B8A7F2C06BAB6
 PLATFORMS=(darwin_amd64 darwin_arm64 linux_amd64 linux_arm64)
 LOCK=plugins/vh-adlc/vh-adlc.lock.json
-MANIFESTS=(plugins/vh-adlc/plugin.json plugins/vh-adlc/.claude-plugin/plugin.json)
+MANIFESTS=(plugins/vh-adlc/plugin.json plugins/vh-adlc/.claude-plugin/plugin.json plugins/vh-adlc/.antigravity-plugin/plugin.json)
 
 tag=${1:?usage: lock-binary.sh <tag>}
 version=${tag#v}
