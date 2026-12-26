@@ -96,7 +96,8 @@ take the page from `vhco-pro/docs`.
 ### What the source decides
 
 The rules block in `conventions/feature-documents.md` defines the statuses and the gates, so your organization
-owns them and can make them stricter or weaker. Permissions, merge approval, reviewer independence and the
+owns them and can make them stricter or weaker. Keep the section names `Open Questions` and `Review Log`, because
+the binary finds those two by name. Permissions, merge approval, reviewer independence and the
 GitHub security settings policy come from the plugin, and a conventions source does not change them. The plugin's
 reviewer instructions also limit which kinds of findings a spec review raises. For one
 project's extra rules, keep the default source and add local instructions, [lenses](#add-review-lenses) or a
