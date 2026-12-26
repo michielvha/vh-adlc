@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-25 after advisory review R-1; planned, awaiting implementation."
+status: draft
+status_description: "Returned to draft on 2026-12-26 to correct packaging, the version baseline and release evidence; waits for an advisory review and renewed owner acceptance."
 issue: null
 goal: "A vh-adlc-seo assessment reports whether a site describes its product clearly enough for an answer engine to identify it: its entity markup, its official profiles on other hosts, its machine-readable files and three of their response headers, its user-fetcher access and its answer content, each as a named check with evidence."
 covers:

@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-25 after advisory review R-1; planned, awaiting implementation."
+status: draft
+status_description: "Returned to draft on 2026-12-26 to correct packaging, the version baseline and release evidence; waits for an advisory review and renewed owner acceptance."
 issue: null
 goal: "A vh-adlc-seo assessment records, from free sources only, whether search retrieval and AI answers surface the site for the adopter's queries, stores each observation in a form a later run can compare, and reports answer-engine visibility as its own dimension."
 covers:
