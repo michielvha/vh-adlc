@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-26 at cc25a998 after advisory review R-2; implementation has not started and comes before the companion observations feature."
+status: in-progress
+status_description: "Claimed on 2026-12-26; implementation is in progress on feat/seo-answer-engine-readiness, starting with T1."
 issue: null
+branch: feat/seo-answer-engine-readiness
 goal: "A vh-adlc-seo assessment reports whether a site describes its product clearly enough for an answer engine to identify it: its entity markup, its official profiles on other hosts, its machine-readable files and three of their response headers, its user-fetcher access and its answer content, each as a named check with evidence."
 covers:
   - plugins/vh-adlc/skills/vh-adlc-seo/
