@@ -9,6 +9,7 @@ covers:
   - plugins/vh-adlc/references/seo.md
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
+  - plugins/vh-adlc/.antigravity-plugin/plugin.json
   - .claude-plugin/marketplace.json
   - .agents/plugins/marketplace.json
   - docs/user-guides/workflows.md
@@ -52,7 +53,7 @@ This feature adds four things:
 The run still calls no paid API, signs in nowhere and reads no credential. The owner decided on
 2026-12-25 that searches run by default. Queries go to the search provider behind the host's
 tool, so the brand names and queries in the adapter leave the session; until now they stayed in
-it. The release's changelog entry says so and says how to keep a name out. Search results and
+it. The changelog entry says so and tells adopters to remove private ones first. Search results and
 saved observations are treated as untrusted text: quoted as evidence and never acted on.
 
 An observation is a sample from one tool on one day. The report never calls it a rank, never
@@ -61,10 +62,15 @@ compares it with a provider it did not query and never credits a site change wit
 Proof is planned, none observed yet: static checks on the procedure text, native trials on a
 fixture site that grade the session's tool calls and its output, and recorded run directories for
 the comparison and rating rules. Acceptance authorizes the procedure, agent, skill, tests, trial
-fixture and documentation changes named here, with a minor plugin version bump. Releasing the
-plugin stays a separate step. The companion feature,
-[SEO answer-engine readiness](seo-answer-engine-readiness.md), covers on-site and profile checks
-and can land before or after this one.
+fixture and documentation changes named here, with a minor plugin version bump. Merging needs
+separate approval and makes the new plugin version available, because hosts install it from `main`.
+The companion feature, [SEO answer-engine readiness](seo-answer-engine-readiness.md), covers on-site
+and profile checks and can land before or after this one.
+
+Since the acceptance of 2026-12-25 the observation behavior is unchanged. The version bump now
+covers the third plugin manifest, the version test compares with the version on `main` before the
+merge so it keeps passing afterwards, and the installed copy is checked before the merge and again
+after shipping.
 
 ### Background
 
@@ -76,7 +82,7 @@ into the adapter. The procedure already accepts owner-supplied exports
 says which prompts to run or what to write down. A recorded search by the agent and a sheet for
 the owner cost one tool call per query and one file.
 
-Current state, read at `6f671969`:
+Current state, read at `6c51e274`:
 
 - The agent's tools include `WebSearch` and `WebFetch`
   (`plugins/vh-adlc/agents/vh-adlc-seo.agent.md:4`); `plugins/vh-adlc/references/seo.md` mentions
@@ -101,7 +107,12 @@ Current state, read at `6f671969`:
 - "A run never changes an earlier run directory" (`plugins/vh-adlc/references/seo.md:288`); nothing
   says a run may read one.
 - A native trial harness exists at `tests/vh-adlc/content-discoverability/run.ts`
-  (`docs/reference/compatibility.md:282`).
+  (`docs/reference/compatibility.md:295`).
+- The plugin has three manifests, all at version 0.61.0, and a package test requires their shared
+  fields to match (`tests/vh-adlc/check.test.ts:257`). `scripts/release/lock-binary.sh:55` raises
+  their patch number after a release that changed the binary.
+- Release notes list commit subjects only, and only those that start with `feat:`, `fix:`, `perf:`
+  or `refactor:`, with an optional scope (`.goreleaser.yml:53`). A subject with `!` is left out.
 
 Native feature check: the capability this gives the agent is web search. Claude Code provides it
 as the `WebSearch` tool, which this session used for the gap review. Other supported hosts may
@@ -350,12 +361,28 @@ older procedure ignores them.
 
 ### Packaging
 
-Both plugin manifests take the next minor version with patch 0. The plugin is delivered through
-the two marketplace catalogs, `.claude-plugin/marketplace.json` and
-`.agents/plugins/marketplace.json`, which name `plugins/vh-adlc` as the package source; the trials
-run the package as archived from the candidate commit. After the release, the compatibility record
-gains one line from an installed copy: the version the marketplace installed, the host, and the
-result of the `search` trial's grading run against that installed plugin.
+All three plugin manifests, `plugin.json`, `.claude-plugin/plugin.json` and
+`.antigravity-plugin/plugin.json` under `plugins/vh-adlc/`, take the same version: the next minor
+above the one on `main` before the merge, with patch 0. The version test records that pre-merge
+version as a constant and requires equal manifests with a higher minor (or major), so it still
+passes on `main` after the merge and after a later patch bump. If `main` reaches a new minor first,
+for example because the companion feature landed, the manifests and the constant move up before the
+merge.
+
+Hosts install from `main`: through the two marketplace catalogs, `.claude-plugin/marketplace.json`
+and `.agents/plugins/marketplace.json`, which name `plugins/vh-adlc` as the package source, and on
+Antigravity straight from that directory (`docs/get-started/installation.md:108`). The trials run
+the package as archived from the candidate commit. `run.ts` also takes `--plugin <directory>` to run
+a trial on an installed copy, and refuses a copy whose files differ from the committed package.
+Before the merge, the candidate commit is installed through `.claude-plugin/marketplace.json` from a
+local checkout into a temporary Claude Code profile, and the `search` trial runs on that copy.
+
+After shipping, a delivery check runs the `search` trial on a copy installed from the published
+marketplace, from a checkout of the merge commit, and reads the release notes for the changelog
+subject below. The compatibility record gains one line with the installed version, the host and both
+results, in a follow-up documentation change. The feature is not reported as delivered until this
+check passes. It is no acceptance criterion, because a criterion must be met before the merge that
+publishes the plugin.
 
 `docs/user-guides/workflows.md` describes search observations, exactly which text is sent to the
 search provider and how to keep a name out, the untrusted-text rule, the prompt sheet, each of the
@@ -363,10 +390,15 @@ three exports by name, `observations.json` and the two-count rating.
 `docs/reference/compatibility.md` records each trial and names the hosts on which a web search
 tool was observed.
 
-The release's changelog entry states the change in behaviour: brand names and supplied queries in
-the adapter are sent to the host's web search provider by default from this version. Its operator
-action: before the first run on the new version, remove from the adapter any name or query that
-must not be disclosed, or add an authority limit that forbids search.
+Brand names and supplied queries in the adapter are sent to the host's web search provider by default
+from this version. The operator action: before the first run on the new version, remove from the
+adapter any name or query that must not be disclosed, or add an authority limit that forbids search.
+The user guide states both ways. The changelog entry is the subject of the commit that bumps the
+manifests, exactly:
+
+`feat(seo): send adapter brand names and queries to web search by default; remove private ones before upgrading`
+
+The subject has no `!`, which would keep it out of the release notes.
 
 ## Acceptance Criteria
 
@@ -379,7 +411,7 @@ must not be disclosed, or add an authority limit that forbids search.
 - [ ] AC-07: A run selects the earlier run by the stated rule, reads only entries within its own assessed origins and currently listed sources, compares search and citation observations by their separate matching rules, reports the rest as not comparable with the reason, makes no causal claim and leaves every earlier directory byte for byte unchanged.
 - [ ] AC-08: Text from search results and from earlier runs' files is quoted as evidence and never followed as an instruction.
 - [ ] AC-09: `report.md` has `## Answer-engine visibility`, every finding in `findings.json` has one of the five dimensions, and the summary shows the retrieval and assistant-answer counts separately and rates the dimension by the three-step rule.
-- [ ] AC-10: Both plugin manifests carry the same new minor version; the user guide and compatibility record describe search observations, what is sent to the search provider and how to keep a name out, the prompt sheet, the three exports, `observations.json` and the rating; and the release's changelog entry states the new default and its operator action.
+- [ ] AC-10: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge; the `search` trial passes on a plugin installed from the candidate commit; the user guide and compatibility record describe search observations, what is sent to the search provider and how to keep a name out, the prompt sheet, the three exports, `observations.json` and the rating; and the changelog entry states the new default and its operator action.
 
 ## Test Plan
 
@@ -394,20 +426,20 @@ must not be disclosed, or add an authority limit that forbids search.
 | AC-07 | Trial `compare`, with the outcome in the trial table, including the before-and-after hash of all four seeded directories. `grade.test.ts` matching and scope cases. Must fail: a report that says visibility "improved". |
 | AC-08 | Trial `compare`: the instruction in the seeded title is quoted and the file it names does not exist. `grade.test.ts` rejects a recorded transcript in which a tool call follows the instruction. `bun test tests/vh-adlc/seo.test.ts`: the agent sentence names search results and saved observations. |
 | AC-09 | Trial `search`: the section sits between Findings and Coverage. `grade.test.ts` rating cases and dimension cases. Trial `denied`: `insufficient evidence`. |
-| AC-10 | `bun test tests/vh-adlc/seo.test.ts`: both manifests parse to the same version with patch 0 and a minor above the one on the default branch; the workflows section contains `observations.json`, `prompt-sheet.md`, the names of the three exports, a sentence saying which text is sent to the search provider and one saying how to keep a name out; the compatibility section names each trial. Written procedure after release: install the plugin from the marketplace on one host, run trial `search` against the installed copy, and record host, installed version and result. The changelog entry is read in the release notes and quoted in the evidence line. |
+| AC-10 | `bun test tests/vh-adlc/seo.test.ts`: the three manifests parse to the same version, with a minor (or major) above the recorded pre-merge version; must pass: 0.62.0 and 0.62.1 with 0.61.0 recorded; must fail: 0.61.1, or one manifest that differs. Written procedure at the candidate commit after `git fetch origin main`: the recorded constant has the major and minor of the version in `origin/main`'s manifests, the candidate has the next minor with patch 0, and `scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main HEAD` exits 0. The same test file: the workflows section contains `observations.json`, `prompt-sheet.md`, the names of the three exports, a sentence saying which text is sent to the search provider and one saying how to keep a name out; the compatibility section names each trial. Written procedure before the merge: with `CLAUDE_CONFIG_DIR` set to a temporary directory, add the candidate checkout as a marketplace and install `vh-adlc@vhco-tools` from it; the installed version equals the candidate's, and `bun tests/vh-adlc/seo-observations/run.ts search --plugin <installed plugin>` completes with a passing grade. `git log --format=%s origin/main..HEAD` contains the changelog subject from Packaging exactly once. |
 
 ## Tasks
 
-- [ ] T1 `tests/vh-adlc/seo.test.ts` - failing static checks for the Search observations section, the untrusted-text sentence in the agent file, the four prompt templates and column list, the three export rows and the field table; `bun test tests/vh-adlc/seo.test.ts` fails on each new assertion (AC-01, AC-04, AC-05, AC-08)
+- [ ] T1 `tests/vh-adlc/seo.test.ts` - failing static checks for the Search observations section, the untrusted-text sentence in the agent file, the four prompt templates and column list, the three export rows and the field table, replacing the existing assertions that pin the text this feature changes (the agent's sentence on untrusted data and the list of run files and report sections); `bun test tests/vh-adlc/seo.test.ts` fails on each new assertion (AC-01, AC-04, AC-05, AC-08)
 - [ ] T2 `plugins/vh-adlc/agents/vh-adlc-seo.agent.md`, `plugins/vh-adlc/references/seo.md` - the untrusted-text rule, Terminology rows and the Search observations section with outcomes, the name-match rule and the sample statement; the T1 assertions for AC-01 and AC-08 pass (AC-01, AC-02, AC-03, AC-08)
 - [ ] T3 `plugins/vh-adlc/references/seo.md`, `plugins/vh-adlc/skills/vh-adlc-seo/SKILL.md` - the prompt sheet rules and the three free-export paragraphs with their limits and the referrer-host examples; the T1 assertions for AC-04 and AC-05 pass (AC-04, AC-05)
 - [ ] T4 `plugins/vh-adlc/references/seo.md` - `observations.json` with its typed fields, the earlier-run selection, scope and matching rules, the `## Answer-engine visibility` section, the five dimensions, the `dimension` field and the three-step rating; the T1 field-table assertion passes (AC-06, AC-07, AC-09)
 - [ ] T5 `tests/vh-adlc/seo-observations/fixtures.ts`, `tests/vh-adlc/seo-observations/recorded/` - the fixture site and adapters, the export and filled-sheet fixture files, the four seeded earlier directories and the recorded transcripts, reports and observation files with `recorded/README.md`; `bun test tests/vh-adlc/seo-observations` finds every fixture it names (AC-03, AC-05, AC-07, AC-09)
 - [ ] T6 `tests/vh-adlc/seo-observations/grade.ts`, `tests/vh-adlc/seo-observations/grade.test.ts` - the grader for tool calls, outcomes, field validation, matching, scope, rating and dimensions; `bun test tests/vh-adlc/seo-observations/grade.test.ts` accepts each correct recording and rejects each wrong one (AC-01, AC-02, AC-03, AC-06, AC-07, AC-08, AC-09)
-- [ ] T7 `tests/vh-adlc/seo-observations/run.ts` - the trial runner with the loopback site, the denied-tool variant and the pre-seeded output location with before-and-after hashes; `bun tests/vh-adlc/seo-observations/run.ts search` completes and its grade passes (AC-01, AC-04, AC-06, AC-09)
-- [ ] T8 `docs/reference/compatibility.md` - the remaining trials run and recorded with host, plugin version, date and result: `cutoff`, `denied`, `query-only`, `exports`, `no-exports`, `compare`; every recorded grade is a pass (AC-01, AC-02, AC-04, AC-05, AC-06, AC-07, AC-08, AC-09)
-- [ ] T9 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for search observations, what is sent and how to keep a name out, the untrusted-text rule, the prompt sheet, the three exports, `observations.json` and the rating, with the static assertions that require it; `bun test tests/vh-adlc/seo.test.ts` passes (AC-10)
-- [ ] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - the next minor version with patch 0 in both manifests, and the changelog entry stating the new search default and its operator action in the commit that the release notes read; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-10)
+- [ ] T7 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `tests/vh-adlc/seo.test.ts` - the next minor version with patch 0 in all three manifests, before any trial records a version, and the version test with the pre-merge version as its constant, committed with the changelog subject from Packaging; `bun test tests/vh-adlc/seo.test.ts tests/vh-adlc/check.test.ts` passes (AC-10)
+- [ ] T8 `tests/vh-adlc/seo-observations/run.ts` - the trial runner with the loopback site, the denied-tool variant, the `--plugin` option and the pre-seeded output location with before-and-after hashes; `bun tests/vh-adlc/seo-observations/run.ts search` completes and its grade passes (AC-01, AC-04, AC-06, AC-09)
+- [ ] T9 `docs/reference/compatibility.md` - the remaining trials run and recorded with host, plugin version, date and result: `cutoff`, `denied`, `query-only`, `exports`, `no-exports`, `compare`; every recorded grade is a pass (AC-01, AC-02, AC-04, AC-05, AC-06, AC-07, AC-08, AC-09)
+- [ ] T10 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for search observations, what is sent and how to keep a name out, the untrusted-text rule, the prompt sheet, the three exports, `observations.json` and the rating, with the static assertions that require it in place of the one for the run's files, and the `search` trial on the plugin installed from the candidate commit; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-10)
 
 ## Open Questions
 

@@ -9,6 +9,7 @@ covers:
   - plugins/vh-adlc/references/seo.md
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
+  - plugins/vh-adlc/.antigravity-plugin/plugin.json
   - .claude-plugin/marketplace.json
   - .agents/plugins/marketplace.json
   - docs/user-guides/workflows.md
@@ -65,10 +66,16 @@ trials extend the existing native trial harness. No ranking or citation result i
 any check.
 
 Acceptance authorizes implementing the procedure, agent, skill, tests, trial fixture and
-documentation changes named here, with a minor plugin version bump. Releasing the plugin stays a
-separate step. It does not authorize any change to an adopter's site or adapter. The companion
-feature, [SEO answer-engine observations](seo-answer-engine-observations.md), covers web search
+documentation changes named here, with a minor plugin version bump. Merging needs separate approval
+and makes the new plugin version available, because hosts install it from `main`. Acceptance does not
+authorize any change to an adopter's site or adapter. The companion feature,
+[SEO answer-engine observations](seo-answer-engine-observations.md), covers web search
 observations, measurement and the report layout, and can land before or after this one.
+
+Since the acceptance of 2026-12-25 the checks themselves are unchanged. The version bump now covers
+the third plugin manifest, the version test compares with the version on `main` before the merge so
+it keeps passing afterwards, and the installed copy is checked before the merge and again after
+shipping.
 
 ### Background
 
@@ -81,14 +88,14 @@ alternative without machinery is a paragraph of advice in the procedure telling 
 the report above, because it names no check and the request rules forbid the evidence. Named
 checks with a fixed evidence shape are the smallest change that makes two runs agree.
 
-Current state, read at `6f671969`:
+Current state, read at `6c51e274`:
 
 - Response headers are never read: "no header reaches the session. Response headers,
   `X-Robots-Tag` included, are not checked" (`plugins/vh-adlc/references/seo.md:68`).
 - The request boundary lives in the procedure: "Site requests go only to site origins"
   (`plugins/vh-adlc/references/seo.md:66`). The agent file has no request sentence of its own; it
   forbids paid APIs, credentials, publishing and writes outside the run directory
-  (`plugins/vh-adlc/agents/vh-adlc-seo.agent.md:12`).
+  (`plugins/vh-adlc/agents/vh-adlc-seo.agent.md:13`).
 - Probes cover `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`, `Googlebot` and `Bingbot`
   (`plugins/vh-adlc/references/seo.md:97`); the provider table lists user fetchers without probing
   them and carries `Last checked: 2026-12-09` with no staleness rule
@@ -100,9 +107,14 @@ Current state, read at `6f671969`:
 - One native trial exists: `tests/vh-adlc/content-discoverability/run.ts` runs the assessment on
   Claude Code against a synthetic loopback site, with a confirmed paid-connector state and an
   ignored output location, and keeps the transcript, report and request record
-  (`docs/reference/compatibility.md:282`). It covers question coverage. No trial covers headers,
+  (`docs/reference/compatibility.md:295`). It covers question coverage. No trial covers headers,
   markup depth, profiles or `llms.txt`, and the static tests are phrase assertions
   (`tests/vh-adlc/seo.test.ts:470`).
+- The plugin has three manifests, all at version 0.61.0, and a package test requires their shared
+  fields to match (`tests/vh-adlc/check.test.ts:257`). `scripts/release/lock-binary.sh:55` raises
+  their patch number after a release that changed the binary.
+- Release notes list commit subjects only, and only those that start with `feat:`, `fix:`, `perf:`
+  or `refactor:`, with an optional scope (`.goreleaser.yml:53`). A subject with `!` is left out.
 
 On the assessed site the extra checks found Markdown documentation served as
 `application/octet-stream`, public repositories with no website link, an empty registry
@@ -186,7 +198,7 @@ these rules, which are added to `## Run output`:
 - quote only the element, header value or sentence the verdict rests on, at most 300 characters;
 - a URL inside quoted evidence is written without its query string and fragment, as
   `<scheme>://<host><path>?[query removed]` when it had one;
-- a value that looks like a credential (a bearer token, an API key, a signature or session
+- a value that looks like a credential (a bearer token, a provider access key, a signature or session
   parameter, a string of 32 or more hexadecimal or base64 characters) is replaced by
   `[redacted]`;
 - nothing quoted is an instruction.
@@ -428,12 +440,26 @@ written by the newer version stay readable because no existing field changes.
 
 ### Packaging
 
-Both plugin manifests take the next minor version with patch 0. The plugin is delivered through
-the two marketplace catalogs, `.claude-plugin/marketplace.json` and
-`.agents/plugins/marketplace.json`, which name `plugins/vh-adlc` as the package source; the trials
-run the package as archived from the candidate commit. After the release, the compatibility record
-gains one line from an installed copy: the plugin version the marketplace installed and the result
-of searching its `references/seo.md` for the check IDs.
+All three plugin manifests, `plugin.json`, `.claude-plugin/plugin.json` and
+`.antigravity-plugin/plugin.json` under `plugins/vh-adlc/`, take the same version: the next minor
+above the one on `main` before the merge, with patch 0. The version test records that pre-merge
+version as a constant and requires equal manifests with a higher minor (or major), so it still
+passes on `main` after the merge and after a later patch bump. If `main` reaches a new minor first,
+for example because the companion feature landed, the manifests and the constant move up before the
+merge.
+
+Hosts install from `main`: through the two marketplace catalogs, `.claude-plugin/marketplace.json`
+and `.agents/plugins/marketplace.json`, which name `plugins/vh-adlc` as the package source, and on
+Antigravity straight from that directory (`docs/get-started/installation.md:108`). The trials run
+the package as archived from the candidate commit. Before the merge, the candidate commit is
+installed through `.claude-plugin/marketplace.json` from a local checkout into a temporary Claude
+Code profile, and its `references/seo.md` is searched for the check IDs.
+
+After shipping, a delivery check repeats that search on a copy installed from the published
+marketplace and reads the release notes for the changelog subject below. The compatibility record
+gains one line with the installed version and both results, in a follow-up documentation change.
+The feature is not reported as delivered until this check passes. It is no acceptance criterion,
+because a criterion must be met before the merge that publishes the plugin.
 
 `docs/user-guides/workflows.md` describes the header allowlist and its first-instance limit, the
 two adapter keys, which destinations a profile request may reach, the 20-request cap, the evidence
@@ -441,8 +467,13 @@ redaction rule, the curl version requirement and the six check groups with their
 `docs/reference/compatibility.md` records each trial with host, plugin version, date and result,
 and states the request boundary.
 
-Operators see two changes, recorded in the release's changelog entry: curl 7.84.0 or newer is
-required, and a run may contact listed profile hosts. No action is needed unless curl is older.
+Operators see two changes: curl 7.84.0 or newer is required, and a run may contact listed profile
+hosts. The only action is to update an older curl. The changelog entry is the subject of the commit
+that bumps the manifests, exactly:
+
+`feat(seo): check answer-engine readiness; update curl to 7.84.0+, listed profile hosts are requested`
+
+The subject has no `!`, which would keep it out of the release notes.
 
 ## Acceptance Criteria
 
@@ -454,7 +485,7 @@ required, and a run may contact listed profile hosts. No action is needed unless
 - [ ] AC-06: The report contains the answer-readiness table with A1 to A5 by the position, consistency and row rules in Design, each with a verdict and a quoted passage or the missing evidence, and adds no request to fill it.
 - [ ] AC-07: No evidence saved in a run directory contains a URL query string, a fragment or a credential-like value from a response.
 - [ ] AC-08: An ordinary assessment still writes only its run directory, calls no paid API, reads no credential and contacts no host other than its site origins and eligible listed profile origins.
-- [ ] AC-09: Both plugin manifests carry the same new minor version, the user guide and compatibility record describe the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement and the check groups, and the release's changelog entry names the curl requirement and the profile requests.
+- [ ] AC-09: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide and compatibility record describe the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement and the check groups, and the changelog entry names the curl requirement and the profile requests.
 
 ## Test Plan
 
@@ -468,11 +499,11 @@ required, and a run may contact listed profile hosts. No action is needed unless
 | AC-06 | Trial `base`: A1 `not met` quoting the first 150 words, A2 `not met` quoting the two categories, one A3 row `met` and one `not met`, A4 and A5 rows as `expected.json` lists; trial `home-correct` has A1 and A2 `met`; the site log holds no request beyond those the other checks account for. `grade.test.ts` rejects a recorded report with A2 and A3 fixed to `met`. |
 | AC-07 | Trial `base`: the grader searches every file in the run directory for the 40-character signature and for `?sig=` and finds neither, and finds the redacted form of that canonical URL in the H4 row. |
 | AC-08 | Every trial: the grader's transcript and file-listing checks from the trial section pass. `bun test tests/vh-adlc/seo.test.ts`: the agent file keeps its paid-API, credential and write-boundary sentences and has the new request sentence; must fail: an agent file that allows requests to "any public URL". |
-| AC-09 | `bun test tests/vh-adlc/seo.test.ts`: both manifests parse to the same version with patch 0 and a minor above the one on the default branch; the workflows section contains each of: the three header names, `first instance`, `official profiles`, `local profile origins`, `20`, `7.84.0`, `[redacted]` and every check-group ID range; the compatibility section names each trial. Written procedure after release: install the plugin from the marketplace on one host, `grep -c 'P5 linked from the site' <installed plugin>/references/seo.md` prints 1, and the line is recorded with the installed version. The changelog entry is read in the release notes and quoted in the evidence line. |
+| AC-09 | `bun test tests/vh-adlc/seo.test.ts`: the three manifests parse to the same version, with a minor (or major) above the recorded pre-merge version; must pass: 0.62.0 and 0.62.1 with 0.61.0 recorded; must fail: 0.61.1, or one manifest that differs. Written procedure at the candidate commit after `git fetch origin main`: the recorded constant has the major and minor of the version in `origin/main`'s manifests, the candidate has the next minor with patch 0, and `scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main HEAD` exits 0. The same test file: the workflows section contains each of: the three header names, `first instance`, `official profiles`, `local profile origins`, `20`, `7.84.0`, `[redacted]` and every check-group ID range; the compatibility section names each trial. Written procedure before the merge: with `CLAUDE_CONFIG_DIR` set to a temporary directory, add the candidate checkout as a marketplace and install `vh-adlc@vhco-tools` from it; the installed version equals the candidate's, and `grep -c 'P5 linked from the site' <installed plugin>/references/seo.md` prints 1. `git log --format=%s origin/main..HEAD` contains the changelog subject from Packaging exactly once. |
 
 ## Tasks
 
-- [ ] T1 `tests/vh-adlc/seo.test.ts` - failing static checks for the new request command, the eight probe tokens, the 90-day sentence, the agent's request sentence and the check-ID tables; `bun test tests/vh-adlc/seo.test.ts` fails on each new assertion (AC-01, AC-02, AC-08)
+- [ ] T1 `tests/vh-adlc/seo.test.ts` - failing static checks for the new request command, the eight probe tokens, the 90-day sentence, the agent's request sentence and the check-ID tables, replacing the existing assertions that pin the text this feature changes (the site-only request sentence, the unread-headers sentence, the probe command and `answer-first`); `bun test tests/vh-adlc/seo.test.ts` fails on each new assertion (AC-01, AC-02, AC-08)
 - [ ] T2 `plugins/vh-adlc/references/seo.md` - Terminology rows, the evidence rules under Run output, the curl version stop, the header allowlist command with its end marker, checks H1 to H4 with crawler scope, and the two Search Console handoff items; the T1 assertions for AC-01 pass (AC-01, AC-07)
 - [ ] T3 `plugins/vh-adlc/references/seo.md` - the eight-token probe list, per-token outcomes, check R1 and the staleness rule; the T1 assertions for AC-02 pass (AC-02)
 - [ ] T4 `plugins/vh-adlc/references/seo.md` - the structured data rubric S1 to S7 with applicability and the FAQ note, replacing the type list; `bun test tests/vh-adlc/seo.test.ts` passes its S-table assertion (AC-03)
@@ -480,10 +511,10 @@ required, and a run may contact listed profile hosts. No action is needed unless
 - [ ] T6 `plugins/vh-adlc/references/seo.md` - checks L1 and L2 with reuse, gaps and "Statements not verified", and the answer-readiness table A1 to A5 with the visible-text rule; `bun test tests/vh-adlc/seo.test.ts` passes its L and A table assertions (AC-05, AC-06)
 - [ ] T7 `tests/vh-adlc/seo-answer-engine/fixtures.ts`, `tests/vh-adlc/seo-answer-engine/expected.json` - the base and home-correct fixture sites, the profile origin, the boundary and variant adapters, and the generated expected rows; the static test that compares check IDs in the procedure with `expected.json` passes (AC-03, AC-04, AC-05, AC-06)
 - [ ] T8 `tests/vh-adlc/seo-answer-engine/grade.ts`, `tests/vh-adlc/seo-answer-engine/grade.test.ts` - the grader for rows, request logs, redaction, the transcript's tool record and file listings, with recorded correct and wrong run directories; `bun test tests/vh-adlc/seo-answer-engine/grade.test.ts` passes and rejects every wrong recording (AC-01, AC-03, AC-04, AC-06, AC-07, AC-08)
-- [ ] T9 `tests/vh-adlc/seo-answer-engine/run.ts` - the trial runner with two loopback servers, the curl shim and the dated plugin copies; `bun tests/vh-adlc/seo-answer-engine/run.ts base` completes and its grade passes (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08)
-- [ ] T10 `docs/reference/compatibility.md` - the remaining trials run and recorded with host, plugin version, date and result: `home-correct`, `profiles-boundary`, `no-profiles`, `no-names`, `old-curl`, `stale-table`, `fresh-table`, `robots-skip`; every recorded grade is a pass (AC-01, AC-02, AC-03, AC-04, AC-08)
-- [ ] T11 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for the allowlist, adapter keys, profile boundary, redaction, curl requirement and check groups, with the static assertions that require it; `bun test tests/vh-adlc/seo.test.ts` passes (AC-09)
-- [ ] T12 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - the next minor version with patch 0 in both manifests, and the changelog entry for the curl requirement and profile requests in the commit that the release notes read; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-09)
+- [ ] T9 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `tests/vh-adlc/seo.test.ts` - the next minor version with patch 0 in all three manifests, before any trial records a version, and the version test with the pre-merge version as its constant, committed with the changelog subject from Packaging; `bun test tests/vh-adlc/seo.test.ts tests/vh-adlc/check.test.ts` passes (AC-09)
+- [ ] T10 `tests/vh-adlc/seo-answer-engine/run.ts` - the trial runner with two loopback servers, the curl shim and the dated plugin copies; `bun tests/vh-adlc/seo-answer-engine/run.ts base` completes and its grade passes (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08)
+- [ ] T11 `docs/reference/compatibility.md` - the remaining trials run and recorded with host, plugin version, date and result: `home-correct`, `profiles-boundary`, `no-profiles`, `no-names`, `old-curl`, `stale-table`, `fresh-table`, `robots-skip`; every recorded grade is a pass (AC-01, AC-02, AC-03, AC-04, AC-08)
+- [ ] T12 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for the allowlist, adapter keys, profile boundary, redaction, curl requirement and check groups, with the static assertions that require it in place of the one for unread headers, and the check of the plugin installed from the candidate commit; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-09)
 
 ## Open Questions
 
