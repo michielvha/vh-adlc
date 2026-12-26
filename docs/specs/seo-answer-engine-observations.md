@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Returned to draft on 2026-12-26 to correct packaging, the version baseline and release evidence; advisory review R-2 is done and its findings are addressed; waits for renewed owner acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-26 at cc25a998 after advisory review R-2; implementation waits until the companion readiness feature is implemented."
 issue: null
 goal: "A vh-adlc-seo assessment records, from free sources only, whether search retrieval and AI answers surface the site for the adopter's queries, stores each observation in a form a later run can compare, and reports answer-engine visibility as its own dimension."
 covers:
@@ -488,6 +488,7 @@ None.
 | 2026-12-25 | R-1 | spec | `8f216ac2` | gpt-6.2-sol | procedural | Advisory pass through the GitHub Copilot CLI while Codex is out: findings, all should-fix |
 | 2026-12-25 | R-1 | spec | `4c1a7bad` | n/a | n/a | accepted by owner |
 | 2026-12-26 | R-2 | spec | `3e52823a` | gpt-6.2-sol | procedural | Advisory pass on the packaging revision: 6 findings, all should-fix |
+| 2026-12-26 | R-2 | spec | `cc25a998` | n/a | n/a | accepted by owner |
 
 ### R-1
 
