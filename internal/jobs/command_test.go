@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -60,6 +61,8 @@ type writingBuilder struct {
 	probe error
 	mu    sync.Mutex
 	boxes []Box
+	// step, when set, does the run with this number and gives its answer.
+	step func(n int, r Brief) (string, error)
 }
 
 func (b *writingBuilder) Probe(context.Context) error { return b.probe }
@@ -68,12 +71,20 @@ func (b *writingBuilder) Run(_ context.Context, r Brief) (Answer, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.boxes = append(b.boxes, r.Box)
+	if b.step != nil {
+		text, err := b.step(len(b.boxes), r)
+		return Answer{Text: text, Model: "model-b"}, err
+	}
 	return Answer{Text: `{"answer":"done","commit":"feat: result","report":"did it"}`, Model: "model-b"},
 		os.WriteFile(filepath.Join(r.Dir, "result"), []byte("built\n"), 0o600)
 }
 
 func (b *writingBuilder) Command(_ context.Context, c Command) (Result, error) {
 	out, err := exec.Command("/bin/sh", "-c", "cd '"+c.Dir+"' && "+c.Line).CombinedOutput()
+	var ended *exec.ExitError
+	if errors.As(err, &ended) {
+		return Result{Code: ended.ExitCode(), Output: string(out)}, nil
+	}
 	return Result{Output: string(out)}, err
 }
 
@@ -149,8 +160,9 @@ func (at *appTest) say(t *testing.T, args ...string) (int, string) {
 	return at.Run(t.Context(), args, &out), out.String()
 }
 
-func TestAppServes(t *testing.T) {
-	at := newAppTest(t, goodSettings)
+// serveOneJob runs the service until its job has ended.
+func (at *appTest) serveOneJob(t *testing.T) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	done := make(chan struct{})
@@ -173,6 +185,11 @@ func TestAppServes(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-done
+}
+
+func TestAppServes(t *testing.T) {
+	at := newAppTest(t, goodSettings)
+	at.serveOneJob(t)
 	if at.host.stopped != 1 {
 		t.Errorf("the programs of an earlier service were stopped %d times", at.host.stopped)
 	}
@@ -201,6 +218,47 @@ func TestAppServes(t *testing.T) {
 	code, out := at.say(t, "status")
 	if code != 0 || !strings.Contains(out, `"state":"ready"`) || !strings.Contains(out, `"schema_version":1`) || strings.Contains(out, "first text") {
 		t.Errorf("status %d: %s", code, out)
+	}
+}
+
+// Each run starts in a clean tree at the commit of the one before, and what is
+// delivered passes the checks in another place too.
+func TestAppServesInSteps(t *testing.T) {
+	const check = "test -f one && test -f two && test -f fixed"
+	at := newAppTest(t, strings.Replace(goodSettings, "test -f result", check, 1))
+	var starts, prompts []string
+	at.builder.step = func(n int, r Brief) (string, error) {
+		git := func(args ...string) string {
+			out, err := exec.Command("git", append([]string{"-C", r.Dir}, args...)...).CombinedOutput()
+			if err != nil {
+				return err.Error()
+			}
+			return strings.TrimSpace(string(out))
+		}
+		starts = append(starts, git("log", "-1", "--format=%s")+" / "+git("ls-files", "one", "two", "fixed")+" / "+git("status", "--porcelain"))
+		prompts = append(prompts, r.Prompt)
+		name, answer := []string{"one", "two", "fixed"}[n-1], []string{"continue", "done", "done"}[n-1]
+		return fmt.Sprintf(`{"answer":%q,"commit":"feat: %s","report":"made %s"}`, answer, name, name),
+			os.WriteFile(filepath.Join(r.Dir, name), []byte(name+"\n"), 0o600)
+	}
+	at.serveOneJob(t)
+	if want := []string{"Settings /  / ", "feat: one / one / ", "feat: two / one\ntwo / "}; !slices.Equal(starts, want) {
+		t.Fatalf("the runs started at %q, want %q", starts, want)
+	}
+	if !strings.Contains(prompts[1], "made one") || !strings.Contains(prompts[2], "exit code 1") {
+		t.Errorf("the later runs were told\n%s\n%s", prompts[1], prompts[2])
+	}
+	// Both reviews got the whole change.
+	if len(at.reviewed) != 2 || !strings.Contains(at.reviewed[0], "+one") || !strings.Contains(at.reviewed[0], "+two") || !strings.Contains(at.reviewed[1], "+one") || !strings.Contains(at.reviewed[1], "+fixed") {
+		t.Errorf("reviews got %q", at.reviewed)
+	}
+	if !at.gh.issue.Has("agent-job-ready") {
+		t.Errorf("labels %q", at.gh.issue.Labels)
+	}
+	elsewhere := filepath.Join(t.TempDir(), "elsewhere")
+	at.checkout.Git("worktree", "add", "--detach", elsewhere, "job/7")
+	if out, err := exec.Command("/bin/sh", "-c", "cd '"+elsewhere+"' && "+check).CombinedOutput(); err != nil {
+		t.Errorf("the check fails on the delivered commit: %v: %s", err, out)
 	}
 }
 

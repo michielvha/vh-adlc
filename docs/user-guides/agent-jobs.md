@@ -56,7 +56,7 @@ checks:
 | --- | --- | --- |
 | `schema_version` | required | `1`. |
 | `builders` | required | A list; the first is the default. Each has a `harness`, for now only `codex`, and optionally `model`, `reasoning_effort` and `weekly_limit_percent`. From that share of the weekly allowance on, no new job starts. Without `model`, Codex uses its default, which can change; the comment on each job names the one that ran. |
-| `review` | required | A `harness`, `copilot` or `claude`, and a `model`. A model of the builder's family is refused. |
+| `review` | required | A `harness`, `copilot` or `claude`, and a `model`. A model of the builder's family is refused. A review that ran on another model than this one does not count; after three of them the job goes to a person. |
 | `labels` | the names below | Other names for `job`, `priority`, `running`, `ready` and `needs_person`. |
 | `branch_prefix` | `job/` | Issue 12 gets the branch `job/12`. |
 | `time_limit_minutes` | `90` | For each run, each review, the setup and the checks. |

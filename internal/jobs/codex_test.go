@@ -217,6 +217,10 @@ func TestRun(t *testing.T) {
 	if _, err := runTurn(t, f, nil); err != nil || len(f.sections) != 3 {
 		t.Errorf("sections = %v, %v; want the same one again", f.sections, err)
 	}
+	// The stand-in knows no call that goes on with a chat.
+	if len(f.opened) != 2 {
+		t.Errorf("two runs opened %d chats", len(f.opened))
+	}
 }
 
 // The chat is only for looking: whatever goes wrong with it, the run goes on

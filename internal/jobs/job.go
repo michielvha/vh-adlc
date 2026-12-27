@@ -505,7 +505,7 @@ func (r *runner) review(ctx context.Context) error {
 		return err
 	}
 	got, err := r.reviewer.Review(ctx, ReviewBrief{Dir: dir, Prompt: prompt, Limit: j.limit()})
-	if errors.Is(err, ErrNoVerdict) || errors.Is(err, ErrTimeLimit) {
+	if errors.Is(err, ErrNoVerdict) || errors.Is(err, ErrOtherModel) || errors.Is(err, ErrTimeLimit) {
 		// Unlike a reviewer that is away, this one used its allowance.
 		if j.Unusable++; j.Unusable >= maxUnusable {
 			j.person(fmt.Sprintf("The review failed %d times: %v", j.Unusable, err))

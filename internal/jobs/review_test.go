@@ -89,8 +89,9 @@ func TestReviewErrors(t *testing.T) {
 		"no list":           {say("claude-opus-5.6", `{}`), ErrNoVerdict, ""},
 		"empty finding":     {say("claude-opus-5.6", `{"findings":[{"where":"a","problem":" "}]}`), ErrNoVerdict, ""},
 		"two answers":       {say("claude-opus-5.6", clean+clean), ErrNoVerdict, ""},
-		"the wrong family":  {say("gpt-6", clean), nil, "gpt-6"},
-		"no model":          {say("", clean), nil, "not a model"},
+		"the wrong family":  {say("gpt-6", clean), ErrOtherModel, "gpt-6"},
+		"no model":          {say("", clean), ErrOtherModel, ""},
+		"a weaker model":    {say("claude-haiku-5.5", clean), ErrOtherModel, "claude-haiku-5.5"},
 		"over its time":     {`exec sleep 5`, ErrTimeLimit, ""},
 		"failed at the end": {say("claude-opus-5.6", clean) + "exit 1", nil, ""},
 	}
@@ -111,6 +112,30 @@ func TestReviewErrors(t *testing.T) {
 	c := newCopilot(&closedHost{script: say("claude-opus-5.6", "```json\n"+clean+"\n```")}, "/opt/client", "/nowhere", "claude-opus-5.6")
 	if got, err := c.Review(t.Context(), ReviewBrief{Limit: time.Minute}); err != nil || len(got.Findings) != 0 {
 		t.Errorf("a clean review in a code block = %+v, %v", got, err)
+	}
+}
+
+func TestSameModel(t *testing.T) {
+	for _, c := range []struct {
+		configured, served string
+		same               bool
+	}{
+		{"claude-opus-5.6", "claude-opus-5.6", true},
+		{"claude-opus-5.6", "claude-opus-5-6-20261101", true},
+		{"claude-opus-5-6", "claude-opus-5-6[1m]", true},
+		{"Gemini-3-Pro", "gemini-3-pro", true},
+		{"opus", "claude-opus-5-6", true},
+		{"opus", "claude-haiku-5-5", false},
+		{"claude-opus-5.6", "claude-opus-5.5", false},
+		{"claude-opus-5", "claude-opus-5.6", false},
+		{"claude-opus-5.6", "claude-haiku-5.5", false},
+		{"gemini-3-pro", "gemini-3-pro-lite", false},
+		{"claude-opus-5.6", "gpt-6", false},
+		{"opus", "", false},
+	} {
+		if got := sameModel(c.configured, c.served); got != c.same {
+			t.Errorf("%q served as %q: same = %v", c.configured, c.served, got)
+		}
 	}
 }
 

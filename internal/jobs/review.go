@@ -15,6 +15,10 @@ import (
 // ErrNoVerdict marks a review that ran to its end without a usable answer.
 var ErrNoVerdict = errors.New("the review gave no answer in the agreed form")
 
+// ErrOtherModel marks a review by another model than the configured one. A
+// client may switch by itself, to a weaker one or to the builder's family.
+var ErrOtherModel = errors.New("the review ran on another model")
+
 // reviewSchema is the form of a review.
 var reviewSchema = json.RawMessage(`{"type":"object","additionalProperties":false,"required":["findings"],"properties":{"findings":{"type":"array","items":` +
 	`{"type":"object","additionalProperties":false,"required":["where","problem"],"properties":{"where":{"type":"string"},"problem":{"type":"string"}}}}}}`)
@@ -35,9 +39,8 @@ type reviewClient struct {
 	// known is in what the program answers to --version.
 	known *regexp.Regexp
 	// read finds the last message and the model in what the program wrote.
-	read func(out []byte) (text, model string, err error)
-	// may reports whether the model that ran is one that may review.
-	may func(model string) bool
+	read  func(out []byte) (text, model string, err error)
+	model string // the configured one
 }
 
 // SignedIn returns an error when there is no login. For one in a keyring only a
@@ -106,8 +109,8 @@ func (c *reviewClient) Review(ctx context.Context, b ReviewBrief) (Reviewed, err
 	if err != nil {
 		return Reviewed{}, err
 	}
-	if !c.may(model) {
-		return Reviewed{}, fmt.Errorf("the review ran on %q, which is not a model that may review", model)
+	if !sameModel(c.model, model) {
+		return Reviewed{}, fmt.Errorf("%w: it ran on %q, not on %q", ErrOtherModel, model, c.model)
 	}
 	findings, err := parseReview(text)
 	if err != nil {

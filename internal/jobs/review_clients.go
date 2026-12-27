@@ -15,6 +15,22 @@ import (
 
 var gitHubToken = regexp.MustCompile(`\b(gh[a-z]_|github_pat_)`)
 
+// modelSuffix is what may follow the name of the same model: the date of its
+// release and the size of its context.
+var modelSuffix = regexp.MustCompile(`^(-\d{8})?(\[\w+\])?$`)
+
+// sameModel compares names as clients write them: one has claude-opus-5.6 where
+// another has claude-opus-5-6. A bare "opus" is any Opus.
+func sameModel(configured, served string) bool {
+	plain := strings.NewReplacer(".", "-")
+	want, got := plain.Replace(strings.ToLower(configured)), plain.Replace(strings.ToLower(served))
+	if !strings.Contains(want, "-") {
+		return strings.HasPrefix(got, "claude-"+want+"-")
+	}
+	rest, ok := strings.CutPrefix(got, want)
+	return ok && modelSuffix.MatchString(rest)
+}
+
 func newCopilot(h Host, path, home, model string) *reviewClient {
 	return &reviewClient{
 		host: h, path: path,
@@ -40,8 +56,8 @@ func newCopilot(h Host, path, home, model string) *reviewClient {
 			}
 			return Login{File: state, Path: ".copilot/config.json", Bus: !gitHubToken.Match(b)}, nil
 		},
-		read: readCopilot,
-		may:  func(model string) bool { return claudeModel.MatchString(model) || otherModel.MatchString(model) },
+		read:  readCopilot,
+		model: model,
 	}
 }
 
@@ -98,8 +114,8 @@ func newClaude(h Host, path, home, model string) *reviewClient {
 			}
 			return Login{File: file, Path: ".claude/.credentials.json"}, nil
 		},
-		read: readClaude,
-		may:  claudeModel.MatchString,
+		read:  readClaude,
+		model: model,
 	}
 }
 

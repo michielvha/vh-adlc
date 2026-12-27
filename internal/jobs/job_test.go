@@ -584,7 +584,7 @@ func TestJobFolder(t *testing.T) {
 // A reviewer that is away costs nothing; one that ends without a verdict each
 // time would use up its allowance for ever.
 func TestJobReviewWithoutAVerdict(t *testing.T) {
-	for err, stops := range map[error]bool{ErrNoVerdict: true, ErrTimeLimit: true, errTest: false} {
+	for err, stops := range map[error]bool{ErrNoVerdict: true, ErrOtherModel: true, ErrTimeLimit: true, errTest: false} {
 		jt := newJobTest(t)
 		jt.job.Stage, jt.job.Dir = stageReview, "/work"
 		jt.reviewer.err = fmt.Errorf("a reason: %w", err)
