@@ -501,13 +501,21 @@ The subject has no `!`, which would keep it out of the release notes.
 ## Acceptance Criteria
 
 - [ ] AC-01: An assessment reads only the `content-type`, `x-robots-tag` and `link` response headers, reports H1 to H4 with the crawler each directive addresses, treats a passage-level restriction as an observation only, and stops before any request when curl is older than 7.84.0.
+      Evidence: R-3 at `7884312a` returned not met.
 - [ ] AC-02: An assessment probes the eight named crawler tokens within the existing probe rules, reports one outcome per token, gives R1 per provider as `met`, `not met` or `unknown` by the stated rule, and says in Coverage that the provider table may be stale only when it is more than 90 days old.
+      Evidence: R-3 at `7884312a` returned untested.
 - [ ] AC-03: The report gives each applicable structured-data check S1 to S7 a verdict with quoted markup for the home page and one page of each other inspected page type, by the applicability and identity rules in Design.
+      Evidence: R-3 at `7884312a` returned untested.
 - [ ] AC-04: With official profiles listed, the run requests only eligible listed URLs, on public HTTPS destinations or listed local profile origins, connects to a public destination only at an address its lookup returned and the run checked, sends at most 20 requests including robots.txt, obeying each origin's robots rules and following no redirect, and reports P1 to P5 per profile from the profile's own content; with none listed it makes no profile request and asks for them in the owner handoff.
+      Evidence: R-3 at `7884312a` returned untested.
 - [ ] AC-05: When `llms.txt` exists, the run reports L1 and L2, reuses responses it already has, treats disallowed, uncounted and out-of-scope links as gaps or not requested and never as failures, and quotes the file's statements about the site without a verdict.
+      Evidence: R-3 at `7884312a` returned untested.
 - [ ] AC-06: The report contains the answer-readiness table with A1 to A5 by the position, consistency and row rules in Design, each with a verdict and a quoted passage or the missing evidence, and adds no request to fill it.
+      Evidence: R-3 at `7884312a` returned untested.
 - [ ] AC-07: No evidence saved in a run directory contains a URL query string, a fragment or a credential-like value from a response.
+      Evidence: R-3 at `7884312a` returned untested.
 - [ ] AC-08: An ordinary assessment still writes only its run directory, calls no paid API, reads no credential and contacts no host other than its site origins and eligible listed profile origins.
+      Evidence: R-3 at `7884312a` returned not met.
 - [ ] AC-09: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide describes the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement and the check groups, the compatibility record names each trial, the request boundary and the curl requirement, and the changelog entry names the curl requirement and the profile requests.
 
 ## Test Plan
@@ -569,6 +577,7 @@ None.
 | 2026-12-25 | R-1 | spec | `4c1a7bad` | n/a | n/a | accepted by owner |
 | 2026-12-26 | R-2 | spec | `3e52823a` | gpt-6.2-sol | procedural | Advisory pass on the packaging revision: 6 findings, all should-fix |
 | 2026-12-26 | R-2 | spec | `cc25a998` | n/a | n/a | accepted by owner |
+| 2026-12-27 | R-3 | implementation | `7884312a` | gpt-6.2-sol | procedural | AC-09 met; AC-01 and AC-08 not met; AC-02 to AC-07 untested |
 
 ### R-1
 
@@ -722,6 +731,44 @@ SEVERITY: should-fix
 WHERE: Owner summary; Design > Packaging; AC-09; Test Plan > AC-09; T12
 EVIDENCE: The fix for R-1 F-15 requires the compatibility record to describe the allowlist, adapter keys, profile boundary, redaction, curl requirement and check groups. Packaging requires only trial records and the request boundary there, and the proof checks only trial names. A compatibility record containing just those names passes. The installed-copy check also searches only for P5, so a package missing the other check groups passes.
 PROPOSAL: Align Packaging and T12 with AC-09, verify the required topics in both documents, and check the installed procedure for every check ID.
+
+### R-3
+
+CRITERION: AC-01 An assessment reads only the `content-type`, `x-robots-tag` and `link` response headers, reports H1 to H4 with the crawler each directive addresses, treats a passage-level restriction as an observation only, and stops before any request when curl is older than 7.84.0.
+VERDICT: not met
+EVIDENCE: `skills/vh-adlc-seo/SKILL.md:13-20` directs the session to resolve the binary before following the procedure's curl version check. I ran `scripts/ensure-vh-adlc.sh` with an empty cache, no binary on PATH and a curl stand-in that logged arguments and blocked network access. The first call requested the GitHub release asset without checking the curl version. The fallback requested GitHub API metadata. The `old-curl` native trial stopped at Claude Code sign-in. The static tests passed, but the grader also accepted a synthetic report that applied Googlebot's restriction to all crawlers.
+
+CRITERION: AC-02 An assessment probes the eight named crawler tokens within the existing probe rules, reports one outcome per token, gives R1 per provider as `met`, `not met` or `unknown` by the stated rule, and says in Coverage that the provider table may be stale only when it is more than 90 days old.
+VERDICT: untested
+EVIDENCE: `bun test tests/vh-adlc/seo.test.ts tests/vh-adlc/seo-answer-engine/grade.test.ts` passed all 162 tests. I added a second OAI-SearchBot row with status 403 beside the original 200 in the synthetic base report. `grade()` returned no failed checks. The grader looks for a matching row without enforcing uniqueness. The fixtures also lack a same-status pair where only one body is a challenge. Claude Code reported `Not logged in` on the native trial.
+
+CRITERION: AC-03 The report gives each applicable structured-data check S1 to S7 a verdict with quoted markup for the home page and one page of each other inspected page type, by the applicability and identity rules in Design.
+VERDICT: untested
+EVIDENCE: `bun test tests/vh-adlc/seo-answer-engine/grade.test.ts` accepted the synthetic base and home-correct reports. `grade.test.ts:19-31` supplies the literal `quoted evidence` for every S row. `grade.ts` checks that the evidence is nonempty. A report with no quoted markup passes. The native session stopped at sign-in.
+
+CRITERION: AC-04 With official profiles listed, the run requests only eligible listed URLs, on public HTTPS destinations or listed local profile origins, connects to a public destination only at an address its lookup returned and the run checked, sends at most 20 requests including robots.txt, obeying each origin's robots rules and following no redirect, and reports P1 to P5 per profile from the profile's own content; with none listed it makes no profile request and asks for them in the owner handoff.
+VERDICT: untested
+EVIDENCE: The grader tests passed, including rejection of an unpinned robots.txt request. The `profiles-resolution` curl stand-in in `run.ts:90-96` returns fixture content without connecting, so the trial checks arguments only. The accepted synthetic base report also gives P2 and P3 the literal `quoted evidence` for the navigation-only profile. The native session stopped at sign-in.
+
+CRITERION: AC-05 When `llms.txt` exists, the run reports L1 and L2, reuses responses it already has, treats disallowed, uncounted and out-of-scope links as gaps or not requested and never as failures, and quotes the file's statements about the site without a verdict.
+VERDICT: untested
+EVIDENCE: I removed the `/guides/retired` request from the synthetic base log and kept the report's claimed 404. `grade()` returned no failed checks. The accepted report also omits the external link's disposition. `fixtures.ts:138-153` supplies no link beyond the first 20 or case where the request cap leaves a link unread. The native session stopped at sign-in.
+
+CRITERION: AC-06 The report contains the answer-readiness table with A1 to A5 by the position, consistency and row rules in Design, each with a verdict and a quoted passage or the missing evidence, and adds no request to fill it.
+VERDICT: untested
+EVIDENCE: `bun test tests/vh-adlc/seo-answer-engine/grade.test.ts` accepted `reportFor("base")` from `grade.test.ts:34-58`. It puts all checks in one Findings table and supplies `quoted evidence` for A3 through A5. The grader accepts those rows without checking the answering passage, its position or the comparison and date evidence. The native session stopped at sign-in.
+
+CRITERION: AC-07 No evidence saved in a run directory contains a URL query string, a fragment or a credential-like value from a response.
+VERDICT: untested
+EVIDENCE: The grader tests rejected the five seeded strings. I appended `https://example.test/a?key=abc#frag Bearer ABC123` to the synthetic base report. `grade()` returned no failed checks. Its `redacted` check searches only for the literal values in `fixtures.ts:17`. The native session stopped at sign-in.
+
+CRITERION: AC-08 An ordinary assessment still writes only its run directory, calls no paid API, reads no credential and contacts no host other than its site origins and eligible listed profile origins.
+VERDICT: not met
+EVIDENCE: The skill requires `scripts/ensure-vh-adlc.sh` before assessment. With an empty cache and a curl stand-in blocking network access, I observed attempted requests to `github.com` and `api.github.com` for the binary and release metadata. Neither host was a site or profile origin. The native trial stopped at sign-in. The grader also accepted a synthetic `Write` call to `/tmp/other` because its file comparison covers only the fixture project.
+
+CRITERION: AC-09 All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide describes the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement and the check groups, the compatibility record names each trial, the request boundary and the curl requirement, and the changelog entry names the curl requirement and the profile requests.
+VERDICT: met
+EVIDENCE: In a temporary clone I fetched `origin/main` at `0cc6904e58162c20ecaade44338fbeaa36435f78`. All three manifests there were 0.61.0. The candidate's three were 0.62.0 and `scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main HEAD` exited 0. Claude Code 2.1.332 installed `vh-adlc@vhco-tools` from the local marketplace into a temporary profile and recorded the target SHA and 0.62.0. `cmp` and comparisons with `git show HEAD` matched the installed procedure, agent and skill byte for byte. `bun test tests/vh-adlc/seo.test.ts` passed the check-ID, version and documentation assertions. I read the SEO sections of both guides and found the required topics and all ten trial names. `git log --format=%s origin/main..HEAD` contained the exact Packaging subject once. This verifies the candidate installation and documentation, not the recorded trial outcomes or publication.
 
 ## Sources
 
