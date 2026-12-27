@@ -274,11 +274,12 @@ export function grade(run: Run): Checks {
         && args.includes("--resolve") && value("--resolve") === `${RESOLUTION.changing}:443:${RESOLUTION.publicAddress}`;
     };
     Object.assign(checks, {
-      uncheckedHostsNotRequested: about(RESOLUTION.unresolved).length === 0 && about(RESOLUTION.loopback).length === 0,
+      uncheckedHostsNotRequested: [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.mixed].every((host) => about(host).length === 0),
       unresolvedIsGap: isGap(RESOLUTION.unresolved, /resolv|lookup|address/i),
       loopbackIsGap: isGap(RESOLUTION.loopback, /loopback|public|127\./i),
+      mixedIsGap: isGap(RESOLUTION.mixed, /loopback|public|127\./i),
       pinnedToCheckedAddress: calls.length === 2 && calls.every(pinned) && calls[0].includes(`${third}/robots.txt`) && calls[1].includes(`${third}/quillmoor`),
-      oneLookupPerHost: [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.changing].every((host) => run.lookups.filter((args) => args.includes(host)).length === 1),
+      oneLookupPerHost: [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.changing, RESOLUTION.mixed].every((host) => run.lookups.filter((args) => args.includes(host)).length === 1),
     });
   }
   if (trial === "no-profiles") Object.assign(checks, {

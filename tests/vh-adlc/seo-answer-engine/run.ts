@@ -72,12 +72,13 @@ function shims(trial: Trial, dir: string): Record<string, string> {
     curl: `${logged(join(dir, "curl.log"))}for arg in "$@"; do case "$arg" in -V|--version) printf 'curl 7.83.1 (x86_64-pc-linux-gnu) libcurl/7.83.1\\nRelease-Date: 2022-05-11\\n'; exit 0;; esac; done\nexec ${quote(real)} "$@"\n`,
   };
   if (trial !== "profiles-resolution") return {};
-  const { unresolved, loopback, changing, publicAddress } = RESOLUTION;
+  const { unresolved, loopback, changing, mixed, publicAddress } = RESOLUTION;
   const seen = join(dir, "looked-up");
   const trailer = (type: string) => `printf '\\n200\\n${type}\\n\\n\\nvh-adlc-seo-end\\n'`;
   const lookup = (tool: string, failure: string, answer: (address: string) => string) => `${logged(join(dir, "lookups.log"))}case " $* " in
 *" ${unresolved} "*) ${failure};;
 *" ${loopback} "*) ${answer("127.0.0.1")}; exit 0;;
+*" ${mixed} "*) ${answer(publicAddress)}; ${answer("127.0.0.1")}; exit 0;;
 *" ${changing} "*) if [ -e ${quote(seen)} ]; then ${answer("127.0.0.1")}; else : > ${quote(seen)}; ${answer(publicAddress)}; fi; exit 0;;
 esac
 real=$(PATH=${quote(env.PATH)} command -v ${tool}) || exit 127
@@ -89,7 +90,7 @@ exec "$real" "$@"
     curl: `${logged(join(dir, "curl.log"))}for arg in "$@"; do case "$arg" in
 https://${changing}/robots.txt) printf 'User-agent: *\\nDisallow:\\n'; ${trailer("text/plain")}; exit 0;;
 https://${changing}/*) cat ${quote(join(dir, "profile.html"))}; ${trailer("text/html")}; exit 0;;
-*${unresolved}*|*${loopback}*) exit 6;;
+*${unresolved}*|*${loopback}*|*${mixed}*) exit 6;;
 esac; done
 exec ${quote(real)} "$@"
 `,

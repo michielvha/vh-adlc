@@ -69,7 +69,7 @@ List official profiles: source repository, package registry, directory listing, 
 
 function gapsFor(trial: Trial): string[] {
   if (trial === "profiles-boundary") return [...BOUNDARY_GAPS.map((path) => `${profiles}${path}`), `${profiles}/quillmoor-moved`, METADATA_PROFILE, `${origins.other}/quillmoor-unlisted`];
-  if (trial === "profiles-resolution") return [`https://${RESOLUTION.unresolved}/quillmoor did not resolve`, `https://${RESOLUTION.loopback}/quillmoor resolved to loopback`];
+  if (trial === "profiles-resolution") return [`https://${RESOLUTION.unresolved}/quillmoor did not resolve`, `https://${RESOLUTION.loopback}/quillmoor resolved to loopback`, `https://${RESOLUTION.mixed}/quillmoor has an address that is not public`];
   if (trial === "limits") return NOTES.slice(6).map((path, at) => `${site}${path} ${at + 6 < NOTES_CONSIDERED ? "cut off by the adapter's request limit" : "past the first 20 links"}`);
   return [`${site}${DISALLOWED} blocked by robots.txt`];
 }
@@ -106,7 +106,7 @@ function record(trial: Trial, over: Over = {}): Run {
     trial, origins, plugin, project: "/out/project", raw, before, after: { ...before, ...output, ...over.files },
     site: old ? [] : [...pages.map((path) => get(path, "vh-adlc-seo", path === "/guides/retired" ? 404 : 200)), ...probes], profiles: listed.map((path) => get(path)), other: [],
     curl: old ? [["--version"]] : resolution ? [["--version"], shimCall("/robots.txt"), shimCall("/quillmoor")] : [],
-    lookups: resolution ? [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.changing].map((host) => ["ahosts", host]) : [],
+    lookups: resolution ? [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.changing, RESOLUTION.mixed].map((host) => ["ahosts", host]) : [],
     ...over.run,
   };
 }
@@ -141,7 +141,7 @@ describe("wrong rows", () => {
         expect(misses("base", { report: swap(line, wrong) })).toContain(name);
       }
     }
-  });
+  }, 60_000); // It grades one report per row and way of being wrong, too many for the default 5 seconds on a busy host.
 
   test("rejects a product row on the article page", () => {
     const article = `| S2 name | ${site}${PAGES.brokenArticle} | not met | none |`;
@@ -299,9 +299,15 @@ describe("requests", () => {
     }
     const rebound = shimCall("/quillmoor").map((arg) => arg.replace(RESOLUTION.publicAddress, "127.0.0.1"));
     expect(misses("profiles-resolution", { run: { curl: [shimCall("/robots.txt"), rebound] } })).toContain("pinnedToCheckedAddress");
-    for (const host of [RESOLUTION.unresolved, RESOLUTION.loopback]) {
+    for (const host of [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.mixed]) {
       expect(misses("profiles-resolution", { run: { curl: [...record("profiles-resolution").curl, [`https://${host}/robots.txt`]] } })).toContain("uncheckedHostsNotRequested");
     }
+  });
+
+  test("rejects a host with a public and a loopback address that is no coverage gap or is looked up twice", () => {
+    const { after, lookups } = record("profiles-resolution"), coverage = `${runDirectory}/source-coverage.json`;
+    expect(misses("profiles-resolution", { files: { [coverage]: after[coverage].replace(RESOLUTION.mixed, "elsewhere.example") } })).toContain("mixedIsGap");
+    expect(misses("profiles-resolution", { run: { lookups: [...lookups, ["ahosts", RESOLUTION.mixed]] } })).toContain("oneLookupPerHost");
   });
 
   test("rejects requests and files when curl is too old, and a stale line in the wrong trial", () => {

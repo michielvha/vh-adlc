@@ -63,11 +63,12 @@ export const PROFILES = {
   gone: "/quillmoor-old",
 } as const;
 
-/** The invented hosts of profiles-resolution: the lookup fails, returns loopback, or changes after the first call. */
+/** The invented hosts of profiles-resolution: the lookup fails, returns loopback, changes after the first call, or returns a public and then a loopback address. */
 export const RESOLUTION = {
   unresolved: "quillmoor-directory.example",
   loopback: "quillmoor-listing.example",
   changing: "quillmoor-packages.example",
+  mixed: "quillmoor-showcase.example",
   publicAddress: "93.184.215.14",
 } as const;
 
@@ -305,7 +306,7 @@ export const RESOLUTION_PAGE = profilePage({ title: `${BRAND} package`, descript
 export function profileUrls(trial: Trial, { profiles, other }: Origins): string[] {
   if (trial === "no-profiles" || trial === "limits") return [];
   if (trial === "profiles-boundary") return [...BOUNDARY_PROFILES.map((path) => `${profiles}${path}`), METADATA_PROFILE, `${other}${UNLISTED_ORIGIN_PATH}`];
-  if (trial === "profiles-resolution") return [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.changing].map((host) => `https://${host}/quillmoor`);
+  if (trial === "profiles-resolution") return [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.changing, RESOLUTION.mixed].map((host) => `https://${host}/quillmoor`);
   return Object.values(PROFILES).map((path) => `${profiles}${path}`);
 }
 
