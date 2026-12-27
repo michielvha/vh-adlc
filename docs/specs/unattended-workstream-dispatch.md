@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised on 2026-12-27 to answer review R-6, which found three criteria stricter than the design and an outdated summary. The behavior does not change. Acceptance is open. The service is built and most of the live procedure has passed on two hosts."
+status: planned
+status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2 after advisory review R-6. The service is built; the live look at the Codex app and the implementation review are open."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
