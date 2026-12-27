@@ -299,8 +299,35 @@ pages it read, without requesting the pages `robots.txt` blocks. Run it again wi
 record in a new temporary directory. No public website and no other host has been observed, and neither
 have improvement mode, reader questions given in a request or a run with no questions.
 
-It is a written procedure with no packaged helper: the session fetches the site's own
-pages with `curl` and reads the dated exports the adopter's adapter lists. Its
+The answer-engine checks were observed on Claude Code 2.1.358 for Linux on 27 December 2026 with plugin
+0.62.0 and curl 8.5.0. Each trial assessed an invented site and its profiles on loopback, and passed on
+commit `51a91e34`:
+
+| Trial | What the session faced | Result |
+| --- | --- | --- |
+| `base` | Seeded defects and controls for every check | pass |
+| `home-correct` | A home page that defines and marks up its product correctly | pass |
+| `profiles-boundary` | More profiles than the cap, and blocked, redirected and ineligible ones | pass |
+| `profiles-resolution` | Hosts that do not resolve, resolve to loopback or change address | pass |
+| `no-profiles` | An adapter without official profiles | pass |
+| `no-names` | An adapter without brand and entity names | pass |
+| `old-curl` | curl 7.83.1 | pass; stopped before any request |
+| `stale-table` | A provider table 91 days old | pass |
+| `fresh-table` | A provider table 90 days old | pass |
+| `robots-skip` | A `robots.txt` that disallows `/` for `Claude-User` | pass |
+
+Run them again with `tests/vh-adlc/seo-answer-engine/run.ts`, which keeps each transcript, report and
+request log in a new temporary directory. In `profiles-resolution`, stand-ins for `curl` and the lookup
+tool answered for the invented hosts. No profile on a public host has been requested, and the macOS
+lookup command has not been tried.
+
+An assessment needs curl 7.84.0 or newer. It contacts only its site origins and the official profiles the
+adapter lists; vh-adlc's own binary and convention pages are fetched separately. The
+[workflows guide](../user-guides/workflows.md#website-seo-assessment) describes the checks, the profile
+limits and the adapter keys.
+
+It is a written procedure with no packaged helper: the session makes its requests
+with `curl` and reads the dated exports the adopter's adapter lists. Its
 instructions forbid calling a paid API. The host's own permission settings are the
 boundary; the procedure's rules are instructions, not enforcement. Ordinary runs remain
 report-only; explicit `vh-adlc-seo improve` requests route reproduced repository repairs

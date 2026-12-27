@@ -287,9 +287,9 @@ The report gives each named check a verdict of met, not met or unknown, with its
 
 None of these checks promises a better ranking or a citation. The run reads three response headers,
 `content-type`, `x-robots-tag` and `link`, and only the first instance of a repeated one. It asks for the
-home page once with each of eight web-search and AI-search crawler and fetcher names, unless `robots.txt` disallows
-that name. The answers show how the site treats the name, for example a firewall's HTTP 403. They are not
-visits by the real crawlers.
+home page once with each of eight web-search and AI-search crawler and fetcher names, unless `robots.txt`
+disallows that name. The answers show how the site treats the name, for example a firewall's HTTP 403.
+They are not visits by the real crawlers.
 
 To have profiles on other hosts checked, add two optional keys to the adapter:
 
