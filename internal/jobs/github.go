@@ -492,3 +492,47 @@ func (g *GitHub) Finish(ctx context.Context, number int, request string, ready b
 	}
 	return g.removeLabels(ctx, i, g.Labels.Running)
 }
+
+// Propose opens a pull request for a job's branch, or finds the one that is
+// already open. It returns its address, and never merges it.
+func (g *GitHub) Propose(ctx context.Context, number int, title, branch string) (string, error) {
+	type pull struct {
+		URL string `json:"html_url"`
+	}
+	owner, _, _ := strings.Cut(g.Repo, "/")
+	out, err := g.api(ctx, "GET", g.path("pulls?state=open&head=%s", url.QueryEscape(owner+":"+branch)), nil)
+	if err != nil {
+		return "", err
+	}
+	var open []pull
+	if err := json.Unmarshal(out, &open); err != nil {
+		return "", fmt.Errorf("reading the open pull requests: %w", err)
+	}
+	if len(open) > 0 {
+		return open[0].URL, nil
+	}
+	if out, err = g.api(ctx, "GET", "repos/"+g.Repo, nil); err != nil {
+		return "", err
+	}
+	var repo struct {
+		DefaultBranch string `json:"default_branch"`
+	}
+	if err := json.Unmarshal(out, &repo); err != nil {
+		return "", fmt.Errorf("reading the default branch: %w", err)
+	}
+	body := fmt.Sprintf("For #%d, which has the checks and the review.", number)
+	if out, err = g.api(ctx, "POST", g.path("pulls"), map[string]string{"title": title, "head": branch, "base": repo.DefaultBranch, "body": body}); err != nil {
+		return "", err
+	}
+	var made pull
+	if err := json.Unmarshal(out, &made); err != nil {
+		return "", fmt.Errorf("reading the new pull request: %w", err)
+	}
+	return made.URL, nil
+}
+
+// refused reports whether GitHub gave an answer that a second try would not
+// change.
+func refused(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "(HTTP 4") && !strings.Contains(err.Error(), "(HTTP 429)") && !strings.Contains(strings.ToLower(err.Error()), "rate limit")
+}

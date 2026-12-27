@@ -551,18 +551,11 @@ func unpackTree(archive *tar.Reader, root *os.Root) error {
 	}
 }
 
-// Deliver copies the exact job commit into the checkout. Push and pull request
-// delivery also publish the same commit to origin.
-func (w *Worktree) Deliver(ctx context.Context, commit, mode string, openPullRequest func(branch, commit string) error) error {
-	switch mode {
-	case "", DeliverBranch, DeliverPush:
-	case DeliverPullRequest:
-		if openPullRequest == nil {
-			return errors.New("pull request delivery needs a pull request client")
-		}
-	default:
-		return fmt.Errorf("unknown delivery mode %q", mode)
-	}
+// Deliver puts a commit of the job branch into the checkout and, unless mode is
+// DeliverBranch, also on origin. It leaves a branch alone that the service did
+// not put there or that somebody has moved since. ErrUnreachable means that
+// origin did not answer.
+func (w *Worktree) Deliver(ctx context.Context, commit, mode string) error {
 	head, err := w.Head(ctx)
 	if err != nil {
 		return err
@@ -570,24 +563,151 @@ func (w *Worktree) Deliver(ctx context.Context, commit, mode string, openPullReq
 	if head != commit {
 		return errors.New("the job branch has moved since the requested commit")
 	}
-
 	refspec := commit + ":" + w.ref()
-	if _, err := repoGit(ctx, w.repo.checkout, false, "fetch", "--no-tags", "--no-recurse-submodules",
-		"--no-prune", "--no-prune-tags", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=",
-		"--", w.repo.dir, refspec); err != nil {
+	err = w.place(ctx, commit, target{
+		name: "checkout",
+		read: func() (string, error) {
+			at, err := repoOutput(ctx, w.repo.checkout, false, "rev-parse", "--verify", "--quiet", w.ref())
+			if gitcmd.ExitCode(err) == 1 {
+				return "", nil
+			}
+			return at, err
+		},
+		move: func() error {
+			// It refuses a branch that is checked out or not behind the commit.
+			_, err := repoGit(ctx, w.repo.checkout, false, "fetch", "--no-tags", "--no-recurse-submodules",
+				"--no-prune", "--no-prune-tags", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=",
+				"--", w.repo.dir, refspec)
+			return err
+		},
+	})
+	if err != nil {
 		return fmt.Errorf("copying the job branch into the checkout: %w", err)
 	}
-	if mode == "" || mode == DeliverBranch {
+	if mode == DeliverBranch {
 		return nil
 	}
-	if _, err := repoGit(ctx, w.repo.dir, true, "push", "--no-follow-tags", "--recurse-submodules=no",
-		"--", w.repo.pushURL, refspec); err != nil {
+	err = w.place(ctx, commit, target{
+		name: "origin",
+		read: func() (string, error) {
+			out, err := repoOutput(ctx, w.repo.dir, true, "ls-remote", "--", w.repo.pushURL, w.ref())
+			if err != nil {
+				return "", fmt.Errorf("%w: %w", ErrUnreachable, err)
+			}
+			for line := range strings.Lines(out) {
+				if at, name, _ := strings.Cut(strings.TrimSpace(line), "\t"); name == w.ref() {
+					return at, nil
+				}
+			}
+			return "", nil
+		},
+		move: func() error {
+			// Without force, so origin refuses when somebody was faster.
+			_, err := repoGit(ctx, w.repo.dir, true, "push", "--no-follow-tags", "--recurse-submodules=no",
+				"--", w.repo.pushURL, refspec)
+			return err
+		},
+	})
+	if err != nil {
 		return fmt.Errorf("pushing the job branch: %w", err)
 	}
-	if mode == DeliverPullRequest {
-		return openPullRequest(w.Branch, commit)
-	}
 	return nil
+}
+
+// target is a repository that gets the job branch.
+type target struct {
+	name string
+	read func() (string, error) // the branch's commit, empty when there is none
+	move func() error
+}
+
+// place moves the branch of a target to the commit. The service's own copy
+// records what it put there, and before that what it is about to, so that a
+// crash in between does not make its own branch look like somebody else's.
+func (w *Worktree) place(ctx context.Context, commit string, t target) error {
+	delivered, trying := w.record("delivered", t.name), w.record("delivering", t.name)
+	at, err := t.read()
+	if err != nil {
+		return err
+	}
+	if at != "" {
+		ours := false
+		for _, ref := range []string{delivered, trying} {
+			put, err := repoOutput(ctx, w.repo.dir, false, "rev-parse", "--verify", "--quiet", ref)
+			if err != nil && gitcmd.ExitCode(err) != 1 {
+				return err
+			}
+			ours = ours || put == at
+		}
+		if ours && at != commit {
+			_, err := repoGit(ctx, w.repo.dir, false, "merge-base", "--is-ancestor", at, commit)
+			if err != nil && gitcmd.ExitCode(err) != 1 {
+				return err
+			}
+			ours = err == nil
+		}
+		if !ours {
+			return fmt.Errorf("%s already has a branch %s at %s that is not from this service or has changed since; the result is in %s", t.name, w.Branch, at, w.repo.dir)
+		}
+	}
+	if at != commit {
+		if _, err := repoGit(ctx, w.repo.dir, false, "update-ref", trying, commit); err != nil {
+			return err
+		}
+		if err := t.move(); err != nil {
+			// The answer may have been lost, so only the branch itself tells.
+			now, unread := t.read()
+			if unread != nil {
+				return unread
+			}
+			if now != commit {
+				_, undone := repoGit(ctx, w.repo.dir, false, "update-ref", "-d", trying)
+				return errors.Join(err, undone)
+			}
+		}
+	}
+	_, err = repoGit(ctx, w.repo.dir, false, "update-ref", delivered, commit)
+	return err
+}
+
+func (w *Worktree) record(what, target string) string {
+	return "refs/vh-adlc/" + what + "/" + target + "/" + w.Branch
+}
+
+// Changed reports whether the branch holds a change of its own since it left
+// the default branch.
+func (w *Worktree) Changed(ctx context.Context) (bool, error) {
+	_, err := repoGit(ctx, w.repo.dir, false, "diff", "--merge-base", "--quiet", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", w.base, w.ref(), "--")
+	if gitcmd.ExitCode(err) == 1 {
+		return true, nil
+	}
+	return false, err
+}
+
+// Renew reports whether a job starts on a new branch. An earlier attempt that
+// left nothing of its own behind does not count, so its branch is dropped.
+func (r *Repo) Renew(ctx context.Context, prefix string, issue int, base, path string) (bool, error) {
+	w := &Worktree{Branch: prefix + strconv.Itoa(issue), repo: r}
+	head, err := repoOutput(ctx, r.dir, false, "rev-parse", "--verify", "--quiet", w.ref())
+	if gitcmd.ExitCode(err) == 1 {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	// Files of that attempt may still be there.
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	_, err = repoGit(ctx, r.dir, false, "merge-base", "--is-ancestor", head, base)
+	if gitcmd.ExitCode(err) == 1 {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	_, err = repoGit(ctx, r.dir, false, "update-ref", "-d", w.ref(), head)
+	return err == nil, err
 }
 
 func repoOutput(ctx context.Context, dir string, transport bool, args ...string) (string, error) {

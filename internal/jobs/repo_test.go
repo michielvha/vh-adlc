@@ -102,7 +102,7 @@ func TestRepoCommitsAndExportsTheJobTree(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(export, ".git")); !os.IsNotExist(err) {
 		t.Fatalf("export contains Git metadata: %v", err)
 	}
-	if err := job.Deliver(ctx, commit, DeliverBranch, nil); err == nil {
+	if err := job.Deliver(ctx, commit, DeliverBranch); err == nil {
 		t.Fatal("delivered over an unrelated checkout branch")
 	}
 	if got := checkout.Git("rev-parse", "refs/heads/job/7"); got != local {
@@ -568,7 +568,7 @@ func TestRepoReadsOriginThroughHostConfiguration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := job.Deliver(ctx, commit, DeliverPush, nil); err != nil {
+		if err := job.Deliver(ctx, commit, DeliverPush); err != nil {
 			t.Fatal(err)
 		}
 		if got := checkout.Git("--git-dir="+remote, "show", "refs/heads/job/1:result.txt"); got != strings.TrimSpace(content) {
@@ -593,7 +593,7 @@ func TestRepoDeliversToSeparatePushURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := job.Deliver(ctx, commit, DeliverPush, nil); err != nil {
+	if err := job.Deliver(ctx, commit, DeliverPush); err != nil {
 		t.Fatal(err)
 	}
 	for remote, want := range map[string]string{fetchRemote: "", pushRemote: commit} {
@@ -609,13 +609,11 @@ func TestRepoDelivery(t *testing.T) {
 		mode      string
 		conflict  string
 		wantPush  bool
-		wantPR    bool
 		wantError bool
 	}{
-		{name: "default"},
 		{name: "branch", mode: DeliverBranch},
 		{name: "push", mode: DeliverPush, wantPush: true},
-		{name: "pull request", mode: DeliverPullRequest, wantPush: true, wantPR: true},
+		{name: "pull request", mode: DeliverPullRequest, wantPush: true},
 		{name: "checkout conflict", mode: DeliverPullRequest, conflict: "checkout", wantError: true},
 		{name: "remote conflict", mode: DeliverPullRequest, conflict: "remote", wantError: true},
 		{name: "wrong commit", mode: DeliverPush, conflict: "commit", wantError: true},
@@ -656,23 +654,9 @@ func TestRepoDelivery(t *testing.T) {
 				wantRemote = commit
 			}
 
-			calls := 0
-			open := func(branch, head string) error {
-				calls++
-				if branch != "job/1" || head != commit {
-					t.Fatalf("pull request head = %s at %s", branch, head)
-				}
-				if got := checkout.Git("--git-dir="+remote, "for-each-ref", "--format=%(objectname)", ref); got != head {
-					t.Fatalf("pull request requested before push: origin has %s", got)
-				}
-				return nil
-			}
-			err = job.Deliver(ctx, result, tc.mode, open)
-			if (err != nil) != tc.wantError {
+			err = job.Deliver(ctx, result, tc.mode)
+			if (err != nil) != tc.wantError || errors.Is(err, ErrUnreachable) {
 				t.Fatalf("deliver error = %v, want error %v", err, tc.wantError)
-			}
-			if (calls == 1) != tc.wantPR || calls > 1 {
-				t.Fatalf("pull request calls = %d, want one %v", calls, tc.wantPR)
 			}
 			if local := checkout.Git("for-each-ref", "--format=%(objectname)", ref); local != wantLocal {
 				t.Fatalf("checkout head = %s, want %s", local, wantLocal)
@@ -735,5 +719,112 @@ func assertRepoFile(t *testing.T, dir, name, want string) {
 	got, err := os.ReadFile(filepath.Join(dir, name))
 	if err != nil || string(got) != want {
 		t.Fatalf("%s = %q, %v, want %q", name, got, err, want)
+	}
+}
+
+// A branch that the service did not make, or that somebody moved, stays as it
+// is in both places.
+func TestRepoLeavesOtherBranchesAlone(t *testing.T) {
+	const ref = "refs/heads/job/1"
+	for _, where := range []string{"checkout", "origin"} {
+		for _, at := range []string{"start", "result", "after a delivery", "deleted"} {
+			t.Run(where+" "+at, func(t *testing.T) {
+				checkout, remote := repoFixture(t)
+				ctx := t.Context()
+				repo, base := openJobRepo(t, checkout)
+				path := filepath.Join(t.TempDir(), "work")
+				job, err := repo.Worktree(ctx, "job/", 1, base, path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				work := func(content string) string {
+					t.Helper()
+					writeRepoFile(t, path, "result", content, 0o644)
+					c, err := job.Commit(ctx, "Result")
+					if err != nil {
+						t.Fatal(err)
+					}
+					return c
+				}
+				set := func(commit string) {
+					t.Helper()
+					if where == "checkout" {
+						checkout.Git("update-ref", ref, commit)
+					} else {
+						checkout.Git("fetch", repo.dir, "+refs/heads/*:refs/scratch/*")
+						checkout.Git("push", "--force", "origin", commit+":"+ref)
+					}
+				}
+				commit := work("one\n")
+				want, refused := commit, true
+				switch at {
+				case "start":
+					set(base)
+					want = base
+				case "result":
+					checkout.Git("fetch", repo.dir, commit)
+					set(commit)
+				default:
+					if err := job.Deliver(ctx, commit, DeliverPush); err != nil {
+						t.Fatal(err)
+					}
+					if at == "deleted" {
+						if where == "checkout" {
+							checkout.Git("update-ref", "-d", ref)
+						} else {
+							checkout.Git("push", "origin", ":"+ref)
+						}
+						refused = false
+					} else {
+						want = checkout.Git("commit-tree", "-p", commit, "-m", "By a person", commit+"^{tree}")
+						set(want)
+					}
+					commit = work("two\n")
+					if at == "deleted" {
+						want = commit
+					}
+				}
+				err = job.Deliver(ctx, commit, DeliverPush)
+				if (err != nil) != refused || errors.Is(err, ErrUnreachable) {
+					t.Errorf("deliver = %v, want refused %v", err, refused)
+				}
+				got := checkout.Git("for-each-ref", "--format=%(objectname)", ref)
+				if where == "origin" {
+					got = checkout.Git("--git-dir="+remote, "for-each-ref", "--format=%(objectname)", ref)
+				}
+				if got != want {
+					t.Errorf("the branch is at %s, want %s", got, want)
+				}
+			})
+		}
+	}
+}
+
+// A crash between moving a branch and recording it leaves the service's own
+// branch, which it knows again.
+func TestRepoDeliversAfterACrash(t *testing.T) {
+	checkout, _ := repoFixture(t)
+	ctx := t.Context()
+	repo, base := openJobRepo(t, checkout)
+	path := filepath.Join(t.TempDir(), "work")
+	job, err := repo.Worktree(ctx, "job/", 1, base, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeRepoFile(t, path, "result", "one\n", 0o644)
+	commit, err := job.Commit(ctx, "Result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := job.Deliver(ctx, commit, DeliverPush); err != nil {
+		t.Fatal(err)
+	}
+	for _, where := range []string{"checkout", "origin"} {
+		if _, err := repoGit(ctx, repo.dir, false, "update-ref", "-d", job.record("delivered", where)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := job.Deliver(ctx, commit, DeliverPush); err != nil {
+		t.Errorf("the service does not know its own branch: %v", err)
 	}
 }

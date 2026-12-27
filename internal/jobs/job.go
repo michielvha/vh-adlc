@@ -42,7 +42,7 @@ var ErrUnreachable = errors.New("origin cannot be reached")
 type Tree interface {
 	// Open makes the worktree, or finds the one that is already there. It is
 	// fresh when the branch holds nothing but the default branch.
-	Open(ctx context.Context) (dir string, fresh bool, err error)
+	Open(ctx context.Context) (p Place, fresh bool, err error)
 	// Commit commits everything that changed, if anything did, and returns the
 	// branch's last commit.
 	Commit(ctx context.Context, message string) (commit string, err error)
@@ -50,12 +50,20 @@ type Tree interface {
 	Dirty(ctx context.Context) (bool, error)
 	// Changed reports whether the branch differs from the default branch.
 	Changed(ctx context.Context) (bool, error)
-	// Export writes the committed result and its change for the reviewer.
+	// Export writes the committed result to the directory "result" and its change
+	// to the file "change.diff" beside it, and returns where both are.
 	Export(ctx context.Context) (dir string, err error)
 	// Deliver puts the branch where the settings say.
 	Deliver(ctx context.Context) (Delivery, error)
 	// Close removes the worktree, or says where it stays.
 	Close(ctx context.Context) (left string, err error)
+}
+
+// Place is where a job works on its host.
+type Place struct {
+	Dir   string `json:"dir"`   // the worktree
+	Copy  string `json:"copy"`  // the service's copy of the repository
+	Cache string `json:"cache"` // for the tools of the job
 }
 
 // Delivery is where a result is. It is filled in as far as it is known, also
@@ -114,19 +122,21 @@ type Job struct {
 	Instructions       string          `json:"instructions"`
 	ReviewInstructions string          `json:"review_instructions"`
 
-	Stage       stage     `json:"stage"`
-	Started     bool      `json:"started"`     // the stage was started and has not ended
-	Interrupted int       `json:"interrupted"` // how often that happened in this stage
-	Dir         string    `json:"dir"`
-	Steps       int       `json:"steps"`
-	Rounds      int       `json:"rounds"`
-	Reports     []string  `json:"reports"`
-	Checks      []Check   `json:"checks"`
-	Findings    []Finding `json:"findings"`
-	BuiltBy     string    `json:"built_by"`
-	ReviewedBy  string    `json:"reviewed_by"`
-	Reviewed    string    `json:"reviewed"` // the commit of the last review
-	Waiting     string    `json:"waiting"`  // why the stage has to run again later
+	Stage       stage `json:"stage"`
+	Started     bool  `json:"started"`     // the stage was started and has not ended
+	Interrupted int   `json:"interrupted"` // how often that happened in this stage
+	Place
+	Base       string    `json:"base"`  // the default branch's commit at the start
+	Fresh      bool      `json:"fresh"` // the branch was new then
+	Steps      int       `json:"steps"`
+	Rounds     int       `json:"rounds"`
+	Reports    []string  `json:"reports"`
+	Checks     []Check   `json:"checks"`
+	Findings   []Finding `json:"findings"`
+	BuiltBy    string    `json:"built_by"`
+	ReviewedBy string    `json:"reviewed_by"`
+	Reviewed   string    `json:"reviewed"` // the commit of the last review
+	Waiting    string    `json:"waiting"`  // why the stage has to run again later
 
 	Ready    bool     `json:"ready"`
 	Reason   string   `json:"reason"` // why a person must look
@@ -181,6 +191,10 @@ func writeFile(path string, b []byte) error {
 
 // workerID is the worker's name without the code of its host.
 func (j *Job) workerID() string { return j.Worker[strings.LastIndex(j.Worker, "-")+1:] }
+
+func (j *Job) box(network bool) Box {
+	return Box{Dir: j.Dir, Copy: j.Copy, Cache: j.Cache, Read: j.Settings.Read, Env: j.Settings.EnvFor(j.workerID()), Network: network}
+}
 
 func (j *Job) limit() time.Duration { return time.Duration(j.Settings.TimeLimitMinutes) * time.Minute }
 
@@ -266,7 +280,7 @@ func (r *runner) note(name, text string) error {
 
 func (r *runner) setup(ctx context.Context) error {
 	j := r.job
-	dir, fresh, err := r.tree.Open(ctx)
+	place, fresh, err := r.tree.Open(ctx)
 	if errors.Is(err, ErrUnreachable) {
 		return err
 	}
@@ -274,7 +288,7 @@ func (r *runner) setup(ctx context.Context) error {
 		j.person("Making the worktree failed: " + err.Error())
 		return nil
 	}
-	j.Dir, j.Delivery.Branch = dir, fmt.Sprintf("%s%d", j.Settings.BranchPrefix, j.Number)
+	j.Place, j.Delivery.Branch = place, fmt.Sprintf("%s%d", j.Settings.BranchPrefix, j.Number)
 	for _, c := range r.commands(ctx, j.Settings.Setup, j.Settings.Network || fresh) {
 		if c.Problem != "" {
 			j.person(fmt.Sprintf("The setup command `%s` failed: %s\n\n%s", c.Line, c.Problem, fence(c.Output)))
@@ -298,7 +312,7 @@ func (r *runner) commands(ctx context.Context, lines []string, network bool) []C
 			out = append(out, c)
 			continue
 		}
-		res, err := r.builder.Command(ctx, Command{Dir: j.Dir, Line: line, Env: j.Settings.EnvFor(j.workerID()), Network: network, Limit: left})
+		res, err := r.builder.Command(ctx, Command{Box: j.box(network), Line: line, Limit: left})
 		c.Output = tail(res.Output)
 		switch {
 		case err != nil:
@@ -338,8 +352,8 @@ func answerSchema(answers ...string) json.RawMessage {
 func (r *runner) run(ctx context.Context, title, name, prompt string, answers ...string) (answer, bool, error) {
 	j := r.job
 	b := Brief{
-		Dir: j.Dir, Title: fmt.Sprintf("%s #%d, %s", j.Repo, j.Number, title), Prompt: prompt, Model: j.Builder.Model, Effort: j.Builder.ReasoningEffort,
-		Schema: answerSchema(answers...), Env: j.Settings.EnvFor(j.workerID()), Limit: j.limit(),
+		Box: j.box(j.Settings.Network), Title: fmt.Sprintf("%s #%d, %s", j.Repo, j.Number, title), Prompt: prompt, Model: j.Builder.Model, Effort: j.Builder.ReasoningEffort,
+		Schema: answerSchema(answers...), Limit: j.limit(),
 	}
 	if err := r.note(name+"-prompt.txt", prompt); err != nil {
 		return answer{}, false, err

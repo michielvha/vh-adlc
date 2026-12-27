@@ -97,8 +97,8 @@ func (s *Service) choose(ctx context.Context, dir string, r source, b BuilderSet
 		return 0, "", err
 	}
 	got, err := s.Builders[b.Harness].Run(ctx, Brief{
-		Dir: empty, Title: r.repo + ", choosing an issue", Prompt: pickRules + "\n\n" + list, Model: b.Model, Effort: b.ReasoningEffort,
-		Schema: schema, Limit: time.Duration(r.rules.Settings.TimeLimitMinutes) * time.Minute, ReadOnly: true,
+		Box: Box{Dir: empty, ReadOnly: true}, Title: r.repo + ", choosing an issue", Prompt: pickRules + "\n\n" + list, Model: b.Model, Effort: b.ReasoningEffort,
+		Schema: schema, Limit: time.Duration(r.rules.Settings.TimeLimitMinutes) * time.Minute,
 	})
 	if err != nil {
 		return 0, "", err

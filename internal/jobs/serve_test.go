@@ -181,7 +181,7 @@ func newHost(t *testing.T, q *fakeQueue, workers ...string) *host {
 		Dir: t.TempDir(), Repos: []string{"o/r"}, Workers: workers,
 		Rules:    func(context.Context, string) (Rules, error) { return Rules{Settings: settings}, nil },
 		Queue:    func(string, *Settings) Queue { return q },
-		Tree:     func(*Job) Tree { return &fakeTree{commits: []string{"c"}} },
+		Tree:     func(string, *Job) Tree { return &fakeTree{commits: []string{"c"}} },
 		Builders: map[string]Builder{"one": h.builder},
 		Reviewer: func(Review) Reviewer {
 			return reviewFunc(func(context.Context, ReviewBrief) (Reviewed, error) { return Reviewed{Model: "r"}, nil })
@@ -538,7 +538,7 @@ func TestServeOriginAway(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		q := newQueue(labelled(1, "agent-job"), labelled(2, "agent-job"), labelled(3, "agent-job"))
 		h := newHost(t, q, "a-1")
-		h.Tree = func(*Job) Tree { return &fakeTree{open: ErrUnreachable} }
+		h.Tree = func(string, *Job) Tree { return &fakeTree{open: ErrUnreachable} }
 		h.run(t)
 		after(time.Hour)
 		h.stop()

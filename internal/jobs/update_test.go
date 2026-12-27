@@ -256,7 +256,7 @@ func TestServeDrainsPastAWaitingJob(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		q := newQueue(labelled(1, "agent-job"))
 		h := newHost(t, q, "a-1")
-		h.Tree = func(*Job) Tree { return &fakeTree{open: ErrUnreachable} }
+		h.Tree = func(string, *Job) Tree { return &fakeTree{open: ErrUnreachable} }
 		start := time.Now()
 		h.Update = func(context.Context) bool { return time.Since(start) > time.Hour }
 		if err := h.Run(t.Context()); !errors.Is(err, ErrUpdate) || time.Since(start) > 80*time.Minute || len(q.results) != 0 {

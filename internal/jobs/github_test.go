@@ -706,3 +706,30 @@ func TestCandidates(t *testing.T) {
 		t.Errorf("candidates = %+v although the permission could not be read", got)
 	}
 }
+
+func TestPropose(t *testing.T) {
+	var asked []string
+	var sent map[string]string
+	open := `[]`
+	g := &GitHub{Repo: "o/r", run: func(_ context.Context, stdin []byte, args ...string) ([]byte, error) {
+		call := args[2] + " " + args[3]
+		asked = append(asked, call)
+		switch call {
+		case "GET repos/o/r/pulls?state=open&head=o%3Ajob%2F7":
+			return []byte(open), nil
+		case "GET repos/o/r":
+			return []byte(`{"default_branch":"trunk"}`), nil
+		case "POST repos/o/r/pulls":
+			return []byte(`{"html_url":"https://example.test/1"}`), json.Unmarshal(stdin, &sent)
+		}
+		return nil, errTest
+	}}
+	got, err := g.Propose(t.Context(), 7, "a title", "job/7")
+	if err != nil || got != "https://example.test/1" || sent["head"] != "job/7" || sent["base"] != "trunk" || sent["title"] != "a title" || !strings.Contains(sent["body"], "#7") {
+		t.Errorf("pull request = %q, %v, sent %v", got, err, sent)
+	}
+	open, asked = `[{"html_url":"https://example.test/0"}]`, nil
+	if got, err = g.Propose(t.Context(), 7, "a title", "job/7"); err != nil || got != "https://example.test/0" || len(asked) != 1 {
+		t.Errorf("second pull request = %q, %v after %q", got, err, asked)
+	}
+}

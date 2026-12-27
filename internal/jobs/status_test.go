@@ -129,7 +129,7 @@ func TestStatusOfAService(t *testing.T) {
 		q := newQueue(labelled(1, "agent-job"))
 		h := newHost(t, q, "a-1")
 		var reachable atomic.Bool
-		h.Tree = func(*Job) Tree {
+		h.Tree = func(string, *Job) Tree {
 			if !reachable.Load() {
 				return &fakeTree{open: ErrUnreachable}
 			}

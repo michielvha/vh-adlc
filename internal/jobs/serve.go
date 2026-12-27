@@ -46,8 +46,8 @@ type Service struct {
 
 	Rules    func(ctx context.Context, repo string) (Rules, error)
 	Queue    func(repo string, s *Settings) Queue
-	Tree     func(j *Job) Tree
-	Builders map[string]Builder // those installed on this host
+	Tree     func(dir string, j *Job) Tree // dir is the job folder
+	Builders map[string]Builder            // those installed on this host
 	Reviewer func(r Review) Reviewer
 	FreeGB   func() (int, error)
 	Log      func(string)
@@ -330,7 +330,7 @@ func (s *Service) step(ctx context.Context, dir string, j *Job) error {
 		return fmt.Errorf("the builder %s is not installed on this host", j.Builder.Harness)
 	}
 	r := runner{
-		dir: dir, job: j, tree: s.Tree(j), builder: b, reviewer: s.Reviewer(j.Settings.Review),
+		dir: dir, job: j, tree: s.Tree(dir, j), builder: b, reviewer: s.Reviewer(j.Settings.Review),
 		finish: func(ctx context.Context, j *Job, report string) error {
 			return q.Finish(ctx, j.Number, j.Request, j.Ready, report)
 		},
