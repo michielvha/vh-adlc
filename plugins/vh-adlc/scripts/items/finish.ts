@@ -1,5 +1,5 @@
 import { Checkout, inspect, worktrees } from "../branches/branches";
-import { alone, items, readItem, removeItem, resource, writeItem, type Context, type Item } from "./item";
+import { alone, items, readItem, removeItem, withScripts, writeItem, type Context, type Item } from "./item";
 import { defaultBranch } from "./start";
 
 export interface Result { name: string; complete: boolean; removed: string[]; kept: string[]; also: Result[]; restore?: string }
@@ -75,7 +75,7 @@ function prove(c: Context, checkout: Checkout, item: Item, tip: string, o: Finis
     checkout.git(["fetch", "--quiet", "--no-tags", "origin"]);
     const main = defaultBranch(checkout);
     if (worked && checkout.ok(["merge-base", "--is-ancestor", tip, `refs/remotes/origin/${main}`])) return { how: `on ${main}`, tip, merged: true };
-    for (const pull of checkout.merged(item.branch)) if (pull.sha !== item.start && checkout.hasCommit(pull.sha, pull.number) && checkout.ancestor(tip, pull.sha)) return { how: `in merged pull request #${pull.number}`, tip, merged: true };
+    for (const pull of checkout.merged(item.branch)) if (!item.earlier.includes(pull.number) && checkout.hasCommit(pull.sha, pull.number) && checkout.ancestor(tip, pull.sha)) return { how: `in merged pull request #${pull.number}`, tip, merged: true };
     return { reason: worked ? `not proven merged into ${main}` : `branch ${item.branch} has no commit of its own` };
   } catch (error) { return { reason: said(error) }; }
 }
@@ -98,12 +98,13 @@ function release(c: Context, checkout: Checkout, item: Item, result: Result): bo
   const running = item.chats.filter(chat => c.live?.(chat));
   if (running.length) { result.kept.push(...running.map(chat => `${chat.harness} chat ${chat.id} still runs: archive it, then run finish again`)); return false; }
   const tree = item.worktree ? worktrees(checkout).find(t => t.path === item.worktree) : undefined;
-  for (const name of item.resources) {
-    const command = c.settings.resources[name]?.remove;
-    const done = command === undefined ? undefined : resource(c, item, command);
+  const freed = !item.resources.length || withScripts(c, item, run => item.resources.every(name => {
+    const command = c.settings.resources[name]?.remove, done = command === undefined ? undefined : run(command);
     if (done?.code !== 0) { result.kept.push(`${name}: ${done ? done.stderr.trim() || `exit ${done.code}` : "the settings no longer say how to remove it"}`); return false; }
     result.removed.push(name);
-  }
+    return true;
+  }));
+  if (!freed) return false;
   if (!tree) return true;
   if (tree.locked) checkout.git(["worktree", "unlock", tree.path]);
   const gone = checkout.call(["worktree", "remove", tree.path]);

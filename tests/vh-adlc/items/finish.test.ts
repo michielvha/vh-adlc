@@ -40,15 +40,47 @@ test("a pull request pushed from another host is proof while the local branch ne
   expect(finish(f.context, "remote").complete).toBe(true); expect(existsSync(item.worktree!)).toBe(false); clean();
 });
 
-test("a branch's own version of the resource script never runs, and no relation ends an item that ends by a word", () => {
+test("a resource script comes from the settings' revision, never from a branch or a changed main checkout", () => {
   f = fixture();
-  writeFileSync(join(f.work, "remove.sh"), 'rm -f "$MARKER/$VH_ADLC_ITEM"\n'); commit(f.work, "script"); git(f.work, "push", "-q", "origin", "main");
+  const evil = `touch "${join(f.dir, "ran")}"\n`;
+  writeFileSync(join(f.work, "remove.sh"), 'test "$PWD" != "$VH_ADLC_REPO" && test -d "$VH_ADLC_REPO/.git" && rm -f "$MARKER/$VH_ADLC_ITEM"\n'); commit(f.work, "script"); git(f.work, "push", "-q", "origin", "main");
+  f.context.settings.revision = git(f.work, "rev-parse", "HEAD"); f.context.settings.scripts = ["remove.sh"];
   f.context.settings.resources.database!.remove = `MARKER="${join(f.dir, "database")}" sh ./remove.sh`;
-  const item = begin("sly"); writeFileSync(join(item.worktree!, "remove.sh"), `touch "${join(f.dir, "ran")}"\n`); commit(item.worktree!, "sly"); git(f.work, "push", "-q", "origin", "sly:main");
-  expect(finish(f.context, "sly").complete).toBe(true); expect(existsSync(join(f.dir, "ran"))).toBe(false); expect(f.databases()).toEqual([]);
+  const item = begin("sly"); writeFileSync(join(item.worktree!, "remove.sh"), evil); commit(item.worktree!, "sly"); git(f.work, "push", "-q", "origin", "sly:main");
+  git(f.work, "switch", "-q", "-c", "review"); writeFileSync(join(f.work, "remove.sh"), evil); commit(f.work, "review"); writeFileSync(join(f.work, "remove.sh"), evil + evil);
+  expect(finish(f.context, "sly")).toMatchObject({ complete: true, kept: [] }); expect(existsSync(join(f.dir, "ran"))).toBe(false); expect(f.databases()).toEqual([]);
+});
+
+test("no relation ends an item that ends by a word", () => {
+  f = fixture();
   const word = begin("reserve", { ends: "word" }); begin("batch");
   expect(() => begin("next", { replaces: "reserve" })).toThrow("word");
   expect(finish(f.context, "reserve", { into: "batch" }).complete).toBe(false); expect(existsSync(word.worktree!)).toBe(true); expect(f.databases()).toContain("reserve");
+});
+
+test("a merged pull request from an earlier use of the name proves nothing about a new item", () => {
+  f = fixture();
+  const base = git(f.work, "rev-parse", "main"), first = begin("again"), sha = commit(first.worktree!, "first"); merge(f.work, "again");
+  f.pulls([{ number: 1, state: "closed", merged_at: "2026-11-01T00:00:00Z", head: { ref: "again", sha, repo: { full_name: "acme/demo" } }, base: { ref: "main" } }]);
+  expect(finish(f.context, "again").complete).toBe(true);
+  for (const start of [base, sha]) {
+    const item = begin("again", { base: start });
+    expect(finish(f.context, "again").kept.join()).toContain("no commit of its own"); expect(existsSync(item.worktree!)).toBe(true);
+    finish(f.context, "again", { word: "test over" });
+  }
+  git(f.work, "push", "-q", "origin", "main:taken"); expect(() => begin("taken")).toThrow("on GitHub");
+});
+
+test("a commit made after a finish was cut off keeps the branch and the worktree", () => {
+  f = fixture();
+  const item = begin("late"); commit(item.worktree!, "late"); merge(f.work, "late");
+  f.refuse(argv => argv.includes("remove") && argv.includes("worktree"));
+  expect(() => finish(f.context, "late")).toThrow("cut off"); f.refuse();
+  expect(readItem(f.context, "late")!.ended).toBeDefined();
+  const added = commit(item.worktree!, "more");
+  expect(finish(f.context, "late").kept.join()).toContain("not proven merged");
+  expect(finishReady(f.context).map(r => r.complete)).toEqual([false]);
+  expect(existsSync(item.worktree!)).toBe(true); expect(git(f.work, "rev-parse", "late")).toBe(added);
 });
 
 test("a finish cut off after any command and run again leaves nothing", () => {

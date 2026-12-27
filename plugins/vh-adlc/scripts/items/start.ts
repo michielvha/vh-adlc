@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Checkout, worktrees } from "../branches/branches";
-import { alone, items, readItem, resource, valid, writeItem, type Chat, type Context, type Ending, type Item } from "./item";
+import { alone, items, readItem, valid, withScripts, writeItem, type Chat, type Context, type Ending, type Item } from "./item";
 
 export interface StartOptions { name: string; purpose: string; base?: string; ends?: Ending; resources?: string[]; chats?: Chat[]; replaces?: string; waits?: string }
 
@@ -26,10 +26,12 @@ export function start(c: Context, o: StartOptions): Item {
       const made = checkout.ok(["show-ref", "--verify", "--quiet", `refs/heads/${item.branch}`]);
       checkout.git(["worktree", "add", "--quiet", "--lock", "--reason", `vh-adlc item ${item.name}: ${item.purpose}`, ...(made ? [path, item.branch] : ["--no-track", "-b", item.branch, path, item.start])]);
     }
-    for (const name of item.resources) {
-      const result = resource(c, item, c.settings.resources[name]!.create);
-      if (result.code !== 0) throw new Error(`making ${name} failed: ${result.stderr.trim()}`);
-    }
+    if (item.resources.length) withScripts(c, item, run => {
+      for (const name of item.resources) {
+        const result = run(c.settings.resources[name]!.create);
+        if (result.code !== 0) throw new Error(`making ${name} failed: ${result.stderr.trim()}`);
+      }
+    });
     return item;
   });
 }
@@ -40,11 +42,13 @@ function create(c: Context, checkout: Checkout, o: StartOptions): Item {
   const running = items(c).filter(item => item.owner === c.chat && item.chats.some(chat => c.live?.(chat)));
   if (running.length >= c.settings.max_running) throw new Error(`max_running is ${c.settings.max_running} and these still run: ${running.map(item => item.name).join(", ")}`);
   if (checkout.ok(["show-ref", "--verify", "--quiet", `refs/heads/${o.name}`])) throw new Error(`branch ${o.name} exists already`);
+  // The item's end deletes the branch on GitHub too, so it must not be somebody else's.
+  if (checkout.git(["ls-remote", "--heads", "origin", `refs/heads/${o.name}`]).trim()) throw new Error(`branch ${o.name} exists already on GitHub`);
   checkout.git(["fetch", "--quiet", "--no-tags", "origin"]);
   const base = o.base ?? `origin/${defaultBranch(checkout)}`;
   return writeItem(c, {
     name: o.name, purpose: o.purpose.trim(), ends: o.ends ?? "merge", owner: c.chat, repo: worktrees(checkout)[0]!.path, start: checkout.git(["rev-parse", "--verify", `${base}^{commit}`]).trim(), branch: o.name,
-    worktree: join(c.settings.worktrees, o.name), resources: o.resources ?? [], chats: o.chats ?? [], ...(o.replaces ? { replaces: o.replaces } : {}), ...(o.waits ? { waits: o.waits } : {}),
+    worktree: join(c.settings.worktrees, o.name), resources: o.resources ?? [], chats: o.chats ?? [], earlier: checkout.merged(o.name).map(pull => pull.number), ...(o.replaces ? { replaces: o.replaces } : {}), ...(o.waits ? { waits: o.waits } : {}),
   });
 }
 export function defaultBranch(checkout: Checkout): string {

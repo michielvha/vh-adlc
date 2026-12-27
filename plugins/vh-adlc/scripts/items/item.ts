@@ -1,19 +1,23 @@
 // The record of a work item: what only its creator knows. Git and GitHub are read each time, never copied here.
-import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Run } from "../branches/branches";
+import type { Result, Run } from "../branches/branches";
 
 export type Ending = "merge" | "chat" | "word";
 export interface Chat { harness: "claude" | "codex"; id: string; archived?: boolean }
 export interface Item {
   name: string; purpose: string; ends: Ending; owner: string; repo: string; start: string; branch: string;
   worktree?: string; resources: string[]; chats: Chat[]; replaces?: string; waits?: string;
+  /** Pull requests merged under this branch name before the item began; they prove nothing about it. */
+  earlier: number[];
   /** The item whose branch took this one's commits; only the branch is left then. */
   into?: string;
   /** Written once the ending is proven, so an interrupted finish goes on after the branch is gone. */
   ended?: { how: string; tip: string; merged: boolean };
 }
-export interface Settings { worktrees: string; max_running: number; disposable: string[]; resources: Record<string, { create: string; remove: string }> }
+/** `revision` is the commit the settings were read from, and `scripts` the paths its resource commands need. */
+export interface Settings { revision: string; scripts: string[]; worktrees: string; max_running: number; disposable: string[]; resources: Record<string, { create: string; remove: string }> }
 export interface Context {
   repo: string; repository: string; state: string; run: Run; chat: string; settings: Settings;
   capacity: () => { ok: boolean; detail: string };
@@ -68,6 +72,20 @@ export function alone<T>(c: Context, name: string, work: () => T): T {
   }
   try { return work(); } finally { rmSync(path, { force: true }); }
 }
-/** Runs a repository's own command in its main checkout, so an item's branch cannot supply the script. */
-export const resource = (c: Context, item: Item, command: string) =>
-  c.run(["sh", "-c", 'cd "$1" && VH_ADLC_ITEM="$2" VH_ADLC_WORKTREE="$3" exec sh -c "$4"', "sh", item.repo, item.name, item.worktree ?? "", command]);
+/**
+ * Gives `work` a function that runs a repository's own command in a copy of its scripts at the settings' revision.
+ * No checkout supplies the script, neither the item's branch nor what the main checkout happens to hold.
+ */
+export function withScripts<T>(c: Context, item: Item, work: (run: (command: string) => Result) => T): T {
+  const copy = mkdtempSync(join(tmpdir(), "vh-adlc-items-"));
+  try {
+    if (c.settings.scripts.length) {
+      const tar = join(copy, ".scripts.tar");
+      for (const argv of [["git", "-C", item.repo, "archive", "--format=tar", "-o", tar, c.settings.revision, "--", ...c.settings.scripts], ["tar", "-xf", tar, "-C", copy]]) {
+        const made = c.run(argv);
+        if (made.code !== 0) return work(() => ({ ...made, stderr: `reading its scripts at ${c.settings.revision} failed: ${made.stderr.trim()}` }));
+      }
+    }
+    return work(command => c.run(["sh", "-c", 'cd "$1" && VH_ADLC_REPO="$2" VH_ADLC_ITEM="$3" VH_ADLC_WORKTREE="$4" exec sh -c "$5"', "sh", copy, item.repo, item.name, item.worktree ?? "", command]));
+  } finally { rmSync(copy, { recursive: true, force: true }); }
+}

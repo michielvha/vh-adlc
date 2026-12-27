@@ -40,7 +40,7 @@ export function fixture() {
   };
   const context: Context = {
     repo: work, repository: "acme/demo", state: join(dir, "state"), run, chat: "owner-chat",
-    settings: { worktrees: join(dir, "trees"), max_running: 3, disposable: [], resources: { database: { create: `touch "${marker}/$VH_ADLC_ITEM"`, remove: `rm -f "${marker}/$VH_ADLC_ITEM"` } } },
+    settings: { worktrees: join(dir, "trees"), max_running: 3, disposable: [], revision: "origin/main", scripts: [], resources: { database: { create: `touch "${marker}/$VH_ADLC_ITEM"`, remove: `rm -f "${marker}/$VH_ADLC_ITEM"` } } },
     capacity: () => ({ ok: true, detail: "" }), busy: () => [],
   };
   return {
