@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -171,28 +172,45 @@ func (b *tailBuffer) String() string {
 // findProgram returns the program behind a command name. A package manager may
 // put a script in front of it, which needs a runtime that a job does not have;
 // the patterns say where the program itself is, seen from that script.
+//
+// Another program may put a script of the same name on PATH that only offers to
+// install the real one, so the rest of PATH counts too.
 func findProgram(name string, patterns ...string) (string, error) {
-	path, err := exec.LookPath(name)
-	if err != nil {
-		return "", err
-	}
-	if path, err = filepath.EvalSymlinks(path); err != nil {
-		return "", err
-	}
-	script, err := isScript(path)
-	if err != nil || !script {
-		return path, err
-	}
-	for _, pattern := range patterns {
-		found, err := filepath.Glob(filepath.Join(filepath.Dir(path), pattern))
+	var scripts []string
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		if !filepath.IsAbs(dir) {
+			continue
+		}
+		path, err := exec.LookPath(filepath.Join(dir, name))
 		if err != nil {
+			continue
+		}
+		if path, err = filepath.EvalSymlinks(path); err != nil {
 			return "", err
 		}
-		if len(found) == 1 {
-			return filepath.EvalSymlinks(found[0])
+		if script, err := isScript(path); err != nil {
+			return "", err
+		} else if !script {
+			return path, nil
 		}
+		for _, pattern := range patterns {
+			found, err := filepath.Glob(filepath.Join(filepath.Dir(path), pattern))
+			if err != nil {
+				return "", err
+			}
+			if len(found) != 1 {
+				continue
+			}
+			if script, err := isScript(found[0]); err == nil && !script {
+				return filepath.EvalSymlinks(found[0])
+			}
+		}
+		scripts = append(scripts, path)
 	}
-	return "", fmt.Errorf("%s is a script, and the program it starts was not found", path)
+	if len(scripts) == 0 {
+		return "", fmt.Errorf("%s is not on PATH", name)
+	}
+	return "", fmt.Errorf("%s: a script, and the program it starts was not found", strings.Join(scripts, ", "))
 }
 
 func isScript(path string) (bool, error) {

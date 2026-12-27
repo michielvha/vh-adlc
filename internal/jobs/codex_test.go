@@ -28,6 +28,7 @@ type fakeServer struct {
 	turn         map[string]any
 	limits       string
 	hangUp       bool // ends during the turn
+	servers      []any
 }
 
 type pipe struct {
@@ -150,6 +151,13 @@ func (f *fakeServer) answer(method string, p map[string]any) (any, string) {
 		f.prompt, _ = input[0].(map[string]any)["text"].(string)
 		f.schema = p["outputSchema"]
 		return map[string]any{"turn": map[string]any{"id": "turn-1", "status": "inProgress"}}, ""
+	case "mcpServerStatus/list":
+		if p["threadId"] != "thread-1" {
+			return map[string]any{"data": []any{}}, "" // as the real one does
+		}
+		return map[string]any{"data": f.servers}, ""
+	case "command/exec":
+		return map[string]any{"exitCode": 0, "stdout": "sandbox-holds"}, ""
 	case "account/rateLimits/read":
 		return json.RawMessage(f.limits), ""
 	}

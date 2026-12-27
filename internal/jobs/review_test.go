@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -140,6 +141,23 @@ func TestReviewWithClaude(t *testing.T) {
 	} {
 		if _, _, err := readClaude([]byte(out)); err == nil || errors.Is(err, ErrNoVerdict) != (is != nil) {
 			t.Errorf("%s: %v", out, err)
+		}
+	}
+}
+
+func TestReviewClientInstalled(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "client")
+	for script, ok := range map[string]bool{
+		"echo extracting; echo 'GitHub Copilot CLI 1.0.129.'":                true, // it may say more
+		"[ \"$1\" = --version ] && echo 'GitHub Copilot CLI 1.0.129.'":       true,
+		"echo 'GitHub Copilot CLI was not found. Run copilot'; exit 127":     false,
+		"echo 'GitHub Copilot CLI was not found. Run copilot to install it'": false,
+	} {
+		if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil { //nolint:gosec // It has to be a program.
+			t.Fatal(err)
+		}
+		if err := newCopilot(nil, path, "/nowhere", "claude-opus-5.6").Installed(t.Context()); (err == nil) != ok {
+			t.Errorf("%s: %v", script, err)
 		}
 	}
 }

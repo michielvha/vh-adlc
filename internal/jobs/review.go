@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
+	"regexp"
 	"strings"
 )
 
@@ -29,6 +32,8 @@ type reviewClient struct {
 	args  []string
 	env   map[string]string
 	login func() (Login, error)
+	// known is in what the program answers to --version.
+	known *regexp.Regexp
 	// read finds the last message and the model in what the program wrote.
 	read func(out []byte) (text, model string, err error)
 	// may reports whether the model that ran is one that may review.
@@ -40,6 +45,25 @@ type reviewClient struct {
 func (c *reviewClient) SignedIn() error {
 	_, err := c.login()
 	return err
+}
+
+// Installed returns an error when the program is not the client it should be.
+func (c *reviewClient) Installed(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, askLimit)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, c.path, "--version") //nolint:gosec // The user's own client.
+	cmd.Env = os.Environ()
+	for name, value := range c.env {
+		cmd.Env = append(cmd.Env, name+"="+value)
+	}
+	out, err := cmd.CombinedOutput()
+	if err == nil && !c.known.Match(out) {
+		err = errors.New("it is another program")
+	}
+	if err != nil {
+		return fmt.Errorf("%s is not a working review client: %w: %s", c.path, err, tail(string(out)))
+	}
+	return nil
 }
 
 // Review implements Reviewer.

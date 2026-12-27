@@ -25,7 +25,7 @@ The service never merges. By default it also pushes nothing.
 
 - A Linux host with systemd 254 or newer. Other systems are refused, also WSL.
 - `git`, an authenticated `gh` whose login can write to the repository, and [Codex](https://developers.openai.com/codex/cli)
-  signed in with `codex login`.
+  0.177.1 or newer, signed in with `codex login`.
 - A reviewer: Copilot CLI, signed in with its own `copilot login`, or Claude Code, signed in with `claude`.
 - Services that go on after you log out: `loginctl enable-linger`.
 
@@ -55,7 +55,7 @@ checks:
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `schema_version` | required | `1`. |
-| `builders` | required | A list; the first is the default. Each has a `harness`, for now only `codex`, and optionally `model`, `reasoning_effort` and `weekly_limit_percent`. From that share of the weekly allowance on, no new job starts. |
+| `builders` | required | A list; the first is the default. Each has a `harness`, for now only `codex`, and optionally `model`, `reasoning_effort` and `weekly_limit_percent`. From that share of the weekly allowance on, no new job starts. Without `model`, Codex uses its default, which can change; the comment on each job names the one that ran. |
 | `review` | required | A `harness`, `copilot` or `claude`, and a `model`. A model of the builder's family is refused. |
 | `labels` | the names below | Other names for `job`, `priority`, `running`, `ready` and `needs_person`. |
 | `branch_prefix` | `job/` | Issue 12 gets the branch `job/12`. |
@@ -67,13 +67,16 @@ checks:
 | `setup` | none | Commands that prepare a new worktree. |
 | `checks` | none | Commands that must pass. |
 | `env` | none | Variables for setup, runs and checks. `{worker}` becomes the worker's ID. Not for secrets. |
-| `read` | none | More paths the commands may read, such as a toolchain in your home directory. |
+| `read` | none | More paths the commands may read, such as a toolchain outside `/usr`. Programs in their `bin` directory are found by name: `/usr/local/go` makes `go` work. |
 | `network` | `false` | Whether commands may use the network. |
 | `deliver` | `branch` | `branch` keeps the result local, `push` pushes the branch, `pull_request` also opens a pull request. |
 | `writers_only` | `false` | In a private repository, take only issues whose whole text is by people with write access. A public one always works this way. |
 | `pick` | off | Let the service choose a clear issue when no job is left: `labels` to choose from, and `exclude`. |
 
 An unknown field stops the jobs of that repository until it is fixed.
+
+Checks run with the programs in `/usr/local/bin`, `/usr/bin`, `/bin` and the paths in `read`, not with the `PATH` of your shell. When a
+check cannot find its program, the job goes to a person at once.
 
 ## Install
 
@@ -86,7 +89,7 @@ VH_ADLC=$(bash scripts/ensure-vh-adlc.sh)
 
 Repeat `--repo` for more repositories and `--worker` for more jobs at the same time. `install` first proves that this host
 ends a job with everything it started, that commands cannot read your logins, and that the logins work. When something is
-missing it says what, and changes nothing. Run it again to change the repositories or the workers.
+missing it says what, and changes nothing. When the service starts, it creates the labels the repository does not have yet. Run it again to change the repositories or the workers.
 
 | Command | What it does |
 | --- | --- |
@@ -157,6 +160,8 @@ reason, and `jobs update` takes it. Install with `--no-auto-update` to turn this
 | You see | Do this |
 | --- | --- |
 | `install` says the services stop at logout | Run `loginctl enable-linger`. |
+| `install` says a review client does not work | Another program with that name may come first on your `PATH`, such as the `copilot` of an editor. Install Copilot CLI or Claude Code itself. |
+| `install` says Codex failed the test of its sandbox | Update Codex. |
 | `install` finds no review login | For Copilot, run `copilot login` once in a terminal; a login through `gh` does not count. For Claude Code, start `claude` and sign in. |
 | Finished work waits for a review for a long time | The reviewer's login ran out or it has no allowance. The service cannot renew the login of Claude Code: start `claude` on the host now and then, or use Copilot. |
 | A job keeps the running label | Its host is off, or the job waits; see `status` there. It goes on by itself. |

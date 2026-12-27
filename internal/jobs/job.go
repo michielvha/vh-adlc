@@ -106,6 +106,7 @@ type Reviewer interface {
 type Check struct {
 	Line    string `json:"line"`
 	Problem string `json:"problem"` // empty when it passed
+	NotRun  bool   `json:"not_run"` // the host could not start it, which no builder can fix
 	Output  string `json:"output"`
 }
 
@@ -320,7 +321,9 @@ func (r *runner) commands(ctx context.Context, lines []string, network bool) []C
 		c.Output = tail(res.Output)
 		switch {
 		case err != nil:
-			c.Problem = err.Error()
+			c.Problem, c.NotRun = err.Error(), !errors.Is(err, ErrTimeLimit)
+		case res.Code == 126 || res.Code == 127: // what a shell says for a program it cannot start
+			c.Problem, c.NotRun = fmt.Sprintf("a program could not be started (exit code %d)", res.Code), true
 		case res.Code != 0:
 			c.Problem = fmt.Sprintf("exit code %d", res.Code)
 		}
@@ -463,6 +466,12 @@ func (r *runner) check(ctx context.Context) error {
 		return nil
 	}
 	j.Checks = r.commands(ctx, j.Settings.Checks, j.Settings.Network)
+	for _, c := range j.Checks {
+		if c.NotRun {
+			j.person(fmt.Sprintf("The check `%s` cannot run on this host: %s. Install what it needs there, or name its directory in the setting `read`.", c.Line, c.Problem))
+			return nil
+		}
+	}
 	dirty, err := r.tree.Dirty(ctx)
 	if err != nil {
 		j.person("Looking for changed files after the checks failed: " + err.Error())

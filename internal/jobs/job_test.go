@@ -256,6 +256,24 @@ func TestJobEndsWithAPerson(t *testing.T) {
 		"setup fails": {func(jt *jobTest) {
 			jt.builder.command = func(int, string) (Result, error) { return Result{Code: 3, Output: "no such tool"}, nil }
 		}, "no such tool", 0},
+		"check without its program": {func(jt *jobTest) {
+			jt.builder.runs = []func() (string, error){jt.builder.says("done")}
+			jt.builder.command = func(_ int, line string) (Result, error) {
+				if line == jt.job.Settings.Checks[0] {
+					return Result{Code: 127, Output: "go: not found"}, nil
+				}
+				return Result{}, nil
+			}
+		}, "cannot run on this host", 1},
+		"check that cannot start": {func(jt *jobTest) {
+			jt.builder.runs = []func() (string, error){jt.builder.says("done")}
+			jt.builder.command = func(_ int, line string) (Result, error) {
+				if line == jt.job.Settings.Checks[0] {
+					return Result{}, errors.New("no unit")
+				}
+				return Result{}, nil
+			}
+		}, "no unit", 1},
 		"worktree fails": {func(jt *jobTest) { jt.tree.open = errors.New("disk error") }, "disk error", 0},
 		"commit fails": {func(jt *jobTest) {
 			jt.builder.runs = []func() (string, error){jt.builder.says("done")}

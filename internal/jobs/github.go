@@ -310,6 +310,44 @@ func (g *GitHub) comment(ctx context.Context, number int, body string) error {
 	return err
 }
 
+// MakeLabels creates the labels that are missing. It leaves existing ones as
+// they are.
+func (g *GitHub) MakeLabels(ctx context.Context, builders []BuilderSettings) error {
+	type label struct {
+		Name        string `json:"name"`
+		Color       string `json:"color"`
+		Description string `json:"description"`
+	}
+	all := []label{
+		{g.Labels.Job, "1d76db", "Build this issue as an agent job"},
+		{g.Labels.Priority, "d93f0b", "Take this agent job before the others"},
+		{g.Labels.Running, "fbca04", "Set by the service: a host is building this"},
+		{g.Labels.Ready, "0e8a16", "Set by the service: built, checked and reviewed"},
+		{g.Labels.NeedsPerson, "b60205", "Set by the service: a person has to look"},
+	}
+	if len(builders) > 1 {
+		for _, b := range builders {
+			all = append(all, label{g.Labels.builder(b.Harness), "c5def5", "Build this agent job with " + b.Harness})
+		}
+	}
+	for _, l := range all {
+		path := g.path("labels/%s", url.PathEscape(l.Name))
+		_, err := g.api(ctx, "GET", path, nil)
+		if notFound(err) {
+			if _, err = g.api(ctx, "POST", g.path("labels"), l); err != nil {
+				// Another host may have made it just now.
+				if _, again := g.api(ctx, "GET", path, nil); again == nil {
+					err = nil
+				}
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (g *GitHub) addLabel(ctx context.Context, number int, label string) error {
 	_, err := g.api(ctx, "POST", g.path("issues/%d/labels", number), map[string][]string{"labels": {label}})
 	return err

@@ -49,7 +49,7 @@ func boxTest(t *testing.T, h Host) (*Codex, Box) {
 func TestCodexProgram(t *testing.T) {
 	c, b := boxTest(t, nil)
 	tools := filepath.Join(c.UserHome, "tools")
-	if err := os.Mkdir(tools, 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(tools, "bin"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	b.Read, b.Env = []string{tools}, map[string]string{"LD_PRELOAD": "fixture", "HOME": "/elsewhere"}
@@ -70,6 +70,9 @@ func TestCodexProgram(t *testing.T) {
 		if !strings.Contains(args, want) {
 			t.Errorf("the arguments miss %s", want)
 		}
+	}
+	if want := `"PATH"="` + tools + "/bin:" + boxPath + `"`; !strings.Contains(args, want) || !strings.Contains(args, "allow_login_shell=false") || p.Env["PATH"] != boxPath {
+		t.Errorf("the arguments miss %s", want)
 	}
 	if strings.Contains(args, "resolv") {
 		t.Error("a box without a network can read the name lookup")
@@ -202,6 +205,30 @@ func TestCodexRunTellsWhyTheServerEnded(t *testing.T) {
 	}
 }
 
+// The log of a server that did not end is no part of the reason.
+func TestCodexExplain(t *testing.T) {
+	log := "\x1b[2m2026-12-27T05:00:00Z\x1b[0m \x1b[33m WARN\x1b[0m codex_skills: no system skills\nno \x1b[1muser\x1b[0m session\n"
+	for err, want := range map[error]string{errServerEnded: "the app-server ended (Codex wrote: no user session)", errProbeStarted: errProbeStarted.Error()} {
+		c := &codexConn{errors: tailBuffer{limit: maxOutput}}
+		c.once.Do(func() {})
+		_, _ = c.errors.Write([]byte(log))
+		if got := c.explain(err).Error(); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}
+
+func TestProbeOutside(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "outside")
+	if err := probeOutside("a run", path); err != nil {
+		t.Error(err)
+	}
+	plant(t, path, "")
+	if err := probeOutside("a run", path); err == nil {
+		t.Error("a file outside was not noticed")
+	}
+}
+
 func TestProbeResult(t *testing.T) {
 	for code := range 50 {
 		for _, output := range []string{"", "sandbox-holds"} {
@@ -238,8 +265,29 @@ func TestFindProgram(t *testing.T) {
 	if _, err := findProgram("other"); err == nil {
 		t.Error("a missing program was found")
 	}
+	// Another program's script of that name comes first on PATH.
+	shim := filepath.Join(dir, "tool-shim", "tool")
+	plant(t, shim, "#!/bin/sh\nexit 127\n")
+	if err := os.Chmod(shim, 0o700); err != nil { //nolint:gosec // It has to be a program.
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", filepath.Dir(shim)+":"+bin)
+	if got, err := findProgram("tool", "../tool-*/tool", "../../tool-*/bin/tool"); err != nil || got != native {
+		t.Errorf("program behind another one's script = %q, %v", got, err)
+	}
 	link(t, native, filepath.Join(bin, "direct"))
 	if got, err := findProgram("direct"); err != nil || got != native {
 		t.Errorf("direct program = %q, %v", got, err)
+	}
+}
+
+// A server from the settings of a worktree may be slow to start.
+func TestProbeSeesAServerThatHasNotStarted(t *testing.T) {
+	for _, f := range []*fakeServer{{}, {servers: []any{map[string]any{"name": "probe"}}}} {
+		f.profile = codexProfile
+		err := (&Codex{}).probeThread(t.Context(), f.connect(), Box{Dir: "/work"}, "", filepath.Join(t.TempDir(), "started"))
+		if errors.Is(err, errProbeStarted) != (len(f.servers) > 0) || err != nil && len(f.servers) == 0 {
+			t.Errorf("with the servers %v: %v", f.servers, err)
+		}
 	}
 }

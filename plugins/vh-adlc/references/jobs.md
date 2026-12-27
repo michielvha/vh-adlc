@@ -21,8 +21,8 @@ gh api repos/OWNER/NAME/contents/.vh-adlc/jobs.yaml -H 'Accept: application/vnd.
 | `agent-job-ready` | The branch passed its checks and its review. | The service |
 | `agent-job-needs-person` | It stopped. The newest comment of the service says why. | The service |
 
-Never set or remove the three labels of the service. Create a missing label of the first kind with
-`gh label create NAME -R OWNER/NAME`.
+Never set or remove the three labels of the service. The service creates missing labels when it starts. Where it has not run
+yet, create the job and priority labels before the first job: `gh label create LABEL -R OWNER/NAME`.
 
 ## Who may write a job
 
@@ -75,7 +75,8 @@ goes on when that host is back.
 ## On a host
 
 `vh-adlc jobs status` prints the jobs of that host as JSON and changes nothing. `state` is `building`, `checking`,
-`reviewing`, `waiting`, `ready` or `needs_person`, and `reason` says why a job waits or needs a person. The labels on
+`reviewing`, `waiting`, `ready` or `needs_person`, and `reason` says why a job waits or needs a person. `review` is the last verdict on the commit in `commit`: `findings` when it named
+anything at all, also something that is not about the code. The labels on
 GitHub are right when the two differ, because a later attempt can run on another host.
 
 Settings, installation, updates and removal are in the

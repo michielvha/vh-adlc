@@ -29,6 +29,8 @@ type fakeGitHub struct {
 	before   func(request int) error // runs before a request is applied
 	after    func(request int) error // runs after it was applied
 	graph    func()                  // runs when the issue is read
+	labels   map[string]bool         // those of the repository
+	raced    string                  // a label that another host makes at the same moment
 }
 
 func newFake(t *testing.T) *fakeGitHub {
@@ -103,6 +105,13 @@ func (f *fakeGitHub) apply(stdin []byte, args []string) ([]byte, error) {
 		}
 	}
 	missing := errors.New("gh: Not Found (HTTP 404)")
+	const label = "repos/o/r/labels"
+	if name, ok := strings.CutPrefix(path, label+"/"); ok {
+		if name, _ = url.PathUnescape(name); !f.labels[name] {
+			return nil, missing
+		}
+		return []byte("{}"), nil
+	}
 	const issue = "repos/o/r/issues/7/"
 	switch {
 	case path == "graphql":
@@ -118,6 +127,20 @@ func (f *fakeGitHub) apply(stdin []byte, args []string) ([]byte, error) {
 			return nil, missing
 		}
 		return json.Marshal(map[string]string{"permission": p})
+	case path == label && method == "POST":
+		var in struct{ Name, Color, Description string }
+		if err := json.Unmarshal(stdin, &in); err != nil {
+			f.t.Fatal(err)
+		}
+		if f.labels == nil {
+			f.labels = map[string]bool{}
+		}
+		if f.labels[in.Name] || in.Name == f.raced || len(in.Color) != 6 || in.Description == "" {
+			f.labels[in.Name] = true
+			return nil, errors.New("gh: Validation Failed (HTTP 422)")
+		}
+		f.labels[in.Name] = true
+		return []byte("{}"), nil
 	case path == issue+"comments" && method == "POST":
 		var in struct{ Body string }
 		if err := json.Unmarshal(stdin, &in); err != nil {
@@ -731,5 +754,21 @@ func TestPropose(t *testing.T) {
 	open, asked = `[{"html_url":"https://example.test/0"}]`, nil
 	if got, err = g.Propose(t.Context(), 7, "a title", "job/7"); err != nil || got != "https://example.test/0" || len(asked) != 1 {
 		t.Errorf("second pull request = %q, %v after %q", got, err, asked)
+	}
+}
+
+func TestMakeLabels(t *testing.T) {
+	f := newFake(t)
+	f.labels, f.raced = map[string]bool{"agent-job": true}, "agent-job-running"
+	one, two := []BuilderSettings{{Harness: "one"}}, []BuilderSettings{{Harness: "one"}, {Harness: "two"}}
+	if err := f.client().MakeLabels(t.Context(), one); err != nil || len(f.labels) != 5 {
+		t.Errorf("labels = %v, %v", f.labels, err)
+	}
+	if err := f.client().MakeLabels(t.Context(), two); err != nil || len(f.labels) != 7 || !f.labels["agent-job:two"] {
+		t.Errorf("labels = %v, %v", f.labels, err)
+	}
+	f.before = func(int) error { return errors.New("no connection") }
+	if err := f.client().MakeLabels(t.Context(), one); err == nil {
+		t.Error("an unreachable GitHub was no error")
 	}
 }

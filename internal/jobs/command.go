@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -67,6 +68,9 @@ type App struct {
 	NewReviewer func(h Host, userHome string, r Review) (Reviewer, error)
 	NewGitHub   func(repo string, l Labels) *GitHub
 	Binary      func() (string, error) // the program that runs this
+
+	mu       sync.Mutex
+	prepared map[string]bool // repositories with their settings that are ready for jobs
 }
 
 // Run answers `vh-adlc jobs` and returns the exit code.
@@ -393,7 +397,45 @@ func (a *App) check(ctx context.Context, c Config) error {
 				return fmt.Errorf("%s: the reviewer: %w", s.name, err)
 			}
 		}
+		if err := a.clientWorks(ctx, review); err != nil {
+			return fmt.Errorf("%s: the reviewer: %w", s.name, err)
+		}
 	}
+	return nil
+}
+
+// clientWorks returns an error when the review client is not a working one. A
+// missing login or allowance is no reason to stop building.
+func (a *App) clientWorks(ctx context.Context, r Reviewer) error {
+	if c, ok := r.(interface{ Installed(context.Context) error }); ok {
+		return c.Installed(ctx)
+	}
+	return nil
+}
+
+// prepare does what a repository needs once before its first job: its labels
+// exist, and there is a client that can review.
+func (a *App) prepare(ctx context.Context, h Host, repo string, s *Settings) error {
+	key := fmt.Sprint(repo, s.Labels, s.Builders, s.Review)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.prepared[key] {
+		return nil
+	}
+	r, err := a.NewReviewer(h, a.Home, s.Review)
+	if err == nil {
+		err = a.clientWorks(ctx, r)
+	}
+	if err != nil {
+		return fmt.Errorf("the reviewer: %w", err)
+	}
+	if err := a.gitHub(repo, s).MakeLabels(ctx, s.Builders); err != nil {
+		return fmt.Errorf("making the labels: %w", err)
+	}
+	if a.prepared == nil {
+		a.prepared = map[string]bool{}
+	}
+	a.prepared[key] = true
 	return nil
 }
 
@@ -577,8 +619,14 @@ func (a *App) service(h Host, code string, c Config, repos []served, u *Updater)
 	s := &Service{
 		Dir: a.dir("jobs"), Log: a.Log,
 		FreeGB: func() (int, error) { return freeGB(a.dir()) },
-		Rules:  func(ctx context.Context, repo string) (Rules, error) { return a.rules(ctx, byName[repo]) },
-		Queue:  func(repo string, set *Settings) Queue { return a.gitHub(repo, set) },
+		Rules: func(ctx context.Context, repo string) (Rules, error) {
+			r, err := a.rules(ctx, byName[repo])
+			if err == nil {
+				err = a.prepare(ctx, h, repo, &r.Settings)
+			}
+			return r, err
+		},
+		Queue: func(repo string, set *Settings) Queue { return a.gitHub(repo, set) },
 		Tree: func(dir string, j *Job) Tree {
 			r := byName[j.Repo]
 			return &jobTree{

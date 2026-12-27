@@ -459,6 +459,19 @@ func TestServeTwoBuilders(t *testing.T) {
 	}
 }
 
+// The log says each trouble once, until it changes or is over.
+func TestServeLogsTroubleOnce(t *testing.T) {
+	var lines []string
+	s := &Service{Log: func(line string) { lines = append(lines, line) }}
+	for _, err := range []error{errors.New("a"), errors.New("a"), errors.New("b"), errors.New("b"), nil, errors.New("b")} {
+		s.trouble("o/r", "o/r takes no jobs now", err)
+	}
+	s.trouble("other", "it waits", errors.New("b"))
+	if want := []string{"o/r takes no jobs now: a", "o/r takes no jobs now: b", "o/r takes no jobs now: b", "it waits: b"}; !slices.Equal(lines, want) {
+		t.Errorf("log = %q", lines)
+	}
+}
+
 func TestServeTakesNothing(t *testing.T) {
 	cases := map[string]func(*host, *fakeQueue){
 		"paused":         func(_ *host, q *fakeQueue) { q.paused = true },

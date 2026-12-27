@@ -185,6 +185,9 @@ func TestAppServes(t *testing.T) {
 	if got := at.checkout.Git("--git-dir="+at.remote, "for-each-ref", "refs/heads/job/"); got != "" {
 		t.Errorf("something was pushed: %s", got)
 	}
+	if len(at.gh.labels) != 5 {
+		t.Errorf("the labels of the repository are %v", at.gh.labels)
+	}
 	if len(at.reviewed) != 1 || !strings.Contains(at.reviewed[0], "+built") {
 		t.Errorf("reviews got %q", at.reviewed)
 	}
@@ -278,6 +281,11 @@ func TestAppInstallRefuses(t *testing.T) {
 			at.setenv("CODEX_HOME", filepath.Join(at.Home, "elsewhere", "codex"))
 		}, "read"},
 		"reads the state": {goodSettings + "read: ['~/.local/state/vh-adlc/jobs/jobs']\n", func(*appTest) {}, "read"},
+		"a client that is none": {goodSettings, func(at *appTest) {
+			at.NewReviewer = func(h Host, _ string, _ Review) (Reviewer, error) {
+				return newCopilot(h, "/bin/false", at.Home, "claude-opus-5.6"), nil
+			}
+		}, "not a working review client"},
 		"no login for it": {goodSettings, func(at *appTest) {
 			at.NewReviewer = func(h Host, _ string, _ Review) (Reviewer, error) { return newClaude(h, "/x", "/nowhere", "opus"), nil }
 		}, "review login"},
@@ -343,6 +351,31 @@ func TestOneServiceOnAHost(t *testing.T) {
 	err := at.serve(ctx, Config{Checkouts: []string{at.checkout.Dir}, Workers: []string{"1"}})
 	if err == nil || !strings.Contains(err.Error(), "already running") || at.host.stopped != 0 {
 		t.Errorf("a second service: %v, and it stopped the programs of the first %d times", err, at.host.stopped)
+	}
+}
+
+// A job is not built when nobody can review it.
+func TestAppPrepares(t *testing.T) {
+	at := newAppTest(t, goodSettings)
+	s := Settings{Labels: labels, Builders: []BuilderSettings{{Harness: HarnessCodex}}}
+	path := "/bin/false"
+	at.NewReviewer = func(h Host, _ string, _ Review) (Reviewer, error) {
+		return newCopilot(h, path, at.Home, "claude-opus-5.6"), nil
+	}
+	if err := at.prepare(t.Context(), at.host, "o/r", &s); err == nil || at.asked != 0 {
+		t.Errorf("a client that is none: %v, %d requests", err, at.asked)
+	}
+	path = filepath.Join(at.Home, "client")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\necho GitHub Copilot CLI 1.0\n"), 0o700); err != nil { //nolint:gosec // It has to be a program.
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := at.prepare(t.Context(), at.host, "o/r", &s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if at.asked != 10 {
+		t.Errorf("%d requests, want two for each label and only once", at.asked)
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -115,10 +116,22 @@ func (c *codexConn) Close() error {
 	return nil
 }
 
-// explain adds what the server wrote, which often says why it ended.
+var errServerEnded = errors.New("the app-server ended")
+
+// Codex colours its log, and most lines of it say nothing is wrong.
+var (
+	colour   = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+	logNoise = regexp.MustCompile(`(?m)^\S+\s+(WARN|INFO|DEBUG)\s.*\n?`)
+)
+
+// explain adds what the server wrote when it ended by itself. Otherwise the
+// error has the reason, and the rest is a log.
 func (c *codexConn) explain(err error) error {
 	_ = c.Close()
-	if said := strings.TrimSpace(c.errors.String()); said != "" {
+	if !errors.Is(err, errServerEnded) {
+		return err
+	}
+	if said := strings.TrimSpace(logNoise.ReplaceAllString(colour.ReplaceAllString(c.errors.String(), ""), "")); said != "" {
 		return fmt.Errorf("%w (Codex wrote: %s)", err, tail(said))
 	}
 	return err
@@ -389,8 +402,10 @@ func (s *server) send(v any) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.conn.Write(append(b, '\n'))
-	return err
+	if _, err = s.conn.Write(append(b, '\n')); err != nil {
+		return fmt.Errorf("%w: %w", errServerEnded, err)
+	}
+	return nil
 }
 
 // next returns the next answer or notification. A request from the server asks
@@ -402,7 +417,7 @@ func (s *server) next(ctx context.Context) (message, error) {
 			return message{}, ctx.Err()
 		case m, ok := <-s.messages:
 			if !ok {
-				return message{}, errors.New("the app-server ended")
+				return message{}, errServerEnded
 			}
 			if m.Method == "" || m.ID == nil {
 				return m, nil

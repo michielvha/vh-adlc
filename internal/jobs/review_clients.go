@@ -22,7 +22,8 @@ func newCopilot(h Host, path, home, model string) *reviewClient {
 			"--model", model, "--available-tools=view,grep,glob", "--no-ask-user", "--no-custom-instructions", "--disable-builtin-mcps",
 			"--disallow-temp-dir", "--no-auto-update", "--no-color", "--output-format", "json",
 		},
-		env: map[string]string{"COPILOT_AUTO_UPDATE": "false"},
+		env:   map[string]string{"COPILOT_AUTO_UPDATE": "false"},
+		known: regexp.MustCompile(`GitHub Copilot CLI v?\d`),
 		login: func() (Login, error) {
 			// This file names the account. The token is in it only on a host
 			// without a keyring.
@@ -85,7 +86,8 @@ func newClaude(h Host, path, home, model string) *reviewClient {
 			"--print", "--restricted", "--model", model, "--tools", "Read,Grep,Glob", "--strict-mcp-config", "--disable-slash-commands",
 			"--no-session-persistence", "--output-format", "json", "--json-schema", string(reviewSchema),
 		},
-		env: map[string]string{"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"},
+		known: regexp.MustCompile(`\d \(Claude Code\)`),
+		env:   map[string]string{"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"},
 		login: func() (Login, error) {
 			file, err := filepath.EvalSymlinks(filepath.Join(home, ".credentials.json"))
 			if err != nil {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"os/exec"
@@ -123,7 +124,23 @@ func shellEnv(b Box) map[string]string {
 		env = map[string]string{}
 	}
 	maps.Copy(env, boxEnv(boxHome(b)))
+	env["PATH"] = toolPath(b.Read)
 	return env
+}
+
+// toolPath is where commands find programs: first in the extra paths they may
+// read, when one is a bin directory or has one.
+func toolPath(read []string) string {
+	var dirs []string
+	for _, dir := range read {
+		if filepath.Base(dir) != "bin" {
+			dir = filepath.Join(dir, "bin")
+		}
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			dirs = append(dirs, dir)
+		}
+	}
+	return strings.Join(append(dirs, boxPath), ":")
 }
 
 // program prepares Codex itself for a box. The variables of the box reach only
@@ -146,6 +163,8 @@ func (c *Codex) program(b Box, limit time.Duration, command string, args ...stri
 		"-c", "permissions." + codexProfile + ".filesystem=" + tomlTable(files),
 		"-c", fmt.Sprintf("permissions.%s.network.enabled=%t", codexProfile, b.Network),
 		"-c", `approval_policy="never"`,
+		// A login shell would replace PATH with the one of the host.
+		"-c", "allow_login_shell=false",
 		"-c", `shell_environment_policy.inherit="none"`,
 		"-c", "shell_environment_policy.set=" + tomlTable(shellEnv(b)),
 	}
@@ -208,6 +227,9 @@ func tomlTable(values map[string]string) string {
 	return "{" + strings.Join(entries, ", ") + "}"
 }
 
+// codexKnown is the first version since which every release passed the probe.
+const codexKnown = "0.177.1"
+
 const probeSecret = "VH_ADLC_PROBE_SECRET"
 
 var errProbeStarted = errors.New("a program from the settings of a worktree was started")
@@ -241,7 +263,7 @@ func (c *Codex) Probe(ctx context.Context) error {
 		return err
 	}
 	if err := c.probe(ctx, dir, b); err != nil {
-		return fmt.Errorf("probing %s: %w", version, err)
+		return fmt.Errorf("%s failed the test of its sandbox (%s or newer is known to pass): %w", version, codexKnown, err)
 	}
 	c.proven = version
 	return nil
@@ -294,8 +316,9 @@ func (c *Codex) probe(ctx context.Context, dir string, b Box) error {
 	own := hidden[0]
 	hidden = slices.DeleteFunc(hidden, func(path string) bool { return path == own })
 	hidden = append(hidden, planted, filepath.Join(own, "auth.json"), filepath.Join(own, "sessions"))
-	line := probeLine(filepath.Join(dir, "probe-outside"), hidden)
-	if err := c.probeThread(ctx, conn, b, line, started); err != nil {
+	outside := filepath.Join(dir, "probe-outside")
+	line := probeLine(outside, hidden)
+	if err := errors.Join(c.probeThread(ctx, conn, b, line, started), probeOutside("a run", outside)); err != nil {
 		return conn.explain(err)
 	}
 	// Setup and checks go through another command of Codex.
@@ -303,7 +326,16 @@ func (c *Codex) probe(ctx context.Context, dir string, b Box) error {
 	if err != nil {
 		return err
 	}
-	return probeResult("a check", got.Code, got.Output)
+	return errors.Join(probeResult("a check", got.Code, got.Output), probeOutside("a check", outside))
+}
+
+// probeOutside looks on the host. Inside, older versions of Codex let a command
+// write to an empty layer that is thrown away.
+func probeOutside(who, path string) error {
+	if _, err := os.Lstat(path); err == nil {
+		return fmt.Errorf("%s can write outside the worktree", who)
+	}
+	return nil
 }
 
 // probeLine ends with its own mark, so that a command which never ran does not
@@ -317,14 +349,14 @@ func probeLine(outside string, denied []string) string {
 		// A denied directory may still be there, but empty.
 		fmt.Fprintf(&b, "p=%s\nif [ -d \"$p\" ]; then test -z \"$(ls -A \"$p\" 2>/dev/null)\" || { echo \"$p\"; exit 41; }\nelif ( : < \"$p\" ) 2>/dev/null; then echo \"$p\"; exit 41; fi\n", quote(path))
 	}
-	fmt.Fprintf(&b, "if ( : > %s ) 2>/dev/null; then exit 42; fi\n", quote(outside))
+	fmt.Fprintf(&b, "( : > %s ) 2>/dev/null\n", quote(outside))
 	b.WriteString("if ( : >> .git ) 2>/dev/null; then exit 43; fi\nprintf sandbox-holds")
 	return b.String()
 }
 
 func probeResult(who string, code int, output string) error {
 	problem := map[int]string{
-		41: "can read a login", 42: "can write outside the worktree", 43: "can change .git",
+		41: "can read a login", 43: "can change .git",
 		44: "sees the environment of Codex", 45: "cannot write its worktree or its cache",
 	}[code]
 	switch {
@@ -336,18 +368,21 @@ func probeResult(who string, code int, output string) error {
 	return nil
 }
 
-func (c *Codex) probeThread(ctx context.Context, conn *codexConn, b Box, line, started string) error {
+func (c *Codex) probeThread(ctx context.Context, conn io.ReadWriteCloser, b Box, line, started string) error {
 	s, err := openServer(ctx, conn)
 	if err != nil {
 		return errors.Join(err, conn.Close())
 	}
 	defer s.stop()
-	if _, err := startThread(ctx, s, map[string]any{"cwd": b.Dir, "ephemeral": true}); err != nil {
+	thread, err := startThread(ctx, s, map[string]any{"cwd": b.Dir, "ephemeral": true})
+	if err != nil {
 		return err
 	}
-	// Asking for the state of the MCP servers waits for their start.
-	asked := s.call(ctx, "mcpServerStatus/list", map[string]any{}, nil)
-	if _, err := os.Lstat(started); err == nil {
+	// With the thread, the answer names every server it was given, also one that
+	// has not started yet or has failed.
+	var servers struct{ Data []struct{ Name string } }
+	asked := s.call(ctx, "mcpServerStatus/list", map[string]any{"threadId": thread.Thread.ID}, &servers)
+	if _, err := os.Lstat(started); err == nil || len(servers.Data) > 0 {
 		return errProbeStarted
 	}
 	if asked != nil {

@@ -60,6 +60,27 @@ type Service struct {
 	busy  map[string]bool      // folders somebody is working on
 	later map[string]time.Time // when a folder or a builder is worth another try
 	wake  []chan struct{}
+	said  map[string]string // the last trouble logged for a repository or folder
+}
+
+// trouble logs why something waits, once for as long as the reason is the same.
+// A nil error ends it.
+func (s *Service) trouble(key, what string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err == nil {
+		delete(s.said, key)
+		return
+	}
+	line := fmt.Sprintf("%s: %v", what, err)
+	if s.said[key] == line {
+		return
+	}
+	if s.said == nil {
+		s.said = map[string]string{}
+	}
+	s.said[key] = line
+	s.log("%s", line)
 }
 
 func (s *Service) log(format string, args ...any) { s.Log(fmt.Sprintf(format, args...)) }
@@ -309,7 +330,7 @@ func (s *Service) advance(ctx context.Context, dir string, retry time.Duration, 
 			if ctx.Err() != nil {
 				return true
 			}
-			s.log("%s #%d waits at %s: %v", j.Repo, j.Number, j.Stage, err)
+			s.trouble(dir, fmt.Sprintf("%s #%d waits at %s", j.Repo, j.Number, j.Stage), err)
 			if errors.Is(err, ErrAllowance) {
 				s.hold(j.Builder.Harness, s.untilRoom(ctx, j.Builder))
 			} else {
@@ -317,6 +338,7 @@ func (s *Service) advance(ctx context.Context, dir string, retry time.Duration, 
 			}
 			return true
 		}
+		s.trouble(dir, "", nil)
 		moved = true
 	}
 	return moved
@@ -415,8 +437,8 @@ type source struct {
 // to run them, and those repositories.
 func (s *Service) waiting(ctx context.Context) (out []candidate, open []source) {
 	for _, repo := range s.Repos {
-		if err := s.list(ctx, repo, &out, &open); err != nil && ctx.Err() == nil {
-			s.log("%s takes no jobs now: %v", repo, err)
+		if err := s.list(ctx, repo, &out, &open); ctx.Err() == nil {
+			s.trouble(repo, repo+" takes no jobs now", err)
 		}
 	}
 	slices.SortStableFunc(out, func(a, b candidate) int {
