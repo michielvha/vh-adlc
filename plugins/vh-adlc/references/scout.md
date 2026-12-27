@@ -56,7 +56,7 @@ follow_ups: []
 
 | Field | Rule |
 | --- | --- |
-| `title` | Name of the source, unique in the folder. No brackets, code marks, issue reference or address, because it becomes a commit message. |
+| `title` | Name of the source, unique in the folder. Choose one that still fits after an `open` source has been read. No brackets, code marks, issue reference or address, because it becomes a commit message. |
 | `description` | One line of at most 200 characters: the words for the verdict, a colon and the reason. No double quote, backslash or pipe. |
 | `verdict` | One of the five above. |
 | `received` | The date the source came in. |
