@@ -139,20 +139,29 @@ exec "$VH_TEST_GIT" "$@"
     });
   });
 
-  for (const [signal, kind] of [["SIGTERM", "implementation"], ["SIGINT", "spec"]] as const) {
-    test(`${signal} stops only the marked reviewer and discards its ${kind} review`, async () => {
+  for (const [signal, kind, withHelper] of [["SIGTERM", "implementation", false], ["SIGINT", "spec", true],
+    ["SIGHUP", "spec", false]] as const) {
+    test(`${signal} stops the reviewer${withHelper ? " and its same-group helper" : ""} and discards its ${kind} review`, async () => {
       const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-stop-")));
       made.push(dir);
       const scratch = join(dir, "tmp"), ready = join(dir, "ready"), audit = join(dir, "signals");
-      const reviewer = join(dir, "reviewer.ts"), preload = join(dir, "audit.ts");
+      const reviewer = join(dir, "reviewer.ts"), preload = join(dir, "audit.ts"), helper = join(dir, "helper.ts");
       const command = kind === "spec" ? basename(reviewer) : reviewer;
       const ownedReviewers = ({ pid, marker }: ReturnType<typeof readStartedReviewer>) => {
         if (process.platform !== "darwin") return markedProcesses(marker);
         const ps = Bun.spawnSync(["ps", "-ww", "-p", String(pid), "-o", "command="], { stderr: "ignore" });
         return ps.exitCode === 0 && ps.stdout.toString().includes(reviewer) ? [pid] : [];
       };
+      const runningHelper = () => {
+        const ps = Bun.spawnSync(["ps", "-axww", "-o", "pid=,pgid=,command="]);
+        if (ps.exitCode !== 0) throw Error(ps.stderr.toString());
+        const match = ps.stdout.toString().split("\n").find(line => line.endsWith(` ${helper}`));
+        if (!match) return;
+        const [pid, group] = match.trim().split(/\s+/, 2).map(Number);
+        return { pid, group };
+      };
       mkdirSync(scratch);
-      // Record the actual targets. A group signal fails even if the group disappears immediately.
+      // Record the group the controller created and every target it tries to signal.
       writeFileSync(preload, `
 import { appendFileSync } from "node:fs";
 const kill = process.kill;
@@ -164,6 +173,7 @@ const spawn = Bun.spawn;
 Bun.spawn = (argv, options) => {
   const child = spawn(argv, options);
   if (options?.detached) {
+    appendFileSync(${JSON.stringify(audit)}, child.pid + "\\n");
     const killChild = child.kill.bind(child);
     child.kill = signal => {
       appendFileSync(${JSON.stringify(audit)}, child.pid + "\\n");
@@ -179,9 +189,11 @@ roles:
     model: fixture
     argv: [${JSON.stringify(command)}, "{prompt_file}"]
 ` });
+      if (withHelper) writeFileSync(helper, "setTimeout(() => {}, 15_000);\n");
       writeFileSync(reviewer, `#!${process.execPath}
 import { renameSync, writeFileSync, writeSync } from "node:fs";
 process.on("SIGTERM", () => {});
+${withHelper ? `Bun.spawn([process.execPath, ${JSON.stringify(helper)}], { env: {}, stdout: "ignore", stderr: "ignore" });` : ""}
 writeSync(1, ${JSON.stringify(`MODEL: fixture\nTARGET: ${commit}\n\nNO FINDINGS\n`)});
 const ready = ${JSON.stringify(ready)};
 writeFileSync(ready + ".tmp", JSON.stringify({ pid: process.pid, marker: process.env.${OWNER_MARKER_VARIABLE}, cwd: process.cwd(), prompt: process.argv[2] }));
@@ -205,6 +217,8 @@ setTimeout(() => process.exit(0), 15_000);
         expect(existsSync(started.prompt)).toBe(true);
         const owned = ownedReviewers(started);
         expect(owned.length).toBeGreaterThan(0);
+        const group = Number(readFileSync(audit, "utf8").split("\n")[0]);
+        if (withHelper) expect(runningHelper()).toMatchObject({ group });
         controller.kill(signal);
         const code = await controller.exited;
         const output = await stdout, errors = await stderr;
@@ -212,17 +226,22 @@ setTimeout(() => process.exit(0), 15_000);
           reviewer: ownedReviewers(started), scratch: readdirSync(scratch),
           otherAlive: other.exitCode === null && other.signalCode === null,
         }, errors).toEqual({ reviewer: [], scratch: [], otherAlive: true });
-        const targets = readFileSync(audit, "utf8").trim().split("\n").map(Number);
-        expect(targets.length).toBeGreaterThan(0);
-        expect(targets.filter(pid => !owned.includes(pid))).toEqual([]);
         expect({ code, outcome: JSON.parse(output) }, errors).toEqual({
           code: 3, outcome: { role: `${kind}_reviewer`, status: "pending", reason: expect.stringContaining(signal) },
         });
+        if (withHelper) expect(runningHelper()).toBeUndefined();
+        const [, ...targets] = readFileSync(audit, "utf8").trim().split("\n").map(Number);
+        expect(targets).toContain(-group);
+        expect(targets.filter(pid => pid !== -group && (process.platform !== "linux" || !owned.includes(pid)))).toEqual([]);
       } finally {
         if (controller.exitCode === null && controller.signalCode === null) controller.kill("SIGKILL");
         await controller.exited;
         other.kill("SIGKILL");
         await other.exited;
+        const leftoverHelper = withHelper ? runningHelper() : undefined;
+        if (leftoverHelper) {
+          try { process.kill(leftoverHelper.pid, "SIGKILL"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error; }
+        }
         if (existsSync(ready)) {
           for (const pid of ownedReviewers(readStartedReviewer(ready))) {
             try { process.kill(pid, "SIGKILL"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error; }

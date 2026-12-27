@@ -6,15 +6,15 @@ issue: https://github.com/michielvha/vh-adlc/issues/443
 
 ## Definition
 
-When SIGTERM or SIGINT interrupts the controller, it stops the direct reviewer
+When SIGTERM, SIGINT, or SIGHUP interrupts the controller, it stops the reviewer
 and removes the review's temporary files, including the private clone or export.
 The controller checks for signals queued during preparation before it starts
 the reviewer.
 An interrupted review returns `pending` and saves no records.
 
-On Linux, shutdown signals target individual processes whose environment shows
-this run's owner marker. On macOS, the controller signals the direct child
-through the handle from the spawn that set the marker.
+Cancellation uses the same shutdown as a timeout. The controller sends SIGTERM
+and then SIGKILL to the process group it created for the reviewer. On Linux, it
+also stops remaining processes whose environment carries this run's owner marker.
 
 The task base is `7c54393ccacb148d2e67fd93c5538cf2ab3fac0e`.
 
@@ -26,10 +26,10 @@ The task base is `7c54393ccacb148d2e67fd93c5538cf2ab3fac0e`.
 - `plugins/vh-adlc/scripts/loop/review-route.ts` lets queued signals run before
   spawning the reviewer. It discards a cancelled reply, reports known surviving
   PIDs, and removes the review's scratch files.
-- `plugins/vh-adlc/scripts/triage/owned-process.ts` uses the child handle on
-  macOS, even if the kernel hides the child's environment. The process scan in
-  `macos-processes.ts` reports possible descendants.
-- `tests/vh-adlc/loop/cli.test.ts` checks both signals with script reviewers and
+- `plugins/vh-adlc/scripts/triage/owned-process.ts` handles cancellation through
+  its existing timeout shutdown path.
+- `tests/vh-adlc/loop/cli.test.ts` checks all three signals, stops a helper in the
+  reviewer's group, checks that a process with a different marker survives, and
   sends SIGTERM during the initial and final snapshots.
   `tests/vh-adlc/loop/review-route.test.ts` cancels a review during cleanup after
   the reviewer has returned a valid reply and checks the surviving PID is reported.
@@ -52,31 +52,37 @@ saving records. Both cases leave the temporary directory empty.
 The cancellation test for unconfirmed cleanup previously showed no surviving
 PID. It now reports the PID and discards the reply.
 
-On Linux with macOS process reads mocked to hide the child environment, the
-previous shutdown returned `reaped: false`. Shutdown through the spawn handle
-reaped the child in ten consecutive runs. The native macOS case still needs a
-run on a Mac.
+On the earlier implementation, the Linux CLI tests recorded only individual PID
+targets for SIGTERM and SIGINT. SIGHUP left the reviewer and scratch files
+behind. With the shared shutdown path, all three cases signal the owned group,
+return `pending`, and leave the scratch directory empty. The SIGINT case also
+checks that the reviewer's same-group helper stops.
 
-The six affected test files ran on Linux with Bun 1.4.3. The run reported 274
-passed, 31 macOS-only skips, and 0 failed. Both snapshot cases, both CLI signal
-cases, and the cleanup diagnostic passed ten consecutive runs each.
+On Linux with Bun 1.4.3, the five affected test files reported 240 passes,
+31 macOS skips, and zero failures. Each of the three active-review signal cases
+passed ten consecutive runs. The same-group helper case still needs a native
+macOS run.
 
 ## Known limits
 
-- SIGKILL and SIGHUP bypass controller cleanup. Reviewer processes and
-  temporary files can remain. Recovery after SIGKILL is open.
+- SIGKILL bypasses controller cleanup. Reviewer processes and temporary files
+  can remain.
 - On Linux, a process that clears its marker can survive outside the reviewer's
   PID namespace. The OS can also reuse a PID between the marker scan and the
   signal. Linux tears down the reviewer's namespace when its init exits.
-- On macOS, ownership of the direct child comes from the spawn that set the
-  marker. The controller cannot recheck the environment of every executable.
-  Descendants can survive cancellation and leave cleanup unconfirmed.
+- On macOS, a helper that leaves the reviewer's process group can survive and
+  leave cleanup unconfirmed, as it can after a timeout.
 
 ## Reviews
 
-| Commit | Reviewer | Result |
+| Round | Commit | Result |
 |---|---|---|
+| 1 | Unpublished | One blocking finding, resolved. |
+| 2 | Unpublished | Two blocking findings, resolved. |
+| 3 | Unpublished | One finding about generated files in the history, resolved. |
+| 4 | Worktree | |
 
 ## State
 
-Local change awaiting review.
+The maintainer accepted the earlier behavior and requested the shared timeout
+shutdown path. The simplified change is in the worktree and awaits review.

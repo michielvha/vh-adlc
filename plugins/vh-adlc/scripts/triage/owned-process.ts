@@ -3,9 +3,9 @@
 // The group the child leads is signalled after the child exits, because even a successful parent can leave a
 // driver or helper behind in it. A helper can also leave the group with setsid or setpgid, so every child
 // carries an owner marker in its environment, which descendants inherit, and processes that still carry it after
-// the group is gone are stopped as well on Linux. Callers can require individual signals to marked processes
-// on cancellation. On macOS this uses the direct child spawned with the marker, and other possible client
-// processes are reported in `unattributed`. `confirmed` requires the group to be gone and no survivors or suspects.
+// the group is gone are stopped as well. macOS can't prove which processes those are, so there only the group is
+// signalled, and any other process that may be the client's is named in `unattributed`. `confirmed` is true only
+// when the group is gone and nothing marked or unattributed remains.
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -118,8 +118,8 @@ export function pidNamespaceAvailable(): boolean {
 
 export const OWNER_MARKER_VARIABLE = "VH_ADLC_OWNED_PROCESS";
 
-/** Process ids with a readable `marker`. On macOS, cleanup uses the child handle and reports suspects separately. */
-export function markedProcesses(marker: string, requireEnvironment = false): number[] {
+/** Process ids whose environment carries `marker`, other than this process. None on macOS, where cleanup must not signal them. */
+export function markedProcesses(marker: string): number[] {
   if (process.platform === "darwin") return [];
   const needle = `${OWNER_MARKER_VARIABLE}=${marker}`;
   if (existsSync("/proc/self/environ")) {
@@ -132,8 +132,6 @@ export function markedProcesses(marker: string, requireEnvironment = false): num
     }
     return found;
   }
-  // The ps fallback cannot distinguish environment entries from command arguments.
-  if (requireEnvironment) return [];
   const ps = Bun.spawnSync(["ps", "-axeww", "-o", "pid=,command="], { stdout: "pipe", stderr: "ignore" });
   return ps.stdout.toString().split("\n").flatMap(line => {
     const match = /^\s*(\d+)\s(.*)$/.exec(line);
@@ -198,8 +196,6 @@ export type OwnedOptions = {
   /** Where no PID namespace runs the client, a sandbox-exec profile refusing these writes may (macOS). */
   writeDeny?: WriteDeny;
   capture?: "memory"; watchedOutputs?: string[]; maxOutputBytes?: number; signal?: AbortSignal;
-  /** After cancellation, signal individual marked processes on Linux or the child spawned with the marker on macOS. */
-  markerOnlyOnShutdown?: boolean;
 };
 
 export async function runOwnedClient(argv: string[], options: OwnedOptions,
@@ -222,11 +218,10 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
   const signals: SignalRecord[] = [];
   let groupAbsent = false, timedOut = false, outputLimit = false;
   let cancelled: string | null = null;
-  const markerOnly = () => options.markerOnlyOnShutdown === true && options.signal?.aborted === true;
   let requestStop: () => void = () => {};
   const stopped = new Promise<null>(resolve => { requestStop = () => resolve(null); });
-  const signalGroup = (value: Signal) => {
-    if (groupAbsent || markerOnly()) return false;
+  const signal = (value: Signal) => {
+    if (groupAbsent) return false;
     try { process.kill(-child.pid, value); signals.push({ signal: value, accepted: true }); return true; } catch (error) {
       const code = (error as NodeJS.ErrnoException).code ?? "unknown";
       if (code === "ESRCH") groupAbsent = true;
@@ -241,11 +236,11 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
     } finally { clearTimeout(timer); }
   }
   async function scanMarked(): Promise<number[]> {
-    const live = markedProcesses(marker, markerOnly());
-    if (live.length || process.platform !== "linux" || (boundary !== "marker" && !markerOnly())) return live;
+    const live = markedProcesses(marker);
+    if (live.length || process.platform !== "linux" || boundary !== "marker") return live;
     // During exec, /proc can briefly show an empty environment for a live helper.
     await Bun.sleep(20);
-    return markedProcesses(marker, markerOnly());
+    return markedProcesses(marker);
   }
   async function stopMarked(): Promise<number[]> {
     for (const value of ["SIGTERM", "SIGKILL"] as const) {
@@ -295,7 +290,7 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
   const timeout = setTimeout(() => { timedOut = true; requestStop(); }, limits.timeout_ms);
   const abort = () => {
     const reason: unknown = options.signal?.reason;
-    cancelled = reason === "SIGINT" || reason === "SIGTERM" ? reason : "aborted";
+    cancelled = reason === "SIGINT" || reason === "SIGTERM" || reason === "SIGHUP" ? reason : "aborted";
     requestStop();
   };
   options.signal?.addEventListener("abort", abort, { once: true });
@@ -306,29 +301,9 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
     } catch (error) { startupFailure = { error }; requestStop(); }
     const first = await Promise.race([child.exited.then(exit => ({ exit })), stopped]);
     clearTimeout(timeout);
-    if (signalGroup("SIGTERM")) {
-      await Bun.sleep(limits.grace_ms);
-      signalGroup("SIGKILL");
-    }
-    let final = first;
-    let survivors: number[];
-    if (markerOnly() && process.platform === "darwin") {
-      // The spawn set this run's marker. Use its handle while the child is live, since macOS can hide the environment.
-      for (const [value, milliseconds] of [["SIGTERM", limits.grace_ms], ["SIGKILL", limits.reap_ms]] as const) {
-        if (final) break;
-        if (child.exitCode === null && child.signalCode === null) {
-          try { child.kill(value); signals.push({ signal: value, accepted: true }); } catch (error) {
-            signals.push({ signal: value, accepted: false, error: (error as NodeJS.ErrnoException).code ?? "unknown" });
-          }
-        }
-        final = await wait(milliseconds);
-      }
-      survivors = final ? [] : [child.pid];
-    } else {
-      if (!final && !markerOnly()) final = await wait(limits.reap_ms);
-      survivors = await stopMarked();
-      if (!final && markerOnly()) final = await wait(limits.reap_ms);
-    }
+    if (signal("SIGTERM")) { await Bun.sleep(limits.grace_ms); signal("SIGKILL"); }
+    const final = first ?? await wait(limits.reap_ms);
+    const survivors = await stopMarked();
     // A killed group's last members can still await reaping just after the client exits, longer on
     // a busy host, so wait within the reap window for the group to disappear before judging it.
     let probe = groupAbsent ? "gone" : probeGroup(child.pid);

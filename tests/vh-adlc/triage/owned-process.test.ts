@@ -268,7 +268,7 @@ darwin("cancellation at startup reaps a direct macOS child whose environment is 
     // macOS hides the environment of system binaries, including /bin/sleep.
     const result = await runOwnedClient(["/bin/sleep", "5"], {
       cwd: root, env: {}, stdout: join(root, "stdout"), stderr: join(root, "stderr"),
-      signal: cancellation.signal, markerOnlyOnShutdown: true,
+      signal: cancellation.signal,
       started: () => { cancellation.abort("SIGTERM"); },
     }, { timeout_ms: 2000, grace_ms: 200, reap_ms: 500 });
     expect(result).toMatchObject({ cancelled: "SIGTERM", reaped: true, survivors: [] });

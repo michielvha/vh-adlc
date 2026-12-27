@@ -505,7 +505,7 @@ export function prepareReviewClone(repo: string, cloneDir: string, commit: strin
 
 function cancellationReason(signal: AbortSignal): string {
   const reason: unknown = signal.reason;
-  return reason === "SIGTERM" || reason === "SIGINT" ? `the review was stopped by ${reason}` : "the review was cancelled";
+  return reason === "SIGTERM" || reason === "SIGINT" || reason === "SIGHUP" ? `the review was stopped by ${reason}` : "the review was cancelled";
 }
 
 export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutcome> {
@@ -573,7 +573,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     try {
       const writeDeny = { deny, allow: allows.map(allow => allow.resolved), resolved: true, credentials };
       result = await runOwnedClient(argv, { cwd: exportDir ?? cloneDir ?? repo, env, stdout, stderr, pidNamespace: namespace, writeDeny,
-        signal: request.signal, markerOnlyOnShutdown: true },
+        signal: request.signal },
         { timeout_ms: request.timeoutMs ?? 15 * 60_000, grace_ms: 500, reap_ms: 2_000 });
     } catch (error) { return { status: "pending", reason: `the reviewer command could not start: ${(error as Error).message}` }; }
     const cleanup = request.cleanup ? await request.cleanup(result) : result;

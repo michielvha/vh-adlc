@@ -267,10 +267,9 @@ export async function main(argv: string[]): Promise<number> {
       ...(kind === "spec" ? { scope: reviewScope(repo, document, commit) } : {}),
       recheck }, loopContext(policy));
     const cancellation = new AbortController();
-    const interrupt = () => cancellation.abort("SIGINT");
-    const terminate = () => cancellation.abort("SIGTERM");
-    process.on("SIGINT", interrupt);
-    process.on("SIGTERM", terminate);
+    const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+    const cancel = (signal: typeof signals[number]) => cancellation.abort(signal);
+    for (const signal of signals) process.on(signal, cancel);
     try {
       let outcome = await runReviewRoute({ repo, commit, since: recheck?.since, kind, document, route: { model: route.model!, argv: route.argv, ...(route.model_attestation ? { model_attestation: route.model_attestation } : {}) }, prompt,
         scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined,
@@ -283,8 +282,7 @@ export async function main(argv: string[]): Promise<number> {
       console.log(JSON.stringify({ role: route.role, ...outcome, ...(outcome.status === "ready" ? savedRecords(outcome.records) : {}) }));
       return outcome.status === "ready" ? 0 : 3;
     } finally {
-      process.off("SIGINT", interrupt);
-      process.off("SIGTERM", terminate);
+      for (const signal of signals) process.off(signal, cancel);
     }
   }
   throw Error(`unknown command ${command ?? ""}; use route, context, rungs, ci, skip, delivery, isolation, claim, merge-eligibility, review or review-scope`);
