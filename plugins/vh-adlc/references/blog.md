@@ -50,6 +50,26 @@ Use the host's humanizer skill when available. Otherwise edit with
 `guides/humanize-prose.md` at the resolved revision and name that fallback.
 Local voice and formatting requirements still apply. Personal experience comes
 from the author's notes, never from an invented customer story or endorsement.
+Use the author's latest corrections when a reference sample contains a habit
+the author has since rejected.
+
+## Check the prose
+
+Before dispatch and again after repairs, read the whole candidate in context,
+including unchanged prose, captions and each social draft. Apply the prose
+guide's staging checks and the adopter's voice rules. Respect protected spans.
+
+1. Read each opening and transition alongside the heading, example and next
+   sentence. Cut words that merely announce the point. Check “here's the part”,
+   “this is where” and equivalents. Keep a location or consequence the reader
+   needs. If the sentence only introduces a snippet, give the reader the field
+   to change or cut the sentence.
+2. Trace reactions such as “this stood out to me” to the author's material.
+   State the finding directly when the source gives only the finding. Keep
+   the author's actual opinions, asides and reasons.
+3. Check repeated openings across sections. Read the repaired passages again
+   for the same habit in different words. Confirm the facts and the author's
+   meaning survived the edit.
 
 ## Write and check
 
@@ -322,7 +342,8 @@ if the adopter explicitly requires it, but run one editorial procedure rather th
 two competing rewrites. Keep the shared editor as the default when the adopter has
 no additional critic contract.
 
-Apply justified minimal repairs and revert unnecessary paraphrases. Never treat
+Apply justified minimal repairs and revert unnecessary paraphrases. Repeat
+the prose check on the final copy, including when you self-edit. Never treat
 a replacement article as an editor's verdict. Resolve factual findings against
 their evidence and expose changed recommendations or unknowns to the owner.
 Let the editor finish its turn and use its final return; do not interrupt or
@@ -367,6 +388,10 @@ checks.
    test alone cannot clear an unobserved reader outcome.
 
 ## Handoff
+
+Name the prose guide or skill actually used and give one before-and-after
+example from the final copy, or say the pass found no repairs. Identify any
+copy the pass could not cover.
 
 Give the owner the saved article/social paths and a usable private preview when
 available. State the inspected project revision, checks actually executed,
