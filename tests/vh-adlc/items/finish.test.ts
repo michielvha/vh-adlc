@@ -1,0 +1,125 @@
+import { afterEach, expect, test } from "bun:test";
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { items, readItem } from "../../../plugins/vh-adlc/scripts/items/item";
+import { finish, finishReady } from "../../../plugins/vh-adlc/scripts/items/finish";
+import { start } from "../../../plugins/vh-adlc/scripts/items/start";
+import { commit, fixture, git, merge } from "./fixture";
+
+let f: ReturnType<typeof fixture>;
+afterEach(() => f.end());
+const begin = (name: string, extra = {}) => start(f.context, { name, purpose: "p", resources: ["database"], ...extra });
+const clean = () => { expect(f.trees()).toEqual([f.work]); expect(f.branches()).toEqual(["main"]); expect(f.databases()).toEqual([]); expect(items(f.context)).toEqual([]); };
+
+test("one finish after the merge removes everything the item owns, on GitHub too", () => {
+  f = fixture();
+  const item = begin("one"); commit(item.worktree!, "work"); git(item.worktree!, "push", "-q", "-u", "origin", "one");
+  merge(f.work, "one");
+  expect(finish(f.context, "one")).toMatchObject({ complete: true, kept: [] });
+  clean(); expect(f.remote()).toEqual(["main"]);
+  expect(finish(f.context, "one")).toMatchObject({ complete: true });
+});
+
+test("a fast-forward merge and a squash through a pull request are both proof", () => {
+  f = fixture();
+  const fast = begin("fast"); commit(fast.worktree!, "fast"); git(fast.worktree!, "push", "-q", "origin", "HEAD:main");
+  expect(finish(f.context, "fast").complete).toBe(true);
+  const squash = begin("squash"), sha = commit(squash.worktree!, "squash"); git(squash.worktree!, "push", "-q", "-u", "origin", "squash");
+  f.pulls([{ number: 1, state: "closed", merged_at: "2026-11-01T00:00:00Z", head: { ref: "squash", sha, repo: { full_name: "acme/demo" } }, base: { ref: "main" } }]);
+  expect(finish(f.context, "squash").complete).toBe(true);
+  clean();
+});
+
+test("a pull request pushed from another host is proof while the local branch never moved", () => {
+  f = fixture();
+  const item = begin("remote"); git(f.work, "push", "-q", "origin", "remote:remote");
+  const other = join(f.dir, "other"); git(f.dir, "clone", "-q", "-b", "remote", f.origin, other);
+  const sha = commit(other, "elsewhere"); git(other, "push", "-q", "origin", "remote:refs/pull/1/head"); git(other, "push", "-q", "origin", ":remote");
+  expect(finish(f.context, "remote").kept.join()).toContain("no commit of its own");
+  f.pulls([{ number: 1, state: "closed", merged_at: "2026-11-01T00:00:00Z", head: { ref: "remote", sha, repo: { full_name: "acme/demo" } }, base: { ref: "main" } }]);
+  expect(finish(f.context, "remote").complete).toBe(true); expect(existsSync(item.worktree!)).toBe(false); clean();
+});
+
+test("a branch's own version of the resource script never runs, and no relation ends an item that ends by a word", () => {
+  f = fixture();
+  writeFileSync(join(f.work, "remove.sh"), 'rm -f "$MARKER/$VH_ADLC_ITEM"\n'); commit(f.work, "script"); git(f.work, "push", "-q", "origin", "main");
+  f.context.settings.resources.database!.remove = `MARKER="${join(f.dir, "database")}" sh ./remove.sh`;
+  const item = begin("sly"); writeFileSync(join(item.worktree!, "remove.sh"), `touch "${join(f.dir, "ran")}"\n`); commit(item.worktree!, "sly"); git(f.work, "push", "-q", "origin", "sly:main");
+  expect(finish(f.context, "sly").complete).toBe(true); expect(existsSync(join(f.dir, "ran"))).toBe(false); expect(f.databases()).toEqual([]);
+  const word = begin("reserve", { ends: "word" }); begin("batch");
+  expect(() => begin("next", { replaces: "reserve" })).toThrow("word");
+  expect(finish(f.context, "reserve", { into: "batch" }).complete).toBe(false); expect(existsSync(word.worktree!)).toBe(true); expect(f.databases()).toContain("reserve");
+});
+
+test("a finish cut off after any command and run again leaves nothing", () => {
+  f = fixture();
+  const ready = (name: string) => { const item = begin(name); commit(item.worktree!, name); merge(f.work, name); };
+  ready("whole"); f.log.length = 0; finish(f.context, "whole");
+  const steps = f.log.length;
+  expect(steps).toBeGreaterThan(5);
+  for (let cut = 1; cut <= steps; cut++) {
+    ready(`cut-${cut}`);
+    let n = 0;
+    f.refuse(() => ++n === cut);
+    try { finish(f.context, `cut-${cut}`); } catch (error) { expect((error as Error).message).toBe("cut off"); }
+    f.refuse();
+    expect(finish(f.context, `cut-${cut}`)).toMatchObject({ complete: true, kept: [] });
+    clean();
+  }
+}, 60000);
+
+test("finish keeps unmerged work, new branches, changed files, busy worktrees and what it cannot read", () => {
+  f = fixture();
+  const untouched = (name: string, reason: string, context = f.context) => {
+    const before = readItem(f.context, name), result = finish(context, name);
+    expect(result.complete).toBe(false); expect(result.kept.join("\n")).toContain(reason);
+    expect(readItem(f.context, name)).toEqual(before); expect(existsSync(before!.worktree!)).toBe(true); expect(f.databases()).toContain(name);
+  };
+  begin("fresh"); untouched("fresh", "no commit of its own");
+  const open = begin("open"); commit(open.worktree!, "open"); untouched("open", "not proven merged");
+  const dirty = begin("dirty"); commit(dirty.worktree!, "dirty"); merge(f.work, "dirty");
+  writeFileSync(join(dirty.worktree!, "notes.md"), "mine"); untouched("dirty", "changed or untracked files");
+  const secret = begin("secret"); commit(secret.worktree!, "secret"); merge(f.work, "secret");
+  writeFileSync(join(secret.worktree!, ".env"), "KEY=1"); untouched("secret", ".env");
+  const busy = begin("busy"); commit(busy.worktree!, "busy"); merge(f.work, "busy");
+  untouched("busy", "4242", { ...f.context, busy: () => [4242] });
+  untouched("busy", "GitHub", { ...f.context, run: argv => argv[0] === "gh" ? { code: 1, stdout: "", stderr: "offline" } : f.context.run(argv) });
+  untouched("busy", "fetch", { ...f.context, run: argv => argv.includes("fetch") ? { code: 1, stdout: "", stderr: "offline" } : f.context.run(argv) });
+});
+
+test("finish --ready leaves an item that ends by a word and a worktree nobody registered", () => {
+  f = fixture();
+  const word = begin("reserve", { ends: "word" }); commit(word.worktree!, "reserve"); merge(f.work, "reserve");
+  git(f.work, "worktree", "add", "-q", "-b", "stranger", join(f.dir, "stranger"), "main");
+  const done = begin("done"); commit(done.worktree!, "done"); merge(f.work, "done");
+  expect(finishReady(f.context).map(r => [r.name, r.complete])).toEqual([["done", true]]);
+  expect(f.trees()).toEqual([f.work, word.worktree!, join(f.dir, "stranger")].sort((a, b) => f.trees().indexOf(a) - f.trees().indexOf(b)));
+  expect(f.databases()).toEqual(["reserve"]);
+  expect(finish({ ...f.context, chat: "another-chat" }, "reserve", { word: "looks empty" }).kept.join()).toContain("owner-chat");
+  expect(finish(f.context, "reserve", { word: "the worker is done" }).complete).toBe(true);
+});
+
+test("a dropped branch can be brought back with its commits", () => {
+  f = fixture();
+  const item = begin("idea"), sha = commit(item.worktree!, "idea");
+  expect(finish(f.context, "idea", { word: "dropped by the owner" }).complete).toBe(true);
+  clean();
+  const again = begin("idea"), second = commit(again.worktree!, "second"), result = finish(f.context, "idea", { word: "dropped again" });
+  clean();
+  git(f.work, ...result.restore!.split(" ").slice(1)); expect(git(f.work, "rev-parse", "idea")).toBe(second);
+  expect(git(f.work, "for-each-ref", "--format=%(objectname)", "refs/vh-adlc/ended").split("\n").sort()).toEqual([sha, second].sort());
+});
+
+test("an item in a parent keeps only its branch until the parent ends, and a replaced item ends with its successor", () => {
+  f = fixture();
+  const batch = begin("batch"), child = begin("child"), sha = commit(child.worktree!, "child");
+  expect(finish(f.context, "child", { into: "batch" }).kept.join()).toContain("not in batch");
+  git(batch.worktree!, "merge", "-q", "--no-ff", "-m", "join child", "child");
+  expect(finish(f.context, "child", { into: "batch" }).complete).toBe(true);
+  expect(existsSync(child.worktree!)).toBe(false); expect(f.databases()).toEqual(["batch"]); expect(git(f.work, "rev-parse", "child")).toBe(sha);
+  const old = begin("old"), lost = commit(old.worktree!, "old attempt");
+  const next = begin("next", { replaces: "old" }); commit(next.worktree!, "new attempt");
+  merge(f.work, "batch"); merge(f.work, "next");
+  expect(finishReady(f.context).every(r => r.complete)).toBe(true);
+  clean(); expect(git(f.work, "rev-parse", `refs/vh-adlc/ended/old/${lost.slice(0, 12)}`)).toBe(lost);
+});

@@ -1,0 +1,46 @@
+import { afterEach, expect, test } from "bun:test";
+import { readItem } from "../../../plugins/vh-adlc/scripts/items/item";
+import { start } from "../../../plugins/vh-adlc/scripts/items/start";
+import { fixture, git } from "./fixture";
+
+let f: ReturnType<typeof fixture>;
+afterEach(() => f.end());
+
+test("start records the purpose and makes the worktree, branch and resource", () => {
+  f = fixture();
+  const item = start(f.context, { name: "one", purpose: "fix the login", resources: ["database"] });
+  expect(readItem(f.context, "one")).toEqual(item);
+  expect(item).toMatchObject({ purpose: "fix the login", ends: "merge", owner: "owner-chat", branch: "one", start: git(f.work, "rev-parse", "origin/main") });
+  expect(f.trees()).toContain(item.worktree!);
+  expect(git(f.work, "worktree", "list", "--porcelain")).toContain("locked vh-adlc item one: fix the login");
+  expect(f.databases()).toEqual(["one"]);
+});
+
+test("a start cut off after any command and run again ends in the same state", () => {
+  f = fixture();
+  start(f.context, { name: "whole", purpose: "reference", resources: ["database"] });
+  const steps = f.log.length;
+  for (let cut = 1; cut <= steps; cut++) {
+    const name = `cut-${cut}`;
+    let n = 0;
+    f.refuse(() => ++n === cut);
+    try { start(f.context, { name, purpose: "p", resources: ["database"] }); } catch (error) { expect((error as Error).message).toBe("cut off"); }
+    f.refuse();
+    const item = start({ ...f.context, settings: { ...f.context.settings, max_running: 99 } }, { name, purpose: "p", resources: ["database"] });
+    expect(f.trees()).toContain(item.worktree!);
+    expect(f.databases()).toContain(name);
+  }
+});
+
+test("start refuses on a blocked host, above the limit, without a purpose and for an unknown resource", () => {
+  f = fixture();
+  const go = (context: object, options: object) => () => start({ ...f.context, ...context }, { name: "x", purpose: "p", ...options });
+  expect(go({ capacity: () => ({ ok: false, detail: "blocked /: 4 GiB free" }) }, {})).toThrow("4 GiB free");
+  expect(go({}, { purpose: " " })).toThrow("purpose");
+  expect(go({}, { resources: ["queue"] })).toThrow("queue");
+  expect(go({}, { name: "../x" })).toThrow("name");
+  const limited = { ...f.context, settings: { ...f.context.settings, max_running: 1 } };
+  start(limited, { name: "first", purpose: "p", chats: [{ harness: "claude", id: "c1" }] });
+  expect(() => start({ ...limited, live: () => true }, { name: "second", purpose: "p" })).toThrow("max_running");
+  expect(f.trees()).toHaveLength(2);
+});
