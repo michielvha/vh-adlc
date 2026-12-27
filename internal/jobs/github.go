@@ -30,12 +30,23 @@ func NewGitHub(repo string, labels Labels) *GitHub {
 	return &GitHub{Repo: repo, Labels: labels, run: runGH}
 }
 
+// requestLimit ends a request on a connection that is dead. Without it the
+// worker would wait for as long as the system keeps the connection.
+var requestLimit = time.Minute
+
 func runGH(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {
+	outer := ctx
+	ctx, cancel := context.WithTimeout(ctx, requestLimit)
+	defer cancel()
 	cmd := exec.CommandContext(ctx, "gh", args...)
 	cmd.Stdin = bytes.NewReader(stdin)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
+	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.Output()
+	if err != nil && ctx.Err() != nil && outer.Err() == nil {
+		return nil, fmt.Errorf("no answer within %v", requestLimit)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr.String()))
 	}

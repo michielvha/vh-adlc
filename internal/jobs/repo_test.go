@@ -828,3 +828,23 @@ func TestRepoDeliversAfterACrash(t *testing.T) {
 		t.Errorf("the service does not know its own branch: %v", err)
 	}
 }
+
+func TestTransportLimit(t *testing.T) {
+	checkout, _ := repoFixture(t)
+	checkout.Git("remote", "set-url", "origin", "ssh://git@example.test/o/r.git")
+	dir := t.TempDir()
+	writeRepoFile(t, dir, "ssh", "#!/bin/sh\nexec sleep 30\n", 0o755)
+	t.Setenv("GIT_SSH", filepath.Join(dir, "ssh"))
+	t.Setenv("GIT_SSH_VARIANT", "ssh")
+	repo, err := OpenRepo(t.Context(), filepath.Join(dir, "repo.git"), checkout.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := transportLimit
+	transportLimit = 200 * time.Millisecond
+	defer func() { transportLimit = old }()
+	begin := time.Now()
+	if _, err := repo.Refresh(t.Context()); !errors.Is(err, context.DeadlineExceeded) || time.Since(begin) > 15*time.Second {
+		t.Errorf("after %v: %v", time.Since(begin), err)
+	}
+}

@@ -715,14 +715,24 @@ func repoOutput(ctx context.Context, dir string, transport bool, args ...string)
 	return strings.TrimSuffix(string(out), "\n"), err
 }
 
+// transportLimit ends a fetch or a push on a connection that is dead. It leaves
+// time for the first fetch of a large repository.
+var transportLimit = 30 * time.Minute
+
 func repoGit(ctx context.Context, dir string, transport bool, args ...string) ([]byte, error) {
+	if transport {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, transportLimit)
+		defer cancel()
+	}
 	options := []string{
 		"--no-pager", "--no-replace-objects", "-c", "core.hooksPath=" + os.DevNull,
 		"-c", "core.fsmonitor=false", "-c", "maintenance.auto=false",
 	}
 	env := []string{"PATH=" + os.Getenv("PATH"), "LC_ALL=C", "GIT_TERMINAL_PROMPT=0"}
 	if transport {
-		options = append(options, "-c", "push.pushOption=", "-c", "push.gpgSign=false")
+		options = append(options, "-c", "push.pushOption=", "-c", "push.gpgSign=false",
+			"-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=60")
 		for _, entry := range os.Environ() {
 			key, _, _ := strings.Cut(entry, "=")
 			switch key {

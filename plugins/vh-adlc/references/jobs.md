@@ -66,7 +66,7 @@ When the issue does not pass, do not label it. Instead:
 | Try again | Read the reason in the newest comment, change the text if needed, and set the job label again. |
 | Pause | `gh variable set VH_ADLC_JOBS --body paused -R OWNER/NAME`. No new job starts; running ones finish. |
 | Resume | `gh variable delete VH_ADLC_JOBS -R OWNER/NAME`. |
-| Show the list | List the open issues with each label. For ready ones give the branch and the host's worker from the newest comment, for stuck ones the reason. Only a comment that starts with `<!-- vh-adlc-result` and is by somebody with write access is the service's. |
+| Show the list | List the open issues with each label. For ready ones give the branch and the host's worker from the newest comment, for stuck ones the reason. The branch is in the user's checkout on that host. It is on GitHub only when the settings have `deliver: push` or `deliver: pull_request`, so link it only then. Only a comment that starts with `<!-- vh-adlc-result` and is by somebody with write access is the service's. |
 | Suggest jobs | Look for open issues that are clear, small enough to review and free of open questions, without an assignee or a linked pull request. Give a short list with a reason for each. Label only what the user chooses. |
 
 An issue that carries the running label for much longer than the time limit belongs to a host that is off. It

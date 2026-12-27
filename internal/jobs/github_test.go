@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -773,5 +775,22 @@ func TestMakeLabels(t *testing.T) {
 	f.before = func(int) error { return errors.New("no connection") }
 	if err := f.client().MakeLabels(t.Context(), one); err == nil {
 		t.Error("an unreachable GitHub was no error")
+	}
+}
+
+// A connection that is dead must not hold a worker.
+func TestRequestLimit(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte("#!/bin/sh\nsleep 30\n"), 0o700); err != nil { //nolint:gosec // It has to be a program.
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	old := requestLimit
+	requestLimit = 100 * time.Millisecond
+	defer func() { requestLimit = old }()
+	begin := time.Now()
+	_, err := NewGitHub("o/r", labels).Closed(t.Context(), 7)
+	if err == nil || !strings.Contains(err.Error(), "no answer within 100ms") || time.Since(begin) > 15*time.Second {
+		t.Errorf("after %v: %v", time.Since(begin), err)
 	}
 }
