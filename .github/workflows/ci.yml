@@ -62,6 +62,7 @@ jobs:
           bun-version: 1.5.0
       - name: Prepare pinned checker inputs
         id: checker-inputs
+        timeout-minutes: 10
         run: bun tests/vh-adlc/fixtures/checker-inputs.ts "$RUNNER_TEMP/checker-inputs"
       - name: Typecheck documentation impact
         run: |
@@ -110,6 +111,7 @@ jobs:
       # Ubuntu runs every test; macOS checks the portable feature and report inputs.
       - name: Prepare pinned checker inputs
         id: checker-inputs
+        timeout-minutes: 10
         run: bun tests/vh-adlc/fixtures/checker-inputs.ts "$RUNNER_TEMP/checker-inputs"
       - name: Typecheck portable documentation impact
         run: |

@@ -5,10 +5,10 @@ import { runOwnedClient } from "../../plugins/vh-adlc/scripts/triage/owned-proce
 
 import { afterAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { checkerInputs, installLockedBinary } from "./fixtures/checker-inputs";
+import { checkerInputs, checkerOfflineProxy, installLockedBinary } from "./fixtures/checker-inputs";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
 const INSTALLER = join(ROOT, "plugins", "vh-adlc", "scripts", "ensure-vh-adlc.sh");
@@ -113,7 +113,7 @@ function cached(f: Fixture): string {
   return join(cacheBase(f.home), "vh-adlc", "bin", VERSION, platform(), "vh-adlc");
 }
 
-function onPath(f: Fixture, content: string): string {
+function onPath(f: Pick<Fixture, "dir">, content: string): string {
   const bin = join(f.dir, "pathbin");
   mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, "vh-adlc"), content);
@@ -341,19 +341,12 @@ test("installs the released binary from the real lock", () => {
   const lock = JSON.parse(readFileSync(REAL_LOCK, "utf8"));
   const dir = scratch("vh-adlc-real-");
   const home = join(dir, "home");
-  const bin = join(dir, "bin");
   mkdirSync(home);
-  mkdirSync(bin);
-  // Give the installer its dependencies without exposing a preinstalled vh-adlc.
-  for (const name of ["bash", "dirname", "uname", "sed", "awk", "sha256sum", "shasum", "cut", "curl",
-    "mktemp", "rm", "mkdir", "tar", "gzip", "chmod", "cp", "mv", "python3"]) {
-    const tool = Bun.which(name, { PATH: "/usr/local/bin:/usr/bin:/bin" });
-    if (tool) symlinkSync(tool, join(bin, name));
-  }
+  // The installer rejects this candidate and proceeds to the empty cache.
+  const bin = onPath({ dir }, "#!/bin/sh\nexit 1\n");
   // With prepared inputs, even a fresh home must install without a GitHub connection.
-  const proxy = "http://127.0.0.1:9";
-  const offline = checkerInputs ? { https_proxy: proxy, HTTPS_PROXY: proxy, NO_PROXY: "", no_proxy: "" } : {};
-  const r = installLockedBinary({ HOME: home, XDG_CACHE_HOME: join(home, "cache"), PATH: bin, LC_ALL: "C", ...offline });
+  const offline = checkerInputs ? checkerOfflineProxy : {};
+  const r = installLockedBinary({ HOME: home, XDG_CACHE_HOME: join(home, "cache"), PATH: `${bin}:/usr/local/bin:/usr/bin:/bin`, LC_ALL: "C", ...offline });
   expect(r.exitCode, r.stderr.toString()).toBe(0);
   const path = r.stdout.toString().trim();
   expect(path).toBe(join(cacheBase(home), "vh-adlc/bin", lock.version, platform(), "vh-adlc"));

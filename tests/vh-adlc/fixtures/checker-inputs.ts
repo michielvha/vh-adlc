@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 
@@ -7,15 +7,17 @@ const installer = join(plugin, "scripts/ensure-vh-adlc.sh");
 const docsURL = "https://github.com/vhco-pro/docs";
 export const checkerInputs = process.env.VH_ADLC_TEST_INPUTS;
 export const docsSource = checkerInputs ? join(checkerInputs, "docs.git") : docsURL;
+const closedProxy = "http://127.0.0.1:9";
+export const checkerOfflineProxy = { HTTPS_PROXY: closedProxy, https_proxy: closedProxy, NO_PROXY: "", no_proxy: "" };
 
 function release() {
   const platform = `${process.platform}_${process.arch === "x64" ? "amd64" : process.arch}`;
   const lock = JSON.parse(readFileSync(join(plugin, "vh-adlc.lock.json"), "utf8"));
   const asset = lock.assets?.[platform];
-  if (typeof asset?.name !== "string" || typeof asset.url !== "string" || typeof asset.asset_sha256 !== "string") {
+  if (typeof lock.version !== "string" || typeof asset?.name !== "string" || typeof asset.url !== "string" || typeof asset.asset_sha256 !== "string") {
     throw Error(`No locked release for ${platform}`);
   }
-  return { name: asset.name, url: asset.url, digest: asset.asset_sha256 };
+  return { tag: `v${lock.version}`, name: asset.name, url: asset.url, digest: asset.asset_sha256 };
 }
 
 // Serve the original archive to the unmodified installer, which checks both digests and the version.
@@ -38,12 +40,40 @@ function run(argv: string[], label: string, input?: Buffer): Buffer {
   return result.stdout;
 }
 
+function downloadRelease(asset: ReturnType<typeof release>, archive: string) {
+  const curl = ["curl", "-q", "-fsSL", "--retry", "2", "--retry-all-errors", "--retry-max-time", "120",
+    "--connect-timeout", "10"];
+  const direct = Bun.spawnSync([...curl, "--max-time", "40", "-o", archive, asset.url], { stdout: "pipe", stderr: "pipe" });
+  if (direct.exitCode === 0 && statSync(archive, { throwIfNoEntry: false })?.size) return;
+
+  console.error(`Trying the GitHub asset API for ${asset.name}\n${direct.stderr.toString().trim()}`.trimEnd());
+  const api = "https://api.github.com/repos/michielvha/vh-adlc/releases";
+  const metadataPath = `${archive}.json`;
+  run([...curl, "--max-time", "10", "--max-filesize", "1048576", "-o", metadataPath,
+    `${api}/tags/${asset.tag}`], `Could not read release metadata for ${asset.tag}`);
+  const metadata: unknown = JSON.parse(readFileSync(metadataPath, "utf8"));
+  const invalidAsset = `The GitHub API did not identify the locked release ${asset.name}`;
+  if (!metadata || typeof metadata !== "object" || !("tag_name" in metadata) || metadata.tag_name !== asset.tag
+    || !("assets" in metadata) || !Array.isArray(metadata.assets)) throw Error(invalidAsset);
+
+  const assets: unknown[] = metadata.assets;
+  const matches = assets.filter(entry =>
+    entry !== null && typeof entry === "object" && "name" in entry && entry.name === asset.name
+    && "browser_download_url" in entry && entry.browser_download_url === asset.url);
+  const [match] = matches;
+  if (matches.length !== 1 || !match || typeof match !== "object" || !("id" in match) || typeof match.id !== "number"
+    || !Number.isSafeInteger(match.id) || match.id <= 0) throw Error(invalidAsset);
+  const apiURL = `${api}/assets/${match.id}`;
+  if (!("url" in match) || match.url !== apiURL) throw Error(invalidAsset);
+  run([...curl, "--max-time", "40", "-H", "Accept: application/octet-stream", "-o", archive, apiURL],
+    `Could not download the locked API asset ${asset.name}`);
+}
+
 function prepare(directory: string) {
   mkdirSync(join(directory, "bin"), { recursive: true });
   const asset = release();
   const archive = join(directory, asset.name);
-  run(["curl", "-q", "-fsSL", "--retry", "2", "--retry-all-errors", "--retry-max-time", "120",
-    "--connect-timeout", "10", "--max-time", "40", "-o", archive, asset.url], `Could not download the locked release ${asset.name}`);
+  downloadRelease(asset, archive);
   if (Bun.SHA256.hash(readFileSync(archive), "hex") !== asset.digest) throw Error(`The downloaded ${asset.name} does not match the locked digest`);
   writeFileSync(join(directory, "bin/curl"), `#!/bin/bash
 set -euo pipefail
@@ -72,7 +102,8 @@ cp -- "$VH_ADLC_TEST_RELEASE_ARCHIVE" "\${@: -2:1}"
   ];
   for (const pin of new Set([...pagePins, ...fixturePins])) {
     const ref = `refs/heads/pin-${pin}`;
-    const args = ["git", "-C", store, "-c", "fetch.fsckObjects=true", "fetch", "-q", "--depth", "1", docsURL, `${pin}:${ref}`];
+    const args = ["git", "-C", store, "-c", "fetch.fsckObjects=true", "-c", "http.lowSpeedLimit=1000",
+      "-c", "http.lowSpeedTime=20", "fetch", "-q", "--depth", "1", docsURL, `${pin}:${ref}`];
     for (let attempt = 1; ; attempt++) {
       const fetched = Bun.spawnSync(args, { stdout: "pipe", stderr: "pipe", timeout: 40_000 });
       if (fetched.exitCode === 0) break;
