@@ -28,11 +28,9 @@ type Builder interface {
 
 // Command is one line of a repository's setup or checks.
 type Command struct {
-	Dir     string // the worktree
-	Line    string
-	Env     map[string]string
-	Network bool
-	Limit   time.Duration
+	Box
+	Line  string
+	Limit time.Duration
 }
 
 // Result is how a command that ran to its end came out.
@@ -65,16 +63,13 @@ func (s *Settings) BuilderFor(i Issue) (BuilderSettings, string) {
 
 // Brief is what one run gets.
 type Brief struct {
-	Dir    string // the worktree
+	Box
 	Title  string // how the harness shows the run, where it can
 	Prompt string
 	Model  string // empty for the harness's own default
 	Effort string
 	Schema json.RawMessage // the form of the answer
-	Env    map[string]string
 	Limit  time.Duration
-	// ReadOnly keeps the run from writing anywhere, also in Dir.
-	ReadOnly bool
 }
 
 // Answer is the last message of a finished run.

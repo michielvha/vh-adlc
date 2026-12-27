@@ -122,7 +122,10 @@ var (
 )
 
 // reservedEnv are the variables the service sets itself.
-var reservedEnv = map[string]bool{"HOME": true, "PATH": true, "CODEX_HOME": true, "SSH_AUTH_SOCK": true, "DBUS_SESSION_BUS_ADDRESS": true, "XDG_RUNTIME_DIR": true}
+var reservedEnv = map[string]bool{
+	"HOME": true, "PATH": true, "LANG": true, "TMPDIR": true, "XDG_CACHE_HOME": true,
+	"CODEX_HOME": true, "XDG_RUNTIME_DIR": true, "SSH_AUTH_SOCK": true, "DBUS_SESSION_BUS_ADDRESS": true,
+}
 
 // ParseSettings reads a settings file strictly. Home is the user's home
 // directory and logins are further paths that hold one, such as a CODEX_HOME

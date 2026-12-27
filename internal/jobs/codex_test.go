@@ -109,7 +109,7 @@ func (f *fakeServer) answer(method string, p map[string]any) (any, string) {
 	case "initialize":
 		return map[string]any{}, ""
 	case "thread/start":
-		if p["permissions"] != "job" || p["approvalPolicy"] != "never" || p["cwd"] != "/work" {
+		if p["permissions"] != codexProfile || p["approvalPolicy"] != "never" || p["cwd"] != "/work" {
 			return nil, "wrong thread parameters"
 		}
 		return map[string]any{
@@ -158,12 +158,12 @@ func (f *fakeServer) answer(method string, p map[string]any) (any, string) {
 
 func completed() map[string]any { return map[string]any{"id": "turn-1", "status": "completed"} }
 
-var brief = Brief{Dir: "/work", Title: "o/r #7, step 1", Prompt: "do it", Schema: json.RawMessage(`{"type":"object"}`)}
+var brief = Brief{Box: Box{Dir: "/work"}, Title: "o/r #7, step 1", Prompt: "do it", Schema: json.RawMessage(`{"type":"object"}`)}
 
 func runTurn(t *testing.T, f *fakeServer, logged *[]string) (Answer, error) {
 	t.Helper()
 	if f.profile == "" {
-		f.profile = "job"
+		f.profile = codexProfile
 	}
 	if f.turn == nil {
 		f.turn = completed()
@@ -175,7 +175,7 @@ func runTurn(t *testing.T, f *fakeServer, logged *[]string) (Answer, error) {
 	}}
 	conn := f.connect()
 	defer func() { _ = conn.Close() }()
-	return c.Run(t.Context(), conn, brief)
+	return c.run(t.Context(), conn, brief)
 }
 
 func TestRun(t *testing.T) {
@@ -298,7 +298,7 @@ func TestAllowance(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			conn := (&fakeServer{limits: c.limits}).connect()
 			defer func() { _ = conn.Close() }()
-			a, err := (&Codex{}).Allowance(t.Context(), conn)
+			a, err := (&Codex{}).allowance(t.Context(), conn)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -313,7 +313,7 @@ func TestAllowance(t *testing.T) {
 	}
 	conn := (&fakeServer{refuse: "account/rateLimits/read"}).connect()
 	defer func() { _ = conn.Close() }()
-	if _, err := (&Codex{}).Allowance(t.Context(), conn); err == nil {
+	if _, err := (&Codex{}).allowance(t.Context(), conn); err == nil {
 		t.Error("an unreadable allowance gave no error")
 	}
 }

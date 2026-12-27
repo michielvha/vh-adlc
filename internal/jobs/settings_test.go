@@ -161,3 +161,18 @@ func TestWritersOnly(t *testing.T) {
 		}
 	}
 }
+
+// The service sets these itself, so a value from the settings would be lost.
+func TestParseSettingsRefusesReservedEnv(t *testing.T) {
+	for name := range reservedEnv {
+		input := "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nenv: {" + name + ": x}\n"
+		if _, err := ParseSettings([]byte(input), "/home/u"); err == nil || !strings.Contains(err.Error(), "env may not set") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name := range boxEnv("/cache") {
+		if !reservedEnv[name] {
+			t.Errorf("%s is set by the service but may be set in the settings", name)
+		}
+	}
+}

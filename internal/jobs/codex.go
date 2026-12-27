@@ -7,23 +7,60 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	codexProfile   = "job"
 	codexSection   = "Agent jobs"
 	displayTimeout = 10 * time.Second
+	askLimit       = time.Minute
+	serverGrace    = 10 * time.Second // for a server to end by itself
 )
 
-// Codex runs briefs through `codex app-server`, one server for each run, so
-// that the app on the host lists every run as a chat. The callers start and end
-// the server; this type only speaks with it.
+// Codex is the Builder that runs `codex app-server`, one server for each run, so
+// that the app on the host lists every run as a chat.
 type Codex struct {
-	Log func(string)
+	Host     Host
+	Path     string // the program itself, not a script that starts it
+	Home     string // the Codex directory, with its login
+	UserHome string
+	State    string // a directory of its own
+	Log      func(string)
 
 	section sync.Mutex // so that workers do not make the section twice
+	probing sync.Mutex
+	proven  string // the version whose probe passed
+}
+
+// NewCodex finds the Codex of the user. State is made when it is missing.
+func NewCodex(h Host, userHome, state string, log func(string)) (*Codex, error) {
+	path, err := findProgram(HarnessCodex, "../../codex-*/vendor/*/bin/codex", "../node_modules/@openai/codex-*/vendor/*/bin/codex")
+	if err != nil {
+		return nil, err
+	}
+	home := CodexHome(userHome)
+	if _, err := os.Stat(home); err != nil {
+		return nil, fmt.Errorf("looking for the Codex login: %w", err)
+	}
+	if err := os.MkdirAll(state, 0o700); err != nil {
+		return nil, err
+	}
+	return &Codex{Host: h, Path: path, Home: home, UserHome: userHome, State: state, Log: log}, nil
+}
+
+// CodexHome is where Codex keeps its login and its chats.
+func CodexHome(userHome string) string {
+	if dir := os.Getenv("CODEX_HOME"); dir != "" {
+		return dir
+	}
+	return filepath.Join(userHome, ".codex")
 }
 
 func (c *Codex) log(format string, args ...any) {
@@ -32,28 +69,171 @@ func (c *Codex) log(format string, args ...any) {
 	}
 }
 
-// Run starts one thread with one turn and waits for its end. The time limit is
-// the caller's: ending the server ends Run.
-func (c *Codex) Run(ctx context.Context, conn io.ReadWriteCloser, b Brief) (Answer, error) {
+// codexConn is the client's side of an app-server in a unit of its own.
+type codexConn struct {
+	io.ReadCloser
+	in     io.WriteCloser
+	cmd    *exec.Cmd
+	cancel context.CancelFunc
+	errors tailBuffer
+	once   sync.Once
+}
+
+func (c *Codex) start(ctx context.Context, p Program) (*codexConn, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	cmd, err := c.Host.Command(ctx, p)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	conn := &codexConn{cmd: cmd, cancel: cancel, errors: tailBuffer{limit: maxOutput}}
+	cmd.Stderr = &conn.errors
+	if conn.in, err = cmd.StdinPipe(); err == nil {
+		if conn.ReadCloser, err = cmd.StdoutPipe(); err == nil {
+			err = cmd.Start()
+		}
+	}
+	if err != nil {
+		cancel()
+		return nil, fmt.Errorf("starting Codex: %w", err)
+	}
+	return conn, nil
+}
+
+func (c *codexConn) Write(p []byte) (int, error) { return c.in.Write(p) }
+
+// Close ends the server: first by closing its input, so that it can save the
+// chat, and then with its unit.
+func (c *codexConn) Close() error {
+	c.once.Do(func() {
+		_ = c.in.Close()
+		giveUp := time.AfterFunc(serverGrace, c.cancel)
+		_ = c.cmd.Wait() // the answer has come, or the reason is in the error
+		giveUp.Stop()
+		c.cancel()
+	})
+	return nil
+}
+
+// explain adds what the server wrote, which often says why it ended.
+func (c *codexConn) explain(err error) error {
+	_ = c.Close()
+	if said := strings.TrimSpace(c.errors.String()); said != "" {
+		return fmt.Errorf("%w (Codex wrote: %s)", err, tail(said))
+	}
+	return err
+}
+
+// Run implements Builder.
+func (c *Codex) Run(ctx context.Context, b Brief) (Answer, error) {
+	var a Answer
+	err := limited(ctx, b.Limit, func(ctx context.Context) error {
+		p, err := c.program(b.Box, b.Limit, "app-server")
+		if err != nil {
+			return err
+		}
+		conn, err := c.start(ctx, p)
+		if err != nil {
+			return err
+		}
+		if a, err = c.run(ctx, conn, b); err != nil {
+			return conn.explain(err)
+		}
+		return nil
+	})
+	return a, err
+}
+
+// Allowance implements Builder. It starts no model.
+func (c *Codex) Allowance(ctx context.Context) (Allowance, error) {
+	ctx, cancel := context.WithTimeout(ctx, askLimit)
+	defer cancel()
+	dir := filepath.Join(c.State, "ask")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return Allowance{}, err
+	}
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return Allowance{}, err
+	}
+	p, err := c.program(Box{Dir: dir, ReadOnly: true}, askLimit, "app-server")
+	if err != nil {
+		return Allowance{}, err
+	}
+	conn, err := c.start(ctx, p)
+	if err != nil {
+		return Allowance{}, err
+	}
+	a, err := c.allowance(ctx, conn)
+	if err != nil {
+		return Allowance{}, conn.explain(err)
+	}
+	return a, nil
+}
+
+// Command implements Builder.
+func (c *Codex) Command(ctx context.Context, m Command) (Result, error) {
+	out := tailBuffer{limit: 8 * maxOutput}
+	var code int
+	err := limited(ctx, m.Limit, func(ctx context.Context) error {
+		// The variables are set inside the sandbox, and only there.
+		args := []string{"-P", codexProfile, "-C", m.Dir, "--", "/usr/bin/env", "-i"}
+		env := shellEnv(m.Box)
+		for _, name := range slices.Sorted(maps.Keys(env)) {
+			args = append(args, name+"="+env[name])
+		}
+		p, err := c.program(m.Box, m.Limit, "sandbox", append(args, "/bin/sh", "-c", m.Line)...)
+		if err != nil {
+			return err
+		}
+		cmd, err := c.Host.Command(ctx, p)
+		if err != nil {
+			return err
+		}
+		cmd.Stdout, cmd.Stderr = &out, &out
+		err = cmd.Run()
+		code = cmd.ProcessState.ExitCode()
+		return err
+	})
+	var exit *exec.ExitError
+	if err != nil && !errors.Is(err, ErrTimeLimit) && errors.As(err, &exit) && ctx.Err() == nil {
+		err = nil // the command ran to its end and said no
+	}
+	return Result{Code: code, Output: out.String()}, err
+}
+
+// startThread opens a thread and makes sure that it got the job's profile.
+func startThread(ctx context.Context, s *server, params map[string]any) (thread struct {
+	Thread  struct{ ID string }
+	Model   string
+	Profile struct{ ID string } `json:"activePermissionProfile"`
+	Policy  string              `json:"approvalPolicy"`
+}, err error,
+) {
+	params["permissions"], params["approvalPolicy"] = codexProfile, "never"
+	if err := s.call(ctx, "thread/start", params, &thread); err != nil {
+		return thread, err
+	}
+	if thread.Profile.ID != codexProfile || thread.Policy != "never" {
+		return thread, fmt.Errorf("starting a run: Codex chose the profile %q and the approvals %q", thread.Profile.ID, thread.Policy)
+	}
+	return thread, nil
+}
+
+// run starts one thread with one turn and waits for its end.
+func (c *Codex) run(ctx context.Context, conn io.ReadWriteCloser, b Brief) (Answer, error) {
 	s, err := openServer(ctx, conn)
 	if err != nil {
 		return Answer{}, err
 	}
 	defer s.stop()
-	var thread struct {
-		Thread  struct{ ID string }
-		Model   string
-		Profile struct{ ID string } `json:"activePermissionProfile"`
-	}
-	params := map[string]any{"cwd": b.Dir, "permissions": codexProfile, "approvalPolicy": "never"}
+	params := map[string]any{"cwd": b.Dir}
 	if b.Model != "" {
 		params["model"] = b.Model
 	}
-	if err := s.call(ctx, "thread/start", params, &thread); err != nil {
+	thread, err := startThread(ctx, s, params)
+	if err != nil {
 		return Answer{}, err
-	}
-	if thread.Profile.ID != codexProfile {
-		return Answer{}, fmt.Errorf("starting a run: Codex chose the profile %q, not %q", thread.Profile.ID, codexProfile)
 	}
 	c.show(ctx, s, thread.Thread.ID, b.Title)
 
@@ -121,8 +301,7 @@ func (c *Codex) place(ctx context.Context, s *server, thread string) error {
 	return s.call(ctx, "thread/section/move", map[string]any{"threadId": thread, "sectionId": id}, nil)
 }
 
-// Allowance asks for the use that is left, without starting a model.
-func (c *Codex) Allowance(ctx context.Context, conn io.ReadWriteCloser) (Allowance, error) {
+func (c *Codex) allowance(ctx context.Context, conn io.ReadWriteCloser) (Allowance, error) {
 	s, err := openServer(ctx, conn)
 	if err != nil {
 		return Allowance{}, err

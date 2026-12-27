@@ -3,7 +3,6 @@ package jobs
 import (
 	"os"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -45,7 +44,7 @@ func TestNoHarnessNamedElsewhere(t *testing.T) {
 	read := 0
 	for _, e := range entries {
 		name := e.Name()
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || slices.Contains([]string{"codex.go", "settings.go"}, name) {
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, "codex") || strings.HasPrefix(name, "review_") || name == "settings.go" {
 			continue
 		}
 		read++
