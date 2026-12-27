@@ -127,7 +127,7 @@ function cacheWithoutOnePage(plugin: string, project: string, cache: string) {
   command([binary, "knowledge", "--repo", project, "--plugin-pin", DOCS_PIN, ...CACHED_PAGES.flatMap((page) => ["--page", page])], project, { XDG_CACHE_HOME: cache });
 }
 
-async function session(trial: Trial, dir: string, candidate: string): Promise<Omit<Run, "raw"> & { outcome: unknown; completed: boolean }> {
+async function session(trial: Trial, dir: string, candidate: string): Promise<Omit<Run, "raw" | "prompt"> & { outcome: unknown; completed: boolean }> {
   const project = join(dir, "project"), bin = join(dir, "bin"), cache = join(dir, "cache"), transcript = join(dir, "transcript.jsonl");
   if ((trial === "cold-start" || trial === "missing-page") && process.platform !== "linux") throw Error(`${trial} needs Linux, where the cache follows XDG_CACHE_HOME`);
   mkdirSync(project, { recursive: true });
@@ -174,7 +174,7 @@ function gradeKept(dir: string) {
   const plugins: { path?: string }[] = Array.isArray(init.plugins) ? init.plugins : [];
   const checks: Checks = {
     completed, subscription: init.apiKeySource === "none", candidatePlugin: plugins.some((item) => item.path === kept.plugin),
-    ...grade({ ...kept, project: kept.project ?? join(dir, "project"), raw }),
+    ...grade({ ...kept, project: kept.project ?? join(dir, "project"), prompt: readFileSync(join(dir, "prompt.txt"), "utf8"), raw }),
   };
   return { trial: kept.trial, pass: !failed(checks).length, failed: failed(checks), checks: Object.keys(checks).length, model: init.model, outcome };
 }

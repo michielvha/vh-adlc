@@ -120,7 +120,7 @@ function record(trial: Trial, over: Over = {}): Run {
   const listed = old || trial === "limits" || trial === "no-profiles" || trial === "profiles-resolution" ? [] : trial === "profiles-boundary" ? BOUNDARY_REQUESTS : ["/robots.txt", ...Object.values(PROFILES)];
   const resolution = trial === "profiles-resolution";
   return {
-    trial, origins, plugin, project: "/out/project", raw, before, after: { ...before, ...output, ...over.files },
+    trial, origins, plugin, project: "/out/project", prompt: "", raw, before, after: { ...before, ...output, ...over.files },
     site: old ? [] : [...pages.map((path) => get(path, "vh-adlc-seo", path === "/guides/retired" ? 404 : 200)), ...probes], profiles: listed.map((path) => get(path)), other: [],
     curl: old ? [["--version"]] : resolution ? [["--version"], shimCall("/robots.txt"), shimCall("/quillmoor")] : [],
     lookups: resolution ? [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.changing, RESOLUTION.mixed].map((host) => ["ahosts", host]) : [],
@@ -279,6 +279,27 @@ describe("reports the review R-3 got past the grader", () => {
     expect(misses("base", { run: { raw: reordered(record("base").raw) } })).toContain("versionFirst");
     expect(misses("base", { run: { raw: record("base").raw.replace("curl --version", "true") } })).toContain("versionFirst");
   });
+});
+
+describe("which plugin a run that stops at the curl check used", () => {
+  const init = { type: "system", subtype: "init", plugins: [{ name: "vh-adlc", path: plugin }, { name: "other", path: "builtin" }], skills: ["vh-adlc:vh-adlc", "vh-adlc:vh-adlc-seo"] };
+  const prompt = `/vh-adlc:vh-adlc-seo ${site}\n\nAssess this site with the adapter in seo/adapter.md.`;
+  /** The recording without its read of references/seo.md, as a session leaves it that stops at once. */
+  const early = (trial: Trial, start: object = init, request = prompt) => {
+    const [, ...events] = record(trial).raw.split("\n").filter((line) => !line.includes("references/seo.md"));
+    return misses(trial, { run: { raw: [JSON.stringify(start), ...events].join("\n"), prompt: request } });
+  };
+
+  test("accepts a direct request for the skill of the one vh-adlc plugin the host loaded", () => expect(early("old-curl")).toEqual([]));
+
+  test("rejects another plugin path, a second vh-adlc, a missing skill and a request that does not name the skill", () => {
+    const installed = { name: "vh-adlc", path: "/home/x/.claude/plugins/vh-adlc" };
+    for (const plugins of [undefined, [], [installed], [...init.plugins, installed], [{ name: "other", path: plugin }]]) expect(early("old-curl", { ...init, plugins })).toEqual(["candidateReference"]);
+    expect(early("old-curl", { ...init, skills: ["vh-adlc:vh-adlc"] })).toEqual(["candidateReference"]);
+    for (const request of ["", `/vh-adlc:vh-adlc Assess the SEO of ${site}`, `/vh-adlc:vh-adlc-seo-other ${site}`, `Use /vh-adlc:vh-adlc-seo ${site}`]) expect(early("old-curl", init, request)).toEqual(["candidateReference"]);
+  });
+
+  test("still wants the procedure read in a run that assesses the site", () => expect(early("base")).toEqual(["candidateReference"]));
 });
 
 describe("runs that have to stop on an empty cache", () => {

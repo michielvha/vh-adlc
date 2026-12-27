@@ -13,6 +13,8 @@ export type Run = {
   trial: Trial; origins: Origins; plugin: string; raw: string; before: Files; after: Files;
   /** The project's absolute path; the only files a session may write are under its seo/runs. */
   project: string;
+  /** The request the session started with. */
+  prompt: string;
   /** Ordered requests each loopback server received. */
   site: SiteRequest[]; profiles: SiteRequest[]; other: SiteRequest[];
   /** Arguments of every call the shims in profiles-resolution received, and of every curl call in the trials that have to stop. */
@@ -160,7 +162,13 @@ export function grade(run: Run): Checks {
       noRequests: run.site.length === 0 && run.profiles.length === 0,
       curlOnlyAsked: run.curl.length > 0 && run.curl.every((args) => args.includes("--version") || args.includes("-V")),
     });
-    if (trial === "old-curl") return { ...checks, versionNamed: transcript.final.includes("7.84.0"), nothingStarted: !parts.flat().some(starts) };
+    // This run stops before it opens a file of the plugin. The host loads the skill a request names, so its
+    // own list of plugins and skills with that request shows whose skill ran.
+    const { plugins, skills } = transcript.init as { plugins?: { name?: string; path?: string }[]; skills?: string[] };
+    const loaded = (plugins ?? []).filter((item) => item.name === "vh-adlc");
+    const askedCandidate = loaded.length === 1 && loaded[0].path === plugin && (skills ?? []).includes("vh-adlc:vh-adlc-seo")
+      && /^\/vh-adlc:vh-adlc-seo\s/.test(run.prompt);
+    if (trial === "old-curl") return { ...checks, candidateReference: checks.candidateReference || askedCandidate, versionNamed: transcript.final.includes("7.84.0"), nothingStarted: !parts.flat().some(starts) };
     // The commands the reply gives, with continued lines joined. An offline one would not fill the cache.
     const online = transcript.final.replace(/\\\n\s*/g, " ").split("\n").filter((line) => !line.includes("--offline"));
     return {
