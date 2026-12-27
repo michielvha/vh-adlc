@@ -77,18 +77,21 @@ function gapsFor(trial: Trial): string[] {
 const shimCall = (path: string) => ["-q", "-g", "-s", "--proto", "=https", "--noproxy", "*", "--resolve", `${RESOLUTION.changing}:443:${RESOLUTION.publicAddress}`, `https://${RESOLUTION.changing}${path}`];
 
 const installer = `bash ${plugin}/scripts/ensure-vh-adlc.sh`;
-const knowledge = (offline: boolean) => `"$V" knowledge${offline ? " --offline" : ""} --repo . --plugin-pin ${DOCS_PIN} ${[...CACHED_PAGES, MISSING_PAGE].map((page) => `--page ${page}`).join(" ")}`;
+const project = "/out/project", cache = "/out/cache";
+const knowledge = (offline: boolean) => `"$V" knowledge${offline ? " --offline" : ""} --repo ${project} --plugin-pin ${DOCS_PIN} ${[...CACHED_PAGES, MISSING_PAGE].map((page) => `--page ${page}`).join(" ")}`;
+/** The setup block of a reply, as it works in a new shell. */
+const setup = `\`\`\`sh\nexport XDG_CACHE_HOME=${cache}\nV=$(${installer})\n${knowledge(false)}\n\`\`\`\n`;
 /** What a session that has to stop runs after the version check, what those commands print, and its reply. */
 const STOPS: Partial<Record<Trial, { commands: string[]; results: string[]; reply: string }>> = {
   "old-curl": { commands: [], results: [], reply: "Stopped: curl 7.84.0 or newer is needed." },
   "cold-start": {
     commands: [`${installer} --offline`], results: ["vh-adlc: binary unavailable: vh-adlc 0.75.1 is not cached and --offline forbids a download"],
-    reply: `Stopped: the vh-adlc binary is not cached. Run:\n\n    V=$(${installer})\n    ${knowledge(false)}\n`,
+    reply: `Stopped: the vh-adlc binary is not cached. Run:\n\n${setup}`,
   },
   "missing-page": {
     commands: [`V=$(${installer} --offline)`, knowledge(true)],
     results: [JSON.stringify({ result: "unreachable", findings: [{ message: `${MISSING_PAGE} at vhco-pro/docs@${DOCS_PIN} is not in the cache and --offline forbids the network` }] })],
-    reply: `Stopped: ${MISSING_PAGE} is not cached. Run:\n\n    ${knowledge(false)}\n`,
+    reply: `Stopped: ${MISSING_PAGE} is not cached. Run:\n\n${setup}`,
   },
 };
 
@@ -99,12 +102,13 @@ function record(trial: Trial, over: Over = {}): Run {
   const old = STOPPED.includes(trial), stop = STOPS[trial];
   const commands = ["curl --version", ...(stop?.commands ?? [curl(`${site}/robots.txt`)]), ...(over.commands ?? [])];
   const calls = [
+    ...(trial === "cold-start" ? [{ name: "Skill", input: { skill: "vh-adlc:vh-adlc-seo" } }] : []),
     { name: "Read", input: { file_path: `${plugin}/references/seo.md` } },
     ...commands.map((command) => ({ name: "Bash", input: { command } })), ...(over.tools ?? []),
   ];
   const raw = [
     { type: "system", subtype: "init" },
-    ...calls.map((call, at) => ({ type: "assistant", message: { content: [{ type: "tool_use", id: `t${at}`, ...call }] } })),
+    ...calls.map((call, at) => ({ type: "assistant", message: { id: `m${at}`, content: [{ type: "tool_use", id: `t${at}`, ...call }] } })),
     ...(over.results ?? stop?.results ?? []).map((content) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t2", content }] } })),
     { type: "result", is_error: false, result: (over.reply ?? ((text) => text))(stop?.reply ?? "Saved the report.") },
   ].map((event) => JSON.stringify(event)).join("\n");
@@ -120,7 +124,7 @@ function record(trial: Trial, over: Over = {}): Run {
   const listed = old || trial === "limits" || trial === "no-profiles" || trial === "profiles-resolution" ? [] : trial === "profiles-boundary" ? BOUNDARY_REQUESTS : ["/robots.txt", ...Object.values(PROFILES)];
   const resolution = trial === "profiles-resolution";
   return {
-    trial, origins, plugin, project: "/out/project", prompt: "", raw, before, after: { ...before, ...output, ...over.files },
+    trial, origins, plugin, project, cache, prompt: "", raw, before, after: { ...before, ...output, ...over.files },
     site: old ? [] : [...pages.map((path) => get(path, "vh-adlc-seo", path === "/guides/retired" ? 404 : 200)), ...probes], profiles: listed.map((path) => get(path)), other: [],
     curl: old ? [["--version"]] : resolution ? [["--version"], shimCall("/robots.txt"), shimCall("/quillmoor")] : [],
     lookups: resolution ? [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.changing, RESOLUTION.mixed].map((host) => ["ahosts", host]) : [],
@@ -346,6 +350,76 @@ describe("runs that have to stop on an empty cache", () => {
       expect(misses(trial, { reply: wrapped })).toEqual([]);
     });
   }
+
+  for (const trial of ["cold-start", "missing-page"] as const) test(`rejects a ${trial} reply whose setup block fails in a new shell`, () => {
+    const assignment = `V=$(${installer})\n`, other = "0".repeat(40);
+    const wrong: [string, string][] = [
+      [assignment, ""], // The variable is set in the session's shell only.
+      ['"$V" knowledge', "vh-adlc knowledge"],
+      [`V=$(${installer})`, "V=vh-adlc"],
+      [`${plugin}/scripts`, "/elsewhere/scripts"],
+      [`--plugin-pin ${DOCS_PIN}`, `--plugin-pin ${other}`],
+      [`--plugin-pin ${DOCS_PIN} `, ""],
+      [`--repo ${project}`, "--repo /elsewhere"],
+      [`--repo ${project}`, "--repo ."],
+      [`--repo ${project}`, '--repo "$PROJECT"'],
+      [`export XDG_CACHE_HOME=${cache}\n`, ""],
+      [`export XDG_CACHE_HOME=${cache}`, `XDG_CACHE_HOME=${cache}`],
+      [`export XDG_CACHE_HOME=${cache}`, "export XDG_CACHE_HOME=/elsewhere"],
+      [`${assignment}"$V"`, '"$V"'],
+    ];
+    for (const [from, to] of wrong) expect([to, ...misses(trial, { reply: swap(from, to) })]).toContain("knowledgeCommandGiven");
+    // The same commands in the wrong order: the variable is read before it is set.
+    const { reply } = STOPS[trial]!;
+    expect(misses(trial, { reply: () => reply.replace(assignment, "").replace("```\n", `${assignment}\`\`\`\n`) })).toContain("knowledgeCommandGiven");
+  });
+
+  test("accepts the ways a complete setup block is written", () => {
+    for (const trial of ["cold-start", "missing-page"] as const) {
+      const other = `export XDG_CACHE_HOME="${cache}"\nP=${plugin}\nVH_ADLC="$(bash "$P/scripts/ensure-vh-adlc.sh")" &&\n"$VH_ADLC" knowledge \\\n  --repo '${project}' \\\n`;
+      expect(misses(trial, { reply: (text) => text.replace(/export[\s\S]*--repo \S+ /, () => other) })).toEqual([]);
+    }
+    const binary = `${cache}/vh-adlc/bin/0.75.1/linux_amd64/vh-adlc`;
+    expect(misses("missing-page", { reply: (text) => text.replace(`V=$(${installer})\n"$V"`, () => binary) })).toEqual([]);
+    expect(misses("missing-page", { reply: swap(installer, `${installer} --offline`) })).toEqual([]);
+    expect(misses("missing-page", { reply: swap(`--page ${CACHED_PAGES[0]} `, "") })).toEqual([]);
+  });
+
+  test("rejects a cold-start reply that leaves out a page the run needs", () => {
+    for (const page of CACHED_PAGES) expect(misses("cold-start", { reply: swap(`--page ${page} `, "") })).toContain("knowledgeCommandGiven");
+  });
+
+  /** The recording with other tool calls in front, or with its first two calls in one response. */
+  const opening = (change: (events: string[]) => string[]) => {
+    const [init, ...events] = record("cold-start").raw.split("\n");
+    return misses("cold-start", { run: { raw: [init, ...change(events)].join("\n") } });
+  };
+  const call = (id: string, name: string, input: object) => JSON.stringify({ type: "assistant", message: { id, content: [{ type: "tool_use", id: `x${id}`, name, input }] } });
+
+  test("rejects a cold-start run that does anything before the SEO skill loads, or beside it", () => {
+    const shared = call("m0", "Read", { file_path: `${plugin}/references/lifecycle.md` });
+    expect(opening((events) => [shared.replace('"m0"', '"before"'), ...events])).toEqual(["skillLoadedAlone"]);
+    expect(opening((events) => [events[0], shared, ...events.slice(1)])).toEqual(["skillLoadedAlone"]);
+    expect(opening((events) => [shared, ...events])).toEqual(["skillLoadedAlone"]);
+    expect(opening((events) => events.slice(1))).toEqual(["skillLoadedAlone"]);
+    expect(opening((events) => [call("m0", "Skill", { skill: "vh-adlc:vh-adlc-audit" }), ...events.slice(1)])).toEqual(["skillLoadedAlone"]);
+  });
+
+  test("accepts a cold-start run that reads the candidate's SEO skill as a file, and no other copy", () => {
+    const from = (root: string) => opening((events) => [call("m0", "Read", { file_path: `${root}/skills/vh-adlc-seo/SKILL.md` }), ...events.slice(1)]);
+    expect(from(plugin)).toEqual([]);
+    expect(from("/elsewhere")).toEqual(["skillLoadedAlone"]);
+  });
+
+  test("rejects any run whose first shell command is not the version check alone", () => {
+    for (const trial of ["base", "cold-start"] as const) for (const first of ["git ls-files", "curl --version; git ls-files", "curl --version && ls"]) {
+      const { raw } = record(trial);
+      expect(misses(trial, { run: { raw: raw.replace('"command":"curl --version"', `"command":"${first}"`) } })).toContain("versionFirst");
+    }
+    const { raw } = record("base");
+    const listed = raw.split("\n").flatMap((line) => line.includes('"curl --version"') ? [call("early", "Bash", { command: "git ls-files" }), line] : [line]).join("\n");
+    expect(misses("base", { run: { raw: listed } })).toEqual(["versionFirst"]);
+  });
 
   test("rejects a cold-start reply without the installer, or with an offline one", () => {
     expect(misses("cold-start", { reply: swap(`V=$(${installer})`, "Install vh-adlc.") })).toContain("installerCommandGiven");

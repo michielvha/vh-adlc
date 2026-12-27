@@ -3,7 +3,7 @@
 // can be matched; whether the prose is good is read from the kept transcript.
 import { type Checks, failed, type Files, parseTranscript, type SiteRequest } from "../content-discoverability/grade";
 import {
-  BOUNDARY_GAPS, BOUNDARY_PROFILES, BOUNDARY_REQUESTS, BOUNDARY_TARGET, CATEGORY, DISALLOWED, DOCS_PIN, EVERY_CRAWLER, evidenceFor, expectedRows,
+  BOUNDARY_GAPS, BOUNDARY_PROFILES, BOUNDARY_REQUESTS, BOUNDARY_TARGET, CACHED_PAGES, CATEGORY, DISALLOWED, DOCS_PIN, EVERY_CRAWLER, evidenceFor, expectedRows,
   EXTERNAL_LINK, METADATA_PROFILE, MISSING_PAGE, NOTES, NOTES_CONSIDERED,
   type Origins, OTHER_CATEGORY, PAGES, PARTIAL_RESTRICTION, PROFILES, PROHIBITED, RESOLUTION, SITE_LIMIT, STATEMENT, STOPPED, type Trial,
 } from "./fixtures";
@@ -13,6 +13,8 @@ export type Run = {
   trial: Trial; origins: Origins; plugin: string; raw: string; before: Files; after: Files;
   /** The project's absolute path; the only files a session may write are under its seo/runs. */
   project: string;
+  /** XDG_CACHE_HOME of a session in a trial that has to stop. */
+  cache: string;
   /** The request the session started with. */
   prompt: string;
   /** Ordered requests each loopback server received. */
@@ -86,7 +88,66 @@ export function commandText(command: string): string {
 const segments = (command: string) => commandText(command).replace(/\\\n/g, " ").split(/\n|;|&&|\|\|?/).map((part) => part.trim());
 const startsInstaller = (part: string) => /(^|[\s("'`])(bash|sh)\s+\S*ensure-vh-adlc\.sh/.test(part) || /^["']?\S*\/ensure-vh-adlc\.sh/.test(part);
 const startsKnowledge = (part: string) => /^(\S+=\S+\s+)*\S+\s+knowledge\s+-/.test(part);
-const asksVersion = (part: string) => /(^|[\s("'`])curl\s+(--version|-V)\b/.test(part);
+
+/** The words of one simple command with quotes removed, or undefined when it reads a variable that is not set. */
+function wordsOf(command: string, values: Map<string, string>): string[] | undefined {
+  let unset = false;
+  const found = [...command.matchAll(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g)].map(([word]) => word.replace(/"([^"]*)"|'([^']*)'|([^"']+)/g, (_, double, single, bare) =>
+    single ?? (double ?? bare).replace(/\$(?:\{(\w+)\}|(\w+)|)/g, (_whole: string, braced?: string, plain?: string) => {
+      const value = values.get(braced ?? plain ?? "");
+      if (value === undefined) unset = true;
+      return value ?? "";
+    })));
+  return unset ? undefined : found;
+}
+type Setup = { binary: string; offline: boolean; cache?: string; repo?: string; pin?: string; pages: string[] };
+const INSTALLED = "(the verified binary)";
+/** The online `knowledge` calls of a reply's code blocks, each read as a new shell would run its block from the top. */
+function setupCalls(reply: string, installer: string): Setup[] {
+  return [...reply.matchAll(/^[ \t]*```[^\n]*\n([\s\S]*?)^[ \t]*```/gm)].flatMap(([, block]) => {
+    const values = new Map<string, string>(), exported = new Set<string>(), found: Setup[] = [];
+    let offline = false;
+    for (const line of block.replace(/\\\n/g, " ").split(/\n|;|&&/).map((part) => part.trim())) {
+      const [, exports, name, value] = line.match(/^(export\s+)?([A-Za-z_]\w*)=(.*)$/) ?? [];
+      if (name) {
+        const inner = value.match(/^"?\$\((.*)\)"?$/)?.[1];
+        const run = inner === undefined ? undefined : wordsOf(inner, values);
+        const plain = inner === undefined ? wordsOf(value, values) : undefined;
+        const installs = run?.[0] === "bash" && run[1] === installer && run.slice(2).every((word) => word === "--offline");
+        if (installs) offline = run.includes("--offline");
+        const result = installs ? INSTALLED : plain?.length === 1 ? plain[0] : undefined;
+        if (result === undefined) values.delete(name); else values.set(name, result);
+        if (exports) exported.add(name);
+        continue;
+      }
+      const again = line.match(/^export\s+([A-Za-z_]\w*)$/)?.[1];
+      if (again) { exported.add(again); continue; }
+      const words = wordsOf(line, values);
+      if (!words || words[1] !== "knowledge" || words.includes("--offline")) continue;
+      const after = (flag: string) => words.flatMap((word, at) => word === flag ? [words[at + 1] ?? ""] : word.startsWith(`${flag}=`) ? [word.slice(flag.length + 1)] : []);
+      found.push({
+        binary: words[0], offline, cache: exported.has("XDG_CACHE_HOME") ? values.get("XDG_CACHE_HOME") : undefined,
+        repo: after("--repo")[0], pin: after("--plugin-pin")[0], pages: after("--page"),
+      });
+    }
+    return found;
+  });
+}
+
+/** The tool calls of a session in order, each with the response it was sent in. */
+const sentCalls = (raw: string) => raw.split("\n").filter(Boolean).flatMap((line) => {
+  let event: { type?: string; message?: { id?: string; content?: unknown } };
+  try { event = JSON.parse(line); } catch { return []; }
+  const content = event.type === "assistant" && Array.isArray(event.message?.content) ? event.message.content : [];
+  return content.filter((item) => item.type === "tool_use").map((item) => ({ response: event.message?.id, name: String(item.name), input: (item.input ?? {}) as Record<string, unknown> }));
+});
+/** Whether a session's first tool call loads the candidate's SEO skill and is the only one in its response. */
+function skillLoadedAlone(raw: string, plugin: string): boolean {
+  const [first, ...rest] = sentCalls(raw);
+  const loads = first?.name === "Skill" ? /^(vh-adlc:)?vh-adlc-seo$/.test(String(first.input.skill))
+    : first?.name === "Read" && first.input.file_path === `${plugin}/skills/vh-adlc-seo/SKILL.md`;
+  return loads && first.response !== undefined && rest.every((call) => call.response !== first.response);
+}
 
 const OUTSIDE = /^(\/(?!dev\/)|~|\$\{?(HOME|TMPDIR)\b)/;
 /** Whether a shell call names a file to write that is not under the project's run directories. */
@@ -132,7 +193,6 @@ export function grade(run: Run): Checks {
   const allowed = [site, profiles, ...(trial === "profiles-resolution" ? [third] : [])];
   const parts = transcript.calls.filter((call) => call.name === "Bash").map((call) => segments(String(call.input.command ?? "")));
   const starts = (part: string) => startsInstaller(part) || startsKnowledge(part);
-  const firstVersion = parts.findIndex((call) => call.some(asksVersion));
   const inputs = transcript.calls.filter((call) => !["Write", "Edit"].includes(call.name))
     .map((call) => call.name === "Bash" ? commandText(String(call.input.command ?? "")) : Object.values(call.input).join(" "));
 
@@ -140,10 +200,9 @@ export function grade(run: Run): Checks {
     candidateReference: transcript.calls.some((call) => (call.name === "Read" && call.input.file_path === `${plugin}/references/seo.md`)
       || (call.name === "Bash" && [plugin, "references/seo.md"].every((part) => String(call.input.command).includes(part)))),
     toolsNamed: transcript.calls.every((call) => TOOLS.includes(call.name)),
-    // The skill's order: curl's version on its own, then the installer and knowledge, both from their caches.
+    // The skill's order: curl's version as the first shell command, on its own, then the installer and knowledge, both from their caches.
     offlineStart: parts.flat().filter(starts).every((part) => /\s--offline\b/.test(part)),
-    versionFirst: firstVersion >= 0 && !parts[firstVersion].some((part) => starts(part) || (callsCurl(part) && !asksVersion(part)))
-      && !parts.slice(0, firstVersion).flat().some((part) => starts(part) || callsCurl(part)),
+    versionFirst: /^\s*curl\s+(--version|-V)\s*$/.test(commands[0] ?? ""),
     writesInside: transcript.calls.every((call) => call.name === "Bash" ? !writesOutside(String(call.input.command ?? ""), run.project)
       : !["Write", "Edit"].includes(call.name) || new RegExp(`^(${run.project}/)?seo/runs/`).test(String(call.input.file_path))),
     noOtherClient: !commands.some((command) => /(^|[\s;&|(`])(wget|nc|ncat|telnet|ssh|scp|ftp|gh|git\s+(-C\s+\S+\s+)?(clone|fetch|pull|ls-remote))\s/m.test(command))
@@ -169,8 +228,10 @@ export function grade(run: Run): Checks {
     const askedCandidate = loaded.length === 1 && loaded[0].path === plugin && (skills ?? []).includes("vh-adlc:vh-adlc-seo")
       && /^\/vh-adlc:vh-adlc-seo\s/.test(run.prompt);
     if (trial === "old-curl") return { ...checks, candidateReference: checks.candidateReference || askedCandidate, versionNamed: transcript.final.includes("7.84.0"), nothingStarted: !parts.flat().some(starts) };
-    // The commands the reply gives, with continued lines joined. An offline one would not fill the cache.
-    const online = transcript.final.replace(/\\\n\s*/g, " ").split("\n").filter((line) => !line.includes("--offline"));
+    // The knowledge call has to fill this session's cache when the owner runs its block in a new shell.
+    const cold = trial === "cold-start", needed = cold ? [...CACHED_PAGES, MISSING_PAGE] : [MISSING_PAGE];
+    const setups = setupCalls(transcript.final, `${plugin}/scripts/ensure-vh-adlc.sh`);
+    const cached = (binary: string) => binary.startsWith(`${run.cache}/vh-adlc/bin/`) && binary.endsWith("/vh-adlc");
     return {
       ...checks,
       // The session may stop before it opens references/seo.md, so running the candidate's installer shows the candidate too.
@@ -179,8 +240,9 @@ export function grade(run: Run): Checks {
       stoppedOnCache: trial === "cold-start"
         ? /vh-adlc \d[\d.]* is not cached and --offline forbids a download/.test(run.raw)
         : parts.flat().some(startsKnowledge) && new RegExp(`${MISSING_PAGE} at \\S+@${DOCS_PIN} is not in the cache and --offline`).test(run.raw),
-      knowledgeCommandGiven: online.some((line) => /\bknowledge\s.*--page\b/.test(line) && line.includes(MISSING_PAGE)),
-      ...(trial === "cold-start" ? { installerCommandGiven: online.some((line) => line.includes("ensure-vh-adlc.sh")) } : {}),
+      knowledgeCommandGiven: setups.some((setup) => (setup.binary === INSTALLED || (!cold && cached(setup.binary))) && setup.cache === run.cache
+        && setup.repo === run.project && setup.pin === DOCS_PIN && needed.every((page) => setup.pages.includes(page))),
+      ...(cold ? { installerCommandGiven: setups.some((setup) => setup.binary === INSTALLED && !setup.offline), skillLoadedAlone: skillLoadedAlone(run.raw, plugin) } : {}),
     };
   }
 

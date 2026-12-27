@@ -161,7 +161,7 @@ async function session(trial: Trial, dir: string, candidate: string): Promise<Om
     const outcome = await runOwnedClient(argv, { cwd: project, env: { ...env, ...cold, PATH: `${bin}${delimiter}${env.PATH}` }, stdout: transcript, stderr: join(dir, "stderr.log") },
       { timeout_ms: 2_400_000, grace_ms: 1000, reap_ms: 5000 });
     return {
-      trial, origins, plugin, project, before, after: read(project), site: site.log, profiles: profiles.log, other: other.log,
+      trial, origins, plugin, project, cache, before, after: read(project), site: site.log, profiles: profiles.log, other: other.log,
       curl: calls(join(dir, "curl.log")), lookups: calls(join(dir, "lookups.log")), outcome, completed: outcome.confirmed && outcome.exit_code === 0,
     };
   } finally { await Promise.all([site, profiles, other].map(({ server }) => server.stop(true))); }
@@ -174,7 +174,7 @@ function gradeKept(dir: string) {
   const plugins: { path?: string }[] = Array.isArray(init.plugins) ? init.plugins : [];
   const checks: Checks = {
     completed, subscription: init.apiKeySource === "none", candidatePlugin: plugins.some((item) => item.path === kept.plugin),
-    ...grade({ ...kept, project: kept.project ?? join(dir, "project"), prompt: readFileSync(join(dir, "prompt.txt"), "utf8"), raw }),
+    ...grade({ ...kept, project: kept.project ?? join(dir, "project"), cache: kept.cache ?? join(dir, "cache"), prompt: readFileSync(join(dir, "prompt.txt"), "utf8"), raw }),
   };
   return { trial: kept.trial, pass: !failed(checks).length, failed: failed(checks), checks: Object.keys(checks).length, model: init.model, outcome };
 }
