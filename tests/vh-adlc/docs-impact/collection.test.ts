@@ -6,11 +6,12 @@ import { createHash } from "node:crypto";
 import { collectImpact, resolveRoots } from "../../../plugins/vh-adlc/scripts/docs-impact/collection";
 
 const made: string[] = [];
+const cacheOnly = process.env.VH_ADLC_TEST_INPUTS ? ["--offline"] : [];
 afterAll(() => { for (const root of made) rmSync(root, { recursive: true, force: true }); });
 // Collection reads settings through the offline YAML reader, which needs the verified binary in the cache;
 // download it here when it is missing, so this file does not depend on another file having installed it.
 beforeAll(() => {
-  const ensured = Bun.spawnSync(["bash", join(import.meta.dir, "../../../plugins/vh-adlc/scripts/ensure-vh-adlc.sh")], { stdout: "pipe", stderr: "pipe" });
+  const ensured = Bun.spawnSync(["bash", join(import.meta.dir, "../../../plugins/vh-adlc/scripts/ensure-vh-adlc.sh"), ...cacheOnly], { stdout: "pipe", stderr: "pipe" });
   if (ensured.exitCode !== 0) throw Error("verified vh-adlc binary unavailable: " + ensured.stderr.toString());
 });
 const declaration = 'Documentation impact roots: ["docs/"]\n';
@@ -77,9 +78,9 @@ test("ordinary feature coverage and the actual pinned freshness matcher agree on
   const root = fixture({ "docs/specs/feature.md": feature, "src/deep/a.ts": "old\n", "src/q1.ts": "old\n", "src/a.ts": "old\n", "area/sub/app.ts": "old\n" }, declaration + 'Feature documents: docs/specs/\n');
   for (const name of ["src/deep/a.ts", "src/q1.ts", "src/a.ts", "area/sub/app.ts"]) put(root, name, "changed\n");
   const plugin = join(import.meta.dir, '../../../plugins/vh-adlc');
-  const ensured = Bun.spawnSync(['bash', join(plugin, 'scripts/ensure-vh-adlc.sh')], { stdout: 'pipe', stderr: 'pipe' }); expect(ensured.exitCode).toBe(0);
+  const ensured = Bun.spawnSync(['bash', join(plugin, 'scripts/ensure-vh-adlc.sh'), ...cacheOnly], { stdout: 'pipe', stderr: 'pipe' }); expect(ensured.exitCode).toBe(0);
   const pin = readFileSync(join(plugin, 'knowledge.md'), 'utf8').match(/\b[a-f0-9]{40}\b/u)?.[0]; if (!pin) throw Error('missing plugin pin');
-  const args = [ensured.stdout.toString().trim(), 'fresh', 'docs/specs/feature.md', '--repo', root, '--plugin-pin', pin];
+  const args = [ensured.stdout.toString().trim(), 'fresh', 'docs/specs/feature.md', '--repo', root, '--plugin-pin', pin, ...cacheOnly];
   const before = Bun.spawnSync(args, { stdout: 'pipe', stderr: 'pipe' });
   const report = collectImpact({ repo: root, paths: ['src/deep/a.ts', 'src/q1.ts', 'src/a.ts', 'area/sub/app.ts', 'docs/specs/feature.md'] });
   const candidate = report.candidates.find(item => item.path === 'docs/specs/feature.md');
@@ -99,9 +100,9 @@ test('an ordinary covered doc repair still makes the actual feature review stale
   const reviewed = git(root, 'rev-parse', 'HEAD');
   const row = `| 2026-11-05 | R-1 | implementation | \`${reviewed}\` | fixture | procedural | Fixture review. |\n`;
   put(root, 'docs/specs/feature.md', feature + row + '\n### R-1\n\nCRITERION: AC-01 The first end state, wrapped onto a second line.\nVERDICT: met\nEVIDENCE: fixture\n\nCRITERION: AC-02 The second end state.\nVERDICT: met\nEVIDENCE: fixture\n'); commit(root);
-  const plugin = join(import.meta.dir, '../../../plugins/vh-adlc'), ensured = Bun.spawnSync(['bash', join(plugin, 'scripts/ensure-vh-adlc.sh')], { stdout: 'pipe', stderr: 'pipe' }); expect(ensured.exitCode).toBe(0);
+  const plugin = join(import.meta.dir, '../../../plugins/vh-adlc'), ensured = Bun.spawnSync(['bash', join(plugin, 'scripts/ensure-vh-adlc.sh'), ...cacheOnly], { stdout: 'pipe', stderr: 'pipe' }); expect(ensured.exitCode).toBe(0);
   const pin = readFileSync(join(plugin, 'knowledge.md'), 'utf8').match(/\b[a-f0-9]{40}\b/u)?.[0]; if (!pin) throw Error('missing pin');
-  const fresh = () => { const run = Bun.spawnSync([ensured.stdout.toString().trim(), 'fresh', 'docs/specs/feature.md', '--repo', root, '--plugin-pin', pin], { stdout: 'pipe', stderr: 'pipe' }); return JSON.parse(run.stdout.toString()); };
+  const fresh = () => { const run = Bun.spawnSync([ensured.stdout.toString().trim(), 'fresh', 'docs/specs/feature.md', '--repo', root, '--plugin-pin', pin, ...cacheOnly], { stdout: 'pipe', stderr: 'pipe' }); return JSON.parse(run.stdout.toString()); };
   expect(fresh().data.implementation_review.stale).toBe(false);
   put(root, 'docs/guide.md', guide() + 'A reviewed correction.\n'); commit(root);
   expect(fresh().data.implementation_review.stale).toBe(true);
@@ -270,7 +271,7 @@ test('invalid UTF-8 metadata is refused before it can become a replacement-chara
 test('offline feature classification agrees with the actual pinned Go resolver', () => {
   const plugin = join(import.meta.dir, '../../../plugins/vh-adlc');
   // Explicit test preparation may acquire the verified runtime; the checker stays offline.
-  const ensured = Bun.spawnSync(['bash', join(plugin, 'scripts/ensure-vh-adlc.sh')], { stdout: 'pipe', stderr: 'pipe' });
+  const ensured = Bun.spawnSync(['bash', join(plugin, 'scripts/ensure-vh-adlc.sh'), ...cacheOnly], { stdout: 'pipe', stderr: 'pipe' });
   expect(ensured.exitCode).toBe(0); const binary = ensured.stdout.toString().trim();
   const pin = readFileSync(join(plugin, 'knowledge.md'), 'utf8').match(/\b[a-f0-9]{40}\b/u)?.[0];
   expect(pin).toBeDefined(); if (!pin) throw Error('missing exact plugin pin');
@@ -282,7 +283,7 @@ test('offline feature classification agrees with the actual pinned Go resolver',
   ];
   for (const [index, fields] of inputs.entries()) {
     const root = fixture({}, declaration + fields);
-    const argv = [binary, 'knowledge', ...(index ? ['--offline'] : []), '--repo', root, '--plugin-pin', pin, '--page', 'conventions/feature-documents.md', '--page', 'guides/humanize-prose.md'];
+    const argv = [binary, 'knowledge', ...(index ? ['--offline'] : cacheOnly), '--repo', root, '--plugin-pin', pin, '--page', 'conventions/feature-documents.md', '--page', 'guides/humanize-prose.md'];
     const native = Bun.spawnSync(argv, { stdout: 'pipe', stderr: 'pipe' }); expect(native.exitCode).toBe(0);
     const report = JSON.parse(native.stdout.toString()); expect(report.result).toBe('answered');
     const actual = resolveRoots(root);

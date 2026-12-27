@@ -231,7 +231,10 @@ Use `vh-adlc-blog promote <project or article>` for promotion drafts.
    a quote and creates images only with permission. Pull quotes must differ from those in the current
    batch or related articles.
 4. The writer follows every action the copy asks readers to take and reports obstacles.
-5. An independent editor checks prose and presentation against the sources.
+5. The writer and independent editor each run [llm-tell-hunter](../../plugins/vh-adlc/references/llm-tell-hunter.md)
+   on the full draft, including unchanged text. The editor also checks presentation against the sources.
+   The writer checks the final wording again after repairs. The handoff identifies who ran the hunter
+   and gives a repair example or reports that none were needed.
 6. The handoff reports rendered checks on desktop and phone in each theme, or says why they are
    unverified.
 

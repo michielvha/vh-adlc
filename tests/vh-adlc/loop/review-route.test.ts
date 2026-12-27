@@ -4,9 +4,10 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { codexSession, runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
+import { pathToFileURL } from "node:url";
+import { codexSession, prepareReviewClone, runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
 import { pidNamespaceAvailable, seatbeltAvailable } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
-import { pagesStub } from "./pages-stub";
+import { pagesStub, pathWithYamlReader } from "./pages-stub";
 
 const made: string[] = [];
 
@@ -48,6 +49,7 @@ function repository(extra: (root: string) => void = () => {}) {
   };
   for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text); }
   git(root, "init", "-q", "-b", "main"); git(root, "config", "user.name", "t"); git(root, "config", "user.email", "t@example.invalid");
+  git(root, "config", "maintenance.auto", "false");
   extra(root);
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "fixture");
@@ -78,6 +80,47 @@ test("ignored-content exclusion is opt-in and preserves the lifecycle snapshot d
   writeFileSync(join(root, "build/cache.txt"), "Generated cache\n");
   expect(snapshot(root, [], "owning")).not.toEqual(ordinary);
   expect(snapshot(root, [], "owning", { ignored: "exclude" })).toEqual(excluded);
+});
+
+test.each(["sha1", "sha256"])("the private %s clone checks out the requested commit without copying the maintenance lock", objectFormat => {
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-clone-")));
+  made.push(parent);
+  const root = join(parent, "source"), clone = join(parent, "clone");
+  git(parent, "init", "-q", "-b", "main", `--object-format=${objectFormat}`, root);
+  git(root, "config", "maintenance.auto", "false");
+  git(root, "commit", "-qm", "base", "--allow-empty");
+  const base = git(root, "rev-parse", "HEAD");
+  git(root, "checkout", "-q", "--detach", base);
+  git(root, "commit", "-qm", "detached review target", "--allow-empty");
+  const target = git(root, "rev-parse", "HEAD");
+  git(root, "checkout", "-q", "main");
+  const lock = join(".git", "objects", "maintenance.lock");
+  writeFileSync(join(root, lock), "");
+
+  expect(prepareReviewClone(root, clone, target)).toBeUndefined();
+  expect(git(clone, "rev-parse", "HEAD")).toBe(target);
+  expect(git(clone, "rev-parse", "origin/main")).toBe(base);
+  expect(existsSync(join(clone, lock))).toBe(false);
+});
+
+test("the private clone can check out a partial clone with a missing historical blob", () => {
+  const { root: upstream } = repository();
+  const path = "src/app.txt";
+  const oldBlob = git(upstream, "rev-parse", `HEAD:${path}`);
+  git(upstream, "config", "uploadpack.allowFilter", "true");
+  writeFileSync(join(upstream, path), "new contents\n");
+  git(upstream, "commit", "-qam", "replace the old blob");
+  const parent = dirname(upstream);
+  const source = `${upstream}-partial`, clone = `${upstream}-private`;
+  made.push(source, clone);
+  git(parent, "clone", "-q", "--filter=blob:none", pathToFileURL(upstream).href, source);
+  expect(git(source, "rev-list", "--objects", "--missing=print", "HEAD")).toContain(`?${oldBlob}`);
+  const commit = git(source, "rev-parse", "HEAD");
+
+  expect(prepareReviewClone(source, clone, commit)).toBeUndefined();
+  expect(git(clone, "rev-parse", "HEAD")).toBe(commit);
+  expect(readFileSync(join(clone, path), "utf8")).toBe("new contents\n");
+  expect(git(source, "rev-list", "--objects", "--missing=print", "HEAD")).toContain(`?${oldBlob}`);
 });
 
 async function review(root: string, commit: string, script: string, options: { kind?: "spec" | "implementation"; scratch?: string[]; timeoutMs?: number; model?: string; pagesDir?: string } = {}): Promise<ReviewOutcome> {
@@ -258,6 +301,22 @@ describe("reviewer processes", () => {
       route: { model: "gpt-6.1-sol", argv: [stub("", ok(commit)), "{prompt_file}"] }, prompt: "p", scratch: [], timeoutMs: 5_000,
       cleanup: async () => ({ confirmed: false, survivors: [4242] }) });
     pending(outcome, "cleanup");
+  });
+
+  routed("cancellation during cleanup discards a successful reply and names surviving reviewers", async () => {
+    const { root, commit } = repository();
+    const cancellation = new AbortController();
+    const request = { repo: root, commit, kind: "implementation" as const, document: "docs/specs/feature.md",
+      route: { model: "gpt-6.1-sol", argv: [stub("", ok(commit)), "{prompt_file}"] }, prompt: "p", timeoutMs: 5_000,
+      signal: cancellation.signal,
+      cleanup: async () => {
+        cancellation.abort("SIGTERM");
+        return { confirmed: false, survivors: [4242] };
+      } };
+    const outcome = await runReviewRoute(request);
+    pending(outcome, "SIGTERM");
+    pending(outcome, "4242");
+    expect(outcome).not.toHaveProperty("reply");
   });
 });
 
@@ -581,12 +640,13 @@ describe("review policy comes from the reviewed commit", () => {
     const { root, commit } = repository(dir => { mkdirSync(join(dir, ".vh-adlc")); writeFileSync(join(dir, ".vh-adlc/loop.yaml"), committed); });
     writeFileSync(join(root, ".vh-adlc/loop.yaml"), `schema_version: 1\nroles:\n  spec_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stubScript}, "{model}", "{prompt}"]\n`);
     const cli = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts"), pages = pagesStub();
+    made.push(pages.dir);
     const run = Bun.spawnSync([process.execPath, cli, "review", "--repo", root, "--document", "docs/specs/feature.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def"], { stdout: "pipe", stderr: "pipe", timeout: 60_000,
-      env: { ...process.env, XDG_CONFIG_HOME: join(stubDir, "no-override"), ...pages.env } });
+      env: { ...process.env, XDG_CONFIG_HOME: join(stubDir, "no-override"), ...pages.env, PATH: pathWithYamlReader() } });
     const outcome = JSON.parse(run.stdout.toString() || "{}");
     if (outcome.records_file) made.push(dirname(outcome.records_file));
-    expect(outcome).toMatchObject({ status: "ready", records: "NO FINDINGS\n" });
+    expect({ code: run.exitCode, outcome }, run.stderr.toString()).toMatchObject({ code: 0, outcome: { status: "ready", records: "NO FINDINGS\n" } });
   });
 });
 

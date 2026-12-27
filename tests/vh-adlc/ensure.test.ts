@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { checkerInputs, checkerOfflineProxy, installLockedBinary } from "./fixtures/checker-inputs";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
 const INSTALLER = join(ROOT, "plugins", "vh-adlc", "scripts", "ensure-vh-adlc.sh");
@@ -112,7 +113,7 @@ function cached(f: Fixture): string {
   return join(cacheBase(f.home), "vh-adlc", "bin", VERSION, platform(), "vh-adlc");
 }
 
-function onPath(f: Fixture, content: string): string {
+function onPath(f: Pick<Fixture, "dir">, content: string): string {
   const bin = join(f.dir, "pathbin");
   mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, "vh-adlc"), content);
@@ -341,13 +342,14 @@ test("installs the released binary from the real lock", () => {
   const dir = scratch("vh-adlc-real-");
   const home = join(dir, "home");
   mkdirSync(home);
-  const r = Bun.spawnSync(["bash", INSTALLER], {
-    env: { HOME: home, XDG_CACHE_HOME: join(home, "cache"), PATH: "/usr/local/bin:/usr/bin:/bin", LC_ALL: "C" },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  expect(r.exitCode).toBe(0);
+  // The installer rejects this candidate and proceeds to the empty cache.
+  const bin = onPath({ dir }, "#!/bin/sh\nexit 1\n");
+  // With prepared inputs, even a fresh home must install without a GitHub connection.
+  const offline = checkerInputs ? checkerOfflineProxy : {};
+  const r = installLockedBinary({ HOME: home, XDG_CACHE_HOME: join(home, "cache"), PATH: `${bin}:/usr/local/bin:/usr/bin:/bin`, LC_ALL: "C", ...offline });
+  expect(r.exitCode, r.stderr.toString()).toBe(0);
   const path = r.stdout.toString().trim();
+  expect(path).toBe(join(cacheBase(home), "vh-adlc/bin", lock.version, platform(), "vh-adlc"));
   expect(sha256(readFileSync(path))).toBe(lock.assets[platform()].binary_sha256);
   const v = Bun.spawnSync([path, "--version"], { stdout: "pipe" });
   expect(v.stdout.toString()).toBe(`vh-adlc ${lock.version}\n`);
