@@ -220,6 +220,22 @@ func (g *GitHub) Issue(ctx context.Context, number int) (Issue, error) {
 	return a.Data.Repository.Issue.issue(a.Data.Repository.Visibility), nil
 }
 
+// Closed reports whether an issue is closed or deleted.
+func (g *GitHub) Closed(ctx context.Context, number int) (bool, error) {
+	out, err := g.api(ctx, "GET", g.path("issues/%d", number), nil)
+	if err != nil {
+		if strings.Contains(err.Error(), "(HTTP 410)") {
+			return true, nil
+		}
+		return false, err
+	}
+	var issue struct{ State string }
+	if err := json.Unmarshal(out, &issue); err != nil {
+		return false, fmt.Errorf("reading GitHub's answer: %w", err)
+	}
+	return issue.State == "closed", nil
+}
+
 // Issues lists the open issues that have at least one of the labels.
 func (g *GitHub) Issues(ctx context.Context, labels ...string) ([]Issue, error) {
 	const query = `query($owner:String!,$name:String!,$labels:[String!],$after:String){repository(owner:$owner,name:$name){visibility

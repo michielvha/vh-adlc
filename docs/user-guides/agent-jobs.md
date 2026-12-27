@@ -99,7 +99,7 @@ missing it says what, and changes nothing. When the service starts, it creates t
 | --- | --- |
 | `jobs status` | Prints the jobs of this host as JSON. |
 | `jobs update` | Moves the service to the binary that runs the command. |
-| `jobs uninstall` | Stops and removes the service. Branches and its state stay. |
+| `jobs uninstall` | Stops and removes the service and its caches. Branches and the state of its jobs stay. |
 | `jobs serve` | Runs the service in a terminal, with the flags of `install`. |
 
 `journalctl --user -u vh-adlc-jobs` shows its log. You can install it on several hosts for one repository. They share the
@@ -158,6 +158,13 @@ With `network: true` a job can send the contents of the repository anywhere.
 Between jobs, the service moves to a newer compatible version once you have updated the plugin in Codex or Claude Code on that host.
 If the new version does not start, the old one comes back. An incompatible version is not taken; `status` then names it and the
 reason, and `jobs update` takes it. Install with `--no-auto-update` to turn this off.
+
+## What stays on the host
+
+A job removes its worktree and its temporary files when it ends. Its prompts and answers stay in
+`~/.local/state/vh-adlc/jobs` until the issue is closed, so close the issue once you are done with the result. The branch in
+your checkout is yours: delete it after you have merged it. Each worker keeps one cache for each repository, so that the next
+job starts faster. It goes when you take the worker or the repository off.
 
 ## When something is wrong
 

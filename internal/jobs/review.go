@@ -52,8 +52,17 @@ func (c *reviewClient) SignedIn() error {
 func (c *reviewClient) Installed(ctx context.Context) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, askLimit)
 	defer cancel()
+	// With an empty home, as in a review. A client may keep a newer version of
+	// itself in the user's home, which no review gets.
+	home, err := os.MkdirTemp("", "vh-adlc-client-")
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = discardWorktreeFiles(home) }()
 	cmd := exec.CommandContext(ctx, c.path, "--version") //nolint:gosec // The user's own client.
-	cmd.Env = os.Environ()
+	for name, value := range boxEnv(home) {
+		cmd.Env = append(cmd.Env, name+"="+value)
+	}
 	for name, value := range c.env {
 		cmd.Env = append(cmd.Env, name+"="+value)
 	}

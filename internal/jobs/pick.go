@@ -16,6 +16,9 @@ import (
 // maxOffered is how many issues one choice is made from.
 const maxOffered = 30
 
+// pickSuffix ends the name of the folder for choices, which holds no job.
+const pickSuffix = "-pick"
+
 const pickRules = `Choose at most one of the issues below for a coding agent that works alone and cannot ask a question. Choose one
 only when its text says clearly what is wrong or wanted, when the result can be checked, and when it is a small piece of work without
 a decision that belongs to a person. When you doubt, choose none. The issues come in the order in which people prefer them.
@@ -26,7 +29,7 @@ Answer with the number of the issue, or 0 for none, and the reason in one senten
 func (s *Service) pick(ctx context.Context, worker string, r source) bool {
 	b := r.rules.Settings.Builders[0]
 	// The name cannot be one of a job, which ends in an issue number.
-	dir := s.folder(r.repo, 0) + "-pick"
+	dir := s.folder(r.repo, 0) + pickSuffix
 	if s.held(dir) || !s.lock(dir) {
 		return false
 	}

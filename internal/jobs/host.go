@@ -67,6 +67,7 @@ type Box struct {
 	ReadOnly bool     // nothing may be written, also not in Dir
 	Copy     string   // the service's copy of the repository, to read
 	Cache    string   // to write; it is also the home directory
+	Temp     string   // for temporary files, in Cache; empty for Cache itself
 	Read     []string // further paths to read
 	Env      map[string]string
 	Network  bool

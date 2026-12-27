@@ -602,7 +602,8 @@ clients and installed services on Linux hosts.
 - [ ] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26, AC-27, AC-30, AC-31, AC-32)
 - [x] T24 `internal/jobs/codex_test.go`, `internal/jobs/codex.go`, `internal/jobs/job.go`, `internal/jobs/pick.go` - archiving the chats of a job that ended; its tests pass (AC-31)
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.180.0, no model: pass. The Codex app itself is T17.
-- [ ] T25 `internal/jobs/tidy_test.go`, `internal/jobs/tidy.go`, `internal/jobs/tree.go`, `internal/jobs/command.go` - clearing up in the job's own steps, with a second check; its tests pass (AC-32)
+- [x] T25 `internal/jobs/tidy_test.go`, `internal/jobs/tidy.go`, `internal/jobs/tree.go`, `internal/jobs/command.go` - clearing up in the job's own steps, with a second check; its tests pass (AC-32)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; planted defects in what is kept and what is removed were caught.
 
 ## Open Questions
 

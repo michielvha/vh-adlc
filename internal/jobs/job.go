@@ -66,7 +66,8 @@ type Tree interface {
 type Place struct {
 	Dir   string `json:"dir"`   // the worktree
 	Copy  string `json:"copy"`  // the service's copy of the repository
-	Cache string `json:"cache"` // for the tools of the job
+	Cache string `json:"cache"` // for the tools of the worker's jobs
+	Temp  string `json:"temp"`  // a directory of this job in the cache
 }
 
 // Delivery is where a result is. It is filled in as far as it is known, also
@@ -199,7 +200,7 @@ func writeFile(path string, b []byte) error {
 func (j *Job) workerID() string { return j.Worker[strings.LastIndex(j.Worker, "-")+1:] }
 
 func (j *Job) box(network bool) Box {
-	return Box{Dir: j.Dir, Copy: j.Copy, Cache: j.Cache, Read: j.Settings.Read, Env: j.Settings.EnvFor(j.workerID()), Network: network}
+	return Box{Dir: j.Dir, Copy: j.Copy, Cache: j.Cache, Temp: j.Temp, Read: j.Settings.Read, Env: j.Settings.EnvFor(j.workerID()), Network: network}
 }
 
 func (j *Job) limit() time.Duration { return time.Duration(j.Settings.TimeLimitMinutes) * time.Minute }

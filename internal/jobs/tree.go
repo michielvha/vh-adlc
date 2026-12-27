@@ -43,6 +43,11 @@ func (t *jobTree) Open(ctx context.Context) (Place, bool, error) {
 	if err := os.MkdirAll(j.Cache, 0o700); err != nil {
 		return Place{}, false, err
 	}
+	if j.Temp != "" {
+		if err := errors.Join(discardWorktreeFiles(j.Temp), os.MkdirAll(j.Temp, 0o700)); err != nil {
+			return Place{}, false, err
+		}
+	}
 	open := t.repo.Worktree
 	if j.Fresh {
 		open = t.repo.RestartWorktree
@@ -145,11 +150,13 @@ func (t *jobTree) Deliver(ctx context.Context) (Delivery, error) {
 
 // Close implements Tree.
 func (t *jobTree) Close(ctx context.Context) (string, error) {
-	w, err := t.worktree(ctx)
-	if err != nil {
-		return "", err
+	// Also when the worktree makes trouble.
+	cleared := discardWorktreeFiles(t.export())
+	if t.job.Temp != "" {
+		cleared = errors.Join(cleared, discardWorktreeFiles(t.job.Temp))
 	}
-	if err := discardWorktreeFiles(t.export()); err != nil {
+	w, err := t.worktree(ctx)
+	if err = errors.Join(cleared, err); err != nil {
 		return "", err
 	}
 	err = w.Remove(ctx)

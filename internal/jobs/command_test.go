@@ -372,12 +372,19 @@ func TestAppPrepares(t *testing.T) {
 	var logged []string
 	at.Log = func(line string) { logged = append(logged, line) }
 	for range 2 {
+		share := 80 // the settings are read anew for each look at the list
+		s.Builders[0].WeeklyLimitPercent = &share
 		if err := at.prepare(t.Context(), at.host, "o/r", &s); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if at.asked != 10 {
 		t.Errorf("%d requests, want two for each label and only once", at.asked)
+	}
+	// Other settings with the same client are no news.
+	s.Builders[0].Model = "another"
+	if err := at.prepare(t.Context(), at.host, "o/r", &s); err != nil {
+		t.Fatal(err)
 	}
 	if want := "reviews use GitHub Copilot CLI 1.0 at " + path; !slices.Equal(logged, []string{want}) {
 		t.Errorf("logged %q, want %q", logged, want)

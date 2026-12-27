@@ -52,6 +52,7 @@ func TestCodexProgram(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(tools, "bin"), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	b.Temp = filepath.Join(b.Cache, "tmp-7")
 	b.Read, b.Env = []string{tools}, map[string]string{"LD_PRELOAD": "fixture", "HOME": "/elsewhere"}
 	for _, name := range codexSettings {
 		plant(t, filepath.Join(c.Home, name), "fixture")
@@ -70,6 +71,9 @@ func TestCodexProgram(t *testing.T) {
 		if !strings.Contains(args, want) {
 			t.Errorf("the arguments miss %s", want)
 		}
+	}
+	if want := `"TMPDIR"="` + b.Temp + `"`; !strings.Contains(args, want) {
+		t.Errorf("the commands do not get %s", want)
 	}
 	if want := `"PATH"="` + tools + "/bin:" + boxPath + `"`; !strings.Contains(args, want) || !strings.Contains(args, "allow_login_shell=false") || p.Env["PATH"] != boxPath {
 		t.Errorf("the arguments miss %s", want)

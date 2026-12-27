@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -25,6 +24,7 @@ type fakeQueue struct {
 	taken    []int
 	free     []Issue // what the service may pick
 	picks    []int   // what was taken that way
+	closed   []int
 }
 
 func newQueue(issues ...Issue) *fakeQueue {
@@ -96,6 +96,12 @@ func (q *fakeQueue) Finish(_ context.Context, n int, _ string, ready bool, repor
 	}
 	q.results[n] = report
 	return nil
+}
+
+func (q *fakeQueue) Closed(_ context.Context, n int) (bool, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return slices.Contains(q.closed, n), q.down
 }
 
 func (q *fakeQueue) result(n int) string {
@@ -595,31 +601,6 @@ func TestServeFewerWorkers(t *testing.T) {
 		h.stop()
 		if q.result(1) != "ready" || q.result(2) != "ready" || len(q.taken) != 2 {
 			t.Errorf("results = %v, taken %v", q.results, q.taken)
-		}
-	})
-}
-
-func TestServeClearsOldFolders(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h := newHost(t, newQueue(labelled(1, "agent-job")), "a-1")
-		h.run(t)
-		defer func() { h.stop() }()
-		after(time.Hour)
-		dir := h.folder("o/r", 1)
-		// The clock of the test is not the clock of the files.
-		at := func(age time.Duration) {
-			if err := os.Chtimes(dir+"/"+jobFile, time.Time{}, time.Now().Add(-age)); err != nil {
-				t.Fatal(err)
-			}
-			after(2 * time.Minute)
-		}
-		at(29 * 24 * time.Hour)
-		if _, err := os.Stat(dir); err != nil {
-			t.Errorf("a recent job was cleared away: %v", err)
-		}
-		at(31 * 24 * time.Hour)
-		if _, err := os.Stat(dir); err == nil {
-			t.Error("an old job was kept")
 		}
 	})
 }

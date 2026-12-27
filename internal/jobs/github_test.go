@@ -16,6 +16,7 @@ import (
 // whole-second times, an event only for a label that was not there yet, and
 // one page of comments per hundred. Every request takes one second.
 type fakeGitHub struct {
+	state    string // the answer about the issue itself
 	t        *testing.T
 	issue    Issue
 	comments []Comment
@@ -114,6 +115,8 @@ func (f *fakeGitHub) apply(stdin []byte, args []string) ([]byte, error) {
 	}
 	const issue = "repos/o/r/issues/7/"
 	switch {
+	case method == "GET" && path == "repos/o/r/issues/7":
+		return []byte(f.state), nil
 	case path == "graphql":
 		return f.graphql(), nil
 	case path == "repos/o/r/actions/variables/VH_ADLC_JOBS":

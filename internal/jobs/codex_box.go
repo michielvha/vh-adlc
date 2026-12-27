@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -124,6 +125,7 @@ func shellEnv(b Box) map[string]string {
 		env = map[string]string{}
 	}
 	maps.Copy(env, boxEnv(boxHome(b)))
+	env["TMPDIR"] = cmp.Or(b.Temp, env["TMPDIR"])
 	env["PATH"] = toolPath(b.Read)
 	return env
 }

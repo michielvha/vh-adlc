@@ -31,7 +31,7 @@ func newTreeTest(t *testing.T) *treeTest {
 func (tt *treeTest) tree(j *Job) *jobTree {
 	return &jobTree{
 		repo: tt.repo, job: j, dir: tt.root,
-		place: Place{Dir: filepath.Join(tt.root, "work"), Copy: tt.repo.dir, Cache: filepath.Join(tt.root, "cache")},
+		place: Place{Dir: filepath.Join(tt.root, "work"), Copy: tt.repo.dir, Cache: filepath.Join(tt.root, "cache"), Temp: filepath.Join(tt.root, "cache", "tmp-7")},
 		propose: func(_ context.Context, _ *Job, branch string) (string, error) {
 			tt.proposed = append(tt.proposed, branch)
 			return "https://example.test/pull/1", tt.refusal
@@ -78,6 +78,7 @@ func TestTree(t *testing.T) {
 	if changed, err := tree.Changed(t.Context()); err != nil || changed {
 		t.Errorf("a new branch has changed: %v, %v", changed, err)
 	}
+	there(t, tree.job.Temp, true)
 	first := commit(t, tree, "one", "1\n")
 	if err := tree.job.save(tt.root); err != nil {
 		t.Fatal(err)
@@ -106,7 +107,8 @@ func TestTree(t *testing.T) {
 	if left, err := tree.Close(t.Context()); left != "" || err != nil {
 		t.Errorf("close = %q, %v", left, err)
 	}
-	for _, path := range []string{tree.job.Dir, tree.export()} {
+	there(t, tree.job.Cache, true)
+	for _, path := range []string{tree.job.Dir, tree.export(), tree.job.Temp} {
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Errorf("%s is still there: %v", path, err)
 		}

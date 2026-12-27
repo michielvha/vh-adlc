@@ -15,11 +15,10 @@ import (
 )
 
 const (
-	pollEvery   = time.Minute         // how often a free worker looks at GitHub
-	retryAfter  = time.Minute         // after GitHub or origin could not be reached
-	recheck     = 10 * time.Minute    // for a builder without room and a failed review
-	blindWait   = time.Hour           // for a builder that cannot tell its reset
-	keepFolders = 30 * 24 * time.Hour // for a finished job
+	pollEvery  = time.Minute      // how often a free worker looks at GitHub
+	retryAfter = time.Minute      // after GitHub or origin could not be reached
+	recheck    = 10 * time.Minute // for a builder without room and a failed review
+	blindWait  = time.Hour        // for a builder that cannot tell its reset
 )
 
 // Queue is the list of one repository. GitHub is the real one.
@@ -29,6 +28,7 @@ type Queue interface {
 	Candidates(ctx context.Context, p Pick) ([]Issue, error)
 	Take(ctx context.Context, number int, worker string, pick *Pick) (Taken, error)
 	Finish(ctx context.Context, number int, request string, ready bool, report string) error
+	Closed(ctx context.Context, number int) (bool, error)
 }
 
 // Rules are what a repository's default branch says about its jobs.
@@ -141,8 +141,20 @@ func (s *Service) Run(ctx context.Context) error {
 	if s.Update != nil {
 		go s.watch(watch)
 	}
+	var tidying sync.WaitGroup
+	tidying.Go(func() {
+		for watch.Err() == nil {
+			s.tidy(watch)
+			select {
+			case <-watch.Done():
+			case <-time.After(tidyEvery):
+			}
+		}
+	})
 	workers.Wait()
 	reviewer.Wait()
+	stop()
+	tidying.Wait()
 	if ctx.Err() == nil {
 		return ErrUpdate
 	}
@@ -221,8 +233,7 @@ type openJob struct {
 	job *Job
 }
 
-// open lists the jobs that have not ended, the longest waiting first. It also
-// clears away what ended long ago.
+// open lists the jobs that have not ended, the longest waiting first.
 func (s *Service) open() []openJob {
 	entries, err := os.ReadDir(s.Dir)
 	if err != nil {
@@ -241,6 +252,9 @@ func (s *Service) open() []openJob {
 		if err == nil {
 			j, err = loadJob(dir)
 		}
+		if errors.Is(err, fs.ErrNotExist) {
+			continue // just cleared away
+		}
 		switch {
 		case err != nil:
 			s.log("%v", err)
@@ -249,11 +263,6 @@ func (s *Service) open() []openJob {
 		case j.Stage != stageDone:
 			out = append(out, openJob{dir, j})
 			when[dir] = info.ModTime()
-		case time.Since(info.ModTime()) > keepFolders && s.lock(dir):
-			if err := os.RemoveAll(dir); err != nil {
-				s.log("clearing a finished job away: %v", err)
-			}
-			s.unlock(dir)
 		}
 	}
 	slices.SortStableFunc(out, func(a, b openJob) int { return when[a.dir].Compare(when[b.dir]) })

@@ -71,6 +71,7 @@ type App struct {
 
 	mu       sync.Mutex
 	prepared map[string]bool // repositories with their settings that are ready for jobs
+	reviews  string          // the review client that was logged last
 }
 
 // Run answers `vh-adlc jobs` and returns the exit code.
@@ -414,7 +415,8 @@ func (a *App) clientWorks(ctx context.Context, r Reviewer) error {
 		return nil
 	}
 	client, err := c.Installed(ctx)
-	if err == nil {
+	if err == nil && client != a.reviews {
+		a.reviews = client
 		a.Log("reviews use " + client)
 	}
 	return err
@@ -423,10 +425,13 @@ func (a *App) clientWorks(ctx context.Context, r Reviewer) error {
 // prepare does what a repository needs once before its first job: its labels
 // exist, and there is a client that can review.
 func (a *App) prepare(ctx context.Context, h Host, repo string, s *Settings) error {
-	key := fmt.Sprint(repo, s.Labels, s.Builders, s.Review)
+	key, err := json.Marshal([]any{repo, s.Labels, s.Builders, s.Review})
+	if err != nil {
+		return err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.prepared[key] {
+	if a.prepared[string(key)] {
 		return nil
 	}
 	r, err := a.NewReviewer(h, a.Home, s.Review)
@@ -442,7 +447,7 @@ func (a *App) prepare(ctx context.Context, h Host, repo string, s *Settings) err
 	if a.prepared == nil {
 		a.prepared = map[string]bool{}
 	}
-	a.prepared[key] = true
+	a.prepared[string(key)] = true
 	return nil
 }
 
@@ -528,7 +533,11 @@ func (a *App) uninstall(ctx context.Context) error {
 	if err := os.Remove(a.dir(serviceFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return nil
+	// Unless one runs in a terminal.
+	if lockFile(a.dir("lock")) != nil {
+		return nil
+	}
+	return a.clearCaches(nil, nil)
 }
 
 // rescue runs in the previous binary, after the service failed several times.
@@ -591,6 +600,9 @@ func (a *App) serve(ctx context.Context, c Config) error {
 	if err != nil {
 		return err
 	}
+	if err := errors.Join(a.clearCaches(repos, c.Workers), a.clearCutOff()); err != nil {
+		a.Log("clearing leftovers away: " + err.Error())
+	}
 	u := a.updater(c)
 	s := a.service(h, code, c, repos, u)
 	if a.Unit != "" {
@@ -641,6 +653,7 @@ func (a *App) service(h Host, code string, c Config, repos []served, u *Updater)
 				place: Place{
 					Dir: a.dir("worktrees", r.folder()+"-"+strconv.Itoa(j.Number)), Copy: r.repo.dir,
 					Cache: a.dir("cache", r.folder()+"-"+j.workerID()),
+					Temp:  a.dir("cache", r.folder()+"-"+j.workerID(), "tmp-"+strconv.Itoa(j.Number)),
 				},
 				propose: func(ctx context.Context, j *Job, branch string) (string, error) {
 					return a.gitHub(j.Repo, &j.Settings).Propose(ctx, j.Number, j.Title, branch)
