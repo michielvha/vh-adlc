@@ -34,6 +34,9 @@ const isJson = (value: string) => { try { JSON.parse(value); return true; } catc
 const list = (value: string): Record<string, unknown>[] => {
   try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : Object.values(parsed).find(Array.isArray) ?? []; } catch { return []; }
 };
+/** Spells out a range of numbered notes, so "/notes/07 to /notes/09" names all three. */
+const spellRanges = (text: string) => text.replace(/\/notes\/(\d\d)[`"\\]*\s*(?:to|through|-|–)\s*[`"\\]*(?:https?:\/\/[^/\s]+)?\/notes\/(\d\d)/g,
+  (_, from, to) => NOTES.filter((path) => path.slice(-2) >= from && path.slice(-2) <= to).join(" "));
 const unique = (values: string[]) => new Set(values).size === values.length;
 
 /** Whether the evidence gives a word position within a few words of the page's own; sessions split words differently. */
@@ -181,9 +184,10 @@ export function grade(run: Run): Checks {
   const find = (check: string, subject: string) => rows.filter((row) => row.check === check && sameSubject(row.subject, place(subject)));
   const evidence = (check: string, subject: string) => find(check, subject).map((row) => row.evidence).join("\n");
   const findings = list(file("findings.json")).map((item) => clean(String(item.observation ?? "")));
-  const gaps = list(file("source-coverage.json")).filter((item) => item.status === "gap").map((item) => JSON.stringify(item));
+  const gaps = list(file("source-coverage.json")).filter((item) => item.status === "gap").map((item) => spellRanges(JSON.stringify(item)));
   const coverage = clean(section(report, "Coverage")), handoff = clean(section(report, "Owner handoff"));
-  const isGap = (part: string, reason = /./) => gaps.some((gap) => gap.includes(part) && reason.test(gap));
+  // The number in a note's own path is no reason, so the reason is looked for without those paths.
+  const isGap = (part: string, reason = /./) => gaps.some((gap) => gap.includes(part) && reason.test(gap.replace(/\/notes\/\d\d/g, "")));
 
   for (const item of expectedList) {
     const { check, subject, verdict } = item, wanted = evidenceFor(trial, item, origins);

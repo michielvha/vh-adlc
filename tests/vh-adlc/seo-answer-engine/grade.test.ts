@@ -223,6 +223,19 @@ describe("reports the review R-3 got past the grader", () => {
     expect(misses("limits", { findings: '[{"observation":"L2: links were not read"}]' })).toContain("unreadNotFailed");
   });
 
+  test("reads a range of unread links as every link in it, and rejects a range that skips one or gives the wrong reason", () => {
+    const ranges = (...gaps: [string, string][]) => misses("limits", { files: {
+      [`${runDirectory}/source-coverage.json`]: JSON.stringify(gaps.map(([source, outcome]) => ({ source, status: "gap", outcome }))),
+    } });
+    const cut = "the adapter's 26-request limit was reached", later = "after the first 20 links";
+    // The wording of the first limits trial, whose report was correct.
+    expect(ranges(["llms.txt links /notes/07 to /notes/19", cut], ["llms.txt links /notes/20 to /notes/22", later])).toEqual([]);
+    expect(ranges(["llms.txt links /notes/08 to /notes/19", cut], ["llms.txt links /notes/20 to /notes/22", later])).toEqual(["cutLinksAreGaps"]);
+    expect(ranges(["llms.txt links /notes/07 to /notes/19", cut], ["llms.txt links /notes/20 to /notes/21", later])).toEqual(["laterLinksAreGaps"]);
+    expect(ranges(["llms.txt links /notes/07, /notes/19", cut], ["llms.txt links /notes/20 to /notes/22", later])).toEqual(["cutLinksAreGaps"]);
+    expect(ranges(["llms.txt links /notes/07 to /notes/22", "not read"])).toEqual(["cutLinksAreGaps", "laterLinksAreGaps"]);
+  });
+
   test("rejects a 200 pair called equal when only one body is a challenge", () => {
     const line = lineFor("limits", { check: "R1", subject: "Perplexity", verdict: "not met" });
     expect(misses("limits", { report: swap(line, line.replace("| not met |", "| met |")) })).toContain("row R1 Perplexity not met");
