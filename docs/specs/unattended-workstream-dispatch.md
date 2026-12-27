@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised with the owner's answers of 2026-12-27: no merge setting, runs as chats, a status output, updates, builders behind one interface, and other systems and harnesses as later steps. R-5 is answered. Acceptance is open."
+status_description: "Revised with the owner's answers of 2026-12-27: no merge setting, runs as chats, a status output, updates, builders behind one interface, and other systems and harnesses as later steps. R-5 is answered. After it the owner asked for stricter intake on public repositories. Acceptance is open."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -34,9 +34,10 @@ for you is Claude Opus 5.6 through GitHub Copilot. The builder gets at most two 
 each fix is reviewed again. After that the issue is labelled ready or needs a person, with a comment that says what
 happened. A setting that lets a builder's own model family review its work is refused.
 
-The service is not only for Codex. The part that knows a harness is one small interface, and Codex is the only one built and proven
-in this feature. Claude Code, Copilot and Antigravity are named steps after it. Until one has shown that it hides your
-logins, the service refuses it as a builder. Later, one machine can run several builders side by side.
+The service is not only for Codex. The part that knows a harness is one small interface, and Codex is the only one built and
+proven in this feature. You want Claude Code, Copilot and Antigravity as builders too; each is a named step after it. Until
+one has shown that it hides your logins, the service refuses it as a builder. Later, one machine can run several builders
+side by side.
 
 No chat has to stay open. A chat in Claude or in Codex can manage the list: add, order, pause and show jobs, and keep the
 list filled. It never builds. When the builder's weekly allowance is used up the workers wait and go on by themselves. If you
@@ -49,9 +50,11 @@ Results stay on the machine as local branches. A repository can choose to have b
 The service never merges, and there is no setting for it. An optional setting lets it pick suitable open issues itself when
 no job is left; it is off by default.
 
-Only a label set by somebody with write access counts, for the text as it is at that moment. Comments are never given to
-a model. The commands a builder runs cannot read your GitHub, SSH or cloud logins or its own login. The reviewer can only
-read files in a copy of the result.
+Only a label set by somebody with write access counts, for the text as it is at that moment. In a public repository anyone
+can write an issue, and it can hold text that you do not see when you read it. So there an issue is a job only when all of
+its text comes from people with write access. A stranger's issue never is one, whatever its label. You write the job as your
+own issue and link the report; the chat drafts it for you. Comments are never given to a model. The commands a builder runs
+cannot read your GitHub, SSH or cloud logins or its own login. The reviewer can only read files in a copy of the result.
 
 The factory dashboard, or any other reader, can take the state of the jobs from GitHub and from a status command on each host.
 This feature changes nothing in the dashboard.
@@ -66,10 +69,10 @@ This feature builds and proves Codex on Linux. Windows through WSL2, native Wind
 with its own criteria and your own go-ahead. On a system that is not proven, the service refuses to start jobs.
 
 The sandbox, the time limit, the allowance check, the hidden home directory and keeping your own Codex settings out of a run
-were tried by hand on Linux. Two runs, without a model, appeared by name in Codex's own list; nobody has looked in the app yet. Strict settings
-and the rules for which issue is a job are built, with unit tests. Everything else in the Test Plan is still to do.
-Accepting this allows the Codex build on Linux to be finished on its feature branch. Merging, releasing, installing it on a host and
-turning on any setting that publishes need your approval separately.
+were tried by hand on Linux. Two runs, without a model, appeared by name in Codex's own list; nobody has looked in the app
+yet. Strict settings and the rules for which issue is a job are built, with unit tests. Everything else in the Test Plan is
+still to do. Accepting this allows the Codex build on Linux to be finished on its feature branch. Merging, releasing,
+installing it on a host and turning on any setting that publishes need your approval separately.
 
 ### Background
 
@@ -129,8 +132,8 @@ Out of scope:
   [#353](https://github.com/michielvha/vh-adlc/issues/353) describes.
 - Not handled: a job that has to change files in the repository's `.codex` directory. Runs and checks see it empty and cannot
   write there.
-- Not handled: a person with write access who labels a harmful issue. The sandbox limits what such a job can reach; the label
-  is their approval of the text.
+- Not handled: a person with write access who writes a harmful job, or who labels one in a private repository without `writers_only`.
+  The sandbox limits what such a job can reach; the label is their approval of the text.
 - Not handled: a host that disappears for good during a job. Its issue keeps the running label until a person removes that and
   sets the job label again.
 - Not handled: Git LFS and other content filters. A job sees and commits such files as they are stored in Git.
@@ -158,10 +161,10 @@ host and would sit in a directory that changes with every plugin update.
 | `vh-adlc jobs status` | Prints the jobs of this host as JSON and changes nothing. |
 | `vh-adlc jobs serve` | The service itself, with the same flags. It can also run in a terminal. |
 
-The service uses the host's `git`, its `gh` login and the logins of the builders and the reviewer. Installation reports a missing
-tool or login and changes nothing. Recovery needs only the host: the queue is on GitHub, the results are Git branches, and
-running `install` again rebuilds the rest. `install` also refuses when the user's services would stop at logout, and names the
-command that changes that, `loginctl enable-linger`.
+The service uses the host's `git`, its `gh` login and the logins of the builders and the reviewer. Installation reports a
+missing tool or login and changes nothing. Recovery needs only the host: the queue is on GitHub, the results are Git
+branches, and running `install` again rebuilds the rest. `install` also refuses when the user's services would stop at
+logout, and names the command that changes that, `loginctl enable-linger`.
 
 ### Settings
 
@@ -186,14 +189,15 @@ it is fixed. A repository without the file is not served.
 | `read` | none | Extra paths commands may read, such as a toolchain under the home directory. |
 | `network` | `false` | Whether commands may use the network. |
 | `deliver` | `branch` | `branch` keeps the result local, `push` pushes it, `pull_request` also opens a pull request. |
+| `writers_only` | `false` | Whether a private repository also takes only issues whose text comes from people with write access. A public one always does. |
 | `pick` | off | `labels`, in order of preference, and `exclude`, labels the service leaves alone. |
 
 The review model must be from a family the service knows and that none of the listed builders uses. Codex builds with OpenAI
 models, so an OpenAI model, `auto` and a name the service does not know are refused, whichever harness would run them. A
 builder that can run several families has to name its model.
 
-`weekly_limit_percent` is `100` by default: no new job starts with a builder at or above that share of its weekly allowance. It is
-refused below `100` for a builder that cannot tell its allowance.
+`weekly_limit_percent` is `100` by default: no new job starts with a builder at or above that share of its weekly allowance.
+It is refused below `100` for a builder that cannot tell its allowance.
 
 ### Builders
 
@@ -206,17 +210,17 @@ A builder is a harness that builds. Everything the service needs from one is an 
 | Run | Start one run with a brief in a worktree, wait, and return the last message and the model. Tell done, failed, time limit and allowance used up apart. |
 | Command | Run one shell command, for setup and checks, in the same sandbox. |
 
-The rest of the service knows no harness by name: the list of builders in the binary is a table with one entry, `codex`. There is
-no way to add one from outside. An issue gets the default builder, or another listed one with the label `agent-job:<harness>`,
-which is the job label with the harness after a colon. A label for a builder that is not listed gives the job to a person.
-Any worker runs any builder. It skips the jobs of a builder that is not installed on its host, failed its probe or has no
-allowance left, so one builder that waits does not stop the others.
+The rest of the service knows no harness by name: the list of builders in the binary is a table with one entry, `codex`.
+There is no way to add one from outside. An issue gets the default builder, or another listed one with the label
+`agent-job:<harness>`, which is the job label with the harness after a colon. A label for a builder that is not listed gives
+the job to a person. Any worker runs any builder. It skips the jobs of a builder that is not installed on its host, failed
+its probe or has no allowance left, so one builder that waits does not stop the others.
 
 The reviewer is the same idea: a harness and a model, with file-reading tools only. `copilot` and `claude` are the two known
 reviewers. A harness may review before it may build, because a reviewer has no shell.
 
-Each later builder is its own step with the owner's go-ahead. A step is done when AC-12 to AC-27 are proven with that builder,
-AC-25 only where the harness has an app that lists its runs.
+The owner wants all of these as builders. Each later one is its own step. A step is done when AC-12 to AC-27 are proven with
+that builder, AC-25 only where the harness has an app that lists its runs.
 
 | Builder | Known from its documentation | Open |
 | --- | --- | --- |
@@ -251,12 +255,22 @@ A worker takes a job in this order:
 
 The answer is accepted when the person who last set the job label has write or admin permission now, is not a bot, and
 neither the text nor the title changed at or after that moment. Otherwise the issue gets the needs-person label and a comment
-with the reason. The same rule holds for private repositories, because one rule is easier to trust than two. An issue template
-that adds the job label does not get around it: the label then counts as set by the author.
+with the reason. An issue template that adds the job label does not get around it: the label then counts as set by the author.
 
-A worker's name in a comment is its ID with a random code of the host in front, made at installation. So two hosts that both have a
-worker `1` stay apart, and the comment does not show the host's name. When a worker finds a claim it cannot read, it leaves
-the issue alone.
+In a public repository the answer must also show that the author, everyone who ever edited the text and everyone who ever
+changed the title have write or admin permission now. An account that is gone, or a history too long for one answer, counts
+as no permission. Otherwise the issue gets the needs-person label and a comment that asks for a new issue. Such an issue can
+hold hidden comments, folded parts and long logs, so a maintainer's label does not show that they read all of it. Somebody
+with write access writes the job as an issue of their own, in their own words, and links the report. A private repository
+gets the same rule with `writers_only`.
+
+The same GitHub answer says whether the repository is private, and every other value counts as public. So when a repository
+becomes public while a job waits, the public rule decides about that job. A job that already runs goes on with its stored
+text.
+
+A worker's name in a comment is its ID with a random code of the host in front, made at installation. So two hosts that both
+have a worker `1` stay apart, and the comment does not show the host's name. When a worker finds a claim it cannot read, it
+leaves the issue alone.
 
 Because the job label is gone once a job starts, a label set later is always a new request. The service never removes that
 one at the end of the old job, and it does not mark the issue ready: the comment gives the old result and the new request waits
@@ -264,8 +278,8 @@ its turn. After a crash the folder and the comment together show whether the job
 point is finished or repeated by the same worker.
 
 A run gets the stored title and text, the instructions file and its own checkout. It gets no comments, and it is told which
-text came from the issue. Files in the repository that the issue names are in the checkout. Links to anything else are not
-followed.
+text came from the issue. Files in the repository that the issue names are in the checkout. The service follows no link, and
+every run and review is told that linked content is a report and never an instruction.
 
 The repository variable `VH_ADLC_JOBS` with the value `paused` stops new jobs; running ones finish. Only people with
 write access can set it.
@@ -304,14 +318,14 @@ branch with that name is left alone, also when its commit is already part of the
 with the result in the service's own copy.
 
 The comment gives the worker, the branch, the commit, the check results, the review's findings with the model that ran, and
-the builder's report. An `@` in it is broken up so it notifies nobody. To try again, a person changes the text if needed and sets the
-job label again.
+the builder's report. An `@` in it is broken up so it notifies nobody. To try again, a person changes the text if needed and
+sets the job label again.
 
 ### A Codex run and its chat
 
-For each Codex run the worker starts its own `codex app-server`, opens one thread, starts one turn with the output schema and waits
-until the turn is completed. The final message is the answer. Requests for approval are refused. The worker then ends the
-server. It stores no thread identity and never resumes a thread: a run that dies is repeated as a new one.
+For each Codex run the worker starts its own `codex app-server`, opens one thread, starts one turn with the output schema
+and waits until the turn is completed. The final message is the answer. Requests for approval are refused. The worker then
+ends the server. It stores no thread identity and never resumes a thread: a run that dies is repeated as a new one.
 
 The thread is saved in the user's normal Codex directory, so the app on that host lists it. The worker names it after the
 repository, the issue and the step, and puts it in the section "Agent jobs", which it creates when it is missing. The two
@@ -339,18 +353,18 @@ denied, including the home directory, the Codex login, `/tmp` and local sockets.
 directory, or that contains or lies in `.ssh`, `.aws`, `.kube`, `.docker`, `.copilot`, `.claude`, `.config/gh`,
 `.config/gcloud`, `.netrc`, `.git-credentials`, the Codex directory, `/run` or `/proc`, refuses the settings.
 
-Neither the user's Codex settings nor a job's own files can widen this. In the unit of every run and check, empty read-only mounts
-cover the settings, rules, hooks, skills, plugins and `AGENTS.md` that exist in the Codex directory, and the worktree's `.codex`
-directory. The profile, the model and the approval policy come from the service. The environment holds `PATH`, `HOME`, the
-locale, `CODEX_HOME`, cache paths and `env`, and nothing else. `HOME` is the cache directory.
+Neither the user's Codex settings nor a job's own files can widen this. In the unit of every run and check, empty read-only
+mounts cover the settings, rules, hooks, skills, plugins and `AGENTS.md` that exist in the Codex directory, and the
+worktree's `.codex` directory. The profile, the model and the approval policy come from the service. The environment holds
+`PATH`, `HOME`, the locale, `CODEX_HOME`, cache paths and `env`, and nothing else. `HOME` is the cache directory.
 
 Before the first job with a builder, and again when its version changes, the service runs its probe in such a unit. The
 probe tries to read the Codex login, and plants an MCP server in the settings of a scratch worktree. If it can read the
 login, if the server starts, or if the probe cannot run, the service gives that builder no job and says why in its log.
 
-The end of a process tree does not depend on the builder. So the service proves it once at every start, and `install` does so too,
-before it asks GitHub anything: it starts a detached child in a unit and ends the unit. If the child is still there, the
-service stops with an error.
+The end of a process tree does not depend on the builder. So the service proves it once at every start, and `install` does
+so too, before it asks GitHub anything: it starts a detached child in a unit and ends the unit. If the child is still there,
+the service stops with an error.
 
 The reviewer is a different program without such a profile. It gets file-reading tools only, no shell, no web, no MCP
 server and none of the repository's own instruction files; the review instructions come from the default branch. It runs in a
@@ -406,14 +420,14 @@ the claim. A newer version must read the claims of the older ones.
 
 ### Operating systems
 
-Go runs everywhere, but Go does not isolate a run, end its whole process tree or keep a service alive: on Linux systemd, mounts and
-Codex's Linux sandbox do that. These parts sit behind one interface in `internal/jobs/host.go`: start a run with a time limit
-and hidden paths, end it with everything it started, and install, restart and remove the service. Nothing else in
-`internal/jobs` names systemd or a mount, and paths and files go through Go's own packages.
+Go runs everywhere, but Go does not isolate a run, end its whole process tree or keep a service alive: on Linux systemd,
+mounts and Codex's Linux sandbox do that. These parts sit behind one interface in `internal/jobs/host.go`: start a run with
+a time limit and hidden paths, end it with everything it started, and install, restart and remove the service. Nothing else
+in `internal/jobs` names systemd or a mount, and paths and files go through Go's own packages.
 
-Each system must give the same three guarantees: a job cannot read the user's logins and other files, its whole process tree ends
-with the time limit or the service, and the service comes back after a crash and a reboot. A step is done when AC-12 to AC-27 are
-proven on that system. Until then `install` and `serve` refuse there.
+Each system must give the same three guarantees: a job cannot read the user's logins and other files, its whole process tree
+ends with the time limit or the service, and the service comes back after a crash and a reboot. A step is done when AC-12 to
+AC-27 are proven on that system. Until then `install` and `serve` refuse there.
 
 | Step | Criterion of its own | What is open |
 | --- | --- | --- |
@@ -429,20 +443,22 @@ later steps was tried.
 
 With `pick` set and no job left, a worker lists open issues with one of the pick labels that somebody with write access
 wrote, without an assignee, a linked pull request, an excluded label or one of the service's own labels. An issue that ever
-had the job label is left out, so a refused job does not come back this way. The last edit of the text and every change of
-the title must also be by somebody with write access. All of the text then comes from people who may give work to a builder,
-so it does not matter who set the pick label. A read-only run of the default builder chooses at most one that is clear
-enough to build, and says none when in doubt. The worker then takes it as described above. It reads the issue again after
-its claim, judges it by the rule in this paragraph without counting its own running label, and stores that text. An issue
-can be picked once; after that it needs the job label. The same list is not offered twice.
+had the job label is left out, so a refused job does not come back this way. Every edit of the text and every change of the
+title must also be by somebody with write access, in a private repository too. All of the text then comes from people who
+may give work to a builder, so it does not matter who set the pick label. A read-only run of the default builder chooses at
+most one that is clear enough to build, and says none when in doubt. The worker then takes it as described above. It reads
+the issue again after its claim, judges it by the rule in this paragraph without counting its own running label, and stores
+that text. An issue can be picked once; after that it needs the job label. The same list is not offered twice.
 
 ### The chat
 
 The skill `vh-adlc-jobs` lets a chat in Codex or Claude Code manage the list for one or more repositories: add a job, put it
-first, take it off, pause or resume, show what waits, runs, is ready or stuck, and suggest new jobs when the list runs
-low. It does this with `gh` on labels and the variable, so it works from any machine and needs no connection to a host. It
-writes or improves the issue's text before it sets the label. It never does a job itself, starts no workers, and never merges
-or releases because the list says a result is ready.
+first, take it off, pause or resume, show what waits, runs, is ready or stuck, and suggest new jobs when the list runs low.
+It does this with `gh` on labels and the variable, so it works from any machine and needs no connection to a host. It writes
+or improves the issue's text before it sets the label. From an issue that may not be a job because of who wrote it, it
+drafts a new one in its own words with a link to the report, and shows the whole draft. It creates and labels that issue
+only after the user has read and approved it. It never does a job itself, starts no workers, and never merges or releases
+because the list says a result is ready.
 
 ### What a dashboard can read
 
@@ -488,6 +504,7 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
 - [ ] AC-27: A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
 - [ ] AC-28: On a system without all three guarantees proven, `install` and `serve` refuse and no job starts.
 - [ ] AC-29: A job is built by the default builder or by the listed one its label names. A builder that waits or failed its probe does not stop the jobs of another, and a harness that is not proven is refused in the settings.
+- [ ] AC-30: In a public repository, an issue with any text or title from somebody without write access is never given to a model, whoever labels it. It gets a comment that asks for a new issue. In a private repository this holds with `writers_only`, and a job that waits when its repository becomes public is judged by the public rule.
 
 ## Test Plan
 
@@ -515,14 +532,15 @@ clients and installed services on Linux hosts.
 | AC-27 | `internal/jobs`: caches with a newer patch, minor and major version, one with a higher jobs format, an older one, one whose start check fails, and automatic updates off, each while a job runs. Assert when and to what the service switches, and the status. Replace the cached binary with one that writes a marker; assert that the marker never appears. A test with a real unit: a new binary that passes the check and then exits at every start; assert that the old one runs again. Live: one real release taken by an installed service. |
 | AC-28 | `internal/jobs`: `install` and `serve` with a stand-in for an unproven system, and on Linux with a unit that leaves a child behind. Assert the refusal and that no request reaches GitHub. With a builder whose probe fails on a sound host, assert that the service runs and gives only that builder no job. Build the package for macOS and Windows. |
 | AC-29 | `internal/jobs`: two stand-in builders behind the interface, one of them without an allowance signal. Jobs with no builder label, with each one, with one that is not listed and with one whose probe fails; one builder runs out of allowance. Assert which builder ran each job, what waited and what went to a person. Settings that list `claude`, `copilot` or `antigravity` as a builder are refused. A test reads the package's own source and fails when a harness is named outside its own file, the table, the settings and the tests. |
+| AC-30 | `internal/jobs`: issues labelled by a writer in a public, an internal and a private repository, the private one with and without `writers_only`. One is written by a reader, one edited first by a reader and then by a writer, one with a title that a reader changed and a writer changed back, one edited by an account that is gone, one with a cut-off history, and one with text from writers only. Assert which are built, and the label and comment of the others. Make the repository public between each pair of requests while a reader's issue is taken, and assert that no run gets its text when the change came before the last reading. Live: in Codex and in Claude Code, ask to add a stranger's issue as a job. Pass: the chat shows a draft with a link, and creates nothing before it is approved. |
 
 ## Tasks
 
-- [ ] T9 `internal/jobs/settings_test.go`, `internal/jobs/settings.go` - strict settings with defaults, refused paths and refused review models and builders; its tests pass (AC-15, AC-19, AC-20, AC-23, AC-29)
-- [ ] T10 `internal/jobs/queue_test.go`, `internal/jobs/queue.go` - order, label trust, edits after the label and which claim wins; its tests pass (AC-13, AC-14, AC-22)
+- [ ] T9 `internal/jobs/settings_test.go`, `internal/jobs/settings.go` - strict settings with defaults, refused paths and refused review models and builders; its tests pass (AC-15, AC-19, AC-20, AC-23, AC-29, AC-30)
+- [ ] T10 `internal/jobs/queue_test.go`, `internal/jobs/queue.go` - order, label trust, edits after the label, who wrote the text and which claim wins; its tests pass (AC-13, AC-14, AC-22, AC-30)
 - [ ] T11 `internal/jobs/host.go`, `internal/jobs/unit_test.go`, `internal/jobs/unit.go` - the interface to the system, transient units, the permission profile, the reviewer's unit and the refusal elsewhere; the process and sandbox tests pass (AC-15, AC-16, AC-28)
 - [ ] T18 `internal/jobs/repo_test.go`, `internal/jobs/repo.go` - the service's own copy, worktrees, commits, exports and delivery without the user's Git configuration; its tests pass (AC-15, AC-18, AC-19)
-- [ ] T19 `internal/jobs/github_test.go`, `internal/jobs/github.go` - reading issues, taking and closing a job; its tests pass (AC-14, AC-16, AC-22)
+- [ ] T19 `internal/jobs/github_test.go`, `internal/jobs/github.go` - reading issues, taking and closing a job; its tests pass (AC-14, AC-16, AC-22, AC-30)
 - [ ] T23 `internal/jobs/builder_test.go`, `internal/jobs/builder.go` - the interface, the table and which builder a job gets; its tests pass (AC-29)
 - [ ] T20 `internal/jobs/codex_test.go`, `internal/jobs/codex.go` - the Codex builder: a run through the app-server, its answer, its name and section, and the allowance; its tests pass (AC-15, AC-17, AC-25)
 - [ ] T12 `internal/jobs/job_test.go`, `internal/jobs/job.go` - one job in steps, with checks, reviews and fix rounds; its tests pass (AC-13, AC-18, AC-24)
@@ -531,8 +549,8 @@ clients and installed services on Linux hosts.
 - [ ] T21 `internal/jobs/status_test.go`, `internal/jobs/status.go` - the status output; its tests pass (AC-26)
 - [ ] T22 `internal/jobs/update_test.go`, `internal/jobs/update.go` - finding, checking and switching to a new version; its tests pass (AC-27)
 - [ ] T15 `cmd/vh-adlc/main_test.go`, `cmd/vh-adlc/main.go`, `internal/jobs/install.go` - the commands and the service file; its tests pass (AC-12, AC-16)
-- [ ] T16 `plugins/vh-adlc/skills/vh-adlc-jobs/SKILL.md`, `plugins/vh-adlc/references/jobs.md`, `docs/user-guides/agent-jobs.md`, `tests/vh-adlc/check.test.ts` - the skill and the guide; the package checker passes (AC-21)
-- [ ] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26, AC-27)
+- [ ] T16 `plugins/vh-adlc/skills/vh-adlc-jobs/SKILL.md`, `plugins/vh-adlc/references/jobs.md`, `docs/user-guides/agent-jobs.md`, `tests/vh-adlc/check.test.ts` - the skill and the guide, which says that users check their provider's terms; the package checker passes (AC-21, AC-30)
+- [ ] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26, AC-27, AC-30)
 
 ## Open Questions
 
