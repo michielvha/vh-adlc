@@ -51,8 +51,12 @@ type Service struct {
 	Reviewer func(r Review) Reviewer
 	FreeGB   func() (int, error)
 	Log      func(string)
+	// Update reports whether a new version waits to take over. Nil means that
+	// nobody looks for one.
+	Update func(ctx context.Context) bool
 
 	mu    sync.Mutex
+	drain bool                 // take nothing new, because a new version waits
 	busy  map[string]bool      // folders somebody is working on
 	later map[string]time.Time // when a folder or a builder is worth another try
 	wake  []chan struct{}
@@ -60,20 +64,26 @@ type Service struct {
 
 func (s *Service) log(format string, args ...any) { s.Log(fmt.Sprintf(format, args...)) }
 
-// Run works until the context ends. Jobs that are cut short go on at the next
-// start.
+// ErrUpdate ends Run when a new version waits and the running jobs have ended.
+var ErrUpdate = errors.New("a new version is waiting")
+
+// Run works until the context ends, or returns ErrUpdate. Jobs that are cut
+// short or wait for something go on at the next start.
 func (s *Service) Run(ctx context.Context) error {
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return err
 	}
-	s.busy, s.later = map[string]bool{}, map[string]time.Time{}
-	loop := func(turn func() bool) func() {
+	s.busy, s.later, s.wake, s.drain = map[string]bool{}, map[string]time.Time{}, nil, false
+	loop := func(turn, last func() bool) func() {
 		wake := make(chan struct{}, 1)
 		s.wake = append(s.wake, wake)
 		return func() {
 			for ctx.Err() == nil {
 				if turn() {
 					continue
+				}
+				if s.draining() && last() {
+					return
 				}
 				select {
 				case <-ctx.Done():
@@ -83,16 +93,62 @@ func (s *Service) Run(ctx context.Context) error {
 			}
 		}
 	}
-	loops := []func(){loop(func() bool { return s.reviewTurn(ctx) })}
+	// The reviewer leaves last, for what the workers still hand to it.
+	var workers, reviewer sync.WaitGroup
+	building := len(s.Workers)
+	review := loop(func() bool { return s.reviewTurn(ctx) }, func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return building == 0
+	})
+	var work []func()
 	for _, w := range s.Workers {
-		loops = append(loops, loop(func() bool { return s.workTurn(ctx, w) }))
+		work = append(work, loop(func() bool { return s.workTurn(ctx, w) }, func() bool { return true }))
 	}
-	var all sync.WaitGroup
-	for _, l := range loops {
-		all.Go(l)
+	reviewer.Go(review)
+	for _, w := range work {
+		workers.Go(func() {
+			w()
+			s.mu.Lock()
+			building--
+			s.mu.Unlock()
+			s.notify()
+		})
 	}
-	all.Wait()
+	watch, stop := context.WithCancel(ctx)
+	defer stop()
+	if s.Update != nil {
+		go s.watch(watch)
+	}
+	workers.Wait()
+	reviewer.Wait()
+	if ctx.Err() == nil {
+		return ErrUpdate
+	}
 	return nil
+}
+
+// watch looks for a new version until there is one.
+func (s *Service) watch(ctx context.Context) {
+	for ctx.Err() == nil {
+		if s.Update(ctx) {
+			s.mu.Lock()
+			s.drain = true
+			s.mu.Unlock()
+			s.notify()
+			return
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(recheck):
+		}
+	}
+}
+
+func (s *Service) draining() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.drain
 }
 
 // notify lets everybody look at the folders again.
@@ -219,7 +275,7 @@ func (s *Service) workTurn(ctx context.Context, worker string) bool {
 			return false
 		}
 	}
-	return s.takeNext(ctx, worker)
+	return !s.draining() && s.takeNext(ctx, worker)
 }
 
 // waits reports whether the next stage needs a builder that has no allowance.
