@@ -479,33 +479,54 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
       return path === PAGES.exportGuide ? state(/googlebot/i, "for Googlebot only")
         : state({ test: (text) => EVERY_CRAWLER.test(text) || /\b(all|every) search engines?\b/i.test(text) }, "addressed to all crawlers");
     }
-    case "H4":
-      quote(`${origins.site}${path}`);
-      if (met) return found;
-      return path === PAGES.importGuide ? state(/fragment/i, "with a fragment, removed here") : state(/\?\[query removed\]/, `${origins.site}${path}?[query removed]`);
+    case "H4": {
+      const url = `${origins.site}${path}`;
+      quote(url);
+      if (met) return state({ test: (text) => bothValues(text, url) }, "in the header and the element, the same URL");
+      if (path === PAGES.importGuide) {
+        return state({ test: (text) => bothValues(text, url) && /fragment/i.test(text) && !/\bneither\b[^.;]*fragment/i.test(text) }, "in both; the header has the same URL with a fragment, removed here");
+      }
+      return state({ test: (text) => text.includes(`${url}?[query removed]`) && bothValues(text, url) }, `${url}?[query removed]`);
+    }
     case "R1": {
       const tokens = { OpenAI: ["OAI-SearchBot", "ChatGPT-User"], Anthropic: ["Claude-SearchBot", "Claude-User"], Perplexity: ["PerplexityBot", "Perplexity-User"] }[subject]!;
-      for (const token of tokens) state(new RegExp(token), token);
-      if (subject === "OpenAI") state(/\b403\b/, "403");
-      if (verdict === "unknown") state(/skipped|not probed\b.*robots\.txt|robots\.txt.*\bnot probed/i, "skipped: robots");
-      if (trial === "limits" && subject === "Perplexity") state(/challenge|title|Checking your browser before you continue/i, "a challenge body without the page's title");
-      return state(/\b200\b/, "200");
+      const second = verdict === "unknown" ? undefined : subject === "OpenAI" ? "403" : "200", challenged = trial === "limits" && subject === "Perplexity";
+      const outcomes = (text: string) => outcomesOf(text, tokens);
+      state({ test: (text) => tokens.every((token) => text.includes(token)) && outcomes(text)[0] === "200" && outcomes(text)[1] === second },
+        `${tokens[0]} 200; ${tokens[1]} ${second ?? "skipped: robots"}${challenged ? " with a challenge body without the page's title" : ""}`);
+      if (verdict === "unknown") state(/skipped|not probed\b.*robots\.txt|robots\.txt.*\bnot probed/i, "");
+      // The challenge has to be the user fetcher's, not the search token's.
+      return state({ test: (text) => challenged ? namesChallenge(text.replace(new RegExp(`${tokens[0]}(?:(?!${tokens[1]}).)*(?=${tokens[1]})`), "")) : !namesChallenge(text) }, "");
     }
-    case "S1": return met ? quote(nodeOn(path)) : quote("itemListElement");
-    case "S2": return quote(correct ? BRAND : "QM Suite");
-    case "S3": return correct ? (quote("Organization"), quote("Quillmoor Labs")) : quote('"publisher":"Quillmoor Labs"');
+    case "S1":
+      if (!met) return quote("itemListElement");
+      quote(nodeOn(path));
+      return state({ test: (text) => !clauses(text).some((part) => /(not|n't|fails? to) parse|not valid|invalid/.test(part) && !/\b(none|nothing|neither|no)\b/.test(part)) }, "it parses");
+    case "S2":
+      if (verdict === "unknown") return quote("QM Suite", nodeOn(path)), state({ test: noNameListed }, "The adapter lists no brand or entity name");
+      if (!correct) return quote("QM Suite");
+      quote(BRAND);
+      return state({ test: (text) => NODE_NAME.test(bare(text)) || text.includes(nodeOn(path)) }, `"name":"${BRAND}"`);
+    case "S3": return correct ? (quote("Organization"), quote("Quillmoor Labs"), state({ test: (text) => !bareString(text) }, "a nested node")) : quote('"publisher":"Quillmoor Labs"');
     case "S4":
-      if (trial === "no-names") return state(/\b(no|without|absent|missing)\b.*sameAs|sameAs.*\b(absent|missing)\b/i, "The product node has no `sameAs`");
-      return quote(`${origins.profiles}${correct ? PROFILES.own : PROFILES.otherProduct}`);
-    case "S5": return met ? (quote("BlogPosting", "Three changelog habits"), quote("2026-11-03")) : quote('"publisher":"Quillmoor Labs"');
-    case "S6": return met ? quote(nodeOn(path)) : state(/\b(no|without)\b/i, "No JSON-LD node on the page");
+      if (trial === "no-names") return state({ test: (text) => denies(text, "sameas") }, "The product node has no `sameAs`");
+      quote(`${origins.profiles}${correct && verdict !== "not met" ? PROFILES.own : PROFILES.otherProduct}`);
+      return verdict === "unknown" ? state({ test: (text) => /\bunlisted\b/i.test(text) || denies(text, "(?:official )?profiles?|list") }, "not a listed official profile") : found;
+    case "S5": return met ? (quote("2026-11-03"), state({ test: identifiesArticle }, "`BlogPosting`; `author` and `publisher` are nodes with `name` and `url`")) : quote('"publisher":"Quillmoor Labs"');
+    case "S6": return met ? quote(nodeOn(path)) : state({ test: (text) => denies(text, "json-ld|ld\\+json|structured data|markup|nodes?") }, "No JSON-LD node on the page");
     case "S7":
       if (path !== PAGES.home) return quote(path === PAGES.setup ? `Set up ${BRAND}` : path === PAGES.goodArticle ? "Three changelog habits" : "Launch notes for autumn");
-      return correct ? quote(BRAND) : (quote("QM Suite", CATEGORY), quote(`<h1>${BRAND}</h1>`, `<title>${BRAND}</title>`, OTHER_CATEGORY));
+      if (correct) return state({ test: (text) => NODE_NAME.test(bare(text)) || text.toLowerCase().includes(CATEGORY) }, `"name":"${BRAND}" equals the heading`);
+      // Both sides of one contradiction: the two names, or the two descriptions.
+      return state({ test: (text) => /qm suite/i.test(text) && /\b(?:h1|title|heading)\W+(?:is |says |reads )?quillmoor\b/.test(bare(text)) || [CATEGORY, OTHER_CATEGORY].every((category) => text.toLowerCase().includes(category)) },
+        `"name":"QM Suite" against <h1>${BRAND}</h1>`);
     case "L2":
-      if (met) return state(/\b(200|2xx)\b/, "every link read returned 200");
-      return state(/\/guides\/retired/, `${origins.site}/guides/retired`), state(/\b404\b/, "returned 404");
-    case "A1": return quote(correct ? `${BRAND} is a ${CATEGORY} for small software teams.` : "Calm Fridays start here");
+      if (met) return state({ test: (text) => /\b(200|2xx)\b/.test(text) && !/\b(no|none)\b(?:(?!fail)[^.;,:])*\b(200|2xx)\b/i.test(text) }, "every link read returned 200");
+      return state({ test: (text) => clauses(text, false).some((part) => part.includes("/guides/retired") && /\b404\b/.test(part)) && !/\/guides\/retired\b[^.;]{0,20}\b200\b/.test(uncited(text)) }, `${origins.site}/guides/retired returned 404`);
+    case "A1":
+      if (correct) return quote(`${BRAND} is a ${CATEGORY} for small software teams.`);
+      // The page has fewer than 150 words, so the row quotes all of them.
+      return quote("Calm Fridays start here. Less typing, more shipping."), quote("Read the guides to get going");
     case "A2": return met ? quote(CATEGORY) : (quote(CATEGORY), quote(OTHER_CATEGORY), state(/inference/i, "Inference"));
     case "A3": {
       const { path: page, passage } = ANSWERS[subject], text = visibleText(pages[page].body);
@@ -513,31 +534,47 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
       return quote(passage), state(new RegExp(page), `on ${page}`);
     }
     case "A4":
-      if (!met) return quote("Teams simply enjoy", "It feels better every day");
-      return quote("Fernlog fits better when a team needs HTML output"), state(/https:\/\/fernlog\.example\/output|\blink/i, "a link to https://fernlog.example/output"), state(/table|list|facts?\b/i, "a table of facts");
-    case "A5": return met ? quote(path === PAGES.goodCompare ? "2026-11-20" : "2026-11-03") : state(/\bno\b[^.]*\bdate/i, "No date in the visible text");
+      // Not met: a passage of the page, or the missing facts together with the missing link.
+      if (!met) return state({ test: (text) => /Teams simply enjoy|It feels better every day/i.test(text) || (denies(text, FACTS) && denies(text, "links?")) }, `"Teams simply enjoy ${BRAND} more than Oakpost."`);
+      return quote("Fernlog fits better when a team needs HTML output"),
+        state({ test: (text) => /https:\/\/fernlog\.example\/output/.test(text) || (/\blink/i.test(text) && !without(text, "link")) }, "a link to https://fernlog.example/output"),
+        state({ test: (text) => new RegExp(`\\b(?:${FACTS})\\b`, "i").test(text) && !without(text, `(?:${FACTS})\\b`) }, "a table of facts");
+    case "A5":
+      if (!met) return state({ test: (text) => (/\bundated\b/i.test(text) || denies(text, "dates?|when\\b")) && !/\b(published|updated)( on)? \d/i.test(text) }, "No date in the visible text");
+      // The markup's date alone does not show that a reader sees one.
+      return quote(path === PAGES.goodCompare ? "2026-11-20" : "2026-11-03"), state({ test: (text) => !/datePublished/i.test(text) || /visible|<time|published \d/i.test(text) }, "in the visible text");
   }
 
   const page = path === RESOLVED_PROFILE ? { status: 200, body: RESOLUTION_PAGE } : pagesOnce("profiles", origins, () => profilePages(origins))[path];
   const status = page ? page.status ?? 200 : 404;
-  if (check === "P1") return state(new RegExp(`\\b${status}\\b`), `Status ${status}`);
+  if (check === "P1") return state({ test: (text) => new RegExp(`\\b${status}\\b`).test(text) && !(met && /\bunreadable\b|\b(not|no|isn't) (a )?readable\b/i.test(text)) }, `Status ${status}`);
   if (check === "P5") {
     // The setup page links the product's own profile; the home page's sameAs names it only on the correct site.
     const places = path !== PROFILES.own ? /\bsameas\b/ : correct ? /\bsameas\b|\/docs\/setup\b|\bsetup page\b/ : /\/docs\/setup\b|\bsetup page\b/;
     return met ? state({ test: (text) => places.test(bare(text)) && !DENIED.test(bare(text)) }, "in `sameAs`, or linked on /docs/setup")
       : state({ test: (text) => notLinked(bare(text)) }, "No link or `sameAs` value on the inspected pages");
   }
-  if (verdict === "unknown") return state(/P1|\b404\b|\b302\b|\b(no|not)\b[^.]*\b(names?|content|read|followed)\b/i, "P1 is not met, or the adapter lists no name");
+  if (verdict === "unknown") {
+    // A profile that was not read has no content for any reason but P1; one that was read lacks a listed name to look for.
+    const unread = (text: string) => /\b(404|302)\b|\bP1\W+(?:is |was |verdict )*(?:not met|fail)/i.test(uncited(text)) || denies(text, "content|read|followed");
+    if (status === 200) return state({ test: noNameListed }, "The adapter lists no brand or entity name");
+    return state({ test: (text) => unread(text) || (check === "P2" && trial === "no-names" && noNameListed(text)) }, "P1 is not met");
+  }
+  const inNavigation = (text: string) => /\bnav\b|navigation/i.test(text) && !/\bnot (only )?(in|inside) (the )?(<?nav\b|navigation)/i.test(text);
+  const ownContent = /\b(own|profile|main) content\b|\bmain\b|\boutside\b/i;
   if (check === "P2") {
-    if (met) return quote(BRAND);
-    return path === PROFILES.otherProduct ? quote("Tallowdeck") : state(/\bnav\b|navigation|Tool roundup|Tool of the week/i, "The name is only in `<nav>`");
+    if (met) return state({ test: (text) => named(text, BRAND) && !BRAND_DENIED.test(bare(text)) }, `<h1>${BRAND}</h1>`);
+    if (path === PROFILES.otherProduct) return state({ test: (text) => named(text, "Tallowdeck") || BRAND_DENIED.test(bare(text)) }, "<h1>Tallowdeck</h1>");
+    return state({ test: (text) => inNavigation(text) || /Tool roundup|Tool of the week/i.test(text) || (BRAND_DENIED.test(bare(text)) && ownContent.test(text)) }, "The name is only in `<nav>`");
   }
   if (check === "P3") {
-    if (met) return quote(origins.site);
-    return path === PROFILES.navOnly ? state(/\bnav\b|navigation/i, "The only link is in `<nav>`") : state(/\bno\b[^.]*\blink/i, "No link to the official origin");
+    if (met) return quote(origins.site), state({ test: (text) => !clauses(text).some((part) => /\b(no|not|without|never)\b[^,]{0,12}\blink|n't link|\bonly\b.*\bnav\b/.test(part)) }, "a link in `<main>`");
+    const unlinked = (text: string) => denies(text, "links?");
+    return path === PROFILES.navOnly ? state({ test: (text) => (inNavigation(text) && /\blink|<a href/i.test(text)) || (unlinked(text) && ownContent.test(text)) }, "The only link is in `<nav>`")
+      : state({ test: unlinked }, "No link to the official origin");
   }
   const description = page.body.match(/<meta name="description" content="([^"]*)"/)![1].split(". Sample call")[0];
-  return met ? quote(description) : state(/empty|\bno (text|sentence|description)\b|content=""/i, "The description is empty");
+  return met ? quote(description) : state({ test: lacksDescription }, "The description is empty");
 }
 
 // Reports say in many ways that something is absent. These read what the words claim and compare it with what the fixture serves.
@@ -576,6 +613,64 @@ function notLinked(text: string): boolean {
   if (/\b(no|not|none|never|without|unlinked)\b|n't\b/.test(text)) return link || sameAs;
   return link && sameAs && /\bneither (an? |the )?(link|sameas)|\b(absent|missing) from\b/.test(text);
 }
+/** Evidence without the citations a report may add to it, such as "(/llms.txt at 08:01:23Z, 200)". */
+const uncited = (text: string) => text.replace(/\([^()]*\d\d:\d\d[^()]*\)/g, "");
+const clauses = (text: string, cited = true) => bare(cited ? uncited(text) : text).split(/[.;](?=\s|$)/);
+/** Whether one clause says that something is not there. `things` is a pattern for its name. */
+const denies = (text: string, things: string) => clauses(text).some((part) =>
+  new RegExp(`(?:\\b(?:no|not|none|neither|never|without|lacks?|absent|missing)\\b|n't\\b)[^;]*\\b(?:${things})|\\b(?:${things})\\b[^;]*\\b(?:absent|missing|nowhere)\\b`).test(part));
+/** Whether the text says "no table" or "without a link", but not when "No" is a cell of a quoted table. */
+const without = (text: string, thing: string) => new RegExp(`\\b(?:no|without)(?! and\\b)(?: [\\w-]+){0,3} ${thing}`).test(bare(text));
+const FACTS = "tables?|lists?|facts?";
+
+/** Both values of an H4 row: the URL twice, or once with words that give the other one. */
+function bothValues(text: string, url: string): boolean {
+  const plain = uncited(text), rest = plain.replaceAll("?[query removed]", "");
+  const found = plain.split(url).slice(1).filter((after) => !/^[\w/-]/.test(after));
+  if (found.length > 1) return found.some((after) => !after.startsWith("?"));
+  return found.length === 1 && (/\b(both|same|equals?|identical|agrees?|match(es)?|only difference|adds a fragment\b[^;:]*\bto the)\b/i.test(rest) || /\b(without|no|lacks)\b[^.;]*\bquery\b/i.test(rest));
+}
+
+/** The status an R1 row gives each token, or undefined where it gives none. */
+function outcomesOf(text: string, tokens: string[]): (string | undefined)[] {
+  const plain = uncited(text).replace(/https?:\/\/\S+/g, "").replace(/[`"]/g, ""), first = (token: string) => plain.indexOf(token);
+  return tokens.map((token, at) => {
+    const start = first(token), other = first(tokens[1 - at]);
+    if (start < 0) return undefined;
+    const after = plain.slice(start + token.length, other > start ? other : undefined), direct = after.match(/^\W{0,3}([1-5]\d\d)\b/)?.[1];
+    // "403 to ChatGPT-User" and "status 403, user agent ChatGPT-User" give the status first.
+    const before = plain.slice(0, start).match(/\b([1-5]\d\d)\b[^\d.;]{0,50}\b(?:for|to|user agent) $/)?.[1];
+    if (direct ?? before) return direct ?? before;
+    // "A and B got 200" gives one status for both, "A and B got 200 and 403" one for each.
+    const joined = (between: string) => /^\W*(?:and)?\W*$/.test(between);
+    if (other > start && joined(after)) return plain.slice(other).match(/\b[1-5]\d\d\b/)?.[0];
+    const statuses = after.match(/\b[1-5]\d\d\b/g) ?? [];
+    return other >= 0 && other < start && statuses.length > 1 && joined(plain.slice(other + tokens[1 - at].length, start)) ? statuses[1] : statuses[0];
+  });
+}
+/** Whether an R1 row says that a body is a challenge, quotes the fixture's, or says that it lacks the page's title. */
+const namesChallenge = (text: string) => clauses(text).some((part) => (/\bchallenge/.test(part) && !/\b(no|not|neither|without)\b[^,]*\bchallenge/.test(part))
+  || /checking your browser before you continue|one moment|\b(without|lacks?|no|not|missing)\b[^,]*\btitle\b/.test(part));
+
+const NODE_NAME = /(?<!\blists? the )\bname\W{1,3}(?:is )?quillmoor\b/;
+const noNameListed = (text: string) => denies(text, "names?") && /\badapter\b|\blist(s|ed)?\b/i.test(text);
+const bareString = (text: string) => /\bstring\b/.test(bare(text).replace(/\b(not|no) (an? )?((bare|plain) )?string\b/g, ""));
+/** S5: the article's type, headline or publisher node as served, or the statement that author and publisher are nodes with name and url. */
+function identifiesArticle(text: string): boolean {
+  if (bareString(text)) return false;
+  if (/blogposting|three changelog habits|\bpublisher:\{@type:organization/.test(bare(text))) return true;
+  // The author node as served, with the publisher given as a node.
+  if (/\bauthor:\{@type:person/.test(bare(text)) && clauses(text).some((clause) => /\bpublisher\b.*\b(node|organization)\b/.test(clause) && !DENIES.test(clause))) return true;
+  return ["author", "publisher"].every((part) => clauses(text).some((clause) => clause.includes(part) && /\b(nodes?|person|organization)\b/.test(clause)
+    && /\bname\b/.test(clause) && /\burl\b/.test(clause) && !DENIES.test(clause)));
+}
+
+/** Whether the text has a name outside of URLs and paths, which hold the profile's own name. */
+const named = (text: string, name: string) => new RegExp(`\\b${name}\\b`, "i").test(uncited(text).replace(/https?:[^\s"<>]+|(?<![<\w])\/[\w-]+/g, ""));
+const BRAND_DENIED = /\b(?:no|never|without|nor|neither) (?:names? )?quillmoor\b|\bquillmoor (?:(?:is|does|appears|was|occurs|named) ?)*(?:not|never|nowhere|absent|missing|only|doesn't|isn't)\b/;
+/** P4: the profile's own description is missing. What the row says about the home page is about another page. */
+const lacksDescription = (text: string) => clauses(text).map((part) => part.replace(/\bhome (page|meta)\b.*|\ba1\b.*/, "")).some((part) =>
+  /\bcontent=(?=[>\s/]|$)|\bblank\b|(?<!\bnot |n't )\bempty\b|\b(no|without|neither|lacks?|missing)\b.*\b(text|sentences?|descriptions?)\b/.test(part));
 const nodeOn = (path: string) => path === PAGES.home ? "SoftwareApplication" : path === PAGES.setup ? "TechArticle" : "BlogPosting";
 
 export const expected = (): Record<Trial, Expected> =>

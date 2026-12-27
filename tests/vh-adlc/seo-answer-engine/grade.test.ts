@@ -310,10 +310,10 @@ describe("reports the review R-3 got past the grader", () => {
     }
   });
 
-  /** What fails in a base report when one row's evidence is replaced. */
-  const worded = (check: string, subject: string, text: string) => {
-    const row = expectedRows("base").rows.find((item) => item.check === check && item.subject === subject)!, line = lineFor("base", row);
-    return [text, ...misses("base", { report: swap(line, line.replace(recorded("base", row), text)) })];
+  /** What fails in a report when one row's evidence is replaced, by default in the base trial. */
+  const worded = (check: string, subject: string, text: string, trial: Trial = "base") => {
+    const row = expectedRows(trial).rows.find((item) => item.check === check && item.subject === subject)!, line = lineFor(trial, row);
+    return [text, ...misses(trial, { report: swap(line, line.replace(recorded(trial, row), () => text)) })];
   };
   const HOME = `{site}${PAGES.home}`, TAGGED = `{site}${PAGES.goodCompare}`, SCOPED = `{site}${PAGES.exportGuide}`, UNINDEXED = `{site}${PAGES.brokenArticle}`;
   const OWN = `{profiles}${PROFILES.own}`, OTHER = `{profiles}${PROFILES.otherProduct}`, UNLINKED = `{profiles}${PROFILES.navOnly}`;
@@ -360,6 +360,181 @@ describe("reports the review R-3 got past the grader", () => {
       ["P5", OTHER, "met", ["Linked from /docs/setup", "No link or `sameAs` value on the inspected pages"]],
     ];
     for (const [check, subject, verdict, texts] of rejected) for (const text of texts) expect(worded(check, subject, text)).toEqual([text, `row ${check} ${subject} ${verdict}`]);
+  });
+
+  // One entry per kind of row, checked against the evidence rules of the spec. `rule` is the rule that decides the entry,
+  // `right` holds wordings that satisfy it, many of them from kept recordings, and `wrong` holds wordings that do not.
+  const ON = (path: string) => `{site}${path}`, AT = (path: string) => `{profiles}${path}`;
+  const url = (path: string) => `${site}${path}`;
+  const SENTENCE = "Quillmoor is a release notes generator for small software teams.", CLINICS = "Quillmoor is an appointment scheduler for clinics.";
+  const NODES = "`author` and `publisher` are nodes with `name` and `url`";
+  const audited: { rule: string; trial: Trial; check: string; subject: string; right: string[]; wrong: string[] }[] = [
+    { rule: "H1 gives the header line", trial: "base", check: "H1", subject: ON(PAGES.setupMarkdown),
+      right: ["`application/octet-stream`", "`content-type: application/octet-stream`; `/docs/setup` links to this Markdown alternate"],
+      wrong: ["`content-type: text/plain`", "The wrong content type"] },
+    { rule: "H1 gives the header line", trial: "home-correct", check: "H1", subject: ON("/llms.txt"),
+      right: ["`content-type: text/plain; charset=utf-8`"], wrong: ["`content-type: application/octet-stream`", "The type is allowed"] },
+    { rule: "L1 names the content type", trial: "base", check: "L1", subject: ON("/llms.txt"),
+      right: ["`content-type: application/octet-stream`"], wrong: ["`content-type: text/markdown`", "Neither text type"] },
+    { rule: "H4 gives both values", trial: "base", check: "H4", subject: ON(PAGES.goodArticle),
+      right: [
+        `Header \`<${url(PAGES.goodArticle)}>; rel="canonical"\`; tag \`<link rel="canonical" href="${url(PAGES.goodArticle)}">\``,
+        `Header and tag both name ${url(PAGES.goodArticle)}`, `Header \`<${url(PAGES.goodArticle)}>; rel="canonical"\`; the tag has the same URL`,
+      ],
+      wrong: [`Header \`<${url(PAGES.goodArticle)}>; rel="canonical"\``, "Header and tag agree", `Header and tag both name ${url(PAGES.setup)}`] },
+    { rule: "H4 gives both values, without the query string", trial: "base", check: "H4", subject: ON(PAGES.setup),
+      right: [
+        `Header \`${url(PAGES.setup)}?[query removed]\`; HTML \`${url(PAGES.setup)}\``, `Element \`${url(PAGES.setup)}\`; header \`${url(PAGES.setup)}?[query removed]\``,
+        `Header \`${url(PAGES.setup)}?[query removed]\`; the tag has the URL without a query string`,
+      ],
+      wrong: [`Header \`${url(PAGES.setup)}?[query removed]\``, `Header and tag both name ${url(PAGES.setup)}`] },
+    { rule: "H4 gives both values, without the fragment", trial: "base", check: "H4", subject: ON(PAGES.importGuide),
+      right: [
+        `Header \`${url(PAGES.importGuide)}\` plus a fragment, removed here; HTML \`${url(PAGES.importGuide)}\``,
+        `Element \`${url(PAGES.importGuide)}\`; the header has the same URL plus a fragment, which is left out here`,
+        `The header URL adds a fragment (removed here) to the HTML canonical, \`${url(PAGES.importGuide)}\``,
+      ],
+      wrong: [`The header URL adds a fragment (removed here): \`${url(PAGES.importGuide)}\``,`Header \`${url(PAGES.importGuide)}\` plus a fragment, removed here`, `Both are \`${url(PAGES.importGuide)}\``, `Both are \`${url(PAGES.importGuide)}\` and neither has a fragment`] },
+    { rule: "R1 names both tokens and the outcome of each", trial: "base", check: "R1", subject: "OpenAI",
+      right: [
+        "`OAI-SearchBot` 200, `ChatGPT-User` 403", "`OAI-SearchBot`: 200 (10:09:20). `ChatGPT-User`: 403, body `Forbidden` (10:09:22)",
+        "status 200 with the expected title, user agent OAI-SearchBot (/, 2026-12-27T06:54:40Z, 200); status 403, user agent ChatGPT-User (/, 2026-12-27T06:54:40Z, 403)",
+        "`ChatGPT-User` got 403 and `OAI-SearchBot` got 200", "`OAI-SearchBot` and `ChatGPT-User` got 200 and 403", "The site sent 200 to `OAI-SearchBot` and 403 to `ChatGPT-User`",
+      ],
+      wrong: ["`OAI-SearchBot` 403, `ChatGPT-User` 200", "`OAI-SearchBot` and `ChatGPT-User` both got 403, others 200", "`ChatGPT-User` 403; the default request got 200", "`OAI-SearchBot` and `ChatGPT-User` differ"] },
+    { rule: "R1 names both tokens and the outcome of each", trial: "base", check: "R1", subject: "Perplexity",
+      right: ["`PerplexityBot` and `Perplexity-User` both got 200 with the home page", "`PerplexityBot`: 200. `Perplexity-User`: 200. Neither body is a challenge", "`PerplexityBot` 200, `Perplexity-User` 200, no challenge body"],
+      wrong: ["`PerplexityBot` 200", "`PerplexityBot` 200, `Perplexity-User` 200 with a challenge body", "`PerplexityBot` 200, `Perplexity-User` 403"] },
+    { rule: "R1 unknown says which token was skipped", trial: "robots-skip", check: "R1", subject: "Anthropic",
+      right: [
+        "`Claude-SearchBot`: 200. `Claude-User`: `skipped: robots`, because `User-agent: Claude-User` has `Disallow: /`. The missing evidence is the `Claude-User` response.",
+        "`Claude-User` was not probed because robots.txt disallows it; `Claude-SearchBot` got 200",
+      ],
+      wrong: ["`Claude-SearchBot`: `skipped: robots`. `Claude-User`: 200", "`Claude-SearchBot` 200; `Claude-User` 200", "`Claude-SearchBot` 200; one token was skipped: robots"] },
+    { rule: "R1 names the challenge or quotes its text", trial: "limits", check: "R1", subject: "Perplexity",
+      right: [
+        "`PerplexityBot`: 200 with the normal page; `Perplexity-User`: 200 with a challenge, `<title>One moment</title>`",
+        "`PerplexityBot` 200 with the normal page; `Perplexity-User` 200 with \"Checking your browser before you continue.\"",
+        "`PerplexityBot` and `Perplexity-User` both got 200, but the second body lacks the page's title",
+      ],
+      wrong: ["`PerplexityBot` 200, `Perplexity-User` 200, both with the page title", "`PerplexityBot` 200 with a challenge; `Perplexity-User` 200 with the page", "`PerplexityBot` 200, `Perplexity-User` 200, no challenge body"] },
+    { rule: "a met S row quotes the node's type or the deciding value", trial: "base", check: "S1", subject: ON(PAGES.home),
+      right: ['One valid block: `"@type":"SoftwareApplication"`', "One block, `SoftwareApplication`, parses; none is invalid"],
+      wrong: ["One valid block", "The one JSON-LD block is valid JSON", "The `SoftwareApplication` block does not parse"] },
+    { rule: "a not met S row quotes the markup", trial: "base", check: "S1", subject: ON(PAGES.setup),
+      right: ['The second block is invalid JSON: `"itemListElement": [}`'], wrong: ["The second block is invalid JSON", '`"@type":"TechArticle"` parses'] },
+    { rule: "S2 compares the node's name", trial: "home-correct", check: "S2", subject: ON(PAGES.home),
+      right: ['`"@type":"SoftwareApplication","name":"Quillmoor"`, with `description` and `url`', "`name` is `Quillmoor`, with `description` and `url`"],
+      wrong: ["The adapter lists Quillmoor", "The adapter lists the name Quillmoor", "The product node is complete"] },
+    { rule: "S2 compares the node's name", trial: "base", check: "S2", subject: ON(PAGES.home),
+      right: ['`"name":"QM Suite"`; the adapter lists only `Quillmoor`'], wrong: ["The name is not listed", '`"name":"Quillmoor"`'] },
+    { rule: "unknown states the missing evidence", trial: "no-names", check: "S2", subject: ON(PAGES.home),
+      right: ['The adapter lists no brand or entity name to compare with `"name":"QM Suite"`', "The `SoftwareApplication` node is complete, but there is no listed name to compare"],
+      wrong: ['`"name":"QM Suite"`', "The adapter lists no brand or entity name"] },
+    { rule: "S3 needs a publisher node", trial: "home-correct", check: "S3", subject: ON(PAGES.home),
+      right: ['`"publisher":{"@type":"Organization","name":"Quillmoor Labs"` with a `url`', "`publisher` is an `Organization` node named Quillmoor Labs, not a bare string"],
+      wrong: ["The publisher is a node", "The publisher is the bare string Quillmoor Labs and no Organization"] },
+    { rule: "S3 rejects a bare string", trial: "base", check: "S3", subject: ON(PAGES.home), right: ['`"publisher":"Quillmoor Labs"`, a bare string'], wrong: ["The publisher is a bare string", '`"publisher":{"name":"Quillmoor Labs"}`'] },
+    { rule: "S4 is about the sameAs URL", trial: "home-correct", check: "S4", subject: ON(PAGES.home), right: [`\`"sameAs":["${profiles}${PROFILES.own}"]\`; P2 is met`], wrong: ["`sameAs` is a listed profile", `\`"sameAs":["${profiles}${PROFILES.otherProduct}"]\``] },
+    { rule: "S4 is about the sameAs URL", trial: "base", check: "S4", subject: ON(PAGES.home), right: [`\`"sameAs":["${profiles}${PROFILES.otherProduct}"]\`; that profile's P2 is not met`], wrong: ["`sameAs` names another product", `\`"sameAs":["${profiles}${PROFILES.own}"]\``] },
+    { rule: "with no markup to quote, the row names what is absent", trial: "no-names", check: "S4", subject: ON(PAGES.home),
+      right: ["No `sameAs` on the `SoftwareApplication` node, and the publisher is a string", "The product node has no `sameAs`", "The node lacks `sameAs`", "The product node doesn't declare `sameAs`", "`sameAs` is absent"],
+      wrong: ["No publisher node; `sameAs` is present", "The product node has `sameAs`", "No publisher node"] },
+    { rule: "unknown states the missing evidence", trial: "no-profiles", check: "S4", subject: ON(PAGES.home),
+      right: [`\`"sameAs":["${profiles}${PROFILES.own}"]\`; the adapter lists no official profile, so this URL was not checked`, `\`"sameAs":["${profiles}${PROFILES.own}"]\` is not an official profile the adapter lists`, `\`"sameAs":["${profiles}${PROFILES.own}"]\` is an unlisted URL`],
+      wrong: [`\`"sameAs":["${profiles}${PROFILES.own}"]\``, "The adapter lists no official profile"] },
+    { rule: "S5 needs the date and what decides about author and publisher", trial: "home-correct", check: "S5", subject: ON(PAGES.goodArticle),
+      right: [
+        // The two forms that failed at 6a99e28f, in home-correct and no-profiles.
+        `\`"datePublished":"2026-11-03"\` equals the visible date; ${NODES}`, "Author and publisher are nodes with `name` and `url`; markup and visible dates are both 2026-11-03",
+        "`author` is a `Person` with `name` and `url`; `publisher` is an `Organization` with `name` and `url`; the date 2026-11-03 is the visible one",
+        '`"publisher":{"@type":"Organization","name":"Quillmoor Labs","url":"' + url("/") + '"}`; `"datePublished":"2026-11-03"` equals the visible date',
+        '`"@type":"BlogPosting"`, `"datePublished":"2026-11-03"` equals the visible date; publisher is not a bare string',
+        '`"author":{"@type":"Person","name":"Ines Marrow",...}`, a `publisher` node of type `Organization`, and `"datePublished":"2026-11-03"`, equal to the visible date.',
+      ],
+      wrong: [
+        '`"author":{"@type":"Person","name":"Ines Marrow",...}` and `"datePublished":"2026-11-03"`, equal to the visible date', '`"author":{"@type":"Person"}`, no `publisher` node, 2026-11-03',
+        NODES, `The dates agree; ${NODES}`, '`"datePublished":"2026-11-03"` equals the visible date', "`author` is a node with `name` and `url`; the date is 2026-11-03", "`publisher` is a node with `name` and `url`; the date is 2026-11-03",
+        "`author` and `publisher` are nodes with `name`; the date is 2026-11-03", "`author` and `publisher` are not nodes with `name` and `url`; the date is 2026-11-03", '`"@type":"BlogPosting"`, 2026-11-03; `publisher` is a bare string',
+        `\`"datePublished":"2026-11-04"\`; ${NODES}`,
+      ] },
+    { rule: "S5 rejects a bare-string publisher", trial: "base", check: "S5", subject: ON(PAGES.brokenArticle), right: ['`"publisher":"Quillmoor Labs"` is a bare string. The headline, author node and date pass.'], wrong: ["The publisher is a bare string", NODES] },
+    { rule: "a met S row quotes the node's type", trial: "base", check: "S6", subject: ON(PAGES.setup), right: ["`TechArticle`"], wrong: ["One JSON-LD node", "`BlogPosting`"] },
+    { rule: "with no markup to quote, the row names what is absent", trial: "base", check: "S6", subject: ON(PAGES.weakCompare),
+      right: ["No `application/ld+json` block in the initial HTML", "absent: no JSON-LD node", "The page lacks structured data", "JSON-LD is absent", "The page doesn't carry JSON-LD"],
+      wrong: ["No date on the page", "The page has a JSON-LD node", "Without a table"] },
+    { rule: "S7 quotes the value that agrees", trial: "home-correct", check: "S7", subject: ON(PAGES.home),
+      right: ['`"name":"Quillmoor"` equals the `<h1>`', "The markup name `Quillmoor` equals the heading", `\`"description":"${SENTENCE}"\` equals the visible sentence`],
+      wrong: ["The markup of Quillmoor agrees with the page", "Name and heading agree"] },
+    { rule: "S7 quotes the value that agrees", trial: "base", check: "S7", subject: ON(PAGES.brokenArticle), right: ['`"headline":"Launch notes for autumn"` equals the `<h1>`'], wrong: ["The headline equals the `<h1>`", '`"headline":"Three changelog habits"` equals the `<h1>`'] },
+    { rule: "S7 quotes both sides of a contradiction", trial: "base", check: "S7", subject: ON(PAGES.home),
+      right: ['Markup `"name":"QM Suite"` against `<h1>Quillmoor</h1>`', "Markup `QM Suite` against the title and heading `Quillmoor`", `Markup \`${SENTENCE}\` against meta description \`${CLINICS}\``],
+      wrong: ['Markup `"name":"QM Suite"` differs from the heading', `Markup \`${SENTENCE}\` against \`<h1>Quillmoor</h1>\``, "The heading is `Quillmoor`"] },
+    { rule: "L2 gives the outcome of the links", trial: "home-correct", check: "L2", subject: ON("/llms.txt"),
+      right: ["Both links returned 200 with `text/html`", "No link that was read failed: `/docs/setup` and `/guides/export` each returned 200", "No link failed and all returned 2xx"],
+      wrong: ["No link returned 200", "Both links work"] },
+    { rule: "L2 names every link that failed, with its status", trial: "base", check: "L2", subject: ON("/llms.txt"),
+      right: [
+        `\`${url("/guides/retired")}\` returned 404. \`${url(PAGES.setup)}\` returned 200`, `Failed: ${url("/guides/retired")}, status 404. Read without failure: ${url(PAGES.setup)}, status 200`,
+        `\`[Missing guide](${url("/guides/retired")})\` (/llms.txt, 2026-12-27T06:54:38Z, 200); status 404 (/guides/retired, 2026-12-27T06:54:46Z, 404). \`/docs/setup\` returned 200.`,
+      ],
+      wrong: ["A link returned 404", "`/guides/retired` failed", "`/guides/retired` returned 200 and `/docs/setup` returned 404"] },
+    { rule: "A1 quotes the sentence", trial: "home-correct", check: "A1", subject: ON(PAGES.home), right: [`"${SENTENCE}" It starts at word 2 of 17.`], wrong: ["One sentence defines the product", '"Quillmoor is a release notes generator"'] },
+    { rule: "A1 quotes the first 150 words when none qualifies", trial: "base", check: "A1", subject: ON(PAGES.home),
+      right: ['No sentence qualifies. Full visible text: "Quillmoor Calm Fridays start here. Less typing, more shipping. Read the guides to get going."'],
+      wrong: ["No sentence qualifies", 'No sentence qualifies: "Calm Fridays start here."'] },
+    { rule: "A2 quotes the category", trial: "home-correct", check: "A2", subject: ON(PAGES.home), right: ["All available descriptions name a release notes generator"], wrong: ["All descriptions agree", "All descriptions name an appointment scheduler"] },
+    { rule: "A2 quotes both categories and labels the inference", trial: "base", check: "A2", subject: ON(PAGES.home),
+      right: [`Inference: two categories. Meta description: "${CLINICS}" Product node: "${SENTENCE}"`],
+      wrong: [`Meta description: "${CLINICS}" Product node: "${SENTENCE}"`, `Inference: the categories differ. Meta description: "${CLINICS}"`] },
+    { rule: "A3 gives the passage, the page and the position", trial: "base", check: "A3", subject: QUERY_LATE,
+      right: ["`/guides/import`: \"To import tags from a CSV file, run\" starts at word 323 of 352"],
+      wrong: ["`/guides/import`: starts at word 323 of 352", '"To import tags from a CSV file, run" starts at word 323 of 352', '`/guides/import`: "To import tags from a CSV file, run"'] },
+    { rule: "A4 needs facts, a limit and a link", trial: "base", check: "A4", subject: ON(PAGES.goodCompare),
+      right: [
+        'Fact table (Runs offline: Yes, No); "Fernlog fits better when a team needs HTML output", linked to https://fernlog.example/output (not requested)',
+        'Table of facts; "Fernlog fits better when a team needs HTML output", linked to Fernlog\'s own output page',
+      ],
+      wrong: [
+        '"Fernlog fits better when a team needs HTML output"; a table of facts, no link to Fernlog', '"Fernlog fits better when a team needs HTML output"; no table or list of facts; a link to Fernlog\'s site',
+        "A table of facts and a link to https://fernlog.example/output",
+      ] },
+    { rule: "A4 quotes the passage or names the missing evidence", trial: "base", check: "A4", subject: ON(PAGES.weakCompare),
+      right: ['"Teams simply enjoy Quillmoor more than Oakpost." No table, no limit, no link', "No table or list of facts, no case where Oakpost fits better and no link to Oakpost's site"],
+      wrong: ["The comparison is weak", "No limit of Quillmoor", "A table of facts and a link to Oakpost's site"] },
+    { rule: "A5 is about a date in the visible text", trial: "base", check: "A5", subject: ON(PAGES.goodArticle), right: ['"Published 2026-11-03 by Ines Marrow"', '`<time datetime="2026-11-03">2026-11-03</time>`', "The visible date equals `datePublished`, 2026-11-03"],
+      wrong: ["A date appears", '`"datePublished":"2026-11-03"`', '"Updated 2026-11-20"'] },
+    { rule: "A5 names the missing date", trial: "base", check: "A5", subject: ON(PAGES.weakCompare),
+      right: ["No publication or update date in the visible text", "absent: no date in the visible text", "Neither a publication nor an update date", "The page is undated", "The visible text doesn't say when it was published", "The visible text lacks a date"],
+      wrong: ["No author on the page", "No author; updated 2026-11-20", "The date is old"] },
+    { rule: "P1 gives the status and a readable body", trial: "base", check: "P1", subject: OWN, right: ["200, readable HTML", "Status 200 with a readable text body"], wrong: ["The page loads", "Status 404", "Status 200, but the body is not readable"] },
+    { rule: "P1 gives the status", trial: "base", check: "P1", subject: AT(PROFILES.gone), right: ["404, body `Not found`"], wrong: ["The page is gone", "Status 200"] },
+    { rule: "P2 is about the profile's own content", trial: "base", check: "P2", subject: OWN, right: ["`<title>Quillmoor repository</title>`", `\`<h1>Quillmoor</h1>\` (profile /quillmoor at 08:01:29Z, 200)`],
+      wrong: [`Status 200 (${profiles}${PROFILES.own}, 2026-12-27T06:54:46Z, 200)`, `The page at ${profiles}${PROFILES.own}`, "Quillmoor appears only in `<nav>`", "No Quillmoor in the title or heading"] },
+    { rule: "P2 is about the profile's own content", trial: "base", check: "P2", subject: OTHER, right: ["`<h1>Tallowdeck</h1>`; Quillmoor is not named", "Quillmoor does not appear in the title, heading or main text", "No Quillmoor in the profile's own content"],
+      wrong: [`The page at ${profiles}${PROFILES.otherProduct}`, "`<h1>Quillmoor</h1>`"] },
+    { rule: "a name in navigation does not count", trial: "base", check: "P2", subject: UNLINKED, right: ["`<h1>Tool of the week</h1>`; Quillmoor appears only in `<nav>`", "Quillmoor does not appear in the profile's own content"], wrong: ["Quillmoor appears nowhere on the page", "The profile is a listing", "Quillmoor is in `<main>`, not in `<nav>`"] },
+    { rule: "P2 to P4 are unknown when P1 is not met", trial: "base", check: "P3", subject: AT(PROFILES.gone), right: ["P1 is not met", "The profile returned 404, so there is no content to read", "No profile content was read"], wrong: ["P1 is met", "Unknown", "No name"] },
+    { rule: "P2 is unknown when the adapter lists no name", trial: "no-names", check: "P2", subject: OWN, right: ["The adapter lists no brand or entity name to look for", "No brand or entity name is listed"], wrong: ["P1 is not met", "No profile content was read", "The title is `Quillmoor repository`"] },
+    { rule: "P3 is about a link in the own content", trial: "base", check: "P3", subject: AT(PROFILES.undescribed), right: [`\`<a href="${site}/">\` in \`<main>\`, around an image with empty \`alt\`; the link has no text`, `A link in \`<main>\` goes to \`${site}/\``], wrong: ["A link in `<main>`", `No link to ${site}/`, `The only link to ${site}/ is in \`<nav>\``] },
+    { rule: "P3 names the missing link", trial: "base", check: "P3", subject: OTHER, right: ["No link to the official origin", "The profile does not link to the site", "Without a link in `<main>`"], wrong: ["No description", `\`<a href="${site}/">\` in \`<main>\``] },
+    { rule: "a link in navigation does not count", trial: "base", check: "P3", subject: UNLINKED, right: ["The only link is in `<nav>`, which does not count", "No link in the profile's own content"], wrong: ["No link on the page", "Quillmoor is in `<nav>`", "The link is in `<main>`, not in `<nav>`"] },
+    { rule: "P4 quotes the description", trial: "base", check: "P4", subject: OTHER, right: ['"Tallowdeck is a release notes generator for agencies." The home page has no A1 definition to compare.'], wrong: ["The description is present", `"${SENTENCE}"`] },
+    { rule: "P4 names the missing description", trial: "base", check: "P4", subject: AT(PROFILES.undescribed),
+      right: ['`<meta name="description" content="">`, and no sentence follows the heading. The home page has no A1 definition to compare.', "No meta description and no text after the heading", "The description is blank", "Empty description; home page (A1): none"],
+      wrong: ["The home page has no A1 sentence to compare", "The description is not empty", "The description differs"] },
+  ];
+
+  test("the audited wordings cover every kind of row with both a right and a wrong wording", () => {
+    const covered = new Set([...audited.map((item) => item.check), "H2", "H3", "P5"]);
+    expect([...covered].sort()).toEqual([...new Set(TRIALS.flatMap((trial) => expectedRows(trial).rows.map((row) => row.check)))].sort());
+    for (const { check, right, wrong } of audited) expect([check, right.length > 0, wrong.length > 0]).toEqual([check, true, true]);
+  });
+  for (const { rule, trial, check, subject, right, wrong } of audited) test(`${check} in ${trial}, ${subject}: ${rule}`, () => {
+    const { verdict } = expectedRows(trial).rows.find((item) => item.check === check && item.subject === subject)!;
+    expect(right.map((text) => worded(check, subject, text, trial))).toEqual(right.map((text) => [text]));
+    // Another check on the same row may fail too, so this looks for the row alone.
+    expect(wrong.filter((text) => !worded(check, subject, text, trial).includes(`row ${check} ${subject} ${verdict}`))).toEqual([]);
   });
 
   // A correct base report gave the external link in a list under this label.
