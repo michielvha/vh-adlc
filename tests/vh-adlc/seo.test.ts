@@ -894,6 +894,20 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
     );
   });
 
+  // A request that names only vh-adlc reads these two before the SEO skill, so they must not send it online first.
+  test("AC-08: generic intake starts an SEO request offline, in the skill's order", () => {
+    const intake = flat(section(raw("plugins/vh-adlc/references/lifecycle.md"), "## Intake once"));
+    expect(intake).toContain(
+      "Clear non-audit requests use the ordinary installer and knowledge procedure. An SEO request starts in the order the SEO skill gives, offline.",
+    );
+  });
+
+  test("AC-08: loop.md exempts an SEO assessment from the ordinary online start", () => {
+    expect(read("plugins/vh-adlc/references/loop.md")).toContain(
+      "other operations keep the ordinary procedure below. An SEO assessment starts offline too, in the order its skill gives.",
+    );
+  });
+
   test("AC-08: with an empty cache the skill's installer command sends no request", () => {
     const dir = mkdtempSync(join(tmpdir(), "vh-seo-cold-start-"));
     try {

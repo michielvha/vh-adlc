@@ -77,6 +77,7 @@ validated settings metadata, then cache-only knowledge for its normalized `knowl
 prerequisites stop audit work with an explicit setup handoff. Never invoke the online installer first.
 The metadata read is the narrow exception to knowledge-first order. Explicit setup may obtain the
 binary and complete pinned pages separately; other operations keep the ordinary procedure below.
+An SEO assessment starts offline too, in the order its skill gives.
 
 The plugin directory is the one that holds `skills/`: two levels above the skill's own directory, which
 the host names when it loads the skill. Resolve a symlinked skill directory to its real location first.
