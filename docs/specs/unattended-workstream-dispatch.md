@@ -158,7 +158,7 @@ host and would sit in a directory that changes with every plugin update.
 | --- | --- |
 | `vh-adlc jobs install --repo <checkout> --worker <id>` | Copies the binary to the state directory and writes and starts a systemd user service. Both flags can be repeated; without `--worker` there is one, `1`. `--no-auto-update` turns automatic updates off. Running it again changes the repositories and workers. |
 | `vh-adlc jobs update` | Switches the service to the binary that runs this command, also to an incompatible version. |
-| `vh-adlc jobs uninstall` | Stops and removes the service. Branches and the state directory stay. |
+| `vh-adlc jobs uninstall` | Stops and removes the service and the caches that no unfinished job uses. Branches and the rest of the state directory stay. |
 | `vh-adlc jobs status` | Prints the jobs of this host as JSON and changes nothing. |
 | `vh-adlc jobs serve` | The service itself, with the same flags. It can also run in a terminal. |
 
@@ -393,8 +393,31 @@ the failure [#443](https://github.com/michielvha/vh-adlc/issues/443) describes f
 The state directory, `~/.local/state/vh-adlc/jobs`, holds the service's copies of the repositories, the worktrees, the cache
 and one folder for each job with its stored text, its current step, and the prompts and outputs. After a restart a worker
 first goes on with its own job, from the last commit and the files in its worktree. A job interrupted twice in the same step
-needs a person, so one that brings the host down cannot do so forever. The folder of a finished job is
-removed after 30 days, or when the host takes the issue again.
+needs a person, so one that brings the host down cannot do so forever.
+
+A job clears up after itself in its own steps (owner decision of 2026-12-27). At its start and every hour the service looks
+for what a crash or a failure left, as a second check only.
+
+| Made for a job | Removed | After a crash |
+| --- | --- | --- |
+| Units | When their program ends. | They end with the service; its next start stops the rest. |
+| Export for the review, temporary files | With the worktree, before the label is set. | The job goes on and does it then. |
+| Worktree | After the result is delivered. One that Git refuses to remove stays, and the comment says where. | The same. |
+| Chats | Archived in the step that removes the worktree. | The same; one that could not be archived is tried again every hour. |
+| The running label | With the comment and the final label. | The same. |
+| Job folder with its prompts and answers | Within an hour after the issue is closed, or when the host takes the issue again. It stays for as long as it is the only thing that names a left worktree or chat. | A folder without a job is removed after an hour. |
+| Branch in the user's checkout | By the user, after merging it. | |
+| Branch in the service's copy | When the issue is taken again and the branch is merged. Otherwise it stays, because it may be the only copy of the result. | |
+| Labels and comments on the issue | Never; they are its history. | |
+
+| Made for a worker or the host | Removed |
+| --- | --- |
+| Cache of a worker for a repository | At the next start after that worker or repository was taken off, unless an unfinished job uses it. |
+| Temporary files of the service | At once. After a crash, at the next start when they are an hour old. |
+| Binaries | The current and the previous one stay; each update replaces them. |
+
+The folder of a job from a repository that the host no longer serves is removed after 30 days, because the service does not
+ask GitHub about it any more. Its branches stay.
 
 Before each job a worker asks the builder for its allowance. When reading it fails, that builder waits; the service does not
 assume there is room. A builder that cannot tell at all is used until a run ends with its allowance used up, and then waits
@@ -514,6 +537,7 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
 - [ ] AC-29: A job is built by the default builder or by the listed one its label names. A builder that waits or failed its probe does not stop the jobs of another, and a harness that is not proven is refused in the settings.
 - [ ] AC-30: In a public repository, an issue with any text or title from somebody without write access is never given to a model, whoever labels it. It gets a comment that asks for a new issue. In a private repository this holds with `writers_only`, and a job that waits when its repository becomes public is judged by the public rule.
 - [ ] AC-31: When a job is ready or needs a person, none of its chats is left in the section "Agent jobs", also when the service was restarted during a run, and every transcript is in the archive. A chat that cannot be archived changes nothing about the job.
+- [ ] AC-32: After a job has ended and its issue is closed, the host keeps nothing of it but its branches, its archived transcripts and a worktree that Git refused to remove. This also holds after a crash in any step. Nothing that may be the only copy of a result is removed.
 
 ## Test Plan
 
@@ -543,6 +567,7 @@ clients and installed services on Linux hosts.
 | AC-29 | `internal/jobs`: two stand-in builders behind the interface, one of them without an allowance signal. Jobs with no builder label, with each one, with one that is not listed and with one whose probe fails; one builder runs out of allowance. Assert which builder ran each job, what waited and what went to a person. Settings that list `claude`, `copilot` or `antigravity` as a builder are refused. A test reads the package's own source and fails when a harness is named outside its own file, the table, the settings and the tests. |
 | AC-30 | `internal/jobs`: issues labelled by a writer in a public, an internal and a private repository, the private one with and without `writers_only`. One is written by a reader, one edited first by a reader and then by a writer, one with a title that a reader changed and a writer changed back, one edited by an account that is gone, one with a cut-off history, and one with text from writers only. Assert which are built, and the label and comment of the others. Make the repository public between each pair of requests while a reader's issue is taken, and assert that no run gets its text when the change came before the last reading. Live: in Codex and in Claude Code, ask to add a stranger's issue as a job. Pass: the chat shows a draft with a link, and creates nothing before it is approved. |
 | AC-31 | `internal/jobs`: a job of several runs, one of them failed and one cut off by a restart. Assert that no chat is archived before the end and all are at the end, that one that is already archived counts as done, and that one that is refused leaves the result alone and is tried again. The same for the chat of a choice. With the real Codex and no model: a run leaves a chat, and archiving moves its transcript, also a second time. Live: after a job, the section holds none of its chats and the archive has them. |
+| AC-32 | `internal/jobs`: finished jobs with an open, a closed and a deleted issue, one with a left worktree, one with a chat that stays, one of a repository that is no longer served, a running one, and one while GitHub cannot be reached. Assert which folders are there after each look. Caches of a removed worker and of a removed repository, one of them used by an unfinished job, with read-only directories; temporary files of a crash and new ones of another command. Assert that the copies of the repositories are never removed. A job's temporary files and export are gone with its worktree. Live: close the issue of a finished job and look at the state directory. |
 
 ## Tasks
 
@@ -574,9 +599,10 @@ clients and installed services on Linux hosts.
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with one job from its label to its branch through the commands; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and systemd, no model: pass, with an installed unit that fails three times and is brought back. Twenty planted defects were caught. A first run showed the proof of the host waiting for the detached child, so that it passed a host that leaves one; it now fails there.
 - [x] T16 `plugins/vh-adlc/skills/vh-adlc-jobs/SKILL.md`, `plugins/vh-adlc/references/jobs.md`, `docs/user-guides/agent-jobs.md`, `tests/vh-adlc/check.test.ts` - the skill and the guide, which says that users check their provider's terms; the package checker passes (AC-21, AC-30)
       Evidence: `bun test tests/vh-adlc/check.test.ts` failed 8 of its new cases before the files existed and passes in full now. It compares the guide with the settings fields and labels in the source. Using the skill in a real chat is T17.
-- [ ] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26, AC-27, AC-30, AC-31)
+- [ ] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26, AC-27, AC-30, AC-31, AC-32)
 - [x] T24 `internal/jobs/codex_test.go`, `internal/jobs/codex.go`, `internal/jobs/job.go`, `internal/jobs/pick.go` - archiving the chats of a job that ended; its tests pass (AC-31)
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.180.0, no model: pass. The Codex app itself is T17.
+- [ ] T25 `internal/jobs/tidy_test.go`, `internal/jobs/tidy.go`, `internal/jobs/tree.go`, `internal/jobs/command.go` - clearing up in the job's own steps, with a second check; its tests pass (AC-32)
 
 ## Open Questions
 
@@ -870,4 +896,5 @@ PROPOSAL: Define when the host must prove process cleanup and when a failed prob
 - [Codex approvals and security](https://developers.openai.com/codex/agent-approvals-security.md): `.codex` is read-only for sandboxed commands in a writable root.
 - [Codex app-server](https://developers.openai.com/codex/app-server.md): `thread/archive` moves the transcript to the archive and takes the thread off the list.
 - Owner decision of 2026-12-27, relayed by the orchestrating session, for AC-31: "finished chats should be archived if they are done its done okey we always have the transcript for the agent to parse when needed".
+- Owner decision of 2026-12-27, relayed by the orchestrating session, for AC-32: cleaning up is "a part of the flow", "prevent the mess instead of cleaning it up each time".
 - Owner decisions of 2026-12-27, relayed by the orchestrating session: another model family reviews, at most two fix rounds, several workers and hosts, features in steps, a chat in Codex that only manages the list, runs that show as chats in the Codex app, no merge setting yet, a status that a dashboard can read, automatic compatible updates, Linux first with WSL2 as the first Windows step, and an interface for other harnesses with Codex as the first.
