@@ -20,10 +20,12 @@ prose can pass. A different wording, a weaker opinion or a generic new template
 is not automatically a repair. Preserve the strength of recommendations, named
 domain roles, concrete examples, and each callout's rationale and use cases.
 
-Independently apply [Check the prose](../references/blog.md#check-the-prose)
-to the entire candidate before reading the writer's edit reasons. Use the
-resolved prose guide and the author's latest corrections. Check unchanged
-passages too. A phrase in a voice sample can still be a defect.
+Read `references/llm-tell-hunter.md` from the installed package and run it
+independently on the entire candidate before reading the writer's edit reasons.
+Use the resolved prose guide and the author's latest corrections. Check
+unchanged passages too. A phrase in a voice sample can still be a defect.
+If the hunter is unavailable, return `Needs revision` and name the missing
+check under `Exceptions`.
 
 Under `Copy repairs`, quote each empty lead-in or staged reaction with its
 location and give the smallest cut or replacement. Check the surrounding

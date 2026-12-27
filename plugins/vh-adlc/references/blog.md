@@ -55,21 +55,10 @@ the author has since rejected.
 
 ## Check the prose
 
-Before dispatch and again after repairs, read the whole candidate in context,
-including unchanged prose, captions and each social draft. Apply the prose
-guide's staging checks and the adopter's voice rules. Respect protected spans.
-
-1. Read each opening and transition alongside the heading, example and next
-   sentence. Cut words that merely announce the point. Check “here's the part”,
-   “this is where” and equivalents. Keep a location or consequence the reader
-   needs. If the sentence only introduces a snippet, give the reader the field
-   to change or cut the sentence.
-2. Trace reactions such as “this stood out to me” to the author's material.
-   State the finding directly when the source gives only the finding. Keep
-   the author's actual opinions, asides and reasons.
-3. Check repeated openings across sections. Read the repaired passages again
-   for the same habit in different words. Confirm the facts and the author's
-   meaning survived the edit.
+Read and run `references/llm-tell-hunter.md` from the installed package on
+every draft, revision, review and promotion. Run it before dispatch and again
+on the final copy after repairs. Include unchanged prose, captions and every
+draft in a set. Review-only runs report repairs without changing the text.
 
 ## Write and check
 
@@ -328,7 +317,9 @@ Dispatch the editor in a separate context without parent history, so it never
 inherits the writer's own reading of an image; on Codex that means `spawn_agent`
 with `fork_turns` set to `none`. Tell it to read
 `agents/vh-adlc-blog-editor.agent.md` from the installed package itself rather
-than pasting its text. Give it the resolved docs revision and the path of each
+than pasting its text. Require the editor to read and run `references/llm-tell-hunter.md`
+independently, including when a site-specific critic handles the review.
+Give it the resolved docs revision and the path of each
 cached convention page it needs, built from that revision as `references/loop.md`
 describes rather than by listing the cache, so neither of you searches outside the
 project, the package and those pages. Supply the original and candidate, source-position
@@ -389,9 +380,11 @@ checks.
 
 ## Handoff
 
-Name the prose guide or skill actually used and give one before-and-after
-example from the final copy, or say the pass found no repairs. Identify any
-copy the pass could not cover.
+Report who ran `llm-tell-hunter` and which copy they checked. Name the prose
+guide or skill actually used and give one before-and-after example from the
+final copy, or say the pass found no repairs. For review-only work, give the
+proposed repair. If the hunter was unavailable or a pass was incomplete,
+identify the missing check and leave the prose review unverified.
 
 Give the owner the saved article/social paths and a usable private preview when
 available. State the inspected project revision, checks actually executed,

@@ -37,6 +37,10 @@ on an article, also run Article discoverability in `references/blog.md` and give
 editor the opt-in and the reader questions. A `promote` request can ask for several
 drafts from one article; follow Promote mode there for the set and any shortage.
 
+Run `references/llm-tell-hunter.md` on all copy, including reviews and
+promotion drafts. Require the editor to run it independently. Follow
+Check the prose in `references/blog.md` for the final pass and handoff.
+
 Dispatch the prose and presentation editor at `agents/vh-adlc-blog-editor.agent.md`
 without parent history, as `references/blog.md` says, with the original or source
 notes, candidate, source-position inventory, edit reasons, voice references,
