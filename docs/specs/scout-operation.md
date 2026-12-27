@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Advisory review R-1 is applied; waiting for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-27; tasks written, waiting for the build."
 issue: https://github.com/michielvha/vh-adlc/issues/494
 goal: "The owner shares an outside source once and gets a kept record, a verdict against the current project and at most three follow-ups to approve."
 covers:
@@ -294,7 +294,16 @@ Automated checks live in `tests/vh-adlc/scout/` and use local bare repositories 
 
 ## Tasks
 
-None yet; written once the document is planned.
+Each task writes its test first and sees it fail. T1 to T6 touch only this feature's own files, because two open branches change the shared ones. T7 waits until those have landed.
+
+- [ ] T1 `plugins/vh-adlc/scripts/scout/`, `tests/vh-adlc/scout/` - the record format, `find` and `index`. New tests cover every format rule, link and word matching, passages from a grouped record, old anchors, an out-of-date index and a declared index command; the helper typechecks (AC-05, AC-08)
+- [ ] T2 `plugins/vh-adlc/scripts/scout/`, `tests/vh-adlc/scout/` - the privacy check. New tests plant each value the Test Plan names, in the record, index, file name and commit message, and see it refused without the value in the output (AC-06)
+- [ ] T3 `plugins/vh-adlc/scripts/scout/`, `tests/vh-adlc/scout/` - `publish`. New tests with local bare repositories cover every row of the failure table, parallel runs, joining, hostile titles and an untouched dirty checkout, ten times in a row without a failure (AC-03, AC-04, AC-06, AC-07)
+- [ ] T4 `plugins/vh-adlc/references/scout.md`, `plugins/vh-adlc/skills/vh-adlc-scout/SKILL.md` - the reference and skill pages. The package and discovery checks now fail only because the operation is not registered, which is the failing test for T7 (AC-01, AC-02, AC-03, AC-07, AC-10)
+- [ ] T5 `docs/research/`, `docs/internal/analysis/property-based-testing-pilot.md`, `AGENTS.md`, `tests/vh-adlc/scout/` - the move of every entry, the generated index and the `Research sources:` line. The comparison with the old file reports no lost line or link, and the kept index, link and anchor test passes (AC-08)
+- [ ] T6 `tests/vh-adlc/scout/` - the script that prepares and runs the proof runs, with the `gh` wrapper, the hostile article and a guide. Its own test shows that a write never reaches GitHub, that the clone pushes only to the local origin and that both label forms work (AC-07, AC-09)
+- [ ] T7 `plugins/vh-adlc/references/authority.md`, `plugins/vh-adlc/references/lifecycle.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `.github/workflows/ci.yml`, `README.md`, `docs/get-started/installation.md`, `docs/reference/`, `docs/user-guides/workflows.md`, `tests/vh-adlc/check.test.ts`, `tests/vh-adlc/triage/discovery.test.ts` - after merging `main`: authority, routing, registration, version and user documentation, and any source entry added since T5. The checks that failed at T4 pass, and so does the full plugin suite (AC-08, AC-10)
+- [ ] T8 `docs/internal/evidence/`, `docs/reference/compatibility.md`, `docs/specs/scout-operation.md` - the proof runs and the extra checks of the Test Plan in both harnesses, with their results against the expected column. Private transcripts stay outside the repository (AC-01, AC-02, AC-03, AC-04, AC-05, AC-07, AC-09)
 
 ## Open Questions
 
