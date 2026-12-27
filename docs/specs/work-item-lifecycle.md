@@ -264,19 +264,28 @@ chats in the records. The plan and digest of `references/branches.md` stay for e
 
 - [ ] AC-01: After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps nothing else, and `finish --archived` removes that record.
 - [ ] AC-02: A `start` or `finish` that is cut off after any step and run again ends in the same state as one that was not. A commit made in between is never lost.
+      Evidence: R-2 at `69029e6e`: untested.
 - [ ] AC-03: `finish` keeps, and names with the reason, a worktree with changed or untracked files or with a process inside; a branch without a proven merge; and a new branch without its own commits, also when its name was merged before. A read that fails before the first removal keeps everything.
 - [ ] AC-04: An item that ends by a word, and a worktree nobody registered, are never removed by a merge, a hook, a relation to another item or `finish --ready`. A chat that is not responsible for an item cannot end it by a word, and cannot take it over while the responsible chat runs or without a recorded word.
+      Evidence: R-2 at `69029e6e`: untested.
 - [ ] AC-05: `finish --into` ends chat, resources and worktree, with the same wait for a Claude chat as AC-01, and keeps the branch until the parent ends. The end of an item also ends the item it replaces, and a dropped or replaced branch can be brought back with its commits, also when its name was used twice.
+      Evidence: R-2 at `69029e6e`: untested.
 - [ ] AC-06: After a merge, the items on every reachable host end without a further command from the agent: at once when the merging chat is responsible for them, otherwise when a chat with the same responsible chat next starts or ends a turn on that host. A host that does not answer is reported.
+      Evidence: R-2 at `69029e6e`: untested.
 - [ ] AC-07: A responsible chat that ends its turn while a finished item is open is refused once with the exact command, in Claude Code and in Codex, and then can end.
+      Evidence: R-2 at `69029e6e`: not verified.
 - [ ] AC-08: A chat without items gets no output from the hooks, and each hook ends within 200 ms with 100 records on the host.
+      Evidence: R-2 at `69029e6e`: not met.
 - [ ] AC-09: `status --hosts` shows every item, every worktree without a record and every open owner decision with its reply, and is `clean` only when everything was read and nothing is left.
+      Evidence: R-2 at `69029e6e`: not met.
 - [ ] AC-10: The whole of `start`, `finish` and `status` works from a Codex chat when Claude has no allowance left, and on a host without Claude Code. Only the archiving of Claude chats waits.
+      Evidence: R-2 at `69029e6e`: not verified.
 - [ ] AC-11: `adopt` puts every unregistered worktree in exactly one of the groups "on main", "probably replaced", "work of its own" and "changed files", registers only what the person's list says, and removes nothing.
 - [ ] AC-12: `start` refuses on a blocked capacity check and above `max_running`.
 - [ ] AC-13: `references/orchestrate.md` no longer holds the 35 rules named above, and still holds the other 48.
 - [ ] AC-15: The changelog names the retired rules, the replaced workstream check and what an orchestrator does instead.
 - [ ] AC-14: A new adopter gets this by installing the plugin, adding the settings file and, in Codex, trusting the hooks; the guides use the terms of Words with the same meaning.
+      Evidence: R-2 at `69029e6e`: not verified.
 
 ## Test Plan
 
@@ -353,6 +362,7 @@ content, until somebody deletes it, and is not `clean` before that. Tests: `test
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-27 | R-1 | spec | `d846a7be` | gpt-6.2-sol | procedural | Advisory full pass: 7 should-fix. |
 | 2026-12-27 | R-1 | spec | `96d666d6` | n/a | n/a | accepted by owner |
+| 2026-12-27 | R-2 | implementation | `69029e6e` | gpt-6.2-sol | procedural | 6 met, 2 not met, 4 untested, 3 not verified. |
 
 ### R-1
 
@@ -404,6 +414,68 @@ SEVERITY: should-fix
 WHERE: Owner summary, Hooks, AC-06, Test Plan AC-06
 EVIDENCE: AC-06 requires cleanup at the next activity of a related chat. An already running chat can resume after a browser merge and use a tool other than `gh pr merge` or `git push`. None of the listed hooks starts cleanup then.
 PROPOSAL: Define the triggering activity consistently and test a browser merge followed by ordinary tool use in an existing chat.
+
+### R-2
+
+CRITERION: AC-01 After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps nothing else, and `finish --archived` removes that record.
+VERDICT: met
+EVIDENCE: `bun test` on `tests/vh-adlc/items/finish.test.ts` and `chats.test.ts` passed the merge cleanup and chat archive checks. The fixtures checked the local and remote branches, worktree, resource, record and pending Claude chat. They used a bare Git origin and stand-ins for GitHub and chat archiving. I buffered the GitHub stand-in’s stdout in a temporary file after a pipe write returned `EPERM`.
+
+CRITERION: AC-02 A `start` or `finish` that is cut off after any step and run again ends in the same state as one that was not. A commit made in between is never lost.
+VERDICT: untested
+EVIDENCE: The interruption cases in `start.test.ts` and `finish.test.ts` passed with the buffered GitHub fixture. `fixture.ts` injects failures only at external commands. The tests skip interruptions at record writes and check an intervening commit only during `finish`. A retry that overwrites a commit made during an interrupted `start` could pass.
+
+CRITERION: AC-03 `finish` keeps, and names with the reason, a worktree with changed or untracked files or with a process inside; a branch without a proven merge; and a new branch without its own commits, also when its name was merged before. A read that fails before the first removal keeps everything.
+VERDICT: met
+EVIDENCE: `bun test` on `finish.test.ts` passed the retention, failed-read and reused-branch cases with the buffered GitHub fixture. The tests checked the reasons, unchanged records, surviving worktrees and resources. The busy-worktree case supplied process IDs through the fixture.
+
+CRITERION: AC-04 An item that ends by a word, and a worktree nobody registered, are never removed by a merge, a hook, a relation to another item or `finish --ready`. A chat that is not responsible for an item cannot end it by a word, and cannot take it over while the responsible chat runs or without a recorded word.
+VERDICT: untested
+EVIDENCE: The `finish.test.ts` and `chats.test.ts` checks passed with the buffered GitHub fixture. The hook case for work that waits for a word failed in the combined run. Its assertions cover the reminder, leaving a background cleanup that removes a reserved or unregistered worktree undetected.
+
+CRITERION: AC-05 `finish --into` ends chat, resources and worktree, with the same wait for a Claude chat as AC-01, and keeps the branch until the parent ends. The end of an item also ends the item it replaces, and a dropped or replaced branch can be brought back with its commits, also when its name was used twice.
+VERDICT: untested
+EVIDENCE: The parent, replacement and repeated-drop cases in `finish.test.ts` passed with the buffered GitHub fixture. The child case at lines 146–157 supplies no chats. An implementation that skips chat archiving or loses the pending Claude ID specifically on `--into` would pass.
+
+CRITERION: AC-06 After a merge, the items on every reachable host end without a further command from the agent: at once when the merging chat is responsible for them, otherwise when a chat with the same responsible chat next starts or ends a turn on that host. A host that does not answer is reported.
+VERDICT: untested
+EVIDENCE: Both background cleanup cases in `hooks.test.ts` failed in the combined run. The separate host case in `cli.test.ts` invokes commands directly. A hook that cleans only locally could pass the host check. I found no automated check connecting a merge hook to cleanup on a second host and reporting an unreachable host.
+
+CRITERION: AC-07 A responsible chat that ends its turn while a finished item is open is refused once with the exact command, in Claude Code and in Codex, and then can end.
+VERDICT: not verified
+EVIDENCE: The exact-command case in `hooks.test.ts` failed in the combined run and passed in isolation with the buffered GitHub fixture. I observed the hook response only. I did not run the manual turn checks in either client.
+
+CRITERION: AC-08 A chat without items gets no output from the hooks, and each hook ends within 200 ms with 100 records on the host.
+VERDICT: not met
+EVIDENCE: `bun test tests/vh-adlc/items/hooks.test.ts -t 'refused once|silent and quick'` passed the silence assertions but failed the timing check at line 117. Across 20 runs per hook, the slowest SessionStart took 171 ms, PostToolUse 1119 ms and Stop 1186 ms. The temporary wrapper buffered the GitHub fixture during setup. These timings are from this host.
+
+CRITERION: AC-09 `status --hosts` shows every item, every worktree without a record and every open owner decision with its reply, and is `clean` only when everything was read and nothing is left.
+VERDICT: not met
+EVIDENCE: I called `render` from `status.ts` with one unregistered worktree on `far` and one open decision without a reply. The output showed `far  1` and `1 more without a reply line`, omitting both identities. `cli.ts:106` passes `v.all` to `render` for `status --hosts`. The passing `status.test.ts` case at lines 67–75 explicitly expects these omissions unless `--all` is supplied.
+
+CRITERION: AC-10 The whole of `start`, `finish` and `status` works from a Codex chat when Claude has no allowance left, and on a host without Claude Code. Only the archiving of Claude chats waits.
+VERDICT: not verified
+EVIDENCE: The no-session-folder and unreadable-record case in `chats.test.ts` passed. I did not execute the manual Codex chat check with Claude unavailable. The CLI fixture supplies a chat identity and cannot establish the full client workflow.
+
+CRITERION: AC-11 `adopt` puts every unregistered worktree in exactly one of the groups "on main", "probably replaced", "work of its own" and "changed files", registers only what the person's list says, and removes nothing.
+VERDICT: met
+EVIDENCE: `bun test` on `status.test.ts` passed all three adoption cases with the buffered GitHub fixture. The tests checked the four groups, the unedited and edited lists, refusal of stale entries, and the surviving worktrees and branches in a temporary clone.
+
+CRITERION: AC-12 `start` refuses on a blocked capacity check and above `max_running`.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/items/start.test.ts -t 'start refuses'` passed all six assertions with the buffered GitHub fixture. The test supplied a blocked capacity result and then a live item at `max_running: 1`, checking both refusal messages.
+
+CRITERION: AC-13 `references/orchestrate.md` no longer holds the 35 rules named above, and still holds the other 48.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts -t 'workstream orchestration reference'` passed 32 tests. The checks at lines 894–914 counted 48 active rules and 35 unique retired IDs, required the active wording in its sections and rejected each retired rule when reintroduced.
+
+CRITERION: AC-15 The changelog names the retired rules, the replaced workstream check and what an orchestrator does instead.
+VERDICT: met
+EVIDENCE: I read `docs/reference/compatibility.md:176–189` against the lifecycle document’s rules table. The entry links directly to the named list of 35 retired rules, identifies the workstream check and gives the replacement actions, including `start`, `finish`, `status --hosts` and `adopt`. The individual IDs appear in the linked table.
+
+CRITERION: AC-14 A new adopter gets this by installing the plugin, adding the settings file and, in Codex, trusting the hooks; the guides use the terms of Words with the same meaning.
+VERDICT: not verified
+EVIDENCE: I checked the installation guide’s hook instructions at lines 188–192 and the settings and trust instructions in `docs/reference/compatibility.md:179–180`. I did not execute the fresh-home installation checks in both harnesses or verify the full guide terminology.
 
 ## Sources
 
