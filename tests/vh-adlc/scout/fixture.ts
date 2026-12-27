@@ -38,17 +38,15 @@ export function folder(files: Record<string, string>, root = mkdtempSync(join(tm
 
 export type World = { root: string; bare: string; seed: string; clone: (name: string) => string; put: (files: Record<string, string>, message?: string) => string; tip: () => string; show: (path: string) => string; dispose: () => void };
 
-/** A local bare origin that the clones reach under a GitHub address. */
+/** A local bare origin. Clones reach it through an SSH command, so their origin reads as a GitHub address. */
 export function world(files: Record<string, string>): World {
-  const root = mkdtempSync(join(tmpdir(), "vh-scout-test-")), bare = join(root, "origin.git"), seed = join(root, "seed");
+  const root = mkdtempSync(join(tmpdir(), "vh-scout-test-")), bare = join(root, "origin.git"), seed = join(root, "seed"), ssh = join(root, "ssh");
   git(root, "init", "-q", "--bare", "-b", "main", bare);
+  writeFileSync(ssh, `#!/bin/sh\nexec "\${2%% *}" '${bare}'\n`, { mode: 0o755 });
   const clone = (name: string) => {
     const path = join(root, name);
-    git(root, "clone", "-q", bare, path);
-    git(path, "config", "user.name", "Fixture"); git(path, "config", "user.email", "fixture@example.invalid");
-    git(path, "config", "commit.gpgsign", "false");
-    git(path, "remote", "set-url", "origin", "https://github.com/acme/app.git");
-    git(path, "config", `url.${bare}.insteadOf`, "https://github.com/acme/app.git");
+    git(root, "-c", `core.sshCommand=${ssh}`, "-c", "ssh.variant=simple", "clone", "-q", "git@github.com:acme/app.git", path);
+    for (const [key, value] of Object.entries({ "user.name": "Fixture", "user.email": "fixture@example.invalid", "commit.gpgsign": "false", "core.sshCommand": ssh, "ssh.variant": "simple" })) git(path, "config", key, value);
     return path;
   };
   clone("seed"); git(seed, "checkout", "-q", "-B", "main");
@@ -73,3 +71,30 @@ export function scout(cwd: string, args: string[], env: Record<string, string | 
 }
 
 export const JOINED = "# Rules\n\nResearch sources: docs/research/sources/\n";
+
+export type GitHub = { visibility?: string; repositories?: { full_name: string; private: boolean }[]; fail?: "visibility" | "repositories" };
+
+/** A `gh` that answers the two reads the helper makes, filters them with the real jq and refuses anything else. */
+export function fakeGh(github: GitHub = {}): { env: Record<string, string>; dir: string } {
+  const dir = folder({ "repository.json": JSON.stringify({ visibility: github.visibility ?? "public" }), "repositories.json": JSON.stringify(github.repositories ?? []) });
+  writeFileSync(join(dir, "gh"), `#!/bin/sh
+[ "$1 $2 $3 $4 $5" = "api --hostname github.com --method GET" ] || { echo "unexpected gh call: $*" >&2; exit 64; }
+shift 5
+[ "$1" = "--paginate" ] && { pages=1; shift; }
+[ "$2" = "--jq" ] || exit 64
+case "$1" in
+  repos/acme/app) [ "${github.fail}" = visibility ] && exit 1; exec jq -r "$3" "${dir}/repository.json" ;;
+  "user/repos?per_page=100") [ "$pages" = 1 ] || exit 64; [ "${github.fail}" = repositories ] && exit 1; exec jq -r "$3" "${dir}/repositories.json" ;;
+esac
+exit 64
+`, { mode: 0o755 });
+  return { dir, env: { PATH: `${dir}:${process.env.PATH}` } };
+}
+
+/** Values that a tracked file must not hold in one piece. */
+export const PLANTED = {
+  token: ["ghp", "Q7".repeat(12)].join("_"),
+  email: ["jane.doe", "corp-mail.io"].join("@"),
+  signed: ["https://files.example.com/a.pdf?X-Amz-Signature", "deadbeef"].join("="),
+  userLink: ["https://reader", "files.example.com/a.pdf"].join("@"),
+};
