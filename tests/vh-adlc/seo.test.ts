@@ -756,7 +756,7 @@ const READINESS_RULES: Array<{ criterion: string; heading: string; rules: string
       "succeeds and returns at least one address, and every address returned is public.",
       "every request to it, robots.txt included, adds `--proto =https --noproxy '*' --resolve <host>:443:<address>`",
       "At most 20 profile requests per run, robots.txt requests included, in adapter order.",
-      "A redirect is recorded by its status and not followed, and the profile is a coverage gap.",
+      "A redirect is recorded by its status and not followed, and the profile is a coverage gap. Still report P1 through P5 for that profile.",
       "No link on a profile page is followed.",
       "When the adapter lists no official profile, the run makes no profile request",
       "The run never searches for profiles",
