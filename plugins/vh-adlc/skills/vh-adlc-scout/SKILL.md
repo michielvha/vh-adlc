@@ -65,8 +65,9 @@ the owner, the project and this skill.
    says `published` or `side-branch`, or you handled its other status as `references/scout.md` describes. When the host or its approval
    review refuses the push, leave the record file where it is and report its path and the permission
    that is missing.
-8. **Ask once**, only when an idea is `better` or `try` and nothing covers it fully. Follow
-   [The question](#the-question).
+8. **Ask once**, only when an idea is `better` or `try` and nothing covers it fully. Compare the source
+   with the text of the open issue behind each idea: a fact the issue needs and lacks is a proposal for
+   a comment on it, not a remark in the report. Follow [The question](#the-question).
 9. **Follow up.** File what the owner approved, exactly as shown. Write each returned link into the
    record at once and run `publish` again with `--replaces`. When that push fails, repeat only the push.
    When it is unclear whether an issue or comment was posted, look for its exact text on GitHub before
@@ -116,7 +117,7 @@ With nothing to propose, no closed source and a repository that has joined, end 
 Keep it short. Start with every idea and its verdict, in the words `references/scout.md` gives (Already
 have it, Better than ours, Try it first, No), each with the reason and its evidence. No other label
 exists: an insight worth keeping in mind is `have` when the project already acts on it, and otherwise a
-proposal or a `no`. Then name what could
-not be opened, the proposals, and a link to the record on the default branch, also when an earlier record
-already answered. A record that was not pushed is named with its path and the reason. This operation
-writes no spec and changes no product code. Edit the report with `guides/humanize-prose.md`.
+proposal or a `no`. Then name what could not be opened, the proposals, and a link to the record on the
+default branch, also when an earlier record already answered. A record that was not pushed is named with
+its path and the reason. This operation writes no spec and changes no product code. Edit the report with
+`guides/humanize-prose.md`.
