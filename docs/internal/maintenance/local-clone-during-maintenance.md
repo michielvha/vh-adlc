@@ -21,7 +21,7 @@ Affected paths:
   transport cannot pack, keeps the file copy, which is tried once more when it fails
 - `plugins/vh-adlc/scripts/loop/cli.ts`: resolves the re-check base before the clone, and gives Git's own error as the
   reason when preparation fails
-- `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: version 0.61.1
+- the three manifests of `plugins/vh-adlc` (`plugin.json`, `.claude-plugin/` and `.antigravity-plugin/plugin.json`): version 0.61.1
 - 21 files under `tests/vh-adlc`: local clones use transport, and fixture repositories that feed such clones start no
   automatic maintenance
 - `docs/internal/maintenance/fixture-git-maintenance.md`: its known limits, and this record
