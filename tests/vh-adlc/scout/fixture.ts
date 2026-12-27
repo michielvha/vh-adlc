@@ -98,3 +98,17 @@ export const PLANTED = {
   signed: ["https://files.example.com/a.pdf?X-Amz-Signature", "deadbeef"].join("="),
   userLink: ["https://reader", "files.example.com/a.pdf"].join("@"),
 };
+
+/** The same call without blocking, so two runs can overlap. */
+export async function scoutAsync(cwd: string, args: string[], env: Record<string, string | undefined> = {}) {
+  const child = Bun.spawn(["bun", CLI, ...args, "--repo", cwd], { cwd, env: { ...ENV, ...env }, stdout: "pipe", stderr: "pipe" });
+  const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+  let json: any = null;
+  try { json = JSON.parse(out); } catch { /* the caller asserts on the exit code */ }
+  return { code, out, err, json };
+}
+
+export function hook(directory: string, name: string, script: string): void {
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(join(directory, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+}

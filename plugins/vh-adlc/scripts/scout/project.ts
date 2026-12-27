@@ -28,21 +28,33 @@ export type Tip = { branch: string; commit: string };
 
 /** Fetches the origin's default branch. No branch, tag or FETCH_HEAD of the checkout moves. */
 export function defaultTip(repo: string): Tip {
-  const remote = (...args: string[]) => {
-    const result = Bun.spawnSync(["git", ...args], { cwd: repo, env: gitEnvironment(), stdout: "pipe", stderr: "pipe", timeout: 120_000 });
-    if (result.exitCode !== 0) fail("the origin could not be read");
-    return result.stdout.toString();
-  };
-  const head = remote("ls-remote", "--symref", "origin", "HEAD");
-  const branch = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(head)?.[1], commit = /^([0-9a-f]{40,64})\tHEAD$/m.exec(head)?.[1];
-  if (!branch || !commit) fail("the origin names no default branch");
-  remote("fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--refmap=", "origin", `refs/heads/${branch}`);
-  return { branch, commit };
+  const branch = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(remote(repo, "ls-remote", "--symref", "origin", "HEAD"))?.[1];
+  const commit = branch && fetchBranch(repo, branch);
+  if (!commit) fail("the origin names no default branch");
+  return { branch: branch!, commit };
 }
 
-/** The file at a commit, or undefined when the commit does not hold it. */
+/** Fetches one branch of the origin and returns its commit, or undefined when the origin does not have it. */
+export function fetchBranch(repo: string, branch: string): string | undefined {
+  const commit = /^([0-9a-f]{40,64})\t/.exec(remote(repo, "ls-remote", "origin", `refs/heads/${branch}`))?.[1];
+  if (commit) remote(repo, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--refmap=", "origin", `refs/heads/${branch}`);
+  return commit;
+}
+
+function remote(repo: string, ...args: string[]): string {
+  const result = Bun.spawnSync(["git", ...args], { cwd: repo, env: gitEnvironment(), stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 120_000 });
+  if (result.exitCode !== 0) fail("the origin could not be read");
+  return result.stdout.toString();
+}
+
+/** The object that holds a file at a commit, or undefined when the commit does not have it. */
+export function blobAt(repo: string, commit: string, path: string): string | undefined {
+  return /^\d+ blob ([0-9a-f]+)\t/.exec(readGit(repo, "ls-tree", commit, "--", path).toString())?.[1];
+}
+
 export function fileAt(repo: string, commit: string, path: string): string | undefined {
-  return readGit(repo, "ls-tree", commit, "--", path).length ? readGit(repo, "cat-file", "blob", `${commit}:${path}`).toString() : undefined;
+  const blob = blobAt(repo, commit, path);
+  return blob && readGit(repo, "cat-file", "blob", blob).toString();
 }
 
 export function find(repo: string, query: Query) {
