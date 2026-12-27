@@ -88,6 +88,10 @@ On the Linux host of the runs, with bun 1.4.3:
 - `5a0cb55f` merges `main` with a change to the review route. The loop, scout, package, discovery and
   personal-data tests gave 776 passes and no failure. The Go tests and `go vet` passed. The linter and
   `go mod tidy -diff` passed at `4f7f1ecc`, and no Go file changed after it.
+- At `89364761`, the last code change, the suite without `docs-drift` gave 3132 passes and 7 failures, all in
+  `diagram` because `xmllint` is missing. The boundary test in the table below passed in that run. `docs-drift` has
+  no complete result at this commit: a run without the longer test timeout was stopped after two hours. After
+  `5a0cb55f` only the scout privacy check and its test changed in code.
 
 Eleven tests did not pass on this host:
 
