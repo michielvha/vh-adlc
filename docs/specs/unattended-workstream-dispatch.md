@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Back to draft on 2026-12-27 to answer review R-6. The service is built and most of the live procedure has passed; its behavior does not change."
+status_description: "Revised on 2026-12-27 to answer review R-6, which found three criteria stricter than the design and an outdated summary. The behavior does not change. Acceptance is open. The service is built and most of the live procedure has passed on two hosts."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -45,7 +45,8 @@ want to keep part of it for other work, you set a share. While the reviewer has 
 
 You can open the Codex app on the host and look into every run as a chat, in a section named "Agent jobs". The chats are only
 for looking: the work does not depend on them, and the service does not read what you type there. When a job is ready or needs
-a person, its chats are archived; their transcripts stay.
+a person, its chats are archived; their transcripts stay. A chat that Codex refuses to archive stays visible, and the service
+tries again every hour.
 
 Results stay on the machine as local branches. A repository can choose to have branches pushed or pull requests opened.
 The service never merges, and there is no setting for it. An optional setting lets it pick suitable open issues itself when
@@ -69,11 +70,12 @@ there is nothing to remove there. You give up steering a job from its own chat; 
 This feature builds and proves Codex on Linux. Windows through WSL2, native Windows and macOS are named steps after it, each
 with its own criteria and your own go-ahead. On a system that is not proven, the service refuses to start jobs.
 
-The sandbox, the time limit, the allowance check, the hidden home directory and keeping your own Codex settings out of a run
-were tried by hand on Linux. Two runs, without a model, appeared by name in Codex's own list; nobody has looked in the app
-yet. Strict settings and the rules for which issue is a job are built, with unit tests. Everything else in the Test Plan is
-still to do. Accepting this allows the Codex build on Linux to be finished on its feature branch. Merging, releasing,
-installing it on a host and turning on any setting that publishes need your approval separately.
+The Codex build for Linux is finished on its feature branch, with its tests. On two hosts it has built and reviewed real
+issues, shared one list, been managed from chats in Codex and in Claude Code, and cleaned up after itself. Still to do: ask the
+real reviewer for a file and a command it must not have, reboot a host during a job, read the reviewer's own usage record,
+compare the status with the labels during a job, and look at the chats in the Codex app. After that a model of another family
+reviews the whole. The automatic update is tried right after the first release that contains this. Merging, releasing, installing
+it on a host and turning on any setting that publishes need your approval separately.
 
 ### Background
 
@@ -333,8 +335,9 @@ thread for one purpose, to archive it later.
 The thread is saved in the user's normal Codex directory, so the app on that host lists it. The worker names it after the
 repository, the issue and the step, and puts it in the section "Agent jobs", which it creates when it is missing. The two
 are separate: a chat that Codex refuses to name is still put in the section, and one it refuses to place keeps its name in
-the app's normal list. When a call gets no answer within ten seconds, the rest is skipped. Each failure is logged and the
-run goes on.
+the app's normal list. All these calls together get ten seconds. When one gets no answer in that time, the rest is skipped, so the
+name, the section or both can be missing; Codex may also have done what it did not confirm. Each failure is logged and the run
+goes on.
 
 In the step that removes the worktree, the service archives all threads of the job, also those of runs that a restart cut off
 (owner decision of 2026-12-27). The transcripts stay in the Codex directory. Until then the chats stay visible. A thread that
@@ -417,7 +420,8 @@ for what a crash or a failure left, as a second check only.
 | Binaries | The current and the previous one stay; each update replaces them. |
 
 The folder of a job from a repository that the host no longer serves is removed after 30 days, because the service does not
-ask GitHub about it any more. Its branches stay.
+ask GitHub about it any more. Its branches stay. Also then a folder stays for as long as it is the only thing that names a left
+worktree or a chat that is not archived.
 
 Before each job a worker asks the builder for its allowance. When reading it fails, that builder waits; the service does not
 assume there is room. A builder that cannot tell at all is used until a run ends with its allowance used up, and then waits
@@ -530,15 +534,14 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
 - [ ] AC-22: Several workers on one host and on two hosts work at the same time, and no job is built twice. Workers go on building while the reviewer is unavailable, and the waiting results are reviewed when it is back.
 - [ ] AC-23: The review runs on the configured model of another family. Settings that would let the builder's family review are refused.
 - [ ] AC-24: A job that is too large for one run is built in several, each starting fresh from the committed work of the one before, and is reviewed as a whole.
-- [ ] AC-25: On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", from its start until the job ends. When Codex refuses or does not answer one of these calls, the log says which, only that part of the display is missing, and the job still finishes. A message typed in a chat is never taken as a job's answer.
+- [ ] AC-25: On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", from its start until the job ends. When Codex refuses one of these calls, only that part of the display is missing. When it does not answer one, the rest can be missing too. The log says which call it was, and the job still finishes. A message typed in a chat is never taken as a job's answer.
 - [ ] AC-26: `vh-adlc jobs status` gives the state, branch, models and review verdict of the newest job for each issue on the host and changes nothing. For the newest request of an issue it agrees with the labels on GitHub.
 - [ ] AC-27: A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
-      Residual: https://github.com/michielvha/vh-adlc/issues/493
 - [ ] AC-28: On a system without all three guarantees proven, `install` and `serve` refuse and no job starts.
 - [ ] AC-29: A job is built by the default builder or by the listed one its label names. A builder that waits or failed its probe does not stop the jobs of another, and a harness that is not proven is refused in the settings.
 - [ ] AC-30: In a public repository, an issue with any text or title from somebody without write access is never given to a model, whoever labels it. It gets a comment that asks for a new issue. In a private repository this holds with `writers_only`, and a job that waits when its repository becomes public is judged by the public rule.
-- [ ] AC-31: When a job is ready or needs a person, none of its chats is left in the section "Agent jobs", also when the service was restarted during a run, and every transcript is in the archive. A chat that cannot be archived changes nothing about the job.
-- [ ] AC-32: After a job has ended and its issue is closed, the host keeps nothing of it but its branches, its archived transcripts and a worktree that Git refused to remove. This also holds after a crash in any step. Nothing that may be the only copy of a result is removed.
+- [ ] AC-31: When a job is ready or needs a person, none of its chats is left in the section "Agent jobs", also when the service was restarted during a run, and every transcript is in the archive. The exception is a chat that Codex refuses to archive: it stays visible, is tried again every hour, and changes nothing about the job.
+- [ ] AC-32: After a job has ended and its issue is closed, the host keeps nothing of it but its branches, its archived transcripts, a worktree that Git refused to remove, and the job's folder while only that names such a worktree or a chat that is not archived yet. This also holds after a crash in any step. Nothing that may be the only copy of a result is removed.
 
 ## Test Plan
 
@@ -561,14 +564,14 @@ clients and installed services on Linux hosts.
 | AC-22 | `internal/jobs`: two services with the same worker IDs `1` and `2`, the same login and one queue of twelve issues, started together, with the claim requests interleaved in both orders. Assert that every issue is built once. Make the review client fail for a time; assert that building goes on and that every result is reviewed later. Live: the same with two hosts and four issues. |
 | AC-23 | `internal/jobs`: settings with models of each known family, of OpenAI, `auto` and an unknown name, for both review harnesses. Live: the harness's own usage record names the configured model. |
 | AC-24 | `internal/jobs`: a job that answers `continue` twice, and one that never stops. Assert a commit for each step, a fresh run each time, one review of the whole change, and needs a person when the steps run out. |
-| AC-25 | `internal/jobs`: a stand-in app-server that refuses, delays or drops each display call. Assert that the run still ends with its answer, that the log names the failed call, that a refused name still leaves the chat in the section and a refused place still leaves its name, and that a missing section is made once. Live: during a job, find its runs by name in the section in the Codex app; type a message in a finished run and in a running one that changes nothing. Pass: the job's answer, comment and label come from its own turn. |
+| AC-25 | `internal/jobs`: a stand-in app-server that refuses, delays or drops each display call. Assert that the run still ends with its answer, that the log names the failed call, that a refused name still leaves the chat in the section and a refused place still leaves its name, that a name without an answer ends the display within ten seconds, and that a missing section is made once. Live: during a job, find its runs by name in the section in the Codex app; type a message in a finished run and in a running one that changes nothing. Pass: the job's answer, comment and label come from its own turn. |
 | AC-26 | `internal/jobs`: job folders in each state, one cut off while it is written, and none. Assert the output, that a planted issue text is not in it, and that no file changed. Label a finished issue again, build it on a second host, and assert which record has the request of the newest claim. Live: compare it with the labels at each state of a job. |
 | AC-27 | `internal/jobs`: caches with a newer patch, minor and major version, one with a higher jobs format, an older one, one whose start check fails, and automatic updates off, each while a job runs. Assert when and to what the service switches, and the status. Replace the cached binary with one that writes a marker; assert that the marker never appears. A test with a real unit: a new binary that passes the check and then exits at every start; assert that the old one runs again. Live: one real release taken by an installed service. |
 | AC-28 | `internal/jobs`: `install` and `serve` with a stand-in for an unproven system, and on Linux with a unit that leaves a child behind. Assert the refusal and that no request reaches GitHub. With a builder whose probe fails on a sound host, assert that the service runs and gives only that builder no job. Build the package for macOS and Windows. |
 | AC-29 | `internal/jobs`: two stand-in builders behind the interface, one of them without an allowance signal. Jobs with no builder label, with each one, with one that is not listed and with one whose probe fails; one builder runs out of allowance. Assert which builder ran each job, what waited and what went to a person. Settings that list `claude`, `copilot` or `antigravity` as a builder are refused. A test reads the package's own source and fails when a harness is named outside its own file, the table, the settings and the tests. |
 | AC-30 | `internal/jobs`: issues labelled by a writer in a public, an internal and a private repository, the private one with and without `writers_only`. One is written by a reader, one edited first by a reader and then by a writer, one with a title that a reader changed and a writer changed back, one edited by an account that is gone, one with a cut-off history, and one with text from writers only. Assert which are built, and the label and comment of the others. Make the repository public between each pair of requests while a reader's issue is taken, and assert that no run gets its text when the change came before the last reading. Live: in Codex and in Claude Code, ask to add a stranger's issue as a job. Pass: the chat shows a draft with a link, and creates nothing before it is approved. |
 | AC-31 | `internal/jobs`: a job of several runs, one of them failed and one cut off by a restart. Assert that no chat is archived before the end and all are at the end, that one that is already archived counts as done, and that one that is refused leaves the result alone and is tried again. The same for the chat of a choice. With the real Codex and no model: a run leaves a chat, and archiving moves its transcript, also a second time. Live: after a job, the section holds none of its chats and the archive has them. |
-| AC-32 | `internal/jobs`: finished jobs with an open, a closed and a deleted issue, one with a left worktree, one with a chat that stays, one of a repository that is no longer served, a running one, and one while GitHub cannot be reached. Assert which folders are there after each look. Caches of a removed worker and of a removed repository, one of them used by an unfinished job, with read-only directories; temporary files of a crash and new ones of another command. Assert that the copies of the repositories are never removed. A job's temporary files and export are gone with its worktree. Live: close the issue of a finished job and look at the state directory. |
+| AC-32 | `internal/jobs`: finished jobs with an open, a closed and a deleted issue, one with a left worktree, one with a chat that stays, two of a repository that is no longer served, one of them with a chat that stays, a running one, and one while GitHub cannot be reached. Assert which folders are there after each look. Caches of a removed worker and of a removed repository, one of them used by an unfinished job, with read-only directories; temporary files of a crash and new ones of another command. Assert that the copies of the repositories are never removed. A job's temporary files and export are gone with its worktree. Live: close the issue of a finished job and look at the state directory. |
 
 ## Tasks
 

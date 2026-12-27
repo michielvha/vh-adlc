@@ -47,6 +47,7 @@ func TestTidyFinishedJobs(t *testing.T) {
 	leaves := put("o/r", 3, Job{Stage: stageDone, Place: Place{Dir: left}})
 	open := put("o/r", 4, Job{Stage: stageDone})
 	gone, recent := put("o/gone", 1, Job{Stage: stageDone}), put("o/gone", 2, Job{Stage: stageDone})
+	goneChat := put("o/gone", 3, Job{Stage: stageDone, Chats: []string{"later"}})
 	busy := put("o/r", 5, Job{Stage: stageDone})
 	picks, empty, making := h.folder("o/r", 0)+pickSuffix, filepath.Join(h.Dir, "cut-off"), filepath.Join(h.Dir, "making")
 	for _, dir := range []string{picks, empty, making} {
@@ -54,10 +55,10 @@ func TestTidyFinishedJobs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, path := range []string{filepath.Join(open, jobFile), filepath.Join(gone, jobFile), picks, empty} {
+	for _, path := range []string{filepath.Join(open, jobFile), filepath.Join(gone, jobFile), filepath.Join(goneChat, jobFile), picks, empty} {
 		age(t, path, long)
 	}
-	all := []string{done, running, leaves, open, gone, recent, busy, picks, empty, making}
+	all := []string{done, running, leaves, open, gone, recent, goneChat, busy, picks, empty, making}
 	check := func(away ...string) {
 		t.Helper()
 		for _, dir := range all {
@@ -78,11 +79,11 @@ func TestTidyFinishedJobs(t *testing.T) {
 	}
 	q.down = nil
 	h.tidy(t.Context())
-	check(gone, empty) // its chat is still there
+	check(gone, empty) // two chats are still there
 	h.builder.stay = false
 	h.tidy(t.Context())
-	check(gone, empty, done)
-	if got := h.builder.put(); !slices.Equal(got, []string{"late"}) {
+	check(gone, empty, done, goneChat)
+	if got := h.builder.put(); !slices.Equal(got, []string{"later", "late"}) {
 		t.Errorf("archived %q", got)
 	}
 	if err := os.Remove(left); err != nil {
@@ -90,7 +91,7 @@ func TestTidyFinishedJobs(t *testing.T) {
 	}
 	h.unlock(busy)
 	h.tidy(t.Context())
-	check(gone, empty, done, leaves, busy)
+	check(gone, empty, done, goneChat, leaves, busy)
 }
 
 func TestServeTidies(t *testing.T) {
