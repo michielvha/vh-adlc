@@ -172,7 +172,7 @@ func TestJob(t *testing.T) {
 		t.Fatalf("job = %+v, tree %+v", j, jt.tree)
 	}
 	b := jt.builder.briefs[0]
-	if b.Dir != "/work" || b.Title != "o/r #7, step 1" || b.Model != "m" || b.Effort != "high" || b.Limit != 5*time.Minute || b.Env["DB"] != "db_a-1" {
+	if b.Dir != "/work" || b.Title != "o/r #7, step 1" || b.Model != "m" || b.Effort != "high" || b.Limit != 5*time.Minute || b.Env["DB"] != "db_1" {
 		t.Errorf("brief = %+v", b)
 	}
 	for _, want := range []string{"a title", "the task", "house rules"} {

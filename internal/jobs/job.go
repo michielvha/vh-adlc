@@ -22,6 +22,7 @@ const maxOutput = 4000
 type stage string
 
 const (
+	stageTake    stage = "take"
 	stageSetup   stage = "setup"
 	stageBuild   stage = "build"
 	stageCheck   stage = "check"
@@ -108,6 +109,7 @@ type Job struct {
 	Body               string          `json:"body"`
 	Settings           Settings        `json:"settings"`
 	Builder            BuilderSettings `json:"builder"`
+	Picked             bool            `json:"picked"` // the service chose the issue itself
 	Instructions       string          `json:"instructions"`
 	ReviewInstructions string          `json:"review_instructions"`
 
@@ -173,6 +175,9 @@ func writeFile(path string, b []byte) error {
 	}
 	return err
 }
+
+// workerID is the worker's name without the code of its host.
+func (j *Job) workerID() string { return j.Worker[strings.LastIndex(j.Worker, "-")+1:] }
 
 func (j *Job) limit() time.Duration { return time.Duration(j.Settings.TimeLimitMinutes) * time.Minute }
 
@@ -289,7 +294,7 @@ func (r *runner) commands(ctx context.Context, lines []string, network bool) []C
 			out = append(out, c)
 			continue
 		}
-		res, err := r.builder.Command(ctx, Command{Dir: j.Dir, Line: line, Env: j.Settings.EnvFor(j.Worker), Network: network, Limit: left})
+		res, err := r.builder.Command(ctx, Command{Dir: j.Dir, Line: line, Env: j.Settings.EnvFor(j.workerID()), Network: network, Limit: left})
 		c.Output = tail(res.Output)
 		switch {
 		case err != nil:
@@ -330,7 +335,7 @@ func (r *runner) run(ctx context.Context, title, name, prompt string, answers ..
 	j := r.job
 	b := Brief{
 		Dir: j.Dir, Title: fmt.Sprintf("%s #%d, %s", j.Repo, j.Number, title), Prompt: prompt, Model: j.Builder.Model, Effort: j.Builder.ReasoningEffort,
-		Schema: answerSchema(answers...), Env: j.Settings.EnvFor(j.Worker), Limit: j.limit(),
+		Schema: answerSchema(answers...), Env: j.Settings.EnvFor(j.workerID()), Limit: j.limit(),
 	}
 	if err := r.note(name+"-prompt.txt", prompt); err != nil {
 		return answer{}, false, err

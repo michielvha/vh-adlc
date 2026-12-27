@@ -286,7 +286,7 @@ func (r Review) validate() error {
 	return nil
 }
 
-// EnvFor returns the variables for one worker, with {worker} filled in.
+// EnvFor returns the variables for one worker, with {worker} filled in by its ID.
 func (s *Settings) EnvFor(worker string) map[string]string {
 	out := make(map[string]string, len(s.Env))
 	for name, v := range s.Env {
