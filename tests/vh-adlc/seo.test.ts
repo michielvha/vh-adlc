@@ -716,6 +716,12 @@ const READINESS_RULES: Array<{ criterion: string; heading: string; rules: string
     heading: "## Run output",
     rules: ["Only A1 may quote more: the first 150 words when no sentence qualifies."],
   },
+  // A base trial labelled the inference in its finding and left the label out of the A2 row.
+  {
+    criterion: "AC-06",
+    heading: "#### Answer readiness",
+    rules: ["The evidence of a `not met` A2 row starts with `Inference:`, also when its finding says so."],
+  },
   {
     criterion: "AC-05",
     heading: "#### llms.txt checks",

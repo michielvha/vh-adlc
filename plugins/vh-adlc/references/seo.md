@@ -318,8 +318,9 @@ Fill this table from the pages the run already inspects; it adds no request. Fla
 that rely on client-side JavaScript to render core copy. Visible text is the text of the
 page's initial HTML `<body>` with `<script>`, `<style>`, `<nav>`, `<header>`, `<footer>`
 and `<aside>` removed, in document order. Every row quotes the passage its verdict rests
-on or names the missing evidence. An A3 row also gives the page, the word the passage
-starts at and the number of words in the page's visible text.
+on or names the missing evidence. The evidence of a `not met` A2 row starts with
+`Inference:`, also when its finding says so. An A3 row also gives the page, the word the
+passage starts at and the number of words in the page's visible text.
 
 | Check | Met when |
 | --- | --- |
