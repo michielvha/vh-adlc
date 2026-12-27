@@ -24,6 +24,10 @@ type Builder interface {
 	Run(ctx context.Context, b Brief) (Answer, error)
 	// Command runs one shell command in the sandbox of the runs.
 	Command(ctx context.Context, c Command) (Result, error)
+	// Archive puts away the chats of runs that have ended and keeps their
+	// transcripts. It returns those to try again later. That is only for the
+	// display, so it logs what went wrong and no job waits for it.
+	Archive(ctx context.Context, chats []string) (left []string)
 }
 
 // Command is one line of a repository's setup or checks.
@@ -70,6 +74,9 @@ type Brief struct {
 	Effort string
 	Schema json.RawMessage // the form of the answer
 	Limit  time.Duration
+	// Opened gets the name of the run's chat before the run begins, in a harness
+	// that has chats.
+	Opened func(chat string)
 }
 
 // Answer is the last message of a finished run.

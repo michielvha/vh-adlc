@@ -86,6 +86,9 @@ func TestPickOffersAListOnce(t *testing.T) {
 		q.free = []Issue{bug(4, "second text")}
 		q.mu.Unlock()
 		offers(2)
+		if got := h.builder.put(); len(got) != 2 || !strings.Contains(got[0], "choosing") {
+			t.Errorf("archived %q, want the chats of both choices", got)
+		}
 		if p := h.builder.prompts[1]; !strings.Contains(p, "second text") || !strings.Contains(p, "Issue 4: a bug") {
 			t.Errorf("the choice was made from\n%s", p)
 		}

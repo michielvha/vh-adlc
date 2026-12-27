@@ -249,6 +249,44 @@ func loaded(t *testing.T, c *Codex) []string {
 	return out
 }
 
+// A run whose model cannot be reached still leaves a chat.
+func TestCodexArchiveLive(t *testing.T) {
+	c, _ := liveCodex(t, func(p *Program) {
+		p.Args = slices.Insert(p.Args, 1, "-c", `openai_base_url="http://127.0.0.1:9/v1"`)
+	})
+	root := filepath.Dir(c.State)
+	var chats []string
+	b := Brief{
+		Box:   Box{Dir: filepath.Join(root, "worktree"), Copy: filepath.Join(root, "copy"), Cache: filepath.Join(root, "cache")},
+		Title: "o/r #7, step 1", Prompt: "hello", Schema: answerSchema("done"), Limit: time.Minute,
+		Opened: func(chat string) { chats = append(chats, chat) },
+	}
+	if _, err := c.Run(t.Context(), b); err == nil || len(chats) != 1 {
+		t.Fatalf("run = %v, chats %q", err, chats)
+	}
+	transcripts := func(dir string) int {
+		n := 0
+		_ = filepath.WalkDir(filepath.Join(c.Home, dir), func(path string, _ os.DirEntry, _ error) error {
+			if strings.Contains(path, chats[0]) {
+				n++
+			}
+			return nil
+		})
+		return n
+	}
+	if transcripts("sessions") != 1 {
+		t.Fatal("the run left no chat")
+	}
+	for range 2 { // again after a restart
+		if left := c.Archive(t.Context(), chats); len(left) != 0 {
+			t.Errorf("left %q", left)
+		}
+		if transcripts("sessions") != 0 || transcripts("archived_sessions") != 1 {
+			t.Errorf("transcripts: %d visible, %d archived", transcripts("sessions"), transcripts("archived_sessions"))
+		}
+	}
+}
+
 func TestCodexCommandLive(t *testing.T) {
 	c, _ := liveCodex(t, nil)
 	root := filepath.Dir(c.State)

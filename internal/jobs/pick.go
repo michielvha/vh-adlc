@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -96,10 +97,27 @@ func (s *Service) choose(ctx context.Context, dir string, r source, b BuilderSet
 	if err != nil {
 		return 0, "", err
 	}
-	got, err := s.Builders[b.Harness].Run(ctx, Brief{
+	// Its chat belongs to no job, so it is put away here.
+	builder, chats := s.Builders[b.Harness], filepath.Join(dir, "chats.json")
+	open, err := readChats(chats)
+	if err != nil {
+		return 0, "", err
+	}
+	got, err := builder.Run(ctx, Brief{
 		Box: Box{Dir: empty, ReadOnly: true}, Title: r.repo + ", choosing an issue", Prompt: pickRules + "\n\n" + list, Model: b.Model, Effort: b.ReasoningEffort,
 		Schema: schema, Limit: time.Duration(r.rules.Settings.TimeLimitMinutes) * time.Minute,
+		Opened: func(chat string) {
+			open = append(open, chat)
+			if err := writeChats(chats, open); err != nil {
+				s.log("keeping the name of a chat: %v", err)
+			}
+		},
 	})
+	if len(open) > 0 {
+		if err := writeChats(chats, builder.Archive(ctx, open)); err != nil {
+			s.log("keeping the names of chats: %v", err)
+		}
+	}
 	if err != nil {
 		return 0, "", err
 	}
@@ -111,4 +129,25 @@ func (s *Service) choose(ctx context.Context, dir string, r source, b BuilderSet
 		return 0, "", fmt.Errorf("reading the choice: %w", err)
 	}
 	return a.Issue, a.Reason, nil
+}
+
+// readChats returns the chats of earlier choices that are still to be archived.
+func readChats(path string) ([]string, error) {
+	b, err := os.ReadFile(path) //nolint:gosec // The service's own state directory.
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	var chats []string
+	if err == nil {
+		err = json.Unmarshal(b, &chats)
+	}
+	return chats, err
+}
+
+func writeChats(path string, chats []string) error {
+	b, err := json.Marshal(chats)
+	if err != nil {
+		return err
+	}
+	return writeFile(path, b)
 }

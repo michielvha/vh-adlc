@@ -146,7 +146,8 @@ type Job struct {
 	Ready    bool     `json:"ready"`
 	Reason   string   `json:"reason"` // why a person must look
 	Delivery Delivery `json:"delivery"`
-	Left     string   `json:"left"` // the worktree that could not be removed
+	Left     string   `json:"left"`  // the worktree that could not be removed
+	Chats    []string `json:"chats"` // of its runs, until they are archived
 }
 
 const jobFile = "job.json"
@@ -361,6 +362,12 @@ func (r *runner) run(ctx context.Context, title, name, prompt string, answers ..
 	b := Brief{
 		Box: j.box(j.Settings.Network), Title: fmt.Sprintf("%s #%d, %s", j.Repo, j.Number, title), Prompt: prompt, Model: j.Builder.Model, Effort: j.Builder.ReasoningEffort,
 		Schema: answerSchema(answers...), Limit: j.limit(),
+		// Saved at once, so that a restart does not lose it. If that fails, the
+		// end of the stage saves it.
+		Opened: func(chat string) {
+			j.Chats = append(j.Chats, chat)
+			_ = j.save(r.dir)
+		},
 	}
 	if err := r.note(name+"-prompt.txt", prompt); err != nil {
 		return answer{}, false, err
@@ -558,6 +565,9 @@ func (r *runner) deliver(ctx context.Context) error {
 		if j.Left, err = r.tree.Close(ctx); err != nil {
 			problem("Removing the worktree failed", err)
 		}
+	}
+	if len(j.Chats) > 0 && r.builder != nil {
+		j.Chats = r.builder.Archive(ctx, j.Chats)
 	}
 	j.next(stageFinish)
 	return nil

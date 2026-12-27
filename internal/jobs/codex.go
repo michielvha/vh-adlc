@@ -157,23 +157,64 @@ func (c *Codex) Run(ctx context.Context, b Brief) (Answer, error) {
 	return a, err
 }
 
-// Allowance implements Builder. It starts no model.
-func (c *Codex) Allowance(ctx context.Context) (Allowance, error) {
-	ctx, cancel := context.WithTimeout(ctx, askLimit)
-	defer cancel()
+// ask starts a server that runs no model.
+func (c *Codex) ask(ctx context.Context) (*codexConn, error) {
 	dir := filepath.Join(c.State, "ask")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return Allowance{}, err
+		return nil, err
 	}
 	dir, err := filepath.EvalSymlinks(dir)
 	if err != nil {
-		return Allowance{}, err
+		return nil, err
 	}
 	p, err := c.program(Box{Dir: dir, ReadOnly: true}, askLimit, "app-server")
 	if err != nil {
-		return Allowance{}, err
+		return nil, err
 	}
-	conn, err := c.start(ctx, p)
+	return c.start(ctx, p)
+}
+
+// Archive implements Builder.
+func (c *Codex) Archive(ctx context.Context, chats []string) []string {
+	ctx, cancel := context.WithTimeout(ctx, askLimit)
+	defer cancel()
+	conn, err := c.ask(ctx)
+	left := chats
+	if err == nil {
+		if left, err = c.archive(ctx, conn, chats); err != nil {
+			err = conn.explain(err)
+		}
+	}
+	if err != nil {
+		c.log("archiving %d chats: %v", len(left), err)
+	}
+	return left
+}
+
+// archive returns the chats that stay visible, and why.
+func (c *Codex) archive(ctx context.Context, conn io.ReadWriteCloser, chats []string) (left []string, err error) {
+	s, err := openServer(ctx, conn)
+	if err != nil {
+		return chats, err
+	}
+	defer s.stop()
+	var problems []error
+	for _, chat := range chats {
+		err := s.call(ctx, "thread/archive", map[string]any{"threadId": chat}, nil)
+		// So Codex answers for one that is archived or deleted, and for one that
+		// ended before its first turn.
+		if err != nil && !strings.Contains(err.Error(), "no rollout found") {
+			left, problems = append(left, chat), append(problems, err)
+		}
+	}
+	return left, errors.Join(problems...)
+}
+
+// Allowance implements Builder.
+func (c *Codex) Allowance(ctx context.Context) (Allowance, error) {
+	ctx, cancel := context.WithTimeout(ctx, askLimit)
+	defer cancel()
+	conn, err := c.ask(ctx)
 	if err != nil {
 		return Allowance{}, err
 	}
@@ -247,6 +288,9 @@ func (c *Codex) run(ctx context.Context, conn io.ReadWriteCloser, b Brief) (Answ
 	thread, err := startThread(ctx, s, params)
 	if err != nil {
 		return Answer{}, err
+	}
+	if b.Opened != nil {
+		b.Opened(thread.Thread.ID)
 	}
 	c.show(ctx, s, thread.Thread.ID, b.Title)
 

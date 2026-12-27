@@ -488,14 +488,18 @@ func (s *Service) start(ctx context.Context, worker string, c candidate, picked 
 		return false
 	}
 	defer s.unlock(dir)
-	if old, err := loadJob(dir); err == nil && old.Stage != stageDone {
+	old, err := loadJob(dir)
+	if err == nil && old.Stage != stageDone {
 		return false
 	}
 	j := &Job{
 		Repo: c.repo, Number: c.issue.Number, Worker: worker, Picked: picked, Stage: stageTake,
 		Settings: c.rules.Settings, Instructions: c.rules.Instructions, ReviewInstructions: c.rules.ReviewInstructions,
 	}
-	err := os.RemoveAll(dir) // of an earlier job on the same issue
+	if old != nil {
+		j.Chats = old.Chats // those that could not be archived then
+	}
+	err = os.RemoveAll(dir) // of an earlier job on the same issue
 	if err == nil {
 		err = os.Mkdir(dir, 0o700)
 	}

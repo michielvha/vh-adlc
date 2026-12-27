@@ -140,7 +140,7 @@ approve.
 
 On the host, the Codex app lists each run in the section "Agent jobs", named after the repository, the issue and the step. Only
 look there. A message you type starts a turn of your own that can change files of a running job, and the service does not
-read it. Reviews are not in the app; their findings are in the comment.
+read it. When the job is ready or needs a person, its chats move to the archive of the app. Reviews are not in the app; their findings are in the comment.
 
 ## What a job can reach
 

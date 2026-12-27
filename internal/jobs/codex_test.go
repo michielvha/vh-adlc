@@ -29,6 +29,9 @@ type fakeServer struct {
 	limits       string
 	hangUp       bool // ends during the turn
 	servers      []any
+	opened       []string // the chats that the client was told of
+	chats        []string // that can be archived
+	stuck        string   // one that cannot
 }
 
 type pipe struct {
@@ -151,6 +154,17 @@ func (f *fakeServer) answer(method string, p map[string]any) (any, string) {
 		f.prompt, _ = input[0].(map[string]any)["text"].(string)
 		f.schema = p["outputSchema"]
 		return map[string]any{"turn": map[string]any{"id": "turn-1", "status": "inProgress"}}, ""
+	case "thread/archive":
+		id, _ := p["threadId"].(string)
+		at := slices.Index(f.chats, id)
+		if id == f.stuck {
+			return nil, "the disk is full"
+		}
+		if at < 0 {
+			return nil, "no rollout found for thread id " + id // as the real one says
+		}
+		f.chats = slices.Delete(f.chats, at, at+1)
+		return map[string]any{}, ""
 	case "mcpServerStatus/list":
 		if p["threadId"] != "thread-1" {
 			return map[string]any{"data": []any{}}, "" // as the real one does
@@ -183,7 +197,9 @@ func runTurn(t *testing.T, f *fakeServer, logged *[]string) (Answer, error) {
 	}}
 	conn := f.connect()
 	defer func() { _ = conn.Close() }()
-	return c.run(t.Context(), conn, brief)
+	b := brief
+	b.Opened = func(chat string) { f.opened = append(f.opened, chat) }
+	return c.run(t.Context(), conn, b)
 }
 
 func TestRun(t *testing.T) {
@@ -194,6 +210,9 @@ func TestRun(t *testing.T) {
 	}
 	if f.name != brief.Title || f.moved != "Agent jobs" || f.prompt != "do it" || f.schema == nil {
 		t.Errorf("name %q, section %q, prompt %q, schema %v", f.name, f.moved, f.prompt, f.schema)
+	}
+	if !slices.Equal(f.opened, []string{"thread-1"}) {
+		t.Errorf("chats = %q", f.opened)
 	}
 	if _, err := runTurn(t, f, nil); err != nil || len(f.sections) != 3 {
 		t.Errorf("sections = %v, %v; want the same one again", f.sections, err)
@@ -323,5 +342,18 @@ func TestAllowance(t *testing.T) {
 	defer func() { _ = conn.Close() }()
 	if _, err := (&Codex{}).allowance(t.Context(), conn); err == nil {
 		t.Error("an unreadable allowance gave no error")
+	}
+}
+
+func TestArchive(t *testing.T) {
+	f := &fakeServer{chats: []string{"one", "two", "other"}}
+	left, err := (&Codex{}).archive(t.Context(), f.connect(), []string{"one", "archived before", "two"})
+	if err != nil || len(left) != 0 || !slices.Equal(f.chats, []string{"other"}) {
+		t.Errorf("left %q, %v; still visible %q", left, err, f.chats)
+	}
+	f = &fakeServer{chats: []string{"one", "two"}, stuck: "one"}
+	left, err = (&Codex{}).archive(t.Context(), f.connect(), []string{"one", "two"})
+	if err == nil || !slices.Equal(left, []string{"one"}) || len(f.chats) != 1 {
+		t.Errorf("left %q, %v; still visible %q", left, err, f.chats)
 	}
 }

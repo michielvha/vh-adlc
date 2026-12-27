@@ -65,6 +65,16 @@ type fakeBuilder struct {
 	commands  []Command
 	command   func(n int, line string) (Result, error)
 	allowance func() (Allowance, error)
+	archived  []string
+	stay      func() []string // the chats that cannot be archived
+}
+
+func (f *fakeBuilder) Archive(_ context.Context, chats []string) []string {
+	f.archived = append(f.archived, chats...)
+	if f.stay == nil {
+		return nil
+	}
+	return f.stay()
 }
 
 func (f *fakeBuilder) Probe(context.Context) error { return nil }
@@ -81,6 +91,7 @@ func (f *fakeBuilder) Run(_ context.Context, b Brief) (Answer, error) {
 	if len(f.briefs) > len(f.runs) {
 		return Answer{}, errors.New("more runs than the test expects")
 	}
+	b.Opened(fmt.Sprintf("chat-%d", len(f.briefs)))
 	text, err := f.runs[len(f.briefs)-1]()
 	return Answer{Text: text, Model: "model-b"}, err
 }
@@ -586,5 +597,26 @@ func TestJobReviewWithoutAVerdict(t *testing.T) {
 		if stops && (jt.job.Stage != stageDeliver || len(jt.reviewer.briefs) != maxUnusable || !strings.Contains(jt.job.Reason, "a reason")) || !stops && len(jt.reviewer.briefs) != 5 {
 			t.Errorf("%v: stage %s after %d reviews, %q", err, jt.job.Stage, len(jt.reviewer.briefs), jt.job.Reason)
 		}
+	}
+}
+
+// The chats of all runs are put away with the worktree, whatever the end was,
+// and not before.
+func TestJobArchivesItsChats(t *testing.T) {
+	jt := newJobTest(t)
+	fails := func() (string, error) { return "", errors.New("it broke") }
+	jt.builder.runs = []func() (string, error){jt.builder.says("continue"), fails}
+	for jt.job.Stage != stageDeliver {
+		if err := jt.step(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	saved, err := loadJob(jt.dir)
+	if want := []string{"chat-1", "chat-2"}; err != nil || !slices.Equal(saved.Chats, want) || len(jt.builder.archived) != 0 {
+		t.Fatalf("before the end: chats %q, %v, archived %q", saved.Chats, err, jt.builder.archived)
+	}
+	jt.builder.stay = func() []string { return []string{"chat-2"} }
+	if j := jt.play(t); len(jt.builder.archived) != 2 || !jt.tree.closed || !slices.Equal(j.Chats, []string{"chat-2"}) || strings.Contains(jt.finished[0], "chat") {
+		t.Errorf("archived %q, left %q, comment %s", jt.builder.archived, j.Chats, jt.finished[0])
 	}
 }

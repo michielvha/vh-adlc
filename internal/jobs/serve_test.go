@@ -114,6 +114,24 @@ type slowBuilder struct {
 	choice    string   // the answer of a read-only run
 	prompts   []string // of read-only runs
 	allowance func() (Allowance, error)
+	archived  []string
+	stay      bool // no chat can be archived now
+}
+
+func (b *slowBuilder) Archive(_ context.Context, chats []string) []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.stay {
+		return chats
+	}
+	b.archived = append(b.archived, chats...)
+	return nil
+}
+
+func (b *slowBuilder) put() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.archived)
 }
 
 func (b *slowBuilder) Probe(context.Context) error { return b.probe }
@@ -131,7 +149,9 @@ func (b *slowBuilder) Run(ctx context.Context, brief Brief) (Answer, error) {
 	if brief.ReadOnly {
 		b.prompts = append(b.prompts, brief.Prompt)
 	}
+	chat := fmt.Sprintf("%s (%d)", brief.Title, len(b.starts))
 	b.mu.Unlock()
+	brief.Opened(chat)
 	select {
 	case <-ctx.Done():
 		return Answer{}, errors.New("the app-server ended")
@@ -621,4 +641,40 @@ func TestServeLeavesACutOffClaim(t *testing.T) {
 	if j, err := loadJob(h.folder("o/r", 1)); err != nil || j.Worker != "a-1" || j.Stage != stageTake || j.Waiting != "no connection" {
 		t.Errorf("folder = %+v, %v; want the first worker's claim", j, err)
 	}
+}
+
+// A stop during a run loses no chat, and one that could not be archived gets
+// another try with the next job.
+func TestServeArchivesChatsAfterARestart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q := newQueue(labelled(1, "agent-job"))
+		h := newHost(t, q, "a-1")
+		h.run(t)
+		after(5 * time.Minute)
+		h.stop()
+		if got := h.builder.put(); len(got) != 0 {
+			t.Errorf("archived during the job: %q", got)
+		}
+		h.builder.mu.Lock()
+		h.builder.stay = true
+		h.builder.mu.Unlock()
+		h.run(t)
+		after(time.Hour)
+		if q.result(1) != "ready" {
+			t.Fatalf("result = %q; a chat that stays held the job", q.result(1))
+		}
+		h.builder.mu.Lock()
+		h.builder.stay = false
+		h.builder.mu.Unlock()
+		q.mu.Lock()
+		q.claims[1], q.results[1] = "", ""
+		q.issues[0].Labels = []string{"agent-job"}
+		q.mu.Unlock()
+		after(time.Hour)
+		h.stop()
+		want := []string{"o/r #1, step 1 (1)", "o/r #1, step 1 (2)", "o/r #1, step 1 (3)"}
+		if got := h.builder.put(); !slices.Equal(got, want) {
+			t.Errorf("archived %q, want %q", got, want)
+		}
+	})
 }
