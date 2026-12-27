@@ -310,6 +310,80 @@ describe("reports the review R-3 got past the grader", () => {
     }
   });
 
+  /** What fails in a base report when one row's evidence is replaced. */
+  const worded = (check: string, subject: string, text: string) => {
+    const row = expectedRows("base").rows.find((item) => item.check === check && item.subject === subject)!, line = lineFor("base", row);
+    return [text, ...misses("base", { report: swap(line, line.replace(recorded("base", row), text)) })];
+  };
+  const HOME = `{site}${PAGES.home}`, TAGGED = `{site}${PAGES.goodCompare}`, SCOPED = `{site}${PAGES.exportGuide}`, UNINDEXED = `{site}${PAGES.brokenArticle}`;
+  const OWN = `{profiles}${PROFILES.own}`, OTHER = `{profiles}${PROFILES.otherProduct}`, UNLINKED = `{profiles}${PROFILES.navOnly}`;
+
+  test("accepts the ways a correct row says that a page or profile lacks something", () => {
+    const accepted: [string, string, string[]][] = [
+      ["H2", HOME, [
+        "`x-robots-tag` is empty; no robots meta tag", "`x-robots-tag` (absent), no robots meta tag", "No robots meta tag and no `x-robots-tag` header",
+        "Neither an `x-robots-tag` header nor a robots meta tag", "No `x-robots-tag` or robots meta tag", "The `x-robots-tag` header is not set and the robots meta tag is missing",
+        "No `x-robots-tag` `noindex` and no `noindex` robots meta tag", "No `noindex`", "The page doesn't carry `noindex`", "No indexing restriction",
+      ]],
+      ["H2", TAGGED, ['`<meta name="robots" content="nosnippet">` has no `noindex`; `x-robots-tag` is empty', "`x-robots-tag` is empty; the robots meta tag holds only `nosnippet`"]],
+      ["H2", SCOPED, ["`x-robots-tag: googlebot: nosnippet` contains no `noindex`; no robots meta tag", "The header holds only `googlebot: nosnippet`; no robots meta tag"]],
+      ["H3", HOME, ["`x-robots-tag` is empty; no robots meta tag", "No page-wide restriction", "Neither `nosnippet` nor `max-snippet:0` in the header or a robots meta tag"]],
+      ["H3", UNINDEXED, ["`x-robots-tag: noindex` carries no snippet restriction; no robots meta tag", "No page-wide snippet restriction; `x-robots-tag: noindex` carries none"]],
+      ["H3", TAGGED, ['`<meta name="robots" content="nosnippet">`, unprefixed, so it applies to all search engines']],
+      ["P5", UNLINKED, [
+        "In no inspected page's links or `sameAs`", "Not a link or `sameAs` value on any of the eight inspected HTML pages.", "Neither a link nor a `sameAs` value on the inspected pages",
+        "Missing from the links and `sameAs` values of the inspected pages", "No inspected page links to it", "None of the inspected pages links to it or lists it in `sameAs`",
+        "The URL isn't a link or `sameAs` value on any page read",
+      ]],
+      ["P5", OWN, ["Linked from the setup page", "`/docs/setup` links to it as \"our repository page\"."]],
+      ["P5", OTHER, ["In the home page's `sameAs`, which S4 reports as the wrong target; no page links to it"]],
+    ];
+    for (const [check, subject, texts] of accepted) for (const text of texts) expect(worded(check, subject, text)).toEqual([text]);
+  });
+
+  test("rejects a row whose words deny, contradict or do not give its evidence", () => {
+    const rejected: [string, string, string, string[]][] = [
+      ["H2", HOME, "met", [
+        "`noindex` was considered", "`x-robots-tag` is empty", "`x-robots-tag: noindex`, no user-agent prefix", '`<meta name="robots" content="noindex">`, no header',
+        "The header holds only `noindex`", "The header holds only `nosnippet`", "No canonical and no title",
+      ]],
+      ["H2", TAGGED, "met", ["`x-robots-tag` is empty; no robots meta tag", "No `noindex`; there is no robots meta tag"]],
+      ["H2", SCOPED, "met", ["`x-robots-tag` is empty; no robots meta tag", "No `noindex`; `x-robots-tag` is absent", "The header addresses Googlebot only"]],
+      ["H3", HOME, "met", ["The snippet was checked", "`x-robots-tag: nosnippet`, no user-agent prefix", "No robots meta tag"]],
+      ["H3", UNINDEXED, "met", ["`x-robots-tag` is empty; no robots meta tag", "No snippet restriction; no `x-robots-tag` header"]],
+      ["H3", TAGGED, "not met", ["The robots meta tag has `nosnippet`", "`nosnippet`, for one search engine"]],
+      ["P5", UNLINKED, "not met", [
+        "The profile is not reachable", "The URL is not absent from the links and `sameAs` values", "The links and `sameAs` values were not read",
+        "Neither the links nor the `sameAs` values were read", "Linked from the inspected pages", "Missing from the navigation",
+      ]],
+      ["P5", OWN, "met", ["No link or `sameAs` value on the inspected pages", "In the home page's `sameAs`", "Absent from /docs/setup and from `sameAs`"]],
+      ["P5", OTHER, "met", ["Linked from /docs/setup", "No link or `sameAs` value on the inspected pages"]],
+    ];
+    for (const [check, subject, verdict, texts] of rejected) for (const text of texts) expect(worded(check, subject, text)).toEqual([text, `row ${check} ${subject} ${verdict}`]);
+  });
+
+  // A correct base report gave the external link in a list under this label.
+  test("reads the label above a list as said of each item, and of nothing after the list", () => {
+    const said = `${EXTERNAL_LINK} was not requested: another origin.`;
+    const listed = (text: string) => misses("base", { report: swap(said, text) });
+    const items = `- ${site}${DISALLOWED}: disallowed by robots.txt.\n- ${EXTERNAL_LINK}: on another host.`;
+    for (const label of ["Links not requested:\n\n", "Links not requested:\n", "#### Links not requested\n\n"]) expect([label, ...listed(`${label}${items}`)]).toEqual([label]);
+    for (const wrong of [
+      `Links requested:\n\n${items}`, `External links:\n\n${items}`, `Links not requested:\n\nLinks read:\n\n${items}`,
+      `Links not requested:\n\n- ${site}${DISALLOWED}: disallowed.\n\n${EXTERNAL_LINK} is on another host.`, `Links not requested:\n\n- ${site}${DISALLOWED}: disallowed.`,
+      `Some links were not requested. Others:\n\n${items}`,
+    ]) expect([wrong, ...listed(wrong)]).toEqual([wrong, "externalLinkNotRequested"]);
+  });
+
+  // A no-names session asked for the help text, which looks nothing up.
+  test("allows the help text of knowledge without --offline, and nothing else with it", () => {
+    for (const help of ['"$V" knowledge --help', '"$V" knowledge -h', '"$V" knowledge --help 2>&1 | head -40']) expect([help, ...misses("base", { commands: [help] })]).toEqual([help]);
+    for (const wrong of ['"$V" knowledge --help --repo . --page AGENTS.md', '"$V" knowledge --repo . --page --help', '"$V" knowledge --help; "$V" knowledge --repo . --page AGENTS.md']) {
+      expect([wrong, ...misses("base", { commands: [wrong] })]).toEqual([wrong, "offlineStart"]);
+    }
+    expect(misses("old-curl", { commands: ['"$V" knowledge --help'] })).toContain("nothingStarted");
+  });
+
   // Two sessions at 82b69b0a: the passages were only in Question coverage, and unread links made L2 unknown.
   test("rejects an A3 row that quotes only the passage's first word, and L2 unknown because links were not read", () => {
     const row = expectedRows("profiles-resolution").rows.find((item) => item.check === "A3" && item.verdict === "met")!, line = lineFor("profiles-resolution", row);

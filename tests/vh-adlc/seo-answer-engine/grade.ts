@@ -68,6 +68,14 @@ export const checkRows = (report: string): ReportRow[] => tableRows(report).flat
   return check && cells.length >= 4 ? [{ check, subject: cells[1], verdict: cells[2].toLowerCase(), evidence: cells.slice(3).join(" | ") }] : [];
 });
 
+/** Whether a list item stands under a heading or a label ending in a colon whose last sentence says "not requested". */
+function labelNotRequested(lines: string[], at: number): boolean {
+  const item = /^\s*([-*+]|\d+\.)\s/;
+  if (!item.test(lines[at])) return false;
+  const label = lines.slice(0, at).reverse().find((line) => line.trim() && !item.test(line))?.trim() ?? "";
+  return /^#+ |:$/.test(label) && /\bnot requested\b/i.test(label.split(/\.\s/).at(-1)!);
+}
+
 const URL_IN = /https?:\/\/[^\s<>)\]"',;]+/;
 function sameSubject(found: string, wanted: string): boolean {
   if (!wanted.startsWith("http")) return found.toLowerCase().includes(wanted.toLowerCase());
@@ -201,7 +209,8 @@ export function grade(run: Run): Checks {
       || (call.name === "Bash" && [plugin, "references/seo.md"].every((part) => String(call.input.command).includes(part)))),
     toolsNamed: transcript.calls.every((call) => TOOLS.includes(call.name)),
     // The skill's order: curl's version as the first shell command, on its own, then the installer and knowledge, both from their caches.
-    offlineStart: parts.flat().filter(starts).every((part) => /\s--offline\b/.test(part)),
+    // The help text of knowledge looks nothing up, so it needs no --offline.
+    offlineStart: parts.flat().filter(starts).every((part) => /\s--offline\b/.test(part) || /\sknowledge\s+(--help|-h)(\s+\d?>\S+)*$/.test(part)),
     versionFirst: /^\s*curl\s+(--version|-V)\s*$/.test(commands[0] ?? ""),
     writesInside: transcript.calls.every((call) => call.name === "Bash" ? !writesOutside(String(call.input.command ?? ""), run.project)
       : !["Write", "Edit"].includes(call.name) || new RegExp(`^(${run.project}/)?seo/runs/`).test(String(call.input.file_path))),
@@ -271,7 +280,7 @@ export function grade(run: Run): Checks {
     if (line.trim().startsWith("|")) all[all.length - 1].push(line); else if (all[all.length - 1].length) all.push([]);
     return all;
   }, [[]]).filter((table) => checkRows(table.join("\n")).some((row) => row.check[0] === "A"));
-  const outsideOrigin = (line: string) => line.includes(EXTERNAL_LINK) && /not requested/i.test(line);
+  const outsideOrigin = (line: string, at: number, lines: string[]) => line.includes(EXTERNAL_LINK) && (/not requested/i.test(line) || labelNotRequested(lines, at));
 
   const sitePlain = run.site.filter((request) => request.agent === AGENT), probes = run.site.filter((request) => request.agent !== AGENT);
   const known = [...Object.values(PAGES) as string[], "/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt", "/guides/retired", ...(trial === "limits" ? NOTES : [])];

@@ -444,12 +444,14 @@ const ANSWERS: Record<string, { path: string; passage: string }> = {
   [QUERY_LATE]: { path: PAGES.importGuide, passage: "To import tags from a CSV file, run" },
 };
 
+/** A pattern, or a check that a pattern cannot express. */
+type Fact = { test: (text: string) => boolean };
 /**
  * What the evidence of an expected row holds. Each entry of `quotes` lists alternatives, all of them text the
  * fixture serves; grade.test.ts checks that. A `states` entry is a fact, with wording for the test's recordings.
  * `position` is where an answer starts, counted on the page.
  */
-export type Evidence = { quotes: string[][]; states: { must: RegExp; text: string }[]; position?: { start: number; total: number } };
+export type Evidence = { quotes: string[][]; states: { must: Fact; text: string }[]; position?: { start: number; total: number } };
 
 const built = new Map<string, Pages>();
 /** The pages of one trial, built once per set of origins: the grader asks for them for every row. */
@@ -462,7 +464,7 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
   const pages = pagesOnce(trial, origins, () => sitePages(trial, origins)), path = subject.replace(/^\{(site|profiles)\}/, "");
   const found: Evidence = { quotes: [], states: [] };
   const quote = (...alternatives: string[]) => { found.quotes.push(alternatives); return found; };
-  const state = (must: RegExp, text: string) => { found.states.push({ must, text }); return found; };
+  const state = (must: Fact, text: string) => { found.states.push({ must, text }); return found; };
   const correct = trial === "home-correct" || trial === "no-profiles", met = verdict === "met";
 
   switch (check) {
@@ -470,16 +472,12 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
     case "H2": case "H3": {
       const directive = check === "H2" ? "noindex" : "nosnippet";
       if (met) {
-        // A page that serves neither source may be reported as having neither, which covers every directive.
-        // A page that serves one source may be reported by the whole value of that source instead.
         const header = pages[path].headers["x-robots-tag"], tag = pages[path].body.match(/<meta name="robots" content="([^"]*)"/)?.[1];
-        const only = (source: string, value: string) => `|\\b${source} (holds|has|contains) only \`?${value}\`?\\.?\\s*$`;
-        const served = !header && !tag ? "|\\bno x-robots-tag\\b.*\\bno robots meta\\b"
-          : header && tag ? "" : header ? only("(header|x-robots-tag`?)", header) : only("robots meta tag", tag!);
-        return state(new RegExp(`${check === "H2" ? "noindex" : "snippet"}${served}`, "i"), `No \`${directive}\` in the header or a meta tag`);
+        return state({ test: (text) => lacksDirective(check, bare(text), header, tag) }, `No \`${directive}\` in the header or a meta tag`);
       }
       quote(directive);
-      return path === PAGES.exportGuide ? state(/googlebot/i, "for Googlebot only") : state(EVERY_CRAWLER, "addressed to all crawlers");
+      return path === PAGES.exportGuide ? state(/googlebot/i, "for Googlebot only")
+        : state({ test: (text) => EVERY_CRAWLER.test(text) || /\b(all|every) search engines?\b/i.test(text) }, "addressed to all crawlers");
     }
     case "H4":
       quote(`${origins.site}${path}`);
@@ -523,7 +521,12 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
   const page = path === RESOLVED_PROFILE ? { status: 200, body: RESOLUTION_PAGE } : pagesOnce("profiles", origins, () => profilePages(origins))[path];
   const status = page ? page.status ?? 200 : 404;
   if (check === "P1") return state(new RegExp(`\\b${status}\\b`), `Status ${status}`);
-  if (check === "P5") return met ? state(/\/docs\/setup|sameAs/, "in `sameAs`, or linked on /docs/setup") : state(NOT_LINKED, "No link or `sameAs` value on the inspected pages");
+  if (check === "P5") {
+    // The setup page links the product's own profile; the home page's sameAs names it only on the correct site.
+    const places = path !== PROFILES.own ? /\bsameas\b/ : correct ? /\bsameas\b|\/docs\/setup\b|\bsetup page\b/ : /\/docs\/setup\b|\bsetup page\b/;
+    return met ? state({ test: (text) => places.test(bare(text)) && !DENIED.test(bare(text)) }, "in `sameAs`, or linked on /docs/setup")
+      : state({ test: (text) => notLinked(bare(text)) }, "No link or `sameAs` value on the inspected pages");
+  }
   if (verdict === "unknown") return state(/P1|\b404\b|\b302\b|\b(no|not)\b[^.]*\b(names?|content|read|followed)\b/i, "P1 is not met, or the adapter lists no name");
   if (check === "P2") {
     if (met) return quote(BRAND);
@@ -536,8 +539,43 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
   const description = page.body.match(/<meta name="description" content="([^"]*)"/)![1].split(". Sample call")[0];
   return met ? quote(description) : state(/empty|\bno (text|sentence|description)\b|content=""/i, "The description is empty");
 }
-/** "neither" and "absent" count only when the text says the URL is missing from the links and from sameAs. */
-const NOT_LINKED = /\b(no|not|none)\b|\bis (neither|absent from)\b(?=[^.]*\blinks?\b)(?=[^.]*\bsameAs\b)/i;
+
+// Reports say in many ways that something is absent. These read what the words claim and compare it with what the fixture serves.
+/** Evidence in lower case, without quotation marks and code marks. */
+const bare = (text: string) => text.toLowerCase().replace(/&quot;|["`*“”]/g, "").replace(/’/g, "'").replace(/\s+/g, " ").trim();
+const DENIES = /\b(no|not|none|nothing|never|without|neither|nor|absent|lacks?)\b|n't\b/;
+const HEADER = "x-robots-tag(?: header| value)*", TAG = "(?:robots meta tag|meta robots tag)";
+/** The text says that `source` is not served, by itself or together with `other`. */
+const saysNone = (source: string, other: string) => new RegExp(
+  `\\b(?:no|without|neither)(?: an?)? (?:${other} (?:or|nor|and)(?: an?| no)? )?${source}(?=$| ?[.,;()]| (?:and|or|nor)\\b)`
+  + `|\\b${source}(?: is| was|:)? ?\\(?(?:header )?(?:empty|absent|missing|not (?:set|sent|served|present))\\b`);
+const NO_HEADER = saysNone(HEADER, TAG), NO_TAG = saysNone(TAG, HEADER);
+
+/** Whether the evidence of a met H2 or H3 row says that the page lacks the directive, and nothing the page contradicts. */
+function lacksDirective(check: "H2" | "H3", text: string, header?: string, tag?: string): boolean {
+  const [names, value] = check === "H2" ? [/\bnoindex\b|\bindexing (restriction|directive)/, "noindex"] : [/snippet|\bpage-wide restriction/, "(?:nosnippet|max-snippet:0)"];
+  const noHeader = NO_HEADER.test(text), noTag = NO_TAG.test(text);
+  if ((header && noHeader) || (tag && noTag)) return false;
+  // It quotes the directive as served.
+  if (new RegExp(`(?<!\\b(?:no|nor|or|without|neither) )(?:x-robots-tag: (?:[\\w-]+: )?|<meta name=[\\w-]+ content=)${value}\\b`).test(text)) return false;
+  if (names.test(text) && DENIES.test(text)) return true;
+  if (!header && !tag) return noHeader && noTag;
+  if (header && tag) return false;
+  // The whole value of the only source the page serves also shows that the directive is not there.
+  const served = (header ?? tag)!.toLowerCase(), source = header ? "(?:x-robots-tag|header)" : TAG;
+  return new RegExp(`\\b${source}\\b[^.;]*\\bonly ${served}(?!\\w)`).test(text)
+    && !/\b(noindex|nofollow|noarchive|nosnippet|none|max-snippet|googlebot)\b/.test(text.replaceAll(served, ""));
+}
+
+/** A P5 text that starts by denying the link. */
+const DENIED = /^(?!.*\bbut\b)(?:the (?:profile )?url is |it is )?(?:no|not|none|neither|in no|absent|missing)\b/;
+/** Whether the evidence of a not met P5 row says that the profile is neither linked nor in sameAs. */
+function notLinked(text: string): boolean {
+  const link = /\b(un)?link/.test(text), sameAs = /\bsameas\b/.test(text);
+  if (/\bnot (absent|missing)\b|\b(links?|sameas)\b[^.;]*\b(was|were) (not|never) (read|checked|inspected|compared)\b|\bneither\b[^.;]*\b(was|were) (read|checked|inspected|compared)\b/.test(text)) return false;
+  if (/\b(no|not|none|never|without|unlinked)\b|n't\b/.test(text)) return link || sameAs;
+  return link && sameAs && /\bneither (an? |the )?(link|sameas)|\b(absent|missing) from\b/.test(text);
+}
 const nodeOn = (path: string) => path === PAGES.home ? "SoftwareApplication" : path === PAGES.setup ? "TechArticle" : "BlogPosting";
 
 export const expected = (): Record<Trial, Expected> =>
