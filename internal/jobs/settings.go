@@ -43,6 +43,9 @@ func (l Labels) all() []string {
 	return []string{l.Job, l.Priority, l.Running, l.Ready, l.NeedsPerson}
 }
 
+// builder is the label that gives a job to one builder.
+func (l Labels) builder(harness string) string { return l.Job + ":" + harness }
+
 // Pick lets the service choose an open issue itself when no job is left.
 type Pick struct {
 	Labels  []string `json:"labels"` // in order of preference
@@ -167,6 +170,9 @@ func (s *Settings) validate(home string, logins []string) error {
 		}
 		if seen[strings.ToLower(l)] {
 			return fmt.Errorf("label %q is used twice", l)
+		}
+		if strings.HasPrefix(strings.ToLower(l), strings.ToLower(s.Labels.builder(""))) {
+			return fmt.Errorf("label %q would name a builder", l)
 		}
 		seen[strings.ToLower(l)] = true
 	}

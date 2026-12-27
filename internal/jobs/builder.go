@@ -1,11 +1,67 @@
 package jobs
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 )
+
+// Builder is a harness that builds. The rest of the service knows harnesses
+// only through it.
+type Builder interface {
+	// Probe returns an error unless commands cannot read the logins and nothing
+	// that the user or a repository configured runs outside the sandbox.
+	Probe(ctx context.Context) error
+	// Allowance returns ErrNoAllowance when the harness can never tell. Any
+	// other error means that it could not tell now.
+	Allowance(ctx context.Context) (Allowance, error)
+	// Run does one run and waits for its end. It returns ErrAllowance or
+	// ErrTimeLimit for those two ends; any other error is a failed run.
+	Run(ctx context.Context, b Brief) (Answer, error)
+	// Command runs one shell command in the sandbox of the runs.
+	Command(ctx context.Context, c Command) (Result, error)
+}
+
+// Command is one line of a repository's setup or checks.
+type Command struct {
+	Dir     string // the worktree
+	Line    string
+	Env     map[string]string
+	Network bool
+	Limit   time.Duration
+}
+
+// Result is how a command that ran to its end came out.
+type Result struct {
+	Code   int
+	Output string
+}
+
+// BuilderFor returns the builder of an issue: the one its label names, or the
+// first in the settings. The reason is set when a person must look instead.
+func (s *Settings) BuilderFor(i Issue) (BuilderSettings, string) {
+	named, chosen := "", s.Builders[0]
+	for _, l := range i.Labels {
+		harness, ok := strings.CutPrefix(strings.ToLower(l), strings.ToLower(s.Labels.builder("")))
+		if !ok {
+			continue
+		}
+		if named != "" {
+			return BuilderSettings{}, "more than one label names a builder"
+		}
+		named = l
+		n := slices.IndexFunc(s.Builders, func(b BuilderSettings) bool { return strings.EqualFold(b.Harness, harness) })
+		if n < 0 {
+			return BuilderSettings{}, fmt.Sprintf("the label %q names no builder of this repository", l)
+		}
+		chosen = s.Builders[n]
+	}
+	return chosen, ""
+}
 
 // Brief is what one run gets.
 type Brief struct {
@@ -15,6 +71,8 @@ type Brief struct {
 	Model  string // empty for the harness's own default
 	Effort string
 	Schema json.RawMessage // the form of the answer
+	Env    map[string]string
+	Limit  time.Duration
 }
 
 // Answer is the last message of a finished run.
@@ -26,6 +84,12 @@ type Answer struct {
 // ErrAllowance marks a run that ended because the allowance was used up. The
 // job has not failed; the same step runs again later.
 var ErrAllowance = errors.New("the allowance is used up")
+
+// ErrTimeLimit marks a run or a command that was ended by its time limit.
+var ErrTimeLimit = errors.New("the time limit was reached")
+
+// ErrNoAllowance says that a harness has no way to tell what is left.
+var ErrNoAllowance = errors.New("this harness does not tell what is left")
 
 // week is the length of the window that the configured share is about.
 const week = 7 * 24 * time.Hour

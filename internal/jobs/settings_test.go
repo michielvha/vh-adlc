@@ -71,6 +71,7 @@ func TestParseSettingsRefuses(t *testing.T) {
 		"merging":                  "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\ndeliver: merge\n",
 		"two equal labels":         "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nlabels: {ready: agent-job}\n",
 		"equal but for case":       "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nlabels: {ready: Agent-Job}\n",
+		"a label like a builder's": "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nlabels: {ready: 'Agent-Job:ready'}\n",
 		"an empty label":           "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nlabels: {job: ''}\n",
 		"no review":                "schema_version: 1\n",
 		"an unknown reviewer":      "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: codex, model: claude-opus-5.6}\n",
