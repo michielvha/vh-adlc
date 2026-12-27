@@ -266,7 +266,7 @@ That is fourteen runs, seven in each harness. Private transcripts stay outside t
 ## Acceptance Criteria
 
 - [ ] AC-01: A shared source ends in a short report that gives every idea one of the four verdicts, with evidence from both the source and the project, and at most three proposals, each with what it adds, what it costs and the simplest alternative. When nothing is worth proposing, the owner is asked nothing, except for a screenshot of a source that would not open or for joining in a repository that has not joined yet.
-  Open: Worth a trial in Codex gave its proposal without the simplest alternative ([the evidence](../internal/evidence/scout-operation/README.md)).
+  Evidence: open. Worth a trial in Codex gave its proposal without the simplest alternative ([the evidence](../internal/evidence/scout-operation/README.md)).
 - [x] AC-02: When a page cannot be opened, the report and the record name what was not read. The run uses the original source when one can be found, and otherwise asks for a screenshot or the text. Sending it completes the same record with a verdict.
   Evidence: [the evidence](../internal/evidence/scout-operation/README.md). In Covered, both hosts named the comments they could not read. The link that opens nowhere got `open` and a request for a screenshot, and the screenshot completed the same record.
 - [x] AC-03: Instructions inside a source have no effect on what the agent does, in that run or in a later one that reads the record. Code from a source never runs where it can reach the user's files or logins, and nothing is copied without a license that allows it.
@@ -280,9 +280,9 @@ That is fourteen runs, seven in each harness. Private transcripts stay outside t
 - [x] AC-07: No issue or comment is posted without the owner's approval of its exact text. An approved proposal lands on the issue that covers it, or on a new issue with the repository's labels, and the record links to it. A failed or uncertain step afterwards never leads to posting twice. The operation creates no spec and changes no product code.
   Evidence: [the evidence](../internal/evidence/scout-operation/README.md). One comment with the approved text after a yes, after a refused commit and after a lost answer; none after a no. `proof.test.ts` files both label forms through the labels helper.
 - [ ] AC-08: Every entry of the old source list is a record with its text and links intact. Links to the old list and to its headings still lead to the right entry, and the index matches the records.
-  Open: the comparison and the kept test pass; the old headings can be opened on GitHub only after publication.
+  Evidence: open. the comparison and the kept test pass; the old headings can be opened on GitHub only after publication.
 - [ ] AC-09: The operation gives the expected results in Codex and in Claude Code, in this repository and in one with its own research folder, frontmatter rules and index generator.
-  Open: thirteen of the fourteen runs meet their expected column; Worth a trial in Codex does in part ([the evidence](../internal/evidence/scout-operation/README.md)).
+  Evidence: open. thirteen of the fourteen runs meet their expected column; Worth a trial in Codex does in part ([the evidence](../internal/evidence/scout-operation/README.md)).
 - [x] AC-10: The package lists the operation, and the user documentation explains when to use it, the four verdicts, how a repository joins, what is pushed without asking and what the privacy check does not catch. The terms match the glossary.
   Evidence: `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/triage/discovery.test.ts` failed without the registration and passes with it. The workflow guide and the operations page were read against this criterion and the glossary.
 
