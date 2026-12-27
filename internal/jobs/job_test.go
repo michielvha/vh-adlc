@@ -551,3 +551,22 @@ func TestJobFolder(t *testing.T) {
 		}
 	}
 }
+
+// A reviewer that is away costs nothing; one that ends without a verdict each
+// time would use up its allowance for ever.
+func TestJobReviewWithoutAVerdict(t *testing.T) {
+	for err, stops := range map[error]bool{ErrNoVerdict: true, ErrTimeLimit: true, errTest: false} {
+		jt := newJobTest(t)
+		jt.job.Stage, jt.job.Dir = stageReview, "/work"
+		jt.reviewer.err = fmt.Errorf("a reason: %w", err)
+		for range 5 {
+			if jt.job.Stage != stageReview {
+				break
+			}
+			_ = jt.step(t.Context())
+		}
+		if stops && (jt.job.Stage != stageDeliver || len(jt.reviewer.briefs) != maxUnusable || !strings.Contains(jt.job.Reason, "a reason")) || !stops && len(jt.reviewer.briefs) != 5 {
+			t.Errorf("%v: stage %s after %d reviews, %q", err, jt.job.Stage, len(jt.reviewer.briefs), jt.job.Reason)
+		}
+	}
+}

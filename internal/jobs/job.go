@@ -14,6 +14,9 @@ import (
 // maxRounds is how often a result may be fixed before a person decides.
 const maxRounds = 2
 
+// maxUnusable is how often a review may end without a verdict.
+const maxUnusable = 3
+
 // maxOutput is how much of a command's output, in characters, a prompt or a
 // comment holds. The end is kept, because that is where failures are.
 const maxOutput = 4000
@@ -136,6 +139,7 @@ type Job struct {
 	BuiltBy    string    `json:"built_by"`
 	ReviewedBy string    `json:"reviewed_by"`
 	Reviewed   string    `json:"reviewed"` // the commit of the last review
+	Unusable   int       `json:"unusable"` // reviews in a row that ended without a verdict
 	Waiting    string    `json:"waiting"`  // why the stage has to run again later
 
 	Ready    bool     `json:"ready"`
@@ -484,9 +488,17 @@ func (r *runner) review(ctx context.Context) error {
 		return err
 	}
 	got, err := r.reviewer.Review(ctx, ReviewBrief{Dir: dir, Prompt: prompt, Limit: j.limit()})
+	if errors.Is(err, ErrNoVerdict) || errors.Is(err, ErrTimeLimit) {
+		// Unlike a reviewer that is away, this one used its allowance.
+		if j.Unusable++; j.Unusable >= maxUnusable {
+			j.person(fmt.Sprintf("The review failed %d times: %v", j.Unusable, err))
+			return nil
+		}
+	}
 	if err != nil {
 		return fmt.Errorf("reviewing %s #%d: %w", j.Repo, j.Number, err)
 	}
+	j.Unusable = 0
 	j.Findings, j.ReviewedBy, j.Reviewed = got.Findings, got.Model, j.Delivery.Commit
 	failed := j.failedChecks()
 	switch {

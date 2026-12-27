@@ -152,3 +152,34 @@ func TestCodexCommandLive(t *testing.T) {
 		t.Errorf("a read-only box: %+v, %v", got, err)
 	}
 }
+
+// The real clients start in their unit and take their arguments. Their planted
+// logins are worth nothing, so no model answers.
+func TestReviewClientsLive(t *testing.T) {
+	h := liveHost(t)
+	home := resolvedDir(t)
+	plant(t, filepath.Join(home, ".copilot", "config.json"), `{"token":"gho_fixture"}`)
+	plant(t, filepath.Join(home, ".claude", ".credentials.json"),
+		`{"claudeAiOauth":{"accessToken":"fixture","refreshToken":"","expiresAt":4000000000000,"scopes":["user:inference"],"subscriptionType":"max"}}`)
+	t.Setenv("COPILOT_HOME", "")
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	for harness, says := range map[string]string{HarnessCopilot: "authenticat", HarnessClaude: "authenticat"} {
+		t.Run(harness, func(t *testing.T) {
+			t.Parallel()
+			r, err := NewReviewer(h, home, Review{Harness: harness, Model: map[string]string{HarnessCopilot: "claude-opus-5.6", HarnessClaude: "opus"}[harness]})
+			if errors.Is(err, exec.ErrNotFound) {
+				t.Skip(err)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			export := resolvedDir(t)
+			plant(t, filepath.Join(export, "change.diff"), "+x\n")
+			_, err = r.Review(t.Context(), ReviewBrief{Dir: export, Prompt: "Say hi.", Limit: 90 * time.Second})
+			t.Log(err)
+			if err == nil || !strings.Contains(strings.ToLower(err.Error()), says) {
+				t.Errorf("error = %v, want one about the login", err)
+			}
+		})
+	}
+}

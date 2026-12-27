@@ -1,0 +1,154 @@
+package jobs
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+// closedHost runs a shell script in the place of a review client.
+type closedHost struct {
+	Host
+	script  string
+	program Program
+	login   Login
+}
+
+func (h *closedHost) Closed(ctx context.Context, p Program, l Login) (*exec.Cmd, error) {
+	h.program, h.login = p, l
+	return exec.CommandContext(ctx, "/bin/sh", "-c", h.script), nil
+}
+
+func event(t *testing.T, kind string, data map[string]any) string {
+	t.Helper()
+	b, err := json.Marshal(map[string]any{"type": kind, "data": data})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b) + "\n"
+}
+
+func TestReviewWithCopilot(t *testing.T) {
+	const verdict = `{"findings":[{"where":"a.go:3","problem":"wrong"}]}`
+	h := &closedHost{}
+	home := resolvedDir(t)
+	c := newCopilot(h, "/opt/client", home, "claude-opus-5.6")
+	out := filepath.Join(home, "out")
+	plant(t, out, event(t, "assistant.message", map[string]any{"messageId": "1", "content": `{"findings":[]}`, "model": "claude-opus-5.6", "toolRequests": []any{map[string]any{}}})+
+		"not json\n"+event(t, "tool.execution_complete", map[string]any{"content": "x"})+
+		event(t, "assistant.message", map[string]any{"messageId": "2", "content": verdict[:20], "model": "claude-opus-5.6", "chunkIndex": 0})+
+		event(t, "assistant.message", map[string]any{"messageId": "2", "content": verdict[20:], "chunkIndex": 1})+
+		`{"type":"result","exitCode":0}`+"\n")
+	seen := filepath.Join(home, "seen")
+	h.script = "cat > '" + seen + "'; cat '" + out + "'"
+	long := strings.Repeat("a long issue ", 20000)
+	got, err := c.Review(t.Context(), ReviewBrief{Dir: "/export", Prompt: long, Limit: time.Minute})
+	if err != nil || got.Model != "claude-opus-5.6" || !slices.Equal(got.Findings, []Finding{{"a.go:3", "wrong"}}) {
+		t.Fatalf("review = %+v, %v", got, err)
+	}
+	assertRepoFile(t, home, "seen", long+"\n"+reviewForm)
+	if h.program.Dir != "/export" || !slices.Contains(h.program.Args, "--available-tools=view,grep,glob") || slices.ContainsFunc(h.program.Args, func(a string) bool { return strings.HasPrefix(a, "--allow") }) {
+		t.Errorf("program = %+v", h.program)
+	}
+
+	// Without a file the login is in the keyring, and with a token it is not.
+	if h.login != (Login{Bus: true}) {
+		t.Errorf("login = %+v", h.login)
+	}
+	state := filepath.Join(home, "config.json")
+	for content, bus := range map[string]bool{`{"user":"x"}`: true, `{"token":"gho_fixture"}`: false} {
+		plant(t, state, content)
+		if l, err := c.login(); err != nil || l != (Login{File: state, Path: ".copilot/config.json", Bus: bus}) {
+			t.Errorf("login with %s = %+v, %v", content, l, err)
+		}
+	}
+}
+
+func TestReviewErrors(t *testing.T) {
+	say := func(model, text string) string {
+		return "cat <<'END'\n" + event(t, "assistant.message", map[string]any{"messageId": "1", "content": text, "model": model}) + "END\n"
+	}
+	const clean = `{"findings":[]}`
+	cases := map[string]struct {
+		script string
+		is     error // nil for any other
+		says   string
+	}{
+		"not signed in":     {`echo no login >&2; exit 1`, nil, "no login"},
+		"fails on output":   {`echo refused; exit 1`, nil, "refused"},
+		"no message":        {`echo '{"type":"result"}'`, ErrNoVerdict, ""},
+		"prose":             {say("claude-opus-5.6", "All good."), ErrNoVerdict, "All good."},
+		"another object":    {say("claude-opus-5.6", `{"verdict":"clean"}`), ErrNoVerdict, ""},
+		"no list":           {say("claude-opus-5.6", `{}`), ErrNoVerdict, ""},
+		"empty finding":     {say("claude-opus-5.6", `{"findings":[{"where":"a","problem":" "}]}`), ErrNoVerdict, ""},
+		"two answers":       {say("claude-opus-5.6", clean+clean), ErrNoVerdict, ""},
+		"the wrong family":  {say("gpt-6", clean), nil, "gpt-6"},
+		"no model":          {say("", clean), nil, "not a model"},
+		"over its time":     {`exec sleep 5`, ErrTimeLimit, ""},
+		"failed at the end": {say("claude-opus-5.6", clean) + "exit 1", nil, ""},
+	}
+	for name, v := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			limit := time.Minute
+			if errors.Is(v.is, ErrTimeLimit) {
+				limit = -unitGrace + 200*time.Millisecond
+			}
+			c := newCopilot(&closedHost{script: v.script}, "/opt/client", "/nowhere", "claude-opus-5.6")
+			_, err := c.Review(t.Context(), ReviewBrief{Dir: "/export", Limit: limit})
+			if err == nil || !strings.Contains(err.Error(), v.says) || v.is != nil && !errors.Is(err, v.is) || v.is == nil && errors.Is(err, ErrNoVerdict) {
+				t.Errorf("error = %v", err)
+			}
+		})
+	}
+	c := newCopilot(&closedHost{script: say("claude-opus-5.6", "```json\n"+clean+"\n```")}, "/opt/client", "/nowhere", "claude-opus-5.6")
+	if got, err := c.Review(t.Context(), ReviewBrief{Limit: time.Minute}); err != nil || len(got.Findings) != 0 {
+		t.Errorf("a clean review in a code block = %+v, %v", got, err)
+	}
+}
+
+func TestReviewWithClaude(t *testing.T) {
+	home := resolvedDir(t)
+	login := func(end time.Time) {
+		b, _ := json.Marshal(map[string]any{"claudeAiOauth": map[string]any{"expiresAt": end.UnixMilli()}})
+		plant(t, filepath.Join(home, ".credentials.json"), string(b))
+	}
+	h := &closedHost{script: `cat >/dev/null; echo '{"is_error":false,"result":"x","structured_output":{"findings":[{"where":"a","problem":"b"}]},"modelUsage":{"claude-haiku-5-5":{"outputTokens":3},"claude-opus-5-6":{"outputTokens":90}}}'`}
+	c := newClaude(h, "/opt/client", home, "opus")
+	if _, err := c.Review(t.Context(), ReviewBrief{Limit: time.Minute}); err == nil {
+		t.Error("a review started without a login")
+	}
+	login(time.Now().Add(10 * time.Minute))
+	if _, err := c.Review(t.Context(), ReviewBrief{Limit: time.Minute}); err == nil || h.program.Path != "" {
+		t.Errorf("a review started with a login that ends soon: %v", err)
+	}
+	login(time.Now().Add(5 * time.Hour))
+	got, err := c.Review(t.Context(), ReviewBrief{Dir: "/export", Limit: time.Minute})
+	if err != nil || got.Model != "claude-opus-5-6" || !slices.Equal(got.Findings, []Finding{{"a", "b"}}) {
+		t.Errorf("review = %+v, %v", got, err)
+	}
+	for out, is := range map[string]error{
+		`{"is_error":true,"result":"limit reached"}`:   nil,
+		`{"is_error":false,"result":"I cannot do it"}`: ErrNoVerdict,
+		`oops`: nil,
+	} {
+		if _, _, err := readClaude([]byte(out)); err == nil || errors.Is(err, ErrNoVerdict) != (is != nil) {
+			t.Errorf("%s: %v", out, err)
+		}
+	}
+}
+
+func TestNewReviewer(t *testing.T) {
+	t.Setenv("PATH", resolvedDir(t))
+	for _, harness := range []string{HarnessCopilot, HarnessClaude, "other"} {
+		if _, err := NewReviewer(nil, "/home/u", Review{Harness: harness, Model: "opus"}); err == nil {
+			t.Errorf("a reviewer %s was found where nothing is installed", harness)
+		}
+	}
+}
