@@ -31,6 +31,7 @@ describe("what a commit adds", () => {
     ["a private repository", "acme/hidden", "private repository"], ["a private repository link", "https://github.com/Acme/Hidden/issues/3", "private repository"],
     ["an encoded private repository", "https://example.com/acme%2Fhidden", "private repository"],
     ["an address that starts with git", "git@example.org", "email address"], ["the same at the end of a clause", "git@example.org: thanks", "email address"],
+    ["the same with no space after the colon", "git@example.org:please reply", "email address"], ["the same before a word with a slash", "git@example.org:yes/no", "email address"],
   ])("%s is refused in the record, with its line and without its value", (_, value, kind) => {
     const { refused } = check(body(`See ${value} here.`));
     expect(refused).toContainEqual({ kind, file: RECORD, line: 12 });

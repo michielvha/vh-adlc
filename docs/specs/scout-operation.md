@@ -290,6 +290,7 @@ That is fourteen runs, seven in each harness. Private transcripts stay outside t
   Evidence: R-2 returned `not met`: the check lets an address that starts with `git@` through.
   Evidence: after R-2, only an SSH remote is exempt. `privacy.test.ts` refuses `git@example.org`, alone and before a colon; both cases failed before the fix, and all 81 scout tests pass after it.
   Evidence: R-3 returned `not met`: the check takes `git@example.org:please reply` for an SSH remote.
+  Evidence: after R-3, `git@host:path` is exempt only when the path ends in `.git`. `privacy.test.ts` refuses `git@example.org:please reply` and `git@example.org:yes/no`; both cases failed before the fix, and all 83 scout tests pass after it. No review has checked this fix.
 - [ ] AC-07: No issue or comment is posted without the owner's approval of its exact text. An approved proposal lands on the issue that covers it, or on a new issue with the repository's labels, and the record links to it. A failed or uncertain step afterwards never leads to posting twice. The operation creates no spec and changes no product code.
   Evidence: [the evidence](../internal/evidence/scout-operation/README.md). One comment with the approved text after a yes, after a refused commit and after a lost answer; none after a no. `proof.test.ts` files both label forms through the labels helper.
   Evidence: R-2 returned `not verified`.
