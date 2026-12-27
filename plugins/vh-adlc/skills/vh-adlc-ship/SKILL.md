@@ -141,6 +141,11 @@ untracked files, and keeps it with a reason when it holds ignored files, is
 locked, or is the worktree `after-merge` runs from. Approving the merge is the
 request for that removal.
 
+When the branch belongs to a work item, which `bun scripts/items/cli.ts status`
+shows, run `finish --ready --hosts` as `references/items.md` describes instead
+of `after-merge`. An item whose chat is this session ends after this session is
+archived; say so in the report.
+
 Report every outcome and kept reason. A feature shipped from its owning
 worktree is removed, with its branch, by the next sweep. When GitHub's
 `delete_branch_on_merge` setting is off, say so and suggest a branch-hygiene
