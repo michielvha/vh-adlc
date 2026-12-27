@@ -12,7 +12,7 @@ location stay outside the shared package.
 
 Start in this order, which replaces the online start in `references/loop.md`:
 
-1. Run `curl --version` by itself before any other command that could use the network.
+1. Run `curl --version` by itself, as the run's first shell command.
    Below 7.84.0, stop there: name the version the run needs, and start neither the
    installer nor `knowledge`.
 2. Resolve the verified binary from its cache:
@@ -25,7 +25,15 @@ Start in this order, which replaces the online start in `references/loop.md`:
 An assessment contacts no host for its own binary or pages. When the binary or a page is
 not cached, stop before any site request and give the owner the setup commands: the
 installer and the same `knowledge` call, both without `--offline`. Never run them yourself
-during an assessment.
+during an assessment. Give them as one block that works as given in a new shell:
+
+- Set a variable from the installer's output and call the binary through it, or call a
+  cached binary by its absolute path. Never call a bare `vh-adlc`: the one on `PATH` may be
+  unverified.
+- Give `knowledge` the assessed repository with `--repo`, the pin from `knowledge.md` with
+  `--plugin-pin`, and every page the run needs that is not known to be cached.
+- Write absolute paths and use no variable the block does not set. When this session's
+  environment sets `XDG_CACHE_HOME`, export the same value first.
 
 Read the resolved pages and report their revision. Use the knowledge failure handling
 in `references/loop.md`. The run adds no onboarding files. Without a repository pin

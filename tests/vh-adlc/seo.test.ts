@@ -885,7 +885,7 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
   test("AC-01, AC-08: the skill checks curl first, then starts from the caches only", () => {
     const skill = flat(raw(SKILL));
     const steps = [
-      "Run `curl --version` by itself before any other command that could use the network.",
+      "Run `curl --version` by itself, as the run's first shell command.",
       "Below 7.84.0, stop there: name the version the run needs, and start neither the installer nor `knowledge`.",
       "`bash <plugin root>/scripts/ensure-vh-adlc.sh --offline`",
       "`knowledge --offline`",
@@ -899,6 +899,17 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
     expect(flat(section(raw(SEO), "## Before any request"))).toContain(
       "It is the first command of the run that could lead to a request, ahead of the installer and `knowledge`, which both run with `--offline`.",
     );
+  });
+
+  // Review R-5: a reply could name `"$V" knowledge` with a variable only the session's own shell had set.
+  test("AC-08: the skill says what a setup block needs to work in a new shell", () => {
+    const skill = flat(raw(SKILL));
+    for (const rule of [
+      "Give them as one block that works as given in a new shell:",
+      "Set a variable from the installer's output and call the binary through it, or call a cached binary by its absolute path. Never call a bare `vh-adlc`: the one on `PATH` may be unverified.",
+      "Give `knowledge` the assessed repository with `--repo`, the pin from `knowledge.md` with `--plugin-pin`, and every page the run needs that is not known to be cached.",
+      "Write absolute paths and use no variable the block does not set. When this session's environment sets `XDG_CACHE_HOME`, export the same value first.",
+    ]) expect(skill).toContain(rule);
   });
 
   // Two cold-start trials went online in their first response, when this skill was all of the plugin they had read.
