@@ -83,7 +83,9 @@ Run `bun scripts/scout/cli.ts <command> --repo <checkout>`. Every command prints
 | `publish --record <file>` | Commit one record with the index, check the commit for private information and push it. |
 
 Write the record file in the project's temp root, outside the checkout. `publish` works in its own
-temporary worktree and leaves the user's checkout and branch alone. Its options:
+temporary worktree and leaves the user's checkout and branch alone. That is one short checkout and no
+fan-out, so it needs no capacity check from `references/loop.md`: on a full disk it answers `failed` and
+the record file stays. Its options:
 
 | Option | When |
 | --- | --- |

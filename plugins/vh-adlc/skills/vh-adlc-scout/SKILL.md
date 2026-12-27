@@ -113,6 +113,8 @@ With nothing to propose, no closed source and a repository that has joined, end 
 
 ## Report
 
-Keep it short: the verdict on each idea with its evidence, what could not be opened, the proposals, and
-a link to the record on the default branch, also when an earlier record already answered. A record that was not pushed is named with its path and the reason. This operation
+Keep it short. Start with every idea and its verdict, in the words `references/scout.md` gives (Already
+have it, Better than ours, Try it first, No), each with the reason and its evidence. Then name what could
+not be opened, the proposals, and a link to the record on the default branch, also when an earlier record
+already answered. A record that was not pushed is named with its path and the reason. This operation
 writes no spec and changes no product code. Edit the report with `guides/humanize-prose.md`.
