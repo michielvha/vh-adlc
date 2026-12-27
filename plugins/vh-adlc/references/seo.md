@@ -332,6 +332,9 @@ When `/llms.txt` on an assessed origin returns 2xx, report:
 | L1 content type | its `content-type` is neither `text/plain` nor `text/markdown` |
 | L2 links | a link it lists, on an origin this run assesses, returned a status other than 2xx or a `content-type` outside the H1 list |
 
+Write one L1 row and one L2 row per `llms.txt`, with that file's URL as the subject. The
+L2 evidence names every link that failed, with its status or `content-type`.
+
 L2 considers the first 20 links in file order whose origin this run assesses. Reuse the
 response the run already has for a URL; otherwise request it once, counted toward that
 origin's 50-request cap. A link robots.txt disallows, a link beyond the first 20 and a

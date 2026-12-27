@@ -695,6 +695,8 @@ const READINESS_RULES: Array<{ criterion: string; heading: string; rules: string
       "are coverage gaps, never failures, and consume no request.",
       "under the heading \"Statements not verified\", with no verdict.",
       "L1 `not met` does not stop L2",
+      // One profiles-boundary trial wrote an L2 row per linked page, with that page as the subject.
+      "Write one L1 row and one L2 row per `llms.txt`, with that file's URL as the subject. The L2 evidence names every link that failed, with its status or `content-type`.",
     ],
   },
   // The boundary a profile request must stay inside; each rule is one way a request could leave it.
