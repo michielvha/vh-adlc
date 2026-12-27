@@ -180,6 +180,9 @@ func TestRestore(t *testing.T) {
 	if st, _ := h.State(); st.Version != "0.6.0" || !strings.Contains(st.Reason, "did not start") {
 		t.Errorf("state = %+v", st)
 	}
+	if got := h.read("bin/vh-adlc.previous"); got != "0.5.0" {
+		t.Errorf("the next rescue has %q to run", got)
+	}
 	if h.update() {
 		t.Error("the version that did not start was taken again")
 	}
@@ -194,6 +197,28 @@ func TestRestore(t *testing.T) {
 	}
 	if back, err := h.Restore(); err != nil || back || h.read("bin/vh-adlc") != "0.6.1" {
 		t.Errorf("restored %v, %v after the version had worked", back, err)
+	}
+}
+
+// What a person installs starts with a clean slate, and is its own fallback.
+func TestPut(t *testing.T) {
+	h := newUpdateHost(t)
+	h.install("one", "0.6.0")
+	if !h.update() {
+		t.Fatal("no update")
+	}
+	if _, err := h.Restore(); err != nil {
+		t.Fatal(err)
+	}
+	h.write("built", "0.7.0")
+	if err := h.Put(filepath.Join(h.Dir, "..", "built")); err != nil {
+		t.Fatal(err)
+	}
+	if now, before := h.read("bin/vh-adlc"), h.read("bin/vh-adlc.previous"); now != "0.7.0" || before != "0.7.0" {
+		t.Errorf("runs %q and falls back on %q", now, before)
+	}
+	if st, err := h.State(); err != nil || st.Version != "" || len(st.Failed) != 0 {
+		t.Errorf("state = %+v, %v", st, err)
 	}
 }
 

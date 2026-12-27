@@ -231,7 +231,46 @@ func (u *Updater) Restore() (bool, error) {
 	if err := u.refuse(st, version, "it did not start", true); err != nil {
 		return false, err
 	}
-	return true, os.Rename(previous, filepath.Join(u.Dir, currentBinary))
+	// The previous one stays, because it is what runs a restore.
+	link := filepath.Join(u.Dir, nextBinary)
+	if err := os.Remove(link); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false, err
+	}
+	if err := os.Link(previous, link); err != nil {
+		return false, err
+	}
+	return true, os.Rename(link, filepath.Join(u.Dir, currentBinary))
+}
+
+// Put makes a binary the service's own, by the choice of a person.
+func (u *Updater) Put(binary string) error {
+	next, current, previous := filepath.Join(u.Dir, nextBinary), filepath.Join(u.Dir, currentBinary), filepath.Join(u.Dir, previousBinary)
+	if err := copyFile(binary, next); err != nil {
+		return err
+	}
+	if err := u.save(UpdateState{}); err != nil {
+		return err
+	}
+	// What a person has just tried is also the better one to fall back on.
+	link := previous + ".new"
+	if err := os.Remove(link); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := errors.Join(os.Link(next, link), os.Rename(link, previous)); err != nil {
+		return err
+	}
+	return os.Rename(next, current)
+}
+
+func copyFile(from, to string) error {
+	b, err := os.ReadFile(from) //nolint:gosec // The binary that runs this command.
+	if err != nil {
+		return err
+	}
+	if err := writeFile(to, b); err != nil {
+		return err
+	}
+	return os.Chmod(to, 0o700) //nolint:gosec // It has to be a program.
 }
 
 // copyVerified copies a binary and checks the copy, so that what runs later is

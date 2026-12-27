@@ -24,6 +24,23 @@ type Host interface {
 	Closed(ctx context.Context, p Program, l Login) (*exec.Cmd, error)
 	// Stop ends what an earlier start of the service left running.
 	Stop(ctx context.Context) error
+	// Install starts the service now and at every start of the host, and starts
+	// it again when it ends. It replaces an earlier one, and changes nothing
+	// when it returns an error about the host.
+	Install(ctx context.Context, d Daemon) error
+	// Start starts an installed service that was given up on.
+	Start(ctx context.Context) error
+	// Remove stops the service and takes it away.
+	Remove(ctx context.Context) error
+}
+
+// Daemon is the service as the host runs it.
+type Daemon struct {
+	Path string
+	Args []string
+	Env  map[string]string
+	// Rescue runs after the service has failed several times in a row.
+	Rescue []string
 }
 
 // Program is one program to run on the host.
@@ -70,8 +87,10 @@ func Prove(ctx context.Context, h Host, dir string) error {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	// The child writes for as long as it lives. It would end by itself later.
-	const script = `setsid /bin/sh -c 'n=0; while [ $n -lt 200 ]; do n=$((n+1)); echo x >> alive; sleep 0.05; done' &
+	// The child writes for as long as it lives, and it would end by itself later.
+	// It lets go of the output, or the wait for the program would last as long
+	// as the child and prove a host that leaves it running.
+	const script = `setsid /bin/sh -c 'n=0; while [ $n -lt 200 ]; do n=$((n+1)); echo x >> alive; sleep 0.05; done' </dev/null >/dev/null 2>&1 &
 while [ ! -s alive ]; do sleep 0.02; done`
 	cmd, err := h.Command(ctx, Program{Dir: dir, Path: "/bin/sh", Args: []string{"-c", script}, Env: boxEnv(dir), Limit: 10 * time.Second})
 	if err != nil {

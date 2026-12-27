@@ -13,25 +13,6 @@ import (
 	"time"
 )
 
-// NewReviewer returns the reviewer that the settings name.
-func NewReviewer(h Host, userHome string, r Review) (Reviewer, error) {
-	switch r.Harness {
-	case HarnessCopilot:
-		path, err := findProgram(HarnessCopilot, "../copilot-*/copilot", "node_modules/@github/copilot-*/copilot")
-		if err != nil {
-			return nil, err
-		}
-		return newCopilot(h, path, cmp.Or(os.Getenv("COPILOT_HOME"), filepath.Join(userHome, ".copilot")), r.Model), nil
-	case HarnessClaude:
-		path, err := findProgram(HarnessClaude, "../claude-code-*/claude", "node_modules/@anthropic-ai/claude-code-*/claude")
-		if err != nil {
-			return nil, err
-		}
-		return newClaude(h, path, cmp.Or(os.Getenv("CLAUDE_CONFIG_DIR"), filepath.Join(userHome, ".claude")), r.Model), nil
-	}
-	return nil, fmt.Errorf("no reviewer is known as %q", r.Harness)
-}
-
 var gitHubToken = regexp.MustCompile(`\b(gh[a-z]_|github_pat_)`)
 
 func newCopilot(h Host, path, home, model string) *reviewClient {

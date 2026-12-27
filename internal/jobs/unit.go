@@ -35,6 +35,8 @@ type Units struct {
 	home     string
 	empty    string // holds an empty file and an empty directory
 	start    string
+	suffix   string // of the units, so that a test does not touch the real ones
+	restart  string // how long systemd waits before it starts the service again
 	count    atomic.Int64
 }
 
@@ -58,7 +60,7 @@ func NewHost(ctx context.Context, state, instance, parent string) (Host, error) 
 	if err != nil {
 		return nil, err
 	}
-	u := &Units{instance: instance, parent: parent, home: home, empty: filepath.Join(state, "empty"), start: strconv.FormatInt(time.Now().Unix(), 36)}
+	u := &Units{instance: instance, parent: parent, home: home, empty: filepath.Join(state, "empty"), start: strconv.FormatInt(time.Now().UnixNano(), 36), restart: "10s"}
 	if err := os.MkdirAll(filepath.Join(u.empty, "dir"), 0o700); err != nil {
 		return nil, err
 	}

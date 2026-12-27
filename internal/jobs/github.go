@@ -68,6 +68,23 @@ func (g *GitHub) path(format string, args ...any) string {
 	return "repos/" + g.Repo + "/" + fmt.Sprintf(format, args...)
 }
 
+// MayWrite returns an error unless the login can work on the repository's
+// issues.
+func (g *GitHub) MayWrite(ctx context.Context) error {
+	out, err := g.api(ctx, "GET", "repos/"+g.Repo, nil)
+	if err != nil {
+		return err
+	}
+	var repo struct{ Permissions struct{ Push bool } }
+	if err := json.Unmarshal(out, &repo); err != nil {
+		return fmt.Errorf("reading the repository: %w", err)
+	}
+	if !repo.Permissions.Push {
+		return errors.New("the GitHub login of this host has no write access")
+	}
+	return nil
+}
+
 // Paused reports whether the repository variable stops new jobs.
 func (g *GitHub) Paused(ctx context.Context) (bool, error) {
 	out, err := g.api(ctx, "GET", g.path("actions/variables/VH_ADLC_JOBS"), nil)

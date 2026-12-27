@@ -35,6 +35,13 @@ type reviewClient struct {
 	may func(model string) bool
 }
 
+// SignedIn returns an error when there is no login. For one in a keyring only a
+// review can tell.
+func (c *reviewClient) SignedIn() error {
+	_, err := c.login()
+	return err
+}
+
 // Review implements Reviewer.
 func (c *reviewClient) Review(ctx context.Context, b ReviewBrief) (Reviewed, error) {
 	login, err := c.login()

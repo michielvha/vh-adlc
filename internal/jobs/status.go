@@ -16,6 +16,9 @@ import (
 // prompt, a report or a finding.
 type Status struct {
 	SchemaVersion int         `json:"schema_version"`
+	Version       string      `json:"version"`       // of the installed service, or empty
+	Newer         string      `json:"newer_version"` // one that was not taken, or empty
+	NewerReason   string      `json:"newer_reason"`
 	Jobs          []JobStatus `json:"jobs"`
 }
 

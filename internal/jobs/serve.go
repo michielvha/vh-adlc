@@ -223,6 +223,8 @@ func (s *Service) open() []openJob {
 		switch {
 		case err != nil:
 			s.log("%v", err)
+		case j.Stage != stageDone && !slices.Contains(s.Repos, j.Repo):
+			// This host does not serve the repository now; the job waits.
 		case j.Stage != stageDone:
 			out = append(out, openJob{dir, j})
 			when[dir] = info.ModTime()

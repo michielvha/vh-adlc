@@ -373,3 +373,60 @@ func waitUnitCondition(t *testing.T, limit time.Duration, condition string, read
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+func TestUnitFiles(t *testing.T) {
+	u := &Units{suffix: "-x", restart: "10s"}
+	service, rescue := u.unitFiles(Daemon{
+		Path: "/s/vh-adlc", Args: []string{"jobs", "serve", "--repo", `/a $b "100%"`}, Env: map[string]string{"PATH": "/x:/y"},
+		Rescue: []string{"/s/vh-adlc.previous", "jobs", "rescue"},
+	})
+	for _, want := range []string{
+		"OnFailure=vh-adlc-jobs-rescue-x.service\n", `ExecStart="/s/vh-adlc" "jobs" "serve" "--repo" "/a $$b \"100%%\""` + "\n",
+		`Environment="PATH=/x:/y"` + "\n", `Environment="VH_ADLC_JOBS_UNIT=vh-adlc-jobs-x.service"` + "\n", "Restart=always\n", "WantedBy=default.target\n",
+	} {
+		if !strings.Contains(service, want) {
+			t.Errorf("the service misses %s in\n%s", want, service)
+		}
+	}
+	if !strings.Contains(rescue, `ExecStart="/s/vh-adlc.previous" "jobs" "rescue"`+"\n") || !strings.Contains(rescue, `Environment="PATH=/x:/y"`) {
+		t.Errorf("rescue:\n%s", rescue)
+	}
+}
+
+// A service that fails at every start is given up on after three, and then the
+// rescue runs, which here repairs it.
+func TestInstallLive(t *testing.T) {
+	u := liveHost(t)
+	dir := resolvedDir(t)
+	u.suffix, u.restart = "-test"+strconv.Itoa(os.Getpid()), "100ms"
+	t.Cleanup(func() {
+		if err := u.Remove(context.Background()); err != nil {
+			t.Error(err)
+		}
+		if _, err := os.Stat(filepath.Join(u.unitDir(), u.serviceUnit())); !os.IsNotExist(err) {
+			t.Errorf("the unit file is still there: %v", err)
+		}
+	})
+	broken, rescue := filepath.Join(dir, "service"), filepath.Join(dir, "rescue")
+	writeUnitFixture(t, broken, "#!/bin/sh\necho start \"$1\" >> "+dir+"/log\nexit 1\n")
+	writeUnitFixture(t, rescue, "#!/bin/sh\necho rescue >> "+dir+"/log\nprintf '#!/bin/sh\\necho works >> "+dir+"/log\\nexec sleep 30\\n' > "+broken+"\n"+
+		"systemctl --user reset-failed "+u.serviceUnit()+"\nsystemctl --user start "+u.serviceUnit()+"\n")
+	for _, path := range []string{broken, rescue} {
+		if err := os.Chmod(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The first start fails, which systemctl may already tell.
+	if err := u.Install(t.Context(), Daemon{Path: broken, Args: []string{"100% $HOME"}, Env: map[string]string{"PATH": boxPath}, Rescue: []string{rescue}}); err != nil {
+		t.Log(err)
+	}
+	want := strings.Repeat("start 100% $HOME\n", 3) + "rescue\nworks\n"
+	var got []byte
+	waitUnitCondition(t, 15*time.Second, "the rescue", func() bool {
+		got, _ = os.ReadFile(filepath.Join(dir, "log"))
+		return strings.HasSuffix(string(got), "works\n")
+	})
+	if string(got) != want {
+		t.Errorf("log:\n%s\nwant:\n%s", got, want)
+	}
+}
