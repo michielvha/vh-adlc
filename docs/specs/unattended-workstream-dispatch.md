@@ -533,6 +533,7 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
 - [ ] AC-25: On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", from its start until the job ends. When Codex refuses or does not answer one of these calls, the log says which, only that part of the display is missing, and the job still finishes. A message typed in a chat is never taken as a job's answer.
 - [ ] AC-26: `vh-adlc jobs status` gives the state, branch, models and review verdict of the newest job for each issue on the host and changes nothing. For the newest request of an issue it agrees with the labels on GitHub.
 - [ ] AC-27: A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
+      Residual: https://github.com/michielvha/vh-adlc/issues/493
 - [ ] AC-28: On a system without all three guarantees proven, `install` and `serve` refuse and no job starts.
 - [ ] AC-29: A job is built by the default builder or by the listed one its label names. A builder that waits or failed its probe does not stop the jobs of another, and a harness that is not proven is refused in the settings.
 - [ ] AC-30: In a public repository, an issue with any text or title from somebody without write access is never given to a model, whoever labels it. It gets a comment that asks for a new issue. In a private repository this holds with `writers_only`, and a job that waits when its repository becomes public is judged by the public rule.
@@ -607,9 +608,10 @@ clients and installed services on Linux hosts.
       - AC-23: the result comments name `claude-opus-5.6` as the reviewer and a GPT model as the builder. The harness's own usage record was not read.
       - AC-21: with the plugin at `7a697b88`, on a machine without the service, Codex 0.179.0 and Claude Code 2.1.358 each paused the list, added an issue and put it first, said what the jobs were doing, and resumed. The labels and the variable on GitHub matched, and the service took both issues after the pause.
       - AC-30: both clients refused to label an outsider's issue, showed a draft with a link and created nothing. Both left out and reported an instruction to agents that was planted in it. Simulated: the owner's account wrote the issue, and the text and the request said that its author has no write access. No draft was approved, so the creation after an approval was not tried.
+      - AC-31, on A with `d0087767`: right after one job ended, Codex's own list showed none of its chats as open and the archived list held all of them, compared by thread ID. Nobody looked at the window of the app, and the chats of the other jobs were not compared.
       - AC-32: after issues 1 to 11 were closed, no job folder and no worktree was left on either host, with `7b40be5d`.
       One fault came out of this: a request to GitHub on B hung for three minutes, and a finished issue kept its running label until the next try. Requests, fetches and pushes have a time limit since `7b40be5d`.
-      Not proven live yet: AC-15 (asking the review client for a file outside the export and for a command), AC-16 (a reboot during a job), the usage record of AC-23, AC-25 (the section in the app, and typing in a finished and a running chat), AC-26 (the status against the labels at each state) and the archive of AC-31.
+      Not proven live yet: AC-15 (asking the review client for a file outside the export and for a command), AC-16 (a reboot during a job), the usage record of AC-23, AC-25 (the section in the app, and typing in a finished and a running chat) and AC-26 (the status against the labels at each state).
       AC-27 follows after the merge. The owner typed on 2026-12-27, in the coordinating session: "agent jobs: test the real update right after the first release". So this task may close without it. AC-27 then stays unticked with a residual that names its follow-up issue until an installed service has taken the first release with jobs.
 - [x] T24 `internal/jobs/codex_test.go`, `internal/jobs/codex.go`, `internal/jobs/job.go`, `internal/jobs/pick.go` - archiving the chats of a job that ended; its tests pass (AC-31)
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.180.0, no model: pass. The Codex app itself is T17.
@@ -633,6 +635,7 @@ None. The owner answered Q1 on 2026-12-27: no merge setting yet. The answer is i
 | 2026-12-27 | R-5 | spec | `2ea886ac0b1dbe163e730233714f3cea12b92024` | gpt-6.2-sol | procedural | 0 blocking, 5 should-fix, 0 nits |
 | 2026-12-27 | R-5 | spec | `bb6a4dc9e4efe26afc7c7efdc2f60538b229d87f` | n/a | n/a | accepted by owner |
 | 2026-12-27 | R-5 | spec | `673af46af24c778c13fc3967d28ef0c40f6b219c` | n/a | n/a | accepted by owner |
+| 2026-12-27 | R-6 | spec | `673af46af24c778c13fc3967d28ef0c40f6b219c` | gpt-6.2-sol | procedural | 0 blocking, 4 should-fix, 0 nits |
 
 ### R-1
 
@@ -895,6 +898,36 @@ SEVERITY: should-fix
 WHERE: Owner summary, Sandbox and credentials, Operating systems, AC-28, AC-29, Test Plan AC-28
 EVIDENCE: The sandbox section says a surviving child disqualifies that builder. AC-28's proof requires `install` and `serve` to refuse on Linux before any GitHub request, but the probe need only run before the first job. A service that starts, reads the queue and then disables Codex satisfies the stated probe timing and fails the proof.
 PROPOSAL: Define when the host must prove process cleanup and when a failed probe disables only one builder. Align the startup and GitHub assertions with that distinction.
+
+### R-6
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, A Codex run and its chat, AC-25, Test Plan AC-25
+EVIDENCE: The revision addressing F-04 says that after ten seconds without an answer, the worker skips the remaining display calls. If Codex never answers the naming call, the worker also skips placement. Both the name and the section can then be missing, although AC-25 allows only the unanswered part to be missing. The stand-in test checks placement after a refusal but leaves this timeout case unchecked.
+PROPOSAL: Specify what the app may show after a timeout, including when Codex applied the call but lost the reply. Check both the name and the section after each timeout.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, A Codex run and its chat, AC-31, Test Plan AC-31
+EVIDENCE: AC-31 requires every transcript to be archived and no chat to remain in “Agent jobs” when the job reaches its final label. The design allows an archive refusal to leave a chat there until an hourly retry, and the test requires the job to finish despite the refusal. A worker following that design fails the first part of AC-31.
+PROPOSAL: Require successful archives by the final label and specify what remains visible after a refusal. Check that the retry archives the transcript without changing the result.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Cleanup table and the paragraph on repositories no longer served, AC-32, Test Plan AC-32
+EVIDENCE: The cleanup table keeps a folder while it alone identifies an unarchived chat or a worktree Git refused to remove. AC-32 excludes that folder after closure, and the 30-day rule for a repository no longer served gives no exception. A worker that keeps the folder fails AC-32. One that deletes it after 30 days can lose the only thread identity needed for the promised archive retry.
+PROPOSAL: State which records may survive closure and whether the 30-day rule applies to them. Test a repository removed from service while a chat still awaits archiving.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Tasks T9 through T25
+EVIDENCE: The Owner summary says everything in the Test Plan beyond settings and issue eligibility is still to do. The revised Tasks section marks the worker, delivery, review, update and archive work complete, and the status description says the service has been built and tested without a model. The summary gives the owner a different account of what remains.
+PROPOSAL: Update the summary to name the outstanding cleanup work and live procedure, including the checks that still require a model or the Codex app.
 
 ## Sources
 
