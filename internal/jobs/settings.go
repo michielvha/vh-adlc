@@ -42,33 +42,47 @@ func (l Labels) all() []string {
 
 // Pick lets the service choose an open issue itself when no job is left.
 type Pick struct {
-	Label   string   `json:"label"`
+	Labels  []string `json:"labels"` // in order of preference
 	Exclude []string `json:"exclude"`
+}
+
+// The values of Review.Client.
+const (
+	ClientCopilot = "copilot"
+	ClientClaude  = "claude"
+)
+
+// Review names the program and the model that review every result.
+type Review struct {
+	Client string `json:"client"`
+	Model  string `json:"model"`
 }
 
 // Settings is one repository's .vh-adlc/jobs.yaml.
 type Settings struct {
 	SchemaVersion      int               `json:"schema_version"`
+	Review             Review            `json:"review"`
 	Labels             Labels            `json:"labels"`
 	BranchPrefix       string            `json:"branch_prefix"`
 	TimeLimitMinutes   int               `json:"time_limit_minutes"`
+	MaxSteps           int               `json:"max_steps"`
 	WeeklyLimitPercent int               `json:"weekly_limit_percent"`
 	MinFreeGB          int               `json:"min_free_gb"`
 	Instructions       string            `json:"instructions"`
+	ReviewInstructions string            `json:"review_instructions"`
 	Setup              []string          `json:"setup"`
 	Checks             []string          `json:"checks"`
 	Env                map[string]string `json:"env"`
 	Read               []string          `json:"read"`
 	Network            bool              `json:"network"`
 	Model              string            `json:"model"`
-	ReviewModel        string            `json:"review_model"`
 	ReasoningEffort    string            `json:"reasoning_effort"`
 	Deliver            string            `json:"deliver"`
 	Pick               *Pick             `json:"pick"`
 }
 
 // loginPaths are the places under a home directory that hold logins.
-var loginPaths = []string{".ssh", ".aws", ".kube", ".docker", ".config/gh", ".config/gcloud", ".netrc", ".git-credentials", ".codex"}
+var loginPaths = []string{".ssh", ".aws", ".kube", ".docker", ".copilot", ".claude", ".config/gh", ".config/gcloud", ".netrc", ".git-credentials", ".codex"}
 
 // socketPaths hold local sockets and process environments, which reach the
 // host's services and the user's logins.
@@ -77,7 +91,11 @@ var socketPaths = []string{"/run", "/var/run", "/proc"}
 var (
 	branchPrefix = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*/$`)
 	envName      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	loginName    = regexp.MustCompile(`(?i)(TOKEN|SECRET|PASSWORD|CREDENTIAL|API_?KEY|PRIVATE_KEY)`)
+	// Families other than the builder's. Codex builds with OpenAI models. A name
+	// that matches none of these is refused, so a new one is added here on purpose.
+	claudeModel = regexp.MustCompile(`(?i)^(claude-(fable|opus|sonnet|haiku)-[a-z0-9.-]+|fable|opus|sonnet|haiku)$`)
+	otherModel  = regexp.MustCompile(`(?i)^gemini-[a-z0-9.-]+$`)
+	loginName   = regexp.MustCompile(`(?i)(TOKEN|SECRET|PASSWORD|CREDENTIAL|API_?KEY|PRIVATE_KEY)`)
 )
 
 // reservedEnv are the variables the service sets itself.
@@ -98,7 +116,7 @@ func ParseSettings(input []byte, home string, logins ...string) (*Settings, erro
 	}
 	s := Settings{
 		Labels: defaultLabels(), BranchPrefix: "job/", TimeLimitMinutes: 90,
-		WeeklyLimitPercent: 80, MinFreeGB: 20, Deliver: DeliverBranch,
+		MaxSteps: 10, WeeklyLimitPercent: 100, MinFreeGB: 20, Deliver: DeliverBranch,
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -117,6 +135,9 @@ func (s *Settings) validate(home string, logins []string) error {
 	if s.SchemaVersion != 1 {
 		return errors.New("schema_version must be 1")
 	}
+	if err := s.Review.validate(); err != nil {
+		return err
+	}
 	seen := map[string]bool{}
 	for _, l := range s.Labels.all() {
 		if strings.TrimSpace(l) == "" || strings.Contains(l, ",") {
@@ -132,16 +153,28 @@ func (s *Settings) validate(home string, logins []string) error {
 		return fmt.Errorf("branch_prefix %q is not a plain path that ends in /", s.BranchPrefix)
 	case s.TimeLimitMinutes < 1:
 		return errors.New("time_limit_minutes must be at least 1")
+	case s.MaxSteps < 1:
+		return errors.New("max_steps must be at least 1")
 	case s.WeeklyLimitPercent < 1 || s.WeeklyLimitPercent > 100:
 		return errors.New("weekly_limit_percent must be between 1 and 100")
 	case s.MinFreeGB < 0:
 		return errors.New("min_free_gb must not be negative")
-	case s.Instructions != "" && !filepath.IsLocal(s.Instructions):
-		return fmt.Errorf("instructions %q is not a path in the repository", s.Instructions)
 	case s.Deliver != DeliverBranch && s.Deliver != DeliverPush && s.Deliver != DeliverPullRequest:
 		return fmt.Errorf("deliver %q is not branch, push or pull_request", s.Deliver)
-	case s.Pick != nil && strings.TrimSpace(s.Pick.Label) == "":
-		return errors.New("pick needs a label")
+	case s.Pick != nil && len(s.Pick.Labels) == 0:
+		return errors.New("pick needs labels")
+	}
+	for _, p := range []string{s.Instructions, s.ReviewInstructions} {
+		if p != "" && !filepath.IsLocal(p) {
+			return fmt.Errorf("instructions %q is not a path in the repository", p)
+		}
+	}
+	if s.Pick != nil {
+		for _, l := range s.Pick.Labels {
+			if strings.TrimSpace(l) == "" || seen[strings.ToLower(l)] {
+				return fmt.Errorf("pick may not use the label %q", l)
+			}
+		}
 	}
 	for name := range s.Env {
 		if !envName.MatchString(name) || reservedEnv[name] || loginName.MatchString(name) {
@@ -189,4 +222,29 @@ func readPath(p, home string, logins []string) (string, error) {
 func within(path, dir string) bool {
 	rel, err := filepath.Rel(dir, path)
 	return err == nil && (rel == "." || filepath.IsLocal(rel))
+}
+
+func (r Review) validate() error {
+	switch r.Client {
+	case ClientCopilot:
+		if !claudeModel.MatchString(r.Model) && !otherModel.MatchString(r.Model) {
+			return fmt.Errorf("review model %q is not from a known family other than the builder's", r.Model)
+		}
+	case ClientClaude:
+		if !claudeModel.MatchString(r.Model) {
+			return fmt.Errorf("review model %q is not a model the claude client runs", r.Model)
+		}
+	default:
+		return fmt.Errorf("review needs the client %s or %s", ClientCopilot, ClientClaude)
+	}
+	return nil
+}
+
+// EnvFor returns the variables for one worker, with {worker} filled in.
+func (s *Settings) EnvFor(worker string) map[string]string {
+	out := make(map[string]string, len(s.Env))
+	for name, v := range s.Env {
+		out[name] = strings.ReplaceAll(v, "{worker}", worker)
+	}
+	return out
 }

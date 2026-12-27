@@ -92,3 +92,80 @@ func TestTrustPermissionError(t *testing.T) {
 		t.Error("an unreadable permission was treated as an answer")
 	}
 }
+
+func TestClaimed(t *testing.T) {
+	permission := func(login string) (string, error) {
+		return map[string]string{"writer": "write", "stranger": "read"}[login], nil
+	}
+	claim := func(id int64, actor, worker string, at time.Time) Comment {
+		return Comment{ID: id, Author: actor, Body: ClaimText(worker, at)}
+	}
+	cases := []struct {
+		name     string
+		comments []Comment
+		want     string
+	}{
+		{"none", nil, ""},
+		{"the first of two", []Comment{claim(8, "writer", "b", t0), claim(7, "writer", "a", t0)}, "a"},
+		{"a stranger's", []Comment{claim(1, "stranger", "x", t0), claim(2, "writer", "a", t0)}, "a"},
+		{"one for an earlier label", []Comment{claim(1, "writer", "x", t0.Add(-time.Hour)), claim(2, "writer", "a", t0)}, "a"},
+		{"one that quotes a claim", []Comment{
+			{ID: 1, Author: "writer", Body: "> " + ClaimText("x", t0)}, claim(2, "writer", "a", t0),
+		}, "a"},
+		{"ordinary talk", []Comment{{ID: 1, Author: "writer", Body: "taken"}}, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := Claimed(c.comments, t0, permission)
+			if err != nil || got != c.want {
+				t.Errorf("claimed by %q, %v, want %q", got, err, c.want)
+			}
+		})
+	}
+	if _, err := Claimed([]Comment{claim(1, "writer", "a", t0)}, t0, func(string) (string, error) { return "", errTest }); err == nil {
+		t.Error("an unreadable permission was treated as an answer")
+	}
+}
+
+func TestPickable(t *testing.T) {
+	permission := func(login string) (string, error) {
+		return map[string]string{"writer": "write", "triager": "read"}[login], nil
+	}
+	pick := Pick{Labels: []string{"bug", "accepted"}, Exclude: []string{"security"}}
+	cases := []struct {
+		name   string
+		change func(*Issue)
+		ok     bool
+	}{
+		{"a writer's bug", func(*Issue) {}, true},
+		{"another letter case", func(i *Issue) { i.Labels = []string{"Bug"} }, true},
+		{"no pick label", func(i *Issue) { i.Labels = []string{"docs"} }, false},
+		{"an excluded label", func(i *Issue) { i.Labels = append(i.Labels, "Security") }, false},
+		{"one that needs a person", func(i *Issue) { i.Labels = append(i.Labels, "codex-needs-person") }, false},
+		{"one that is ready", func(i *Issue) { i.Labels = append(i.Labels, "codex-ready") }, false},
+		{"assigned", func(i *Issue) { i.Assigned = true }, false},
+		{"a linked pull request", func(i *Issue) { i.HasPullRequest = true }, false},
+		{"a stranger's", func(i *Issue) { i.Author = "stranger" }, false},
+		{"a deleted author", func(i *Issue) { i.Author = "" }, false},
+		{"last edited by the writer", func(i *Issue) { i.LastEditedAt, i.Editor = t0, "writer" }, true},
+		{"last edited by a triager", func(i *Issue) { i.LastEditedAt, i.Editor = t0, "triager" }, false},
+		{"edited by a deleted account", func(i *Issue) { i.LastEditedAt = t0 }, false},
+		{"a title changed by a triager", func(i *Issue) {
+			i.Events = []Event{{Renamed: true, Actor: "triager", At: t0}, {Renamed: true, Actor: "writer", At: t0.Add(time.Hour)}}
+		}, false},
+		{"a title changed by a writer", func(i *Issue) { i.Events = []Event{{Renamed: true, Actor: "writer", At: t0}} }, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			i := Issue{Number: 1, Author: "writer", Labels: []string{"bug"}}
+			c.change(&i)
+			ok, err := Pickable(i, pick, labels, permission)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok != c.ok {
+				t.Errorf("pickable = %v, want %v", ok, c.ok)
+			}
+		})
+	}
+}
