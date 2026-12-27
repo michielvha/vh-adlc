@@ -6,15 +6,15 @@ import (
 )
 
 func TestParseSettingsDefaults(t *testing.T) {
-	s, err := ParseSettings([]byte("schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\n"), "/home/u")
+	s, err := ParseSettings([]byte("schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\n"), "/home/u")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Labels{Job: "codex", Priority: "codex-priority", Running: "codex-running", Ready: "codex-ready", NeedsPerson: "codex-needs-person"}
+	want := Labels{Job: "agent-job", Priority: "agent-job-priority", Running: "agent-job-running", Ready: "agent-job-ready", NeedsPerson: "agent-job-needs-person"}
 	if s.Labels != want {
 		t.Errorf("labels = %+v, want %+v", s.Labels, want)
 	}
-	if s.BranchPrefix != "job/" || s.TimeLimitMinutes != 90 || s.WeeklyLimitPercent != 100 || s.MaxSteps != 10 || s.MinFreeGB != 20 {
+	if s.BranchPrefix != "job/" || s.TimeLimitMinutes != 90 || s.Builders[0].Share() != 100 || s.MaxSteps != 10 || s.MinFreeGB != 20 {
 		t.Errorf("defaults = %+v", s)
 	}
 	if s.Deliver != DeliverBranch || s.Network || s.Pick != nil {
@@ -24,10 +24,13 @@ func TestParseSettingsDefaults(t *testing.T) {
 
 func TestParseSettingsKeepsGivenValues(t *testing.T) {
 	s, err := ParseSettings([]byte(`schema_version: 1
-review: {client: claude, model: claude-opus-5-6}
+review: {harness: claude, model: claude-opus-5-6}
 labels:
   job: agent
-weekly_limit_percent: 50
+builders:
+  - harness: codex
+    model: gpt-x
+    weekly_limit_percent: 50
 network: true
 checks:
   - go test ./...
@@ -44,10 +47,10 @@ pick:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Labels.Job != "agent" || s.Labels.Ready != "codex-ready" {
+	if s.Labels.Job != "agent" || s.Labels.Ready != "agent-job-ready" {
 		t.Errorf("a given label replaced the other defaults: %+v", s.Labels)
 	}
-	if s.WeeklyLimitPercent != 50 || !s.Network || s.Deliver != DeliverPullRequest || s.Env["GOFLAGS"] != "-mod=readonly" {
+	if len(s.Builders) != 1 || s.Builders[0].Share() != 50 || s.Builders[0].Model != "gpt-x" || !s.Network || s.Deliver != DeliverPullRequest || s.Env["GOFLAGS"] != "-mod=readonly" {
 		t.Errorf("settings = %+v", s)
 	}
 	if got := strings.Join(s.Read, " "); got != "/home/u/go/bin /opt/tool" {
@@ -60,29 +63,35 @@ pick:
 
 func TestParseSettingsRefuses(t *testing.T) {
 	cases := map[string]string{
-		"no version":             "review: {client: copilot, model: claude-opus-5.6}\n",
-		"another version":        "schema_version: 2\nreview: {client: copilot, model: claude-opus-5.6}\n",
-		"an unknown field":       "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nnetwrok: true\n",
-		"an unknown label field": "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nlabels: {jobs: x}\n",
-		"a wrong type":           "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nnetwork: yes please\n",
-		"merging":                "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\ndeliver: merge\n",
-		"two equal labels":       "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nlabels: {ready: codex}\n",
-		"equal but for case":     "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nlabels: {ready: Codex}\n",
-		"an empty label":         "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nlabels: {job: ''}\n",
-		"no review":              "schema_version: 1\n",
-		"an unknown client":      "schema_version: 1\nreview: {client: codex, model: claude-opus-5.6}\n",
-		"no steps":               "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nmax_steps: 0\n",
-		"a pick of a state":      "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\npick: {labels: [Codex-Ready]}\n",
-		"review rules outside":   "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nreview_instructions: /etc/x\n",
-		"no time limit":          "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\ntime_limit_minutes: 0\n",
-		"more than the week":     "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nweekly_limit_percent: 101\n",
-		"a branch option":        "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nbranch_prefix: --force\n",
-		"a branch space":         "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nbranch_prefix: 'a b/'\n",
-		"a pick without label":   "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\npick: {exclude: [x]}\n",
-		"env that sets HOME":     "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nenv: {HOME: /home/u}\n",
-		"env that sets a token":  "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nenv: {GH_TOKEN: x}\n",
-		"an env name":            "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nenv: {'A=B': x}\n",
-		"instructions outside":   "schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\ninstructions: ../rules.md\n",
+		"no version":               "builders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\n",
+		"another version":          "schema_version: 2\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\n",
+		"an unknown field":         "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nnetwrok: true\n",
+		"an unknown label field":   "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nlabels: {jobs: x}\n",
+		"a wrong type":             "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nnetwork: yes please\n",
+		"merging":                  "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\ndeliver: merge\n",
+		"two equal labels":         "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nlabels: {ready: agent-job}\n",
+		"equal but for case":       "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nlabels: {ready: Agent-Job}\n",
+		"an empty label":           "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nlabels: {job: ''}\n",
+		"no review":                "schema_version: 1\n",
+		"an unknown reviewer":      "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: codex, model: claude-opus-5.6}\n",
+		"no steps":                 "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nmax_steps: 0\n",
+		"a pick of a state":        "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\npick: {labels: [Agent-Job-Ready]}\n",
+		"review rules outside":     "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nreview_instructions: /etc/x\n",
+		"no time limit":            "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\ntime_limit_minutes: 0\n",
+		"more than the week":       "schema_version: 1\nbuilders: [{harness: codex, weekly_limit_percent: 101}]\nreview: {harness: copilot, model: claude-opus-5.6}\n",
+		"none of the week":         "schema_version: 1\nbuilders: [{harness: codex, weekly_limit_percent: 0}]\nreview: {harness: copilot, model: claude-opus-5.6}\n",
+		"no builder":               "schema_version: 1\nreview: {harness: copilot, model: claude-opus-5.6}\n",
+		"an empty builder list":    "schema_version: 1\nbuilders: []\nreview: {harness: copilot, model: claude-opus-5.6}\n",
+		"an unproven builder":      "schema_version: 1\nbuilders: [{harness: codex}, {harness: claude}]\nreview: {harness: copilot, model: claude-opus-5.6}\n",
+		"a builder twice":          "schema_version: 1\nbuilders: [{harness: codex}, {harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\n",
+		"an unknown builder field": "schema_version: 1\nbuilders: [{harness: codex, sandbox: off}]\nreview: {harness: copilot, model: claude-opus-5.6}\n",
+		"a branch option":          "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nbranch_prefix: --force\n",
+		"a branch space":           "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nbranch_prefix: 'a b/'\n",
+		"a pick without label":     "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\npick: {exclude: [x]}\n",
+		"env that sets HOME":       "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nenv: {HOME: /home/u}\n",
+		"env that sets a token":    "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nenv: {GH_TOKEN: x}\n",
+		"an env name":              "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nenv: {'A=B': x}\n",
+		"instructions outside":     "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\ninstructions: ../rules.md\n",
 	}
 	for name, in := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -102,12 +111,12 @@ func TestParseSettingsRefusesLoginPaths(t *testing.T) {
 		"~/.codex/auth.json", "~/.copilot", "~/.claude/x", "/srv/codex", "/srv/codex/auth.json", "/srv", "relative", "/run", "/run/user/1000", "/proc", "~other/x",
 	}
 	for _, p := range refused {
-		if _, err := ParseSettings([]byte("schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nread: ['"+p+"']\n"), "/home/u", "/srv/codex"); err == nil {
+		if _, err := ParseSettings([]byte("schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nread: ['"+p+"']\n"), "/home/u", "/srv/codex"); err == nil {
 			t.Errorf("read path %q was accepted", p)
 		}
 	}
 	for _, p := range []string{"~/go", "~/.cargo/bin", "~/.sshx", "/opt/tool", "~/.config/tool"} {
-		if _, err := ParseSettings([]byte("schema_version: 1\nreview: {client: copilot, model: claude-opus-5.6}\nread: ['"+p+"']\n"), "/home/u", "/srv/codex"); err != nil {
+		if _, err := ParseSettings([]byte("schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\nread: ['"+p+"']\n"), "/home/u", "/srv/codex"); err != nil {
 			t.Errorf("read path %q was refused: %v", p, err)
 		}
 	}
@@ -116,8 +125,8 @@ func TestParseSettingsRefusesLoginPaths(t *testing.T) {
 // Codex builds with OpenAI models, so none of them may review, and neither may
 // a model whose family is not known.
 func TestParseSettingsReviewModel(t *testing.T) {
-	parse := func(client, model string) error {
-		_, err := ParseSettings([]byte("schema_version: 1\nreview: {client: "+client+", model: '"+model+"'}\n"), "/home/u")
+	parse := func(harness, model string) error {
+		_, err := ParseSettings([]byte("schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: "+harness+", model: '"+model+"'}\n"), "/home/u")
 		return err
 	}
 	for _, m := range []string{"claude-opus-5.6", "claude-sonnet-5-6", "Claude-Opus-5.6", "gemini-3-pro", "opus"} {
@@ -131,7 +140,7 @@ func TestParseSettingsReviewModel(t *testing.T) {
 		}
 	}
 	if err := parse("claude", "gemini-3-pro"); err == nil {
-		t.Error("the claude client was given a model it cannot run")
+		t.Error("the claude harness was given a model it cannot run")
 	}
 }
 

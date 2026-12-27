@@ -21,8 +21,8 @@ func labelled(n int, names ...string) Issue {
 
 func TestOrder(t *testing.T) {
 	in := []Issue{
-		labelled(9, "codex"), labelled(4, "codex"), labelled(12, "codex", "codex-priority"),
-		labelled(11, "Codex", "Codex-Priority"), labelled(1, "codex", "codex-running"), labelled(2, "bug"),
+		labelled(9, "agent-job"), labelled(4, "agent-job"), labelled(12, "agent-job", "agent-job-priority"),
+		labelled(11, "Agent-Job", "Agent-Job-Priority"), labelled(1, "agent-job", "agent-job-running"), labelled(2, "bug"),
 	}
 	var got []int
 	for _, i := range Order(in, labels) {
@@ -36,7 +36,7 @@ func TestOrder(t *testing.T) {
 func TestTrust(t *testing.T) {
 	permissions := map[string]string{"writer": "write", "admin": "admin", "triager": "read", "stranger": "none"}
 	permission := func(login string) (string, error) { return permissions[login], nil }
-	event := func(actor string, at time.Time) Event { return Event{Label: "codex", Actor: actor, At: at} }
+	event := func(actor string, at time.Time) Event { return Event{Label: "agent-job", Actor: actor, At: at} }
 	cases := []struct {
 		name   string
 		change func(*Issue)
@@ -46,7 +46,7 @@ func TestTrust(t *testing.T) {
 		{"an administrator", func(i *Issue) { i.Events = []Event{event("admin", t0)} }, true},
 		{"a triager", func(i *Issue) { i.Events = []Event{event("triager", t0)} }, false},
 		{"a stranger through an issue template", func(i *Issue) { i.Events = []Event{event("stranger", t0)} }, false},
-		{"a bot", func(i *Issue) { i.Events = []Event{{Label: "codex", Actor: "writer", Bot: true, At: t0}} }, false},
+		{"a bot", func(i *Issue) { i.Events = []Event{{Label: "agent-job", Actor: "writer", Bot: true, At: t0}} }, false},
 		{"a deleted account", func(i *Issue) { i.Events = []Event{event("", t0)} }, false},
 		{"no event for the label", func(i *Issue) { i.Events = nil }, false},
 		{"a writer's other label", func(i *Issue) {
@@ -68,11 +68,11 @@ func TestTrust(t *testing.T) {
 			i.LastEditedAt = t0.Add(time.Minute)
 			i.Events = append(i.Events, event("writer", t0.Add(time.Hour)))
 		}, true},
-		{"another letter case", func(i *Issue) { i.Events = []Event{{Label: "Codex", Actor: "writer", At: t0}} }, true},
+		{"another letter case", func(i *Issue) { i.Events = []Event{{Label: "Agent-Job", Actor: "writer", At: t0}} }, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			i := labelled(1, "codex")
+			i := labelled(1, "agent-job")
 			c.change(&i)
 			reason, err := Distrust(i, labels.Job, permission)
 			if err != nil {
@@ -87,7 +87,7 @@ func TestTrust(t *testing.T) {
 
 // A permission that cannot be read is an error to retry, never a verdict.
 func TestTrustPermissionError(t *testing.T) {
-	_, err := Distrust(labelled(1, "codex"), labels.Job, func(string) (string, error) { return "", errTest })
+	_, err := Distrust(labelled(1, "agent-job"), labels.Job, func(string) (string, error) { return "", errTest })
 	if err == nil {
 		t.Error("an unreadable permission was treated as an answer")
 	}
@@ -141,9 +141,9 @@ func TestPickable(t *testing.T) {
 		{"another letter case", func(i *Issue) { i.Labels = []string{"Bug"} }, true},
 		{"no pick label", func(i *Issue) { i.Labels = []string{"docs"} }, false},
 		{"an excluded label", func(i *Issue) { i.Labels = append(i.Labels, "Security") }, false},
-		{"one that needs a person", func(i *Issue) { i.Labels = append(i.Labels, "codex-needs-person") }, false},
-		{"one that is ready", func(i *Issue) { i.Labels = append(i.Labels, "codex-ready") }, false},
-		{"one that was a job before", func(i *Issue) { i.Events = []Event{{Label: "codex", Actor: "writer", At: t0}} }, false},
+		{"one that needs a person", func(i *Issue) { i.Labels = append(i.Labels, "agent-job-needs-person") }, false},
+		{"one that is ready", func(i *Issue) { i.Labels = append(i.Labels, "agent-job-ready") }, false},
+		{"one that was a job before", func(i *Issue) { i.Events = []Event{{Label: "agent-job", Actor: "writer", At: t0}} }, false},
 		{"more events than were read", func(i *Issue) { i.Truncated = true }, false},
 		{"closed", func(i *Issue) { i.Closed = true }, false},
 		{"assigned", func(i *Issue) { i.Assigned = true }, false},

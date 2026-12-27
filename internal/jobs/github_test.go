@@ -34,7 +34,7 @@ func newFake(t *testing.T) *fakeGitHub {
 		t: t, now: t0, login: "service", access: map[string]string{"service": "write", "writer": "write", "stranger": "read"},
 		issue: Issue{Number: 7, Title: "title", Body: "first text", Author: "stranger"},
 	}
-	f.label("writer", "codex")
+	f.label("writer", "agent-job")
 	return f
 }
 
@@ -196,12 +196,12 @@ func take(t *testing.T, g *GitHub, worker string) Taken {
 
 func TestTake(t *testing.T) {
 	f := newFake(t)
-	f.label("writer", "codex-needs-person")
+	f.label("writer", "agent-job-needs-person")
 	got := take(t, f.client(), "a-1")
 	if !got.OK || got.Reason != "" || got.Issue.Body != "first text" || got.Request != first {
 		t.Errorf("take = %+v", got)
 	}
-	if !f.has("codex-running") {
+	if !f.has("agent-job-running") {
 		t.Errorf("labels = %v, want only the running label", f.issue.Labels)
 	}
 	if again := take(t, f.client(), "b-1"); again.OK {
@@ -216,8 +216,8 @@ func TestTakeRefuses(t *testing.T) {
 	}{
 		"labelled by a reader": {func(f *fakeGitHub) { f.issue.Events[0].Actor = "stranger" }, true},
 		"edited after":         {func(f *fakeGitHub) { f.now = f.now.Add(time.Minute); f.edit("other") }, true},
-		"label taken off":      {func(f *fakeGitHub) { f.unlabel("codex") }, false},
-		"already running":      {func(f *fakeGitHub) { f.label("service", "codex-running") }, false},
+		"label taken off":      {func(f *fakeGitHub) { f.unlabel("agent-job") }, false},
+		"already running":      {func(f *fakeGitHub) { f.label("service", "agent-job-running") }, false},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -294,7 +294,7 @@ func TestTakeInterrupted(t *testing.T) {
 				t.Fatalf("error = %v, want the interruption", err)
 			}
 			got := take(t, f.client(), "a-1")
-			if !got.OK || got.Reason != "" || !f.has("codex-running") || len(f.comments) != 1 {
+			if !got.OK || got.Reason != "" || !f.has("agent-job-running") || len(f.comments) != 1 {
 				t.Errorf("take = %+v, labels %v, %d comments", got, f.issue.Labels, len(f.comments))
 			}
 		})
@@ -314,8 +314,8 @@ func TestTakeWhileLabelledAgain(t *testing.T) {
 				}
 				f.edit("second text")
 				f.now = f.now.Add(time.Second)
-				f.unlabel("codex")
-				f.label("writer", "codex")
+				f.unlabel("agent-job")
+				f.label("writer", "agent-job")
 				if interrupted {
 					return errTest
 				}
@@ -330,7 +330,7 @@ func TestTakeWhileLabelledAgain(t *testing.T) {
 			} else if err != nil {
 				t.Fatal(err)
 			}
-			waiting := f.issue.Has("codex")
+			waiting := f.issue.Has("agent-job")
 			if !got.OK || got.Reason != "" || (got.Issue.Body == "second text") == waiting {
 				t.Errorf("take = %+v while the new label waits: %v", got, waiting)
 			}
@@ -340,7 +340,7 @@ func TestTakeWhileLabelledAgain(t *testing.T) {
 
 func TestFinish(t *testing.T) {
 	for _, ready := range []bool{true, false} {
-		want := map[bool]string{true: "codex-ready", false: "codex-needs-person"}[ready]
+		want := map[bool]string{true: "agent-job-ready", false: "agent-job-needs-person"}[ready]
 		done := func(t *testing.T, f *fakeGitHub) {
 			t.Helper()
 			if err := f.client().Finish(t.Context(), 7, first, ready, "thanks @writer"); err != nil {
@@ -376,15 +376,15 @@ func TestFinish(t *testing.T) {
 			start(f)
 			f.after = func(n int) error {
 				if n == at {
-					f.label("writer", "codex")
+					f.label("writer", "agent-job")
 				}
 				return nil
 			}
 			done(t, f)
-			if !f.issue.Has("codex") || f.issue.Has("codex-running") {
+			if !f.issue.Has("agent-job") || f.issue.Has("agent-job-running") {
 				t.Fatalf("labels = %v, want the new request to wait", f.issue.Labels)
 			}
-			if got := take(t, f.client(), "b-1"); !got.OK || !f.has("codex-running") {
+			if got := take(t, f.client(), "b-1"); !got.OK || !f.has("agent-job-running") {
 				t.Errorf("take = %+v, labels %v", got, f.issue.Labels)
 			}
 		})
@@ -412,7 +412,7 @@ func TestTakePicked(t *testing.T) {
 
 	f := newFake(t)
 	f.pickable()
-	if got := pickBy(t, f, "a-1"); !got.OK || got.Reason != "" || got.Request != picked || !f.has("bug", "codex-running") {
+	if got := pickBy(t, f, "a-1"); !got.OK || got.Reason != "" || got.Request != picked || !f.has("bug", "agent-job-running") {
 		t.Errorf("take = %+v, labels %v", got, f.issue.Labels)
 	}
 	if err := f.client().Finish(t.Context(), 7, picked, false, "x"); err != nil {
@@ -443,13 +443,13 @@ func TestTakePicked(t *testing.T) {
 		f.before = func(n int) error {
 			if n == at {
 				f.before = nil
-				f.label("writer", "codex")
+				f.label("writer", "agent-job")
 				other = take(t, f.client(), "b-1")
 			}
 			return nil
 		}
 		one := pickBy(t, f, "a-1")
-		if one.OK && other.OK || !one.OK && !other.OK && !f.issue.Has("codex") {
+		if one.OK && other.OK || !one.OK && !other.OK && !f.issue.Has("agent-job") {
 			t.Errorf("picked %+v, taken by label %+v, labels %v", one, other, f.issue.Labels)
 		}
 	})
@@ -473,7 +473,7 @@ func TestTakePicked(t *testing.T) {
 func TestFinishWithANewRequest(t *testing.T) {
 	for name, when := range map[string]func(*fakeGitHub) bool{
 		"before the end":    func(*fakeGitHub) bool { return true },
-		"after the outcome": func(f *fakeGitHub) bool { return f.issue.Has("codex-ready") },
+		"after the outcome": func(f *fakeGitHub) bool { return f.issue.Has("agent-job-ready") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFake(t)
@@ -481,17 +481,17 @@ func TestFinishWithANewRequest(t *testing.T) {
 			f.now = f.now.Add(time.Minute)
 			f.before = func(int) error {
 				if when(f) {
-					f.label("writer", "codex")
+					f.label("writer", "agent-job")
 				}
 				return nil
 			}
 			if err := f.client().Finish(t.Context(), 7, first, true, "x"); err != nil {
 				t.Fatal(err)
 			}
-			if !f.has("codex") {
+			if !f.has("agent-job") {
 				t.Errorf("labels = %v, want only the new request", f.issue.Labels)
 			}
-			shown := slices.ContainsFunc(f.issue.Events, func(e Event) bool { return e.Label == "codex-ready" })
+			shown := slices.ContainsFunc(f.issue.Events, func(e Event) bool { return e.Label == "agent-job-ready" })
 			if name == "before the end" && shown {
 				t.Error("the issue was marked ready while a new request waited")
 			}
@@ -511,10 +511,10 @@ func TestFinishAfterTheNextTake(t *testing.T) {
 	take(t, f.client(), "a-1")
 	finish()
 	f.now = f.now.Add(time.Minute)
-	f.label("writer", "codex")
+	f.label("writer", "agent-job")
 	take(t, f.client(), "b-1")
 	finish()
-	if !f.has("codex-running") {
+	if !f.has("agent-job-running") {
 		t.Errorf("labels = %v, want the other worker's", f.issue.Labels)
 	}
 }

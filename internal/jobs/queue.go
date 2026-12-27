@@ -90,7 +90,7 @@ func newestLabel(i Issue, label string) *Event {
 	return set
 }
 
-// Distrust returns why an issue may not be given to Codex, or "" when a person
+// Distrust returns why an issue may not be given to a builder, or "" when a person
 // with write access set the job label and the text has not changed since.
 func Distrust(i Issue, job string, permission Permission) (string, error) {
 	set := newestLabel(i, job)

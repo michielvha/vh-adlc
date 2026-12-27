@@ -33,7 +33,10 @@ type Labels struct {
 }
 
 func defaultLabels() Labels {
-	return Labels{Job: "codex", Priority: "codex-priority", Running: "codex-running", Ready: "codex-ready", NeedsPerson: "codex-needs-person"}
+	return Labels{
+		Job: "agent-job", Priority: "agent-job-priority", Running: "agent-job-running",
+		Ready: "agent-job-ready", NeedsPerson: "agent-job-needs-person",
+	}
 }
 
 func (l Labels) all() []string {
@@ -46,27 +49,44 @@ type Pick struct {
 	Exclude []string `json:"exclude"`
 }
 
-// The values of Review.Client.
+// The harnesses the service knows. Only codex may build.
 const (
-	ClientCopilot = "copilot"
-	ClientClaude  = "claude"
+	HarnessCodex   = "codex"
+	HarnessCopilot = "copilot"
+	HarnessClaude  = "claude"
 )
 
-// Review names the program and the model that review every result.
+// BuilderSettings is one entry of the builders a repository uses.
+type BuilderSettings struct {
+	Harness            string `json:"harness"`
+	Model              string `json:"model"`
+	ReasoningEffort    string `json:"reasoning_effort"`
+	WeeklyLimitPercent *int   `json:"weekly_limit_percent"`
+}
+
+// Share is the part of the weekly allowance, in percent, that jobs may use.
+func (b BuilderSettings) Share() int {
+	if b.WeeklyLimitPercent == nil {
+		return 100
+	}
+	return *b.WeeklyLimitPercent
+}
+
+// Review names the harness and the model that review every result.
 type Review struct {
-	Client string `json:"client"`
-	Model  string `json:"model"`
+	Harness string `json:"harness"`
+	Model   string `json:"model"`
 }
 
 // Settings is one repository's .vh-adlc/jobs.yaml.
 type Settings struct {
 	SchemaVersion      int               `json:"schema_version"`
+	Builders           []BuilderSettings `json:"builders"` // the first is the default
 	Review             Review            `json:"review"`
 	Labels             Labels            `json:"labels"`
 	BranchPrefix       string            `json:"branch_prefix"`
 	TimeLimitMinutes   int               `json:"time_limit_minutes"`
 	MaxSteps           int               `json:"max_steps"`
-	WeeklyLimitPercent int               `json:"weekly_limit_percent"`
 	MinFreeGB          int               `json:"min_free_gb"`
 	Instructions       string            `json:"instructions"`
 	ReviewInstructions string            `json:"review_instructions"`
@@ -75,8 +95,6 @@ type Settings struct {
 	Env                map[string]string `json:"env"`
 	Read               []string          `json:"read"`
 	Network            bool              `json:"network"`
-	Model              string            `json:"model"`
-	ReasoningEffort    string            `json:"reasoning_effort"`
 	Deliver            string            `json:"deliver"`
 	Pick               *Pick             `json:"pick"`
 }
@@ -91,8 +109,9 @@ var socketPaths = []string{"/run", "/var/run", "/proc"}
 var (
 	branchPrefix = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*/$`)
 	envName      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	// Families other than the builder's. Codex builds with OpenAI models. A name
-	// that matches none of these is refused, so a new one is added here on purpose.
+	// Families other than the builder's. Codex, the only builder so far, uses
+	// OpenAI models. A name that matches none of these is refused, so a new one is
+	// added here on purpose.
 	claudeModel = regexp.MustCompile(`(?i)^(claude-(fable|opus|sonnet|haiku)-[a-z0-9.-]+|fable|opus|sonnet|haiku)$`)
 	otherModel  = regexp.MustCompile(`(?i)^gemini-[a-z0-9.-]+$`)
 	loginName   = regexp.MustCompile(`(?i)(TOKEN|SECRET|PASSWORD|CREDENTIAL|API_?KEY|PRIVATE_KEY)`)
@@ -116,7 +135,7 @@ func ParseSettings(input []byte, home string, logins ...string) (*Settings, erro
 	}
 	s := Settings{
 		Labels: defaultLabels(), BranchPrefix: "job/", TimeLimitMinutes: 90,
-		MaxSteps: 10, WeeklyLimitPercent: 100, MinFreeGB: 20, Deliver: DeliverBranch,
+		MaxSteps: 10, MinFreeGB: 20, Deliver: DeliverBranch,
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -134,6 +153,9 @@ func ParseSettings(input []byte, home string, logins ...string) (*Settings, erro
 func (s *Settings) validate(home string, logins []string) error {
 	if s.SchemaVersion != 1 {
 		return errors.New("schema_version must be 1")
+	}
+	if err := validateBuilders(s.Builders); err != nil {
+		return err
 	}
 	if err := s.Review.validate(); err != nil {
 		return err
@@ -155,8 +177,6 @@ func (s *Settings) validate(home string, logins []string) error {
 		return errors.New("time_limit_minutes must be at least 1")
 	case s.MaxSteps < 1:
 		return errors.New("max_steps must be at least 1")
-	case s.WeeklyLimitPercent < 1 || s.WeeklyLimitPercent > 100:
-		return errors.New("weekly_limit_percent must be between 1 and 100")
 	case s.MinFreeGB < 0:
 		return errors.New("min_free_gb must not be negative")
 	case s.Deliver != DeliverBranch && s.Deliver != DeliverPush && s.Deliver != DeliverPullRequest:
@@ -224,18 +244,37 @@ func within(path, dir string) bool {
 	return err == nil && (rel == "." || filepath.IsLocal(rel))
 }
 
+func validateBuilders(builders []BuilderSettings) error {
+	if len(builders) == 0 {
+		return errors.New("builders needs at least one entry")
+	}
+	seen := map[string]bool{}
+	for _, b := range builders {
+		switch {
+		case b.Harness != HarnessCodex:
+			return fmt.Errorf("%q is not proven as a builder; only %s is", b.Harness, HarnessCodex)
+		case seen[b.Harness]:
+			return fmt.Errorf("builder %s is listed twice", b.Harness)
+		case b.Share() < 1 || b.Share() > 100:
+			return errors.New("weekly_limit_percent must be between 1 and 100")
+		}
+		seen[b.Harness] = true
+	}
+	return nil
+}
+
 func (r Review) validate() error {
-	switch r.Client {
-	case ClientCopilot:
+	switch r.Harness {
+	case HarnessCopilot:
 		if !claudeModel.MatchString(r.Model) && !otherModel.MatchString(r.Model) {
 			return fmt.Errorf("review model %q is not from a known family other than the builder's", r.Model)
 		}
-	case ClientClaude:
+	case HarnessClaude:
 		if !claudeModel.MatchString(r.Model) {
-			return fmt.Errorf("review model %q is not a model the claude client runs", r.Model)
+			return fmt.Errorf("review model %q is not a model claude runs", r.Model)
 		}
 	default:
-		return fmt.Errorf("review needs the client %s or %s", ClientCopilot, ClientClaude)
+		return fmt.Errorf("review needs the harness %s or %s", HarnessCopilot, HarnessClaude)
 	}
 	return nil
 }
