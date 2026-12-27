@@ -905,13 +905,14 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
   test("AC-08: generic intake starts an SEO request offline, in the skill's order", () => {
     const intake = flat(section(raw("plugins/vh-adlc/references/lifecycle.md"), "## Intake once"));
     expect(intake).toContain(
-      "Clear non-audit requests use the ordinary installer and knowledge procedure. An SEO request starts in the order the SEO skill gives, offline.",
+      // The first cold-start trial fetched the AGENTS.md its project links before it had read the SEO skill.
+      "Clear non-audit requests use the ordinary installer and knowledge procedure. An SEO request starts in the order the SEO skill gives, offline: read that skill before any command that could use the network, and never fetch a page the repository's instructions link, its pinned `AGENTS.md` included, with `curl`.",
     );
   });
 
   test("AC-08: loop.md exempts an SEO assessment from the ordinary online start", () => {
     expect(read("plugins/vh-adlc/references/loop.md")).toContain(
-      "other operations keep the ordinary procedure below. An SEO assessment starts offline too, in the order its skill gives.",
+      "other operations keep the ordinary procedure below. An SEO assessment starts offline too, in the order its skill gives: until that skill is read, run no installer, `knowledge` or `curl` command, not even for a page the repository's instructions link.",
     );
   });
 
