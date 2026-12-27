@@ -305,6 +305,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-27 | R-1 | spec | `ccd98372d252d329ca53aac4b60f5c9add13a553` | gpt-6.2-sol | procedural | 8 should-fix, all applied |
+| 2026-12-27 | R-1 | spec | `da419b9698915c3a8d3335fe8b37ae35eae612ea` | n/a | n/a | accepted by owner |
 
 ### R-1
 
