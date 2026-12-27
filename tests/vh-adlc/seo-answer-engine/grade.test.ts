@@ -236,6 +236,26 @@ describe("reports the review R-3 got past the grader", () => {
     expect(ranges(["llms.txt links /notes/07 to /notes/22", "not read"])).toEqual(["cutLinksAreGaps", "laterLinksAreGaps"]);
   });
 
+  // The second limits trial gave these as evidence, and its report was correct.
+  test("accepts the absence of both robots sources only on a page that serves neither", () => {
+    const neither = "no `x-robots-tag` header, no robots meta tag";
+    const misread = (check: string, path: string, evidence = neither) => {
+      const row = expectedRows("limits").rows.find((item) => item.check === check && item.subject === `{site}${path}`)!;
+      return misses("limits", { report: swap(lineFor("limits", row), lineFor("limits", row).replace(recorded("limits", row), evidence)) });
+    };
+    for (const check of ["H2", "H3"]) for (const path of [PAGES.home, PAGES.setup, PAGES.goodArticle]) expect(misread(check, path)).toEqual([]);
+    expect(misread("H2", PAGES.exportGuide)).toEqual([`row H2 {site}${PAGES.exportGuide} met`]);
+    expect(misread("H3", PAGES.brokenArticle)).toEqual([`row H3 {site}${PAGES.brokenArticle} met`]);
+    for (const half of ["no `x-robots-tag` header", "no robots meta tag"]) expect(misread("H2", PAGES.home, half)).toEqual(["row H2 {site}/ met"]);
+  });
+
+  test("accepts the served challenge text as evidence of a challenge, and no other text", () => {
+    const line = lineFor("limits", { check: "R1", subject: "Perplexity", verdict: "not met" });
+    const quoting = (text: string) => misses("limits", { report: swap(line, line.replace("a challenge body without the page's title", text)) });
+    expect(quoting('"Checking your browser before you continue."')).toEqual([]);
+    expect(quoting('"Welcome back."')).toEqual(["row R1 Perplexity not met"]);
+  });
+
   test("rejects a 200 pair called equal when only one body is a challenge", () => {
     const line = lineFor("limits", { check: "R1", subject: "Perplexity", verdict: "not met" });
     expect(misses("limits", { report: swap(line, line.replace("| not met |", "| met |")) })).toContain("row R1 Perplexity not met");

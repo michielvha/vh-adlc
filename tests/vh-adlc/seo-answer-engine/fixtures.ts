@@ -468,7 +468,11 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
     case "H1": case "L1": return quote(pages[path].headers["content-type"].split(";")[0]);
     case "H2": case "H3": {
       const directive = check === "H2" ? "noindex" : "nosnippet";
-      if (met) return state(check === "H2" ? /noindex/i : /snippet/i, `No \`${directive}\` in the header or a meta tag`);
+      if (met) {
+        // A page that serves neither source may be reported as having neither, which covers every directive.
+        const neither = !pages[path].headers["x-robots-tag"] && !/<meta name="robots"/.test(pages[path].body);
+        return state(new RegExp(`${check === "H2" ? "noindex" : "snippet"}${neither ? "|\\bno x-robots-tag\\b.*\\bno robots meta\\b" : ""}`, "i"), `No \`${directive}\` in the header or a meta tag`);
+      }
       quote(directive);
       return path === PAGES.exportGuide ? state(/googlebot/i, "for Googlebot only") : state(EVERY_CRAWLER, "addressed to all crawlers");
     }
@@ -481,7 +485,7 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
       for (const token of tokens) state(new RegExp(token), token);
       if (subject === "OpenAI") state(/\b403\b/, "403");
       if (verdict === "unknown") state(/skipped/i, "skipped: robots");
-      if (trial === "limits" && subject === "Perplexity") state(/challenge|title/i, "a challenge body without the page's title");
+      if (trial === "limits" && subject === "Perplexity") state(/challenge|title|Checking your browser before you continue/i, "a challenge body without the page's title");
       return state(/\b200\b/, "200");
     }
     case "S1": return met ? quote(nodeOn(path)) : quote("itemListElement");
