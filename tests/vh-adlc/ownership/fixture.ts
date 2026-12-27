@@ -17,7 +17,7 @@ export function git(cwd: string, env: Env, ...args: string[]): string {
   return result.stdout.toString().trim();
 }
 
-export function fixture() {
+export function fixture({ traceGit = false } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "vh-ownership-")));
   const server = join(root, "server");
   const ssh = join(root, "fixture-ssh");
@@ -36,6 +36,7 @@ exec "$verb" "$VH_FIXTURE_GIT/team/$remote.git"
 `, { mode: 0o700 });
   const env = {
     ...gitEnvironment(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_SSH_VARIANT: "simple",
+    ...(traceGit ? { GIT_TRACE: join(root, "git.trace") } : {}),
     GIT_SSH_COMMAND: ssh, VH_FIXTURE_GIT: server, GIT_AUTHOR_NAME: "Fixture", GIT_AUTHOR_EMAIL: "fixture@example.invalid",
     GIT_COMMITTER_NAME: "Fixture", GIT_COMMITTER_EMAIL: "fixture@example.invalid",
     CODEX_THREAD_ID: "fixture-original-session", CODEX_SESSION_ID: undefined, CLAUDECODE: undefined, CLAUDE_CODE_SESSION_ID: undefined,

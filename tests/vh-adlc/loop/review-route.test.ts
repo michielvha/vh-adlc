@@ -4,6 +4,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { codexSession, prepareReviewClone, runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
 import { pidNamespaceAvailable, seatbeltAvailable } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 import { pagesStub } from "./pages-stub";
@@ -96,10 +97,30 @@ test.each(["sha1", "sha256"])("the private %s clone checks out the requested com
   const lock = join(".git", "objects", "maintenance.lock");
   writeFileSync(join(root, lock), "");
 
-  expect(prepareReviewClone(root, clone, target)).toBe(true);
+  expect(prepareReviewClone(root, clone, target)).toBeUndefined();
   expect(git(clone, "rev-parse", "HEAD")).toBe(target);
   expect(git(clone, "rev-parse", "origin/main")).toBe(base);
   expect(existsSync(join(clone, lock))).toBe(false);
+});
+
+test("the private clone can check out a partial clone with a missing historical blob", () => {
+  const { root: upstream } = repository();
+  const path = "src/app.txt";
+  const oldBlob = git(upstream, "rev-parse", `HEAD:${path}`);
+  git(upstream, "config", "uploadpack.allowFilter", "true");
+  writeFileSync(join(upstream, path), "new contents\n");
+  git(upstream, "commit", "-qam", "replace the old blob");
+  const parent = dirname(upstream);
+  const source = `${upstream}-partial`, clone = `${upstream}-private`;
+  made.push(source, clone);
+  git(parent, "clone", "-q", "--filter=blob:none", pathToFileURL(upstream).href, source);
+  expect(git(source, "rev-list", "--objects", "--missing=print", "HEAD")).toContain(`?${oldBlob}`);
+  const commit = git(source, "rev-parse", "HEAD");
+
+  expect(prepareReviewClone(source, clone, commit)).toBeUndefined();
+  expect(git(clone, "rev-parse", "HEAD")).toBe(commit);
+  expect(readFileSync(join(clone, path), "utf8")).toBe("new contents\n");
+  expect(git(source, "rev-list", "--objects", "--missing=print", "HEAD")).toContain(`?${oldBlob}`);
 });
 
 async function review(root: string, commit: string, script: string, options: { kind?: "spec" | "implementation"; scratch?: string[]; timeoutMs?: number; model?: string; pagesDir?: string } = {}): Promise<ReviewOutcome> {

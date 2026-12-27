@@ -79,10 +79,13 @@ test("a different effective push repository holds entry without changing either 
   }
 });
 
-test("the fixture push receiver has automatic maintenance disabled", () => {
-  const f = fixture();
+test("committing and pushing the ownership fixture starts no automatic Git maintenance", () => {
+  const f = fixture({ traceGit: true });
   try {
-    expect(f.git(f.bare, "config", "--local", "--default", "true", "--get", "maintenance.auto")).toBe("false");
+    const trace = readFileSync(join(f.root, "git.trace"), "utf8");
+    expect(trace).toMatch(/built-in: git commit\b/u);
+    expect(trace).toMatch(/built-in: git receive-pack\b/u);
+    expect(trace.split("\n").filter(line => /\bmaintenance run\b|\bgc --auto\b/u.test(line))).toEqual([]);
   } finally {
     f.cleanup();
   }
