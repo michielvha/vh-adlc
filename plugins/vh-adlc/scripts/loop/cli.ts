@@ -23,6 +23,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } from "./settings";
 import { reviewBoundaryAvailable, runReviewRoute, unreadableRepository } from "./review-route";
 import { contextReport, loopContext, type LoopContext } from "./procedure";
@@ -265,11 +266,31 @@ export async function main(argv: string[]): Promise<number> {
       document, commit, kind, docsRevision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin"),
       ...(kind === "spec" ? { scope: reviewScope(repo, document, commit) } : {}),
       recheck }, loopContext(policy));
-    const outcome = await runReviewRoute({ repo, commit, since: recheck?.since, kind, document, route: { model: route.model!, argv: route.argv, ...(route.model_attestation ? { model_attestation: route.model_attestation } : {}) }, prompt,
-      scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined,
-      convention: conventionText(need(options, "docs-revision")), pagesDir: docsCache(need(options, "docs-revision")) });
-    console.log(JSON.stringify({ role: route.role, ...outcome, ...(outcome.status === "ready" ? savedRecords(outcome.records) : {}) }));
-    return outcome.status === "ready" ? 0 : 3;
+    const cancellation = new AbortController();
+    const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+    const cancel = (signal: typeof signals[number]) => cancellation.abort(signal);
+    const stopped = () => ({ status: "pending" as const, reason: `the review was stopped by ${cancellation.signal.reason}` });
+    for (const signal of signals) process.on(signal, cancel);
+    try {
+      let outcome = await runReviewRoute({ repo, commit, since: recheck?.since, kind, document, route: { model: route.model!, argv: route.argv, ...(route.model_attestation ? { model_attestation: route.model_attestation } : {}) }, prompt,
+        scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined,
+        convention: conventionText(need(options, "docs-revision")), pagesDir: docsCache(need(options, "docs-revision")), signal: cancellation.signal })
+        .catch(async (error: unknown) => {
+          // A terminal can interrupt Git and the controller during a synchronous snapshot.
+          await setImmediate();
+          if (!cancellation.signal.aborted) throw error;
+          return stopped();
+        });
+      // Keep cancellation details the route already reported. Otherwise deliver queued signals before reporting or saving records.
+      if (outcome.status === "ready" || !cancellation.signal.aborted) {
+        await setImmediate();
+        if (cancellation.signal.aborted) outcome = stopped();
+      }
+      console.log(JSON.stringify({ role: route.role, ...outcome, ...(outcome.status === "ready" ? savedRecords(outcome.records) : {}) }));
+      return outcome.status === "ready" ? 0 : 3;
+    } finally {
+      for (const signal of signals) process.off(signal, cancel);
+    }
   }
   throw Error(`unknown command ${command ?? ""}; use route, context, rungs, ci, skip, delivery, isolation, claim, merge-eligibility, review or review-scope`);
 }
