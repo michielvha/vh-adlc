@@ -1,12 +1,12 @@
 // One advisory spec review and criterion-verdict implementation reviews (docs/specs/criterion-verdict-review.md).
 // The binary's gate and next step under the companion convention (AC-03, AC-04), and the plugin's switch on
-// that convention (AC-10, AC-11). The convention is fetched from vhco-pro/docs by commit, so this file needs
-// network access to GitHub, as the checker already does.
+// that convention (AC-10, AC-11). CI provides the pinned docs commits and release archive from disk.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { gitEnv, realBinary } from "./fixtures/build";
+import { docsSource } from "./fixtures/checker-inputs";
 
 // The companion convention: the merge of vhco-pro/docs PR 104, the revision the plugin pins.
 export const ADVISORY_DOCS = "5e8e154df41ad3c09f06c8231d8d47ccd7767e92";
@@ -31,7 +31,7 @@ beforeAll(() => {
   docs = join(home, "docs"); mkdirSync(docs);
   run(docs, home, ["git", "init", "-q"]);
   for (const sha of [ADVISORY_DOCS, OLDER_DOCS]) {
-    run(docs, home, ["git", "fetch", "-q", "--depth", "1", "https://github.com/vhco-pro/docs", sha]);
+    run(docs, home, ["git", "fetch", "-q", "--depth", "1", docsSource, sha]);
     run(docs, home, ["git", "update-ref", `refs/heads/r-${sha.slice(0, 8)}`, sha]);
   }
 }, 300_000);
