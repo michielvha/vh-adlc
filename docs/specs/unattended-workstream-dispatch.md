@@ -1,146 +1,292 @@
 ---
 status: draft
-status_description: "Returned to draft for a simpler design: a host service that works through labelled GitHub issues."
+status_description: "Rewritten to a host service that works through labelled issues; one spec review, the owner's answer to Q1 and acceptance are open."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
-goal: "Take an eligible GitHub issue from selection through verified evidence or an actionable decision in its workstream ledger, without a routine owner prompt."
+goal: "Codex works through labelled GitHub issues one after another on a host, without a chat that has to stay open."
 covers:
-  - plugins/vh-adlc/references/orchestrate.md
-  - plugins/vh-adlc/references/authority.md
-  - plugins/vh-adlc/scripts/host/
-  - tests/vh-adlc/evidence/unattended-workstream-closeout.ts
-  - tests/vh-adlc/evidence/unattended-workstream-fedora.sh
-  - tests/vh-adlc/evidence/unattended-workstream-fedora.ts
-  - tests/vh-adlc/evidence/unattended-workstream-fedora-verify.py
-  - tests/vh-adlc/workstream-dispatch.test.ts
+  - internal/jobs/
+  - cmd/vh-adlc/main.go
+  - cmd/vh-adlc/main_test.go
+  - plugins/vh-adlc/skills/vh-adlc-jobs/
+  - plugins/vh-adlc/references/jobs.md
+  - docs/user-guides/codex-jobs.md
+  - tests/vh-adlc/check.test.ts
 ---
 
-# Plan: Unattended workstream dispatch
+# Plan: Codex jobs from GitHub issues
 
-An opted-in host starts the worker for an eligible GitHub issue, and verified results wake the existing coordinator and advance the appropriate session.
+A small service on a Linux host takes GitHub issues with a label, gives each one to a fresh Codex run and has a
+second run review the result.
 
 ## Context
 
 ### Owner summary
 
-Keep the GitHub workstream ledger, its current owner, and the repository's admission and delivery rules. When the owner selects an issue for the pilot, the host claims it, opens its native Codex worker in an isolated worktree, and keeps the worker's identity. When a verified result changes what can run, the existing coordinator wakes up, checks the evidence and advances that issue. A live worker resumes in its original chat. If the worker was suspended and archived, the coordinator uses the existing handover to start its replacement in the same worktree. An owner decision holds the affected claim. Once the coordinator accounts for any worker or issued intent and releases that claim's slot, another eligible issue can proceed. The ledger shows verified delivery or the specific blocker against the issue and revision. A local pass can leave work ready for delivery. A verified change to a recorded delivery gate wakes the coordinator for that same claim. The ledger tracks delivery, issue closure, checkout removal and chat archival separately. Closeout keeps the transcript and landed revision or delivered branch reachable from the ledger. The worker shows in the normal Remote Control workstream view from launch, including while it waits on evidence, approval or delivery. Opening it by link is optional. Unread status is independent of work state. During a handover the replacement remains visible with the same issue, and suspended work stays visible in the workstream with its blocker and handoff.
+You label an issue `codex`, from a chat or from your phone, and it becomes a job. A service on your own machine takes
+the jobs one by one: first those with the priority label, then the oldest. Each job gets a new Codex run in its own
+worktree and branch, with a time limit. A second, read-only run then compares the result with the issue. If it finds
+something, Codex gets one round to fix it. After that the issue is labelled ready or needs a person, with a comment that
+says what happened. The next job starts either way.
 
-The pilot is opt-in and starts on one Codex host. Claude's existing native messaging continues to serve the same workstream rules. The isolated Fedora fixture left its second ticket held. The subsequent live trial picked up one selected issue and registered one native worker. Mac Recents and Fedora Remote Control history listed that worker after a registration-only turn and before its single implementation turn. The paired observation in the enrolled workstream section remains open. The queued result woke the existing coordinator, and the dispatcher closed after verifying delivery, checkout removal and archival. A fresh Claude native handoff and the remaining acceptance scenarios are still open.
+No chat has to stay open. When Codex's weekly allowance reaches the share you set, the service waits and goes on
+by itself later. After a restart of the machine it continues where it was.
+
+Results stay on your machine as local branches. A repository can choose to have branches pushed or pull requests
+opened. The service never merges (Q1). An optional setting lets it pick a small open bug itself when no job is
+left; it is off by default.
+
+Only a label set by somebody with write access counts. If the issue's text changes after that, the label has to be set
+again, and comments are never given to Codex. The commands Codex runs cannot read your GitHub, SSH or cloud logins, or
+the Codex login itself.
+
+This replaces the dispatcher you accepted earlier, with its claims, receipts, wake-ups and visible worker chats. That code
+never reached `main`, so there is nothing to remove there. You give up seeing each job as a chat; you see it on the issue.
+The service needs Linux with systemd, and one host serves a repository.
+
+The sandbox, the time limit and the allowance check were tried by hand on Linux. Everything in the Test Plan is still to
+do. Accepting this allows the build to be finished on its feature branch. Merging, releasing, installing it on
+a host and turning on any setting that publishes need your approval separately.
 
 ### Background
 
-When the coordinator goes idle, the owner can have to return to start an eligible issue or carry a result between chats. A progress-only status pass and a bounded Goal can reduce interruptions while runnable work exists. Neither supplies a worker or CI event to an idle coordinator. The Fedora relay observed 38 queue acknowledgements and 37 corresponding coordinator turns. It delivered ten interruption reports, including nine within a second of a completion from the same worker. A durable dispatch and result path earns its cost when it restores progress through a real dependency handoff and collapses repeated status messages. A later closeout report recorded that two completed issue workers remained visible after their combined change was delivered. The owner subsequently confirmed that their chats were archived while the Git worktrees remained. The report also described a resume queued while the CLI still owned the writer, followed by a no-tool interruption and a second report. The findings were measured in a private workstream and are summarized here without its transcript.
+The harm: small, clear work waits until the owner starts a chat for it, and stops when that chat ends or its model has no
+allowance left. That happens every day and does not heal by itself. The simplest alternative is to start `codex exec` by
+hand for each issue, which still needs a person at every start.
 
-The orchestration reference already defines one worker per issue, isolated worktrees, a single ledger writer, capacity checks and source verification before resuming a blocked worker. The existing #320 draft probes showed that a duplicate send can create two native starts and that a native metadata lookup may miss an accepted thread. The pilot has to verify the exact native identity and account for a missing acknowledgement before it can dispatch unattended.
+The earlier design kept a coordinator chat alive and passed work to native threads through recorded claims, receipts and
+wake-ups. In ten days of use it closed one issue, and it then waited a week on a single claim. Its code is not on `main`:
+`git log --all -- plugins/vh-adlc/scripts/host` lists only the capacity and Remote Control scripts. A shell script that
+gives `codex exec` one brief after another has since worked on the owner's host. This design is that script, with GitHub
+as its queue and a review step.
+
+Native features were checked first, as `AGENTS.md` (Native harness features) asks. Codex's scheduled tasks need the
+desktop app running when they use local files, so they do not run on a headless host. Codex has the parts below, and the
+service uses them: `codex exec` for a run, permission profiles for the sandbox, `--output-schema` for the answer and
+`account/rateLimits/read` for the allowance. When Codex can take labelled issues on the user's own host without the
+app, this service can go.
+
+Tried on 2026-12-27 on Ubuntu with systemd 255 and Codex 0.179.0:
+
+- Under a permission profile that names the worktree, a command could not read `~/.codex/auth.json`, `~/.ssh`,
+  `~/.config/gh/hosts.yml` or other checkouts, and could not write to `/tmp` or the repository's `.git`, reach the network, or use
+  the Docker or systemd sockets. It could write in the worktree and run `git status` and `git log`.
+- Commands did inherit the service's whole environment, so the service must build a clean one.
+- `systemd-run --user -p RuntimeMaxSec=7` ended a Codex sandbox and both its children, one of them started with `setsid`.
+- `codex app-server` answered `account/rateLimits/read` with the used percentage, the window of 10080 minutes and
+  the reset time, without starting a model turn.
 
 ## Scope
 
-- One opted-in repository, one workstream ledger and one signed-in Codex host. An enrollment can bind a single owner-selected issue or watch that ledger for eligible ready issues, with one active claim at a time. Ongoing intake is opt-in. The existing ad hoc mode and one-issue enrollment remain available. Ad hoc work can start without ongoing enrollment or a running dispatcher.
-- The coordinator continues to apply current worktree, capacity, ownership, approval and lifecycle rules. Resolve verification gates from the target repository's workflow for the actual changed paths and revision. A relay transports authenticated host events and a bounded coordinator decision. Execution uses the recorded repository, worktree, thread and revision.
-- Register Codex workers in the opted-in workstream's normal Remote Control view and preserve their issue and host identity through completion or handover. Preserve Claude's current session start and native worker-message flow. Dashboard integration may expose the same ledger and native thread link as a read view.
-- Repository-wide backlog discovery, new approval rights, release automation and cross-host failover are outside this enrollment.
+In scope: the `vh-adlc jobs` commands, the settings file, a skill for Codex and Claude Code, and a user guide.
+
+Out of scope:
+
+- Merging, releasing, closing issues and removing branches.
+- Work in the vh-adlc feature loop. A job writes no feature document and changes no feature status.
+- Running several jobs at the same time, and macOS or Windows as the host.
+- Showing jobs as native chats, and the interface for other consumers that
+  [#353](https://github.com/michielvha/vh-adlc/issues/353) describes.
+- Not handled: two hosts that serve the same repository. The running label makes the second one leave a job alone, but two
+  that look at the same moment can both take it.
+- Not handled: a person with write access who labels a harmful issue. The sandbox limits what such a job can reach; the label
+  is their approval of the text.
 
 ## Design
 
-### Issue intake and launch
+### Home and form
 
-Read the opted-in workstream's child issues or explicit ticket links with the existing forge identity. The workstream groups tickets and records pickup order, blockers and worker state. Use the selected ticket and its linked feature spec to resolve the worker's brief and verification criteria. The work-item issue carries its evidence and the feature spec carries the durable product contract. Verify the current selection, repository and worktree before dispatch. A ready label is a scheduling signal. The trusted configuration and recorded owner decisions supply authority. Route automated and interactive admissions that use the opted-in workstream’s shared issue or slot through the same existing coordinator decision. Ad hoc work outside that shared reservation follows its current entry points, permissions and resource rules. The coordinator serializes them, runs the required status pass and admission checks, and records the issue, claim and occupied slot in the ledger before permitting a native launch. A local poller claim or a ready label alone cannot authorize a start. A competing claim, full running-session limit or blocked capacity check leaves the item queued. Store one claim per repository, issue and approved revision. The local store persists the intent before the native start can be attempted. Record the native thread ID before issuing its first turn. Record the host profile and the exact worktree so a resumed process can prove it has the intended session. The ledger remains the coordinator's durable record for owner-visible state.
+The service is `internal/jobs` in the `vh-adlc` binary, reached as `vh-adlc jobs`. The binary is one verified file without
+a runtime, and it already reads YAML settings strictly (`internal/settings`). A script in the plugin would need Bun on the
+host and would sit in a directory that changes with every plugin update.
 
-One issuer claims a launch intent atomically. Persist thread creation and first-turn submission as separate intents. If the thread creation reply is lost, adopt an original thread only when a durable host receipt or persisted creation record uniquely binds that intent, the profile and exact worktree to its native thread ID. A listing match by title or worktree is insufficient. A host without decisive creation evidence leaves the intent held. If the first-turn reply is lost after the thread ID was saved, require the issue, revision and worktree binding and one matching marker in an actual turn of that thread. Read the marker from the persisted user event or message. Missing, incomplete or ambiguous evidence holds the affected intent. Inspect it again when new evidence appears. Recover and record the original identity before advancing the checkpoint.
+| Existing part | Used |
+| --- | --- |
+| Strict settings reader | Yes, for the settings file. |
+| Review route (`cli.ts review`) | No. It reviews a feature document's criteria at a conventions revision, and a job has neither. The review run uses the same two rules that route relies on: ignore the user's configuration and rules. |
+| Gates | No. A job has no feature status. |
+| Capacity check | No. The service checks free space itself before each job. |
 
-For ongoing intake, offer the coordinator the current `Queue` links that resolve to open, ready issues with feature documents at the current default-branch revision. Bind its selection to the queue snapshot, ticket body digest, exact spec path and base revision. Only the coordinator can clear ownership, workstream decisions and the capacity reservation. A declined admission creates no native worker and leaves other eligible issues available. If the approved inputs change after reservation, hold that claim and reconcile its recorded creation and turn intents. If a worker exists, retain its handoff and checkout under the usual suspension rules. The coordinator records the outcome and releases the slot once the original worker or intent is accounted for. Ambiguous native state keeps the reservation held. Continue polling other eligible issues when a slot is available. After verified closeout, retain the previous claim and receipts separately, then return to intake. Replaying a closed claim cannot create another worker for that issue in the same enrollment.
+| Command | What it does |
+| --- | --- |
+| `vh-adlc jobs install --repo <checkout>` | Copies the binary to the state directory and writes and starts a systemd user service. `--repo` can be repeated. Running it again updates both. |
+| `vh-adlc jobs uninstall` | Stops and removes the service. Branches and the state directory stay. |
+| `vh-adlc jobs serve --repo <checkout>` | The service itself. It can also run in a terminal. |
 
-Include each offered issue's GitHub planning status when available. It helps the coordinator spot work that may already be in progress or review. GitHub can change status when someone assigns the issue or links a pull request, so admission still requires a ready queued issue and the coordinator's current ownership and approval checks. A planning status change leaves the selection and decline keys stable when the native issue state and other eligibility inputs stay the same. If the edit closes or reopens the issue, use the resulting native state to recompute eligibility. Repositories or issues without planning status use the same intake path.
+The service uses the host's `git`, `gh` login and Codex login. Installation reports a missing tool or login and changes
+nothing. Recovery needs only the host: the queue is on GitHub, the results are Git branches, and running `install` again
+rebuilds the rest.
 
-### Remote Control visibility
+### Settings
 
-Opt-in identifies the host and the workstream's Remote Control project or grouping. Register the worker there under its issue title and verify its exact native thread ID in the host's listing before releasing its first work turn. A direct thread lookup, a pasted link and a thread in all-host history cannot establish workstream visibility. If registration is held, record which worker and project need attention and keep the pending item visible in the ledger. Reconcile the original thread when the listing catches up.
+`.vh-adlc/jobs.yaml` in the adopting repository, read from the default branch on `origin` before each job, so a job cannot
+change its own rules. An unknown field or value refuses the file, and the service takes no job from that repository until
+it is fixed. A repository without the file is not served.
 
-When preview materialization is enabled, the dispatcher uses the same native transport and worker to issue one read-only registration turn. The prompt contains no implementation brief. Require the exact persisted turn to end without a tool call and the named worker to have a preview in the section listing before starting implementation. Record the preview separately from the work turn. An ambiguous send holds registration for reconciliation.
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `schema_version` | required | `1`. |
+| `labels` | `codex`, `codex-priority`, `codex-running`, `codex-ready`, `codex-needs-person` | Names for `job`, `priority`, `running`, `ready` and `needs_person`. |
+| `branch_prefix` | `job/` | The branch is this plus the issue number. |
+| `time_limit_minutes` | `90` | For each Codex run, and for the setup and the checks. |
+| `weekly_limit_percent` | `80` | No new job starts at or above this share of the weekly allowance. |
+| `min_free_gb` | `20` | No new job starts with less free space. |
+| `instructions` | none | A file in the repository with rules every run gets. |
+| `setup` | none | Shell commands that prepare a new worktree. |
+| `checks` | none | Shell commands that must pass. |
+| `env` | none | Variables for setup, runs and checks. Not for secrets: the file is committed. |
+| `read` | none | Extra paths commands may read, such as a toolchain under the home directory. |
+| `network` | `false` | Whether commands may use the network. |
+| `model`, `review_model`, `reasoning_effort` | Codex's default | Passed to Codex. |
+| `deliver` | `branch` | `branch` keeps the result local, `push` pushes it, `pull_request` also opens a pull request. |
+| `pick` | off | `label` (such as `bug`) and `exclude`, a list of labels the service leaves alone. |
 
-Keep reported, waiting and blocked workers visible in the workstream, including workers that have finished a turn and still await closure or a handover. Apply the existing archive and handover rules. Close a handed-over entry only after its successor is visible and linked to the same issue. When the existing suspension procedure archives a worker, keep the suspended issue visible with its reason and retained handoff. A completed archived worker remains reachable from history or the ledger. Unread is a client presentation flag. Keep running, waiting, ready-for-delivery and completed work states in the ledger, where clicking or reading the corresponding chat has no effect on work state.
+### Which issue is a job
 
-### Results and wake-up
+A job is an open issue with the job label and without the running label. Issues with the priority label come first, then
+the lowest number. With several repositories the same order applies across all of them, and a tie goes to the
+repository named first.
 
-Record an observed result separately from its queue receipt and from its application to the workstream. Bind the result to the work item, worker, revision and verification step. A raw completion or interruption invites a scoped source check. Verify current evidence before deciding whether the issue changed state. Coalesce messages by the bound issue, verification step and resulting state. A completion followed by an immediate no-tool abort, a repeated report, or a stale report can be retained without starting another action or sending another owner status. Preserve failed receipts separately from later verified output. If the CLI or another native turn still holds the worker's writer, keep the resume queued and recheck when the writer is released, subject to the existing capacity rules.
+One GitHub query returns the text, its last edit, and the label and rename events. The service then checks:
 
-The coordinator can supply small verified text receipts with admission. For evidence found after a work turn, it identifies the exact worker, completed turn and approved revision. The dispatcher checks the evidence digests, retains the packet, and sends a distinct bound continuation to the same worker. Previously supplied evidence and an uncertain send remain held. The worker keeps its existing sandbox and treats receipt text as data. Verification applies to the turn that actually completed the requested work.
+1. The person who last set the job label has write or admin permission on the repository now. A bot does not count.
+2. The text was not edited and the title not changed at or after that moment.
 
-The Codex host adapter delivers the result to the already-recorded coordinator and wakes it through the qualified host route. The coordinator identifies the authorized dependent action under existing admission and capacity rules. The adapter verifies its binding before sending that action. A live dependent uses its original native thread. For a suspended and archived dependent, the coordinator verifies the retained handoff and admits a replacement in the same worktree under the existing handover rules. An isolated Fedora probe demonstrated the live path after the coordinator's built-in messaging failed to resolve an independently launched worker.
+An issue that fails a check is not run. It loses the job label and gets the needs-person label and a comment with the
+reason. The same rule holds for private repositories, because one rule is easier to trust than two. An issue template
+that adds the job label does not get around it: the label then counts as set by the author.
 
-Record a coordinator wake or worker resume intent before sending it. If the host accepts a queue entry while the recipient is active, track that same entry as pending and verify the corresponding native turn after the writer releases. If the host accepts the send and the relay dies before saving its receipt, restart reads the recorded origin, target and native turn evidence before acting again. Adopt one exact match and record it once. A proven pre-send failure can return to the queue. An uncertain or ambiguous outcome holds that action while evidence is incomplete. Check other eligible work independently.
+The run gets the title and text from that same query, the instructions file and its own checkout. It gets no comments, and
+it is told which text came from the issue. Files in the repository that the issue links are in the checkout. Links to
+anything else are not followed.
 
-When a verified result clears a dependency while capacity is full, keep the bound action queued. A slot-release event wakes the coordinator. A scheduled status pass within the existing workstream interval provides the recheck when the host cannot observe a slot-release event. The coordinator checks capacity again before dispatch. The verified result stays queued across restart and requires no replay by the worker. Stale or mismatched identities stay visible as held. The coordinator remains the only ledger writer.
+The repository variable `VH_ADLC_JOBS` with the value `paused` stops new jobs; the current one finishes. Only people with
+write access can set it.
 
-Claude's existing worker messages go to the same coordinator decision. Claude continues to use its native sessions and messaging. It needs no Codex relay configuration.
+### One job
 
-### Delivery and closeout
+1. Wait while the repository is paused, disk space is low or the allowance is used up to the limit.
+2. Set the running label. Create the worktree and branch from the default branch on `origin`, or use the branch if an earlier
+   attempt left one. Run `setup`, which is code from the default branch, outside the sandbox. When the branch already
+   has commits, `setup` runs in the sandbox.
+3. Start `codex exec`. Its answer has a fixed form: whether the work is done, a commit message and a report.
+4. The service commits what changed. Codex cannot, because `.git` is read-only for it. The service turns Git hooks off for
+   this and for every other Git command in the worktree, because a job can change hook files.
+5. Run `checks` in the same sandbox as the run.
+6. Start the review run with the issue text, the range of commits and the check results. It may only read. It answers
+   with a list of findings, which may be empty.
+7. With a finding or a failed check, start one more run that gets them, then repeat steps 4 to 6 once.
+8. Deliver, comment, and replace the job and running labels with ready or needs a person.
 
-Follow the repository's existing approval and delivery policy. A passing worker test can move an issue to ready for delivery. Verify merge or completed delivery at the source, confirm any required releases and issue closure, and record a durable handoff with receipts, the native history link and the landed commit or delivered branch. Verify that the handoff and evidence are reachable independently of the worker's checkout. For an enrolled claim, the ordinary ship path retains that checkout and hands physical removal to dispatcher closeout. The ship path can record the merge while required releases or handoff evidence are still pending. The coordinator issues removal authority only after delivery and its retained handoff are verified.
+An issue is ready when the last checks passed and the last review has no findings. In every other case it needs a person:
+the run says it cannot do the work, changes nothing, fails, or reaches its time limit, or findings remain. Unfinished
+work is committed on the branch with a subject that says so. The worktree is then removed without force; if
+Git refuses, it stays and the comment says where.
 
-Keep the issue and pull request's GitHub planning statuses in the delivery receipt when available. GitHub can close an unmerged pull request through a planning status change. Use the actual merge, landed revision, required releases and issue closure to verify delivery. Treat planning statuses as read-only observations, including when the preview field is unavailable.
+The comment gives the branch, the commit, the check results, the review's findings and Codex's report. An `@` in it is
+broken up so it notifies nobody. To try again, a person changes the text if needed and sets the job label again.
 
-When delivery is held, retain the exact PR or revision, required gate and observed evidence with the claim. Recheck that source through the existing status pass or an observed gate event. A material change in bound gate evidence requests one fresh delivery decision for that claim and observation. Repeated polls of the same evidence reuse that decision. Preserve the original result wake and apply the repository's existing approval and release rules. The date alone grants no delivery authority.
+### Sandbox and credentials
 
-Record checkout cleanup and session archival as separate ledger checkpoints. The dispatcher obtains current authority for the removal attempt and rechecks the exact owned worktree, worker, revision and stopped jobs under the existing writer and cleanup checks immediately before removal. A restart, newer worker activity or a changed checkout requires fresh evidence for that attempt. Check tracked, staged, untracked, ignored and worktree-local state for unique changes or evidence. If a squash or transfer rewrote commit identities, compare the effective patch or tree against the verified delivery and its base. Any unproven part of the checkout stays held. Once these checks and the repository's cleanup authority hold, remove only that worktree with the existing non-forced cleanup path. Verify that its filesystem path and its registration in `git worktree list --porcelain` are both absent. Record the path, verified revision and removal result in the ledger. Uncertain ownership, active jobs, unique local state, missing evidence or a failed check leave the worktree in place with the exact blocker and resume condition recorded.
+Runs and checks use one Codex permission profile. Commands may read system tools, the repository's `.git` and the
+paths in `read`, and may write the worktree and a cache directory of their own. The review run has the worktree
+read-only. Everything else is denied, including the home directory, the Codex login, `/tmp` and local sockets. A `read`
+entry that is or contains the home directory, or that contains or lies in `.ssh`, `.aws`, `.kube`, `.docker`, `.config/gh`,
+`.config/gcloud`, `.netrc`, `.git-credentials` or the Codex directory, refuses the settings.
 
-Archive an eligible completed chat through the existing native closeout rules after recording cleanup. At the archive boundary, check the exact worker's latest user and assistant events for an unresolved owner conversation and recheck its closed delivery and cleanup state. Keep the chat open if the read fails or a conversation needs resolution. Keep its transcript and delivery reference reachable. If the archive command fails or its reply is lost, check the exact worker's persisted archive flag and retained transcript before retrying. Reuse an archive confirmed by both. Reconcile the recorded path and registration with current Git state before settling the cleanup checkpoint. An already archived chat with a registered worktree remains visible as pending cleanup on its issue. If either the path or registration remains after an interrupted removal, reconcile the exact owned worktree through the same checks, or record the blocker. An archive receipt cannot settle cleanup, and a verified archive is reused after restart.
+Codex starts with `--ignore-user-config` and `--ignore-rules`, so the user's settings cannot widen this. Its environment holds
+`PATH`, `HOME`, the locale, `CODEX_HOME`, cache paths and `env`, and nothing else. `HOME` for commands is the cache directory.
+Before the first job the service runs a probe in the profile. If the probe can read the Codex login, or cannot run, the
+service takes no job and says why in its log.
 
-When an item cannot advance, record the exact revision and native thread, the retained checkpoint, the blocker and the condition or owner decision that permits another step. A blocked or suspended item stays identifiable by its issue. If the existing suspension procedure archives its chat, its workstream entry and history link remain available. Once the condition is verified, use the same owned worker where it is live or the existing handover path where it is archived.
+With `network: true` commands can send the repository's contents anywhere. That is the adopter's choice.
 
-### Operation and recovery
+### Processes, restarts and the allowance
 
-On Fedora, the operator enables one user-level systemd service under the existing signed-in host identity. Initial setup binds the exact repository, ledger, host profile and a unique enrollment ID. Record the enrollment and each admitted intent in the existing ledger before allowing the first native send. Preflight the configured host transport before admission and surface a failed handshake. Recover any issued intent before selecting a different transport.
+Each run, setup and check is its own transient systemd unit with the time limit as `RuntimeMaxSec`. systemd ends every process in
+it, including detached ones. The unit is bound to the service, so stopping or killing the service ends it too. When the
+service runs in a terminal, it stops the unit itself, and it stops a leftover unit when it starts. This is
+the failure [#443](https://github.com/michielvha/vh-adlc/issues/443) describes for the review route.
 
-A restart reloads the workstream binding and issued intents before it accepts new work. Retain the recovery record outside the dispatcher state directory and link it from the authorized workstream record. It contains the enrollment ID and repository, profile and ledger binding. For each unresolved claim it retains the issue, approved revision, worktree, current phase, exact native thread and turn IDs where known, outstanding action keys, request digests and receipts. Keep credentials and worktree contents out of that record. If the local store is missing, hold intake and reconstruct the same checkpoint from the retained record and native observations. Restore the local backup when it survives and matches that binding. A missing or ambiguous identity stays held, and the operator can open the bound chat and inspect the receipt directly while the service is disabled. A new enrollment requires the previous issued work to be accounted for. A host/profile mismatch or uncertain dispatch holds the affected work. Disable intake to roll back. Existing native sessions and ledger records remain usable. Expired pilot enrollment disables new intake and leaves the current state readable.
+The state directory, `~/.local/state/vh-adlc/jobs`, holds the worktrees, the cache and one folder for each job with its
+prompt and output. The service has no other record. After a restart, an issue with the running label and a folder on this
+host is continued first, in its worktree. A job interrupted twice needs a person, so one that brings the host down cannot
+do so forever. An issue with the running label and no folder here belongs to another host and is left alone.
+
+Before each job the service reads the allowance from Codex. When that fails it waits; it does not assume there is room. When
+a run fails, it reads the allowance again. If a limit is reached, the job is not failed: the service waits and starts the
+same step again. An unreachable GitHub or `origin` also means wait and retry.
+
+### Picking a bug
+
+With `pick` set and no job left, the service lists open issues with the pick label that somebody with write access wrote,
+without an assignee, a linked pull request, an excluded label or one of the service's own labels. A read-only run
+chooses at most one that is small and clear, and says none when in doubt. The choice becomes a job with the text the service
+read. The same list is not offered twice.
+
+### The chat
+
+The skill `vh-adlc-jobs` lets a chat in Codex or Claude Code add a job, put it first, take it off, pause or resume a
+repository and show what is waiting, running, ready or stuck. It does this with `gh` on labels and the
+variable, so it works from any machine and needs no connection to the host. It writes or improves the issue's text before
+it sets the label, and it never does the job itself.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: After the initiating chat closes, one owner-selected ready GitHub issue starts one visible native worker under the shared coordinator admission. The real ledger records that same worker's verified local outcome or one actionable decision against the selected issue and revision, without a routine owner prompt.
-- [ ] AC-02: A restart separately handles a lost thread creation reply and a lost first-turn reply. It adopts the original native identity when the evidence is unique. Duplicate polls and ambiguous history do not create a replacement.
-- [ ] AC-03: A verified dependency result wakes the existing idle coordinator. It advances the live original worker or the handover-approved replacement for an archived worker once capacity allows. An unrelated owner hold stays in place. Repeated reports, a no-tool abort after completion, a busy writer, relay restart and a lost resume reply do not duplicate work or cause another owner update for the same work-state change.
-- [ ] AC-04: The worker's current verification evidence and actual ledger application are observable independently of queue acceptance. Wrong session, worktree or revision produces a recorded hold.
-- [ ] AC-05: Claude's native worker report wakes its coordinator and advances the eligible live worker or handover-approved replacement under its existing rules.
-- [ ] AC-06: An operator can enable the pilot on a clean host and recover the same enrollment and issued checkpoint after loss of the entire local state directory. Intake remains held while an issued launch cannot be accounted for.
-- [ ] AC-07: On the paired Remote Control client, the worker appears in the selected workstream without opening a deep link. Running, waiting and completed but unclosed workers remain discoverable there. After a handover the new worker is visible under the same issue. Suspended work remains visible with its handoff. Unread state does not affect the worker's status.
-- [ ] AC-08: The live loop rechecks a cleared delivery gate under the same claim, without another result wake, and records verified delivery, applicable release receipts and issue closure. Ordinary shipping preserves the enrolled checkout until dispatcher closeout. Checkout cleanup requires the exact owned path and its Git registration to be absent, including when a session is already archived. Removal and archival each require fresh checks at their action boundary. Archival has its own receipt. The transcript and landed commit or delivered branch remain reachable. A blocked cleanup preserves the worktree and records the exact blocker and resume condition against its issue.
-- [ ] AC-09: An ongoing Fedora enrollment delivers two eligible queued issues in sequence without an owner prompt. The existing ad hoc path works with ongoing intake disabled, and unclaimed ad hoc work can still start while the service is running. It preserves any held control, retains each closed claim and remains available for a later eligible issue. A stale pre-implementation reservation releases its slot once the coordinator accounts for the original worker or intent.
-- [ ] AC-10: The dispatcher creates a no-tool preview on the same worker before implementation. The paired client identifies the exact worker in the enrolled workstream section before the implementation turn. Admission evidence and a subsequent exact evidence handoff reach their intended worker without a manual prompt or another worker. A stale digest or duplicate packet cannot start a continuation.
-- [ ] AC-11: When GitHub returns planning statuses, the coordinator sees them for offered issues and the delivery receipt retains both issue and pull request statuses. With native eligibility unchanged, an edit to the observed planning status keeps the selection and decline keys stable. A change to native open or closed state affects eligibility. Delivery still requires forge, release, and issue-closure evidence. The same flow works when the preview is unavailable.
+- [ ] AC-12: Someone with write access labels an open issue and closes every chat. Later the issue has the ready label and a comment that names a local branch with the change, the check results and the review's outcome.
+- [ ] AC-13: Jobs run one at a time, priority first and then the lowest number. A job that fails, gets stuck or reaches its time limit gets the needs-person label and a comment with the reason, and the next job starts without anyone doing something.
+- [ ] AC-14: An issue labelled by somebody without write access, or changed after it was labelled, is never given to Codex. Comments never reach a run.
+- [ ] AC-15: A command in a run, a check or a review cannot read the host's GitHub, SSH, cloud or Codex login, in a file or in its environment, and cannot write outside its worktree and cache.
+- [ ] AC-16: After the time limit, a stop of the service or a kill of the service, no process of the job is left. The service starts again after a reboot and continues the interrupted job; a job interrupted twice needs a person.
+- [ ] AC-17: At the configured share of the weekly allowance no new job starts, and the service goes on by itself when there is room again. A job that ran out of allowance is continued and is not marked as failed.
+- [ ] AC-18: A result with a review finding or a failed check gets exactly one fix round. It is ready only when the last review has no findings and the last checks passed.
+- [ ] AC-19: Without a delivery setting nothing is pushed. With one, the branch is pushed or a pull request is opened, and nothing is ever merged.
+- [ ] AC-20: Without the pick setting only labelled issues are worked on. With it, and no job left, the service takes at most one eligible bug at a time, and never one that is assigned, excluded or written by somebody without write access.
+- [ ] AC-21: From a chat in Codex and in Claude Code, the owner can add a job, put it first, pause, resume and see the state of every job, also from a machine other than the host.
 
 ## Test Plan
 
+Tests named `internal/jobs` run the real service code against a real Git repository and small stand-ins for `gh` and `codex`
+that enforce the rules the test needs. The live procedure uses a disposable private repository, the real Codex and an
+installed service on a Linux host.
+
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Link two disposable tickets in one workstream. Put the task and evidence on the ticket and its product criteria in a linked spec. Mark one ticket eligible and leave the other blocked on it. Close the initiating chat, and verify that the coordinator derives the brief from the selected ticket and spec, admits only the eligible ticket, and records the same issue, revision, worker and result or actionable decision. Also compete for the same issue and last slot from the interactive path and exercise a blocked capacity check. Require zero unauthorized starts. |
-| AC-02 | Run two interruptions on the native host. Drop the thread creation reply before the first turn and, separately, drop the first-turn reply after the thread ID is durable. Restart after each and replay the poll. Check the original intent and native IDs against independent transport counts. Exercise unique, missing and ambiguous evidence and count every attempted creation and first turn. |
-| AC-03 | Run both a live dependent and a suspended, archived dependent. Deliver verified evidence while slots are full, free a slot without replaying the result, and check one eligible action. Break the relay after the host accepts a resume but before receipt persistence, and run a separate pre-send failure. Queue a result while an earlier turn holds the writer and verify the same queued message starts its own turn after that earlier turn ends. Replay a completion followed by an immediate no-tool abort and a duplicate while the CLI holds the writer. Compare native IDs, ledger updates, the owner hold and launch counts. Verify one owner status for the work-state change and confirm the failed receipt remains inspectable. |
-| AC-04 | Record queue acceptance without native execution and check that the item remains pending. Deliver a result for a different native ID or revision and verify the held reason. Check that the real ledger applies the verified revision once. |
-| AC-05 | With the native Claude host and ordinary orchestration settings, exercise the idle coordinator, native worker report and live or archived handover paths. Verify the receiving native ID against the ledger and run the existing orchestration reference checks. |
-| AC-06 | Enable the pilot on a clean user-service setup. After an accepted native send, remove the entire disposable state directory including its sibling local recovery file. Verify that intake holds and the existing worker survives. Recover the same enrollment, claim and outstanding intent from evidence retained outside that directory and the native receipts. With ambiguous identity, require the hold and verify that no replacement starts. |
-| AC-07 | Start a fresh worker and refresh the paired client's normal Remote Control workstream view before opening the thread or reading it directly by ID. Find the issued worker by issue title in that view and open it to verify the exact native ID. Repeat after a temporary listing delay, while waiting for approval, after completion and before closure, and after handover. Exercise suspension and archival, and check that the active listing keeps the applicable worker or suspended issue and that archived workers can be found from retained history. Toggle only the read flag and verify the worker's recorded work state is identical. |
-| AC-08 | With the initiating chat closed, hold delivery on a real repository gate, clear it without a continue prompt, and verify one fresh delivery decision on the same claim and one original result wake. Use the ordinary ship route with a required release pending and verify the checkout survives until the dispatcher records the forge revision, releases, issue closure and durable handoff. Exercise a squash with an equal landed tree and a transfer onto a different base with an equal effective patch. Seed an archived session whose worktree still exists, then require a pending cleanup checkpoint. Test a remaining path and a remaining registration separately. Verify non-forced removal of the clean owned checkout, both absences, one archive action or reuse of its receipt, and reachability of the transcript and landed commit or delivered branch. Simulate an archive error after the host has saved the archive and confirm reconciliation from persisted state without a second archive action. Hold cases with uncertain ownership, active jobs, unique local state or unproven delivery. Restart a job after an earlier safe receipt and observe the removal hold. Add an owner message after cleanup and observe the archive hold until the conversation is resolved. Check the exact blockers and resume conditions, restart, and verify reconciliation without repeated archive or removal. Use the [disposable Git probe](../../tests/vh-adlc/evidence/unattended-workstream-closeout.ts) to check the filesystem, Git registration and squash controls before the live trial. |
-| AC-09 | First use the existing ad hoc entry point without ongoing enrollment or a dispatch service. Check the same path for eligible unclaimed work while the service is running. Exercise the one-issue enrollment as a compatibility check. Then use one detached Fedora unit for two ready tickets and a held control in the same private workstream. Verify that both workers deliver in queue order, that Git and the native archive verify both closeouts, and that intake waits after both are closed. Replay a closed checkpoint and inspect the retained claim and inbox operation counts. Advance the base after one reservation and before implementation. Reconcile its original worker or intent and confirm another eligible issue can proceed after slot release, with no duplicate worker. |
-| AC-10 | On the paired client, open the enrolled workstream section and verify both exact worker IDs before either implementation turn and without opening the worker links. For the first ticket require a later evidence continuation. For the second send the evidence with admission. Check the exact issue, preview and work turn identity, evidence hash and the result of a corrupted or repeated packet. |
-| AC-11 | Use the dispatcher tests to check that an issue with Todo and no ready label stays out of intake, an offered issue carries its native status, and an open-to-open planning status edit leaves the selection unchanged when the other eligibility inputs are stable. Separately change a planning status so GitHub closes an otherwise eligible issue and verify it leaves the candidate set. Read an issue and a merged pull request from GitHub to check the REST and GraphQL status shapes. In a disposable delivery, verify the recorded statuses and exercise an unavailable status and a closed, unmerged pull request. |
-
-The local Git probe checks an equal landed tree after a squash and an equal effective patch after a transfer onto a different base. An omitted patch fails the comparison. The probe rejects an archived worker with its checkout still present, rejects either partial cleanup state, and checks that ordinary Git removal refuses an uncommitted edit. It verifies retained evidence and the landed revision after cleanup. The probe uses fixture archive and handoff records. The Fedora fixture also checks the actual native session, squash merge, release, ledger and cleanup receipts. The dispatcher currently holds delivery if the worker tree and landed tree differ. The full transfer and handover cases remain open.
+| AC-12 | Live procedure: install the service, label an issue that describes a failing test, end the chat. Pass: the branch holds a fix, the test passes there, and the issue has the ready label and the comment. |
+| AC-13 | `internal/jobs`: four issues, of which one has priority, one fails and one exceeds a limit of seconds. Assert the order of starts, that no two overlap, and the labels and reasons at the end. |
+| AC-14 | `internal/jobs`: labels set by a reader, a triager, a bot and a former writer; a text and a title changed after the label; a relabel after the change; a comment holding a marker. Assert which issues start a run and that the marker is in no prompt. Then read the real GitHub answer for a labelled and edited issue in the live repository. |
+| AC-15 | A test with the real Codex sandbox, without a model: commands in the run, check and review profiles try to read planted logins at each listed path and the environment, and to write outside. The test fails when Codex is missing. A second case widens the profile and asserts that the probe refuses to start. |
+| AC-16 | A test with real systemd units: a stand-in run starts a detached child. Assert that it exists, then that it is gone after the time limit, after SIGTERM to the service and after SIGKILL. Restart and assert that the job continues, and that a second interruption ends in needs a person. Live: reboot the host during a job. |
+| AC-17 | `internal/jobs`: an allowance of 79, 80 and 100 percent, one that cannot be read, and one that runs out during a run. Assert starts, waiting and the final label. |
+| AC-18 | `internal/jobs`: reviews that return nothing, one finding once, and a finding twice, and a check that fails once and twice. Assert the number of runs and the label. |
+| AC-19 | `internal/jobs`: each `deliver` value against a bare remote, with a planted hook in the worktree. Assert the remote's branches, the pull request call, that the hook did not run, and that no merge is requested. |
+| AC-20 | `internal/jobs`: candidates that each break one rule and one that breaks none, with `pick` on and off. Assert which are offered to the choosing run and that a refused list is not offered again. |
+| AC-21 | Live procedure in Codex and in Claude Code, on a machine without the service: perform each action by asking for it. Pass: the labels and the variable on GitHub match, and the service acts on them. |
 
 ## Tasks
 
-- [ ] T1 Bind ongoing intake to the workstream queue, retain each closed claim, and keep the existing one-issue enrollment compatible. Covers AC-09.
-- [ ] T2 Materialize the native worker preview and hand verified evidence to the same worker at admission or after a work turn. Covers AC-10.
-- [ ] T3 Run a detached two-issue Fedora rehearsal and activate the ongoing workstream enrollment after the host checks pass. Covers AC-09 and AC-10.
-- [ ] T4 Read native GitHub planning statuses in intake and delivery. Keep status optional and verify that the existing admission and delivery checks still apply. Covers AC-11.
-
-- [ ] T5 Exercise the existing ad hoc entry points with ongoing intake off and on. Verify one-issue mode and shared-slot conflict handling (AC-01, AC-09).
-- [ ] T6 Reconcile stale reservations and lost native creation and first-turn receipts. Prove total-state recovery from retained evidence (AC-02, AC-06, AC-09).
-- [ ] T7 Bind delivery reconsideration to new gate evidence. Preserve the enrolled checkout until the release and handoff are verified, and recheck removal and archive authority (AC-08, AC-09).
-- [ ] T8 Verify archived-worker handover, paired-section visibility and the existing Claude path (AC-03, AC-05, AC-07, AC-10).
+- [ ] T9 `internal/jobs/settings_test.go`, `internal/jobs/settings.go` - strict settings with defaults and refused paths; its tests pass (AC-15, AC-19, AC-20)
+- [ ] T10 `internal/jobs/queue_test.go`, `internal/jobs/queue.go` - order, label trust, edits after the label and pause; its tests pass (AC-13, AC-14, AC-21)
+- [ ] T11 `internal/jobs/unit_test.go`, `internal/jobs/unit.go` - transient units and the permission profile; the process and sandbox tests pass (AC-15, AC-16)
+- [ ] T12 `internal/jobs/job_test.go`, `internal/jobs/job.go` - one job from worktree to comment, with checks, review and one fix round; its tests pass (AC-13, AC-18, AC-19)
+- [ ] T13 `internal/jobs/serve_test.go`, `internal/jobs/serve.go` - the loop, the allowance and restarts; its tests pass (AC-13, AC-16, AC-17)
+- [ ] T14 `internal/jobs/pick_test.go`, `internal/jobs/pick.go` - picking a bug; its tests pass (AC-20)
+- [ ] T15 `cmd/vh-adlc/main_test.go`, `cmd/vh-adlc/main.go`, `internal/jobs/install.go` - the commands and the service file; its tests pass (AC-12, AC-16)
+- [ ] T16 `plugins/vh-adlc/skills/vh-adlc-jobs/SKILL.md`, `plugins/vh-adlc/references/jobs.md`, `docs/user-guides/codex-jobs.md`, `tests/vh-adlc/check.test.ts` - the skill and the guide; the package checker passes (AC-21)
+- [ ] T17 The live procedure on a Linux host, with its evidence recorded here (AC-12, AC-14, AC-16, AC-21)
 
 ## Open Questions
 
-None. The first rollout uses a single opted-in Codex host. The Claude workstream uses its existing path.
+### Q1: Should there be a setting that lets the service merge?
+
+**Recommendation:** A. Leave merging out until the reviews of finished jobs have proven themselves; it can be added later as one more value.
+
+| Option | You get | It costs |
+| --- | --- | --- |
+| **A. No merge setting** | Every change on a default branch still passes through a person or an existing merge procedure | You or a chat merges each ready branch |
+| **B. A setting, off by default** | A repository can let ready pull requests merge once GitHub's required checks pass | One wrong review can then change a default branch, and in some repositories start a release |
+
+**Why this is yours:** it decides who may change a default branch.
 
 ## Review Log
 
@@ -269,26 +415,9 @@ PROPOSAL: Add the dispatcher tests and Fedora proof files that the document reli
 
 ## Sources
 
-- [Issue #320](https://github.com/michielvha/vh-adlc/issues/320) defines the one-issue pilot and its owner-visible outcome.
-- [Issue #240](https://github.com/michielvha/vh-adlc/issues/240) tracks native Codex task creation and visibility.
-- [Orchestration reference](../../plugins/vh-adlc/references/orchestrate.md) defines admission, worktree ownership, closeout and the single ledger writer. The [branch cleanup reference](../../plugins/vh-adlc/references/branches.md#after-a-merge) describes the existing non-forced removal and retention checks.
-- [GitHub issue statuses](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses) defines the preview and its automatic transitions. The [pull request GraphQL reference](https://docs.github.com/en/graphql/reference/pulls) describes the separate planning status field and its effect on open and closed PRs.
-- GitHub API readback, December 16, 2026. Issue #320 returned Backlog through REST. The completed Stackweaver pilot issue and its merged pull request both returned Done, through REST and GraphQL respectively. A disposable run of the dispatcher CLI with local Git and simulated API responses retained both statuses, completed delivery when the optional status read failed, and held a closed but unmerged PR.
-
-- Fedora pickup probe, December 16, 2026. Codex CLI 0.167.2 and native app server 0.178.0. After the launch shell closed, a one-shot service ran `gh issue view 320 --repo michielvha/vh-adlc` and qualified the current revision. The worker ran `git rev-parse HEAD` in a disposable checkout. The transport forwarded one `turn/start`, dropped its successful acknowledgement, and a fresh process matched the native thread and turn. The repeated poll added zero starts in the live test. The result was recorded locally and verified against the visible native turn.
-- Fedora dependency probe, December 16, 2026. The native worker verified a checksum. The relay used `codex queue --resume` for the coordinator and original dependent. The two recorded native histories each show one queue-triggered turn after an initial completed turn. The duplicate event and stale interruption were ignored. The initial direct native messaging attempt did not resolve the separately started worker.
-
-- Fedora pickup visibility check, December 16, 2026. The Desktop connector listed the finished fixture in the host history with no project membership. The owner reported that it appeared in their Remote Control view only after opening the supplied link. The evidence leaves the client's indexing cause open and establishes the need to test the normal workstream view without opening a link first.
-
-- Fedora workstream closeout handoff, December 16, 2026. A combined change merged and all five required satellite releases were recorded before its two issues closed. The owner reported seeing finished worker chats alongside ongoing work. The same handoff recorded that a resume could arrive while the CLI held the writer, followed by a no-tool abort and a repeated report. The closeout acceptance case covers both observations.
-
-- Owner correction and forge check, December 16, 2026. Stackweaver's combined delivery merged and the required satellite releases were recorded. The owner confirmed that archival left the finished workers' checkouts behind. The Git probe and AC-08 now cover that incomplete closeout. The private workstream and delivery receipts stay with the owner.
-- Stackweaver verification policy, owner decision of December 13, 2026, confirmed on its default branch December 16. Its workflow reserves one full nightly kind suite for main. When kind applies, rerun only the affected specs on a kept, authorized cluster. The normal Go integration suite is a separate rung in that repository's workflow.
-- Fedora workstream rehearsal, December 16, 2026. A detached user service read the migrated private workstream issue, verified the retained history by SHA-256 and queued one result after the isolated native setup turn ended. The same thread opened one queue-triggered turn, read the receipt with a tool and completed. A repeated event and simulated late no-tool abort added zero turns. The first verifier missed the custom-tool output records. Recovery verified the original turn without sending the event again. The live coordinator separately retained ownership of its existing delivery lane. The rehearsal exercised a read-only forge result and an isolated native worker, so live coordinator wake-up and ledger advancement remain part of the pilot.
-- Fedora live post-delivery witness, December 16, 2026. A private workstream item passed full integration, merged, published all required releases and closed. The retained receipts show that both the owned worktree path and Git registration were gone. The archive CLI returned a failure while the persisted archive flag and retained transcript confirmed success. A detached witness rechecked the exact delivery after the coordinator's setup turn completed. An older integration notification had already started another turn when the witness enqueued its result. The witness stayed queued and started its own native turn after the earlier turn completed. The workstream recorded one acknowledgement with matching readback. A deliberate replay reached another native turn, recorded zero GitHub or worktree writes, and left both the ledger timestamp and body digest unchanged. This establishes unattended continuation from a pending queue and idempotent application for that workstream.
-- Fedora dispatcher pilot, December 16, 2026. The [fixture launcher](../../tests/vh-adlc/evidence/unattended-workstream-fedora.sh) started a detached user unit. The unit picked up one approved ready issue, left its held control untouched and started one worker in the enrolled section. The coordinator received one queue-triggered turn after finishing its setup turn. The fixture coordinator squashed the verified worker branch and published a private release at the landed commit. The [independent verifier](../../tests/vh-adlc/evidence/unattended-workstream-fedora-verify.py) checked the issue and release, both absence checks for the checkout, the retained native transcript and an unchanged ledger after replay. The native Claude test stopped at the account's monthly spend limit. The existing bridge stayed active. The private fixture and its receipts remain with the owner.
-- Stackweaver live trial, December 16, 2026. The paired client listed the same Fedora worker in Mac Recents and Fedora Remote Control history after a registration-only turn created its preview. Both listings were checked before the implementation turn and without opening the worker. The queued result woke the existing coordinator without an owner follow-up. The dispatcher verified the merge and two required releases, removed the checkout and its Git registration, archived the exact worker and exited successfully in `closed`. The coordinator stopped four processes from the trial unit before verifying physical cleanup. The transcript showed that previously answered inbox requests and separate failed-attempt notices replayed as extra turns. Those replays made no repeated forge or checkout changes.
-- Inbox wake regression, December 16, 2026. The [dispatcher test](../../tests/vh-adlc/workstream-dispatch.test.ts) reproduces the stale wake and checks the exact reply digest before queueing. A Fedora replay copied two bound requests and the recorded turn boundaries into disposable state. The answered checkpoint made zero calls to the test queue. The unanswered checkpoint made one call after the coordinator's matching turn ended.
-- Second Stackweaver live trial, December 16, 2026. Fedora ran the accepted bundle at `61bf3e65`. The same worker appeared in Mac Recents and Fedora Remote Control history before implementation and without opening the worker. The worker's sandbox could not reach the public guide. The coordinator verified the guide in two browsers and supplied the evidence to the same worker. The internal documentation change passed eight local checks, merged and closed its issue. No product release was required. The dispatcher removed the checkout and its Git registration, archived the worker and exited successfully in `closed`. The native transcript showed one result wake and one delivery wake, with no duplicate operation wakes or wakes for already-answered requests. The existing Claude bridge stayed active. An isolated native Claude reply hit the account usage limit.
-- Fedora ongoing intake rehearsal, December 16, 2026. One detached service processed two ready fixtures in queue order while leaving a held control open. Both workers appeared in Mac Recents and Fedora Remote Control history after their automatic no-tool previews. The receipt covers those two surfaces. The enrolled section still needs a paired-client observation. The first worker continued with a verified evidence packet and the second received evidence with its initial brief. Independent readback verified two merges and exact release tags, one result wake for each issue, both worktree removals and both archived transcripts. A further poll remained idle and left the workstream ledger unchanged.
-- Fedora ongoing enrollment, December 16, 2026. The Stackweaver user service was enabled on the tested bundle. The installer used the repository's Git metadata path and retained the earlier unacknowledged setup record. One native wake recorded the corrected enrollment. The service entered its intake wait with no active claim, and the previous owner holds were still in the ledger. The Claude bridge was active on its existing process. A disposable Claude reply still hit the account usage limit.
+- [Issue #320](https://github.com/michielvha/vh-adlc/issues/320): the outcome this feature is for, work from an issue without an open chat.
+- [Issue #443](https://github.com/michielvha/vh-adlc/issues/443): a stopped controller leaves its Codex process running on Linux.
+- [Codex permissions](https://developers.openai.com/codex/permissions.md): permission profiles, deny by default outside the named paths, and that they do not combine with `--sandbox`.
+- [Codex app-server](https://developers.openai.com/codex/app-server.md): `account/rateLimits/read` and its fields.
+- [Codex non-interactive mode](https://developers.openai.com/codex/noninteractive.md): `codex exec` and `--output-schema`.
+- [Codex automations](https://developers.openai.com/codex/app/automations.md): scheduled tasks need the app running when they use local files.
