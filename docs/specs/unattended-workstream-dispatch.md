@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2. Built, and proven on two hosts except for a look at the window of the Codex app (AC-25) and the update to a first release (AC-27, issue 493). The implementation review is next."
+status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2. Built, with a live procedure on two hosts. Review R-7 met 5 of 21 criteria; it could not repeat the live proofs, and its two findings on tests are fixed. A second review is open."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -663,6 +663,8 @@ clients and installed services on Linux hosts.
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.180.0, no model: pass. The Codex app itself is T17.
 - [x] T25 `internal/jobs/tidy_test.go`, `internal/jobs/tidy.go`, `internal/jobs/tree.go`, `internal/jobs/command.go` - clearing up in the job's own steps, with a second check; its tests pass (AC-32)
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; planted defects in what is kept and what is removed were caught.
+- [x] T26 `internal/jobs/review_clients.go`, `internal/jobs/review.go`, `internal/jobs/review_test.go`, `internal/jobs/command_test.go` - what review R-7 found: a review counts only on the configured model, each run starts from the commit of the one before, and the delivered commit passes the checks elsewhere; its tests pass (AC-18, AC-23, AC-24)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04 at `9fe39a3e`: pass. A review by any Claude model, and a step that is not committed, each failed the new tests when planted.
 
 ## Open Questions
 
