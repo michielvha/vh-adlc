@@ -4,7 +4,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { codexSession, runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
+import { codexSession, prepareReviewClone, runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
 import { pidNamespaceAvailable, seatbeltAvailable } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 import { pagesStub } from "./pages-stub";
 
@@ -48,6 +48,7 @@ function repository(extra: (root: string) => void = () => {}) {
   };
   for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text); }
   git(root, "init", "-q", "-b", "main"); git(root, "config", "user.name", "t"); git(root, "config", "user.email", "t@example.invalid");
+  git(root, "config", "maintenance.auto", "false");
   extra(root);
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "fixture");
@@ -78,6 +79,27 @@ test("ignored-content exclusion is opt-in and preserves the lifecycle snapshot d
   writeFileSync(join(root, "build/cache.txt"), "Generated cache\n");
   expect(snapshot(root, [], "owning")).not.toEqual(ordinary);
   expect(snapshot(root, [], "owning", { ignored: "exclude" })).toEqual(excluded);
+});
+
+test.each(["sha1", "sha256"])("the private %s clone checks out the requested commit without copying the maintenance lock", objectFormat => {
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-clone-")));
+  made.push(parent);
+  const root = join(parent, "source"), clone = join(parent, "clone");
+  git(parent, "init", "-q", "-b", "main", `--object-format=${objectFormat}`, root);
+  git(root, "config", "maintenance.auto", "false");
+  git(root, "commit", "-qm", "base", "--allow-empty");
+  const base = git(root, "rev-parse", "HEAD");
+  git(root, "checkout", "-q", "--detach", base);
+  git(root, "commit", "-qm", "detached review target", "--allow-empty");
+  const target = git(root, "rev-parse", "HEAD");
+  git(root, "checkout", "-q", "main");
+  const lock = join(".git", "objects", "maintenance.lock");
+  writeFileSync(join(root, lock), "");
+
+  expect(prepareReviewClone(root, clone, target)).toBe(true);
+  expect(git(clone, "rev-parse", "HEAD")).toBe(target);
+  expect(git(clone, "rev-parse", "origin/main")).toBe(base);
+  expect(existsSync(join(clone, lock))).toBe(false);
 });
 
 async function review(root: string, commit: string, script: string, options: { kind?: "spec" | "implementation"; scratch?: string[]; timeoutMs?: number; model?: string; pagesDir?: string } = {}): Promise<ReviewOutcome> {

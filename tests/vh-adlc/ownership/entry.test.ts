@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { adopt, enter, fixture, REF, SPEC } from "./fixture";
 
@@ -62,7 +62,9 @@ test("a different effective push repository holds entry without changing either 
   const f = fixture();
   try {
     await adopt(f);
-    f.git(f.root, "clone", "-q", "--bare", "--no-hardlinks", f.bare, f.mirror);
+    writeFileSync(join(f.bare, "objects", "maintenance.lock"), "");
+    f.git(f.root, "clone", "-q", "--bare", "--no-local", "-c", "maintenance.auto=false", f.bare, f.mirror);
+    expect(existsSync(join(f.mirror, "objects", "maintenance.lock"))).toBe(false);
     const clone = f.clone("candidate");
     f.git(clone, "remote", "set-url", "--push", "origin", "git@fixture.test:team/mirror.git");
     const tip = f.git(f.bare, "rev-parse", REF);
@@ -72,6 +74,15 @@ test("a different effective push repository holds entry without changing either 
     expect(result.reason).toContain("destination");
     expect(f.git(f.bare, "rev-parse", REF)).toBe(tip);
     expect(f.git(f.mirror, "rev-parse", REF)).toBe(tip);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("the fixture push receiver has automatic maintenance disabled", () => {
+  const f = fixture();
+  try {
+    expect(f.git(f.bare, "config", "--local", "--default", "true", "--get", "maintenance.auto")).toBe("false");
   } finally {
     f.cleanup();
   }

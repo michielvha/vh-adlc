@@ -476,6 +476,21 @@ function reviewerEnvironment(extra: Record<string, string> | undefined): Record<
   return { ...env, ...extra };
 }
 
+export function prepareReviewClone(repo: string, cloneDir: string, commit: string): boolean {
+  // Use Git transport to avoid copying temporary files in objects.
+  const output = { stdout: "pipe", stderr: "pipe" } as const;
+  const clone = Bun.spawnSync(["git", "clone", "-q", "--no-local", repo, cloneDir], output);
+  if (clone.exitCode !== 0) return false;
+  const cloneGit = (...args: string[]) => Bun.spawnSync(["git", "-C", cloneDir, ...args], output).exitCode === 0;
+  // A commit named only in a reflog needs a protocol v2 fetch by object ID.
+  if (!cloneGit("cat-file", "-e", `${commit}^{commit}`)) {
+    const fetched = cloneGit("-c", "protocol.version=2", "fetch", "-q", "--no-tags", "--no-recurse-submodules",
+      "--no-auto-maintenance", "--no-write-fetch-head", repo, commit);
+    if (!fetched) return false;
+  }
+  return cloneGit("checkout", "-q", "--detach", commit);
+}
+
 export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutcome> {
   const repo = realpathSync(request.repo), scratch = (request.scratch ?? []).map(dir => dir.replace(/\/+$/, ""));
   const directories = gitDirectories(repo);
@@ -507,9 +522,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     } else {
       // An implementation review runs in a private clone of the reviewed commit, with refs of its own.
       cloneDir = join(work, "clone");
-      const clone = Bun.spawnSync(["git", "clone", "-q", "--no-hardlinks", repo, cloneDir], { stdout: "pipe", stderr: "pipe" });
-      const checkout = clone.exitCode === 0 ? Bun.spawnSync(["git", "-C", cloneDir, "checkout", "-q", "--detach", commit], { stdout: "pipe", stderr: "pipe" }) : clone;
-      if (checkout.exitCode !== 0) return { status: "pending", reason: "the private review clone could not be prepared" };
+      if (!prepareReviewClone(repo, cloneDir, commit)) return { status: "pending", reason: "the private review clone could not be prepared" };
     }
     // Under the macOS boundary no reviewer process may write what the before-and-after check judges. The
     // profile is built from these resolved paths, after no scratch allow is shown to open a protected one.

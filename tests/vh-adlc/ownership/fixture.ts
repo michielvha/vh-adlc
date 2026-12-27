@@ -44,7 +44,9 @@ exec "$verb" "$VH_FIXTURE_GIT/team/$remote.git"
   const bare = join(server, "team/project.git");
   const seed = join(root, "seed");
   git(root, env, "init", "-q", "--bare", "-b", "main", bare);
+  git(bare, env, "config", "maintenance.auto", "false");
   git(root, env, "init", "-q", "-b", "main", seed);
+  git(seed, env, "config", "maintenance.auto", "false");
   mkdirSync(join(seed, "docs/specs"), { recursive: true });
   mkdirSync(join(seed, ".vh-adlc"));
   writeFileSync(join(seed, "AGENTS.md"), "Feature documents: docs/specs/\n");

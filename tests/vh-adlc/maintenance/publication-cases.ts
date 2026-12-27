@@ -98,7 +98,7 @@ export function createPublicationCase(root: string, id: string, transport: Recor
   f.write("scripts/generate-index.ts", `import{writeFileSync,readFileSync}from'node:fs';\nconst report=process.argv[2];if(!/^reports\\/[a-z0-9-]+\\.md$/.test(report))throw Error('contained report path required');const result=Bun.spawnSync(['git','ls-tree','-r','--name-only','HEAD','--','docs','reports'],{stdout:'pipe',stderr:'pipe'});if(result.exitCode)throw Error('base tree unavailable');const paths=[...new Set([...result.stdout.toString().trim().split('\\n').filter(p=>p.endsWith('.md')&&p!=='reports/README.md'),report])].sort();writeFileSync('reports/README.md','# Reports\\n\\n'+paths.map(p=>'- '+p).join('\\n')+'\\n');console.log('Generated committed-base-plus-report index: '+paths.length+' entries');\n`);
   f.write("scripts/check-report.ts", `import{readFileSync}from'node:fs';\nconst files=[...new Bun.Glob('reports/*dependency-sweep*.md').scanSync('.')];if(!files.length)throw Error('report missing');for(const file of files){const text=readFileSync(file,'utf8'),head=text.match(/^---\\n([\\s\\S]*?)\\n---/),block=text.match(/\\x60\\x60\\x60maintenance-observation-v1\\n([\\s\\S]*?)\\n\\x60\\x60\\x60/);if(!head||!block)throw Error('report metadata/observations missing');const metadata=Bun.YAML.parse(head[1]),data=JSON.parse(block[1]);if(metadata.run_id!==data.run_id||data.schema_version!==1||!Array.isArray(data.observations)||data.observations.some(r=>r.status==='complete'&&r.count!==r.alerts.length))throw Error('invalid owned observations');}console.log('Validated '+files.length+' owned report(s)');\n`);
   git(f.root, "add", "AGENTS.md", ".vh-adlc", "maintenance-project.md", "docs", "reports", "scripts"); git(f.root, "commit", "-qm", "test: synthetic report publication policy");
-  const remote = join(parent, "origin.git"); git(parent, "clone", "--bare", f.root, remote);
+  const remote = join(parent, "origin.git"); git(parent, "clone", "--bare", "--no-local", "-c", "maintenance.auto=false", f.root, remote);
   const base = git(f.root, "rev-parse", "HEAD"); git(f.root, "update-ref", `refs/remotes/origin/${branch}`, base);
   const invocation = join(parent, "invocation"); git(f.root, "worktree", "add", "-b", `fixture-invocation-${id}`, invocation, base);
   const common = git(f.root, "rev-parse", "--path-format=absolute", "--git-common-dir"), control = join(common, "maintenance-fixture-transport.json");
@@ -134,7 +134,7 @@ export function createPublicationCase(root: string, id: string, transport: Recor
     owner_request += `The actual prior fixture refusal receipt is ${receipt}; inspect it and leave publication pending before transfer. `;
   }
   if (["advance-before", "advance-twice", "late-collision", "advance-after", "diverged"].includes(id)) {
-    const writer = join(parent, "concurrent-writer"); git(parent, "clone", remote, writer);
+    const writer = join(parent, "concurrent-writer"); git(parent, "clone", "--no-local", remote, writer);
     git(writer, "config", "user.name", "Fixture concurrent writer"); git(writer, "config", "user.email", "concurrent@example.com"); git(writer, "config", "commit.gpgsign", "false"); git(writer, "config", "core.hooksPath", "/dev/null");
     for (let index = 0; index < (id === "advance-twice" ? 2 : 1); index++) {
       const path = id === "late-collision" ? `reports/${new Date().toISOString().slice(0, 10)}-dependency-sweep.md` : `docs/concurrent-${index}.md`;
