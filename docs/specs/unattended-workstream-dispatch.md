@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Claimed for implementation. vh-adlc gate in-progress: pass (rules 1, docs bde4301)"
+status: draft
+status_description: "Returned to draft for a simpler design: a host service that works through labelled GitHub issues."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "Take an eligible GitHub issue from selection through verified evidence or an actionable decision in its workstream ledger, without a routine owner prompt."
