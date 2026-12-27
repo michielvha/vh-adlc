@@ -2,7 +2,7 @@
 // The plugin's hooks. They read local files and refs only; anything that needs the network runs in the background.
 // Every turn of every chat runs one, so what is slow to load is loaded where it is needed.
 // A hook must never hold up a chat, so every failure goes to a log and the hook ends as if it had nothing to say.
-import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { chats, places } from "./chats";
@@ -118,7 +118,7 @@ try {
     if (event === "Stop") out = await stop(input, id!);
     else if (event === "SessionStart") out = await begin(input, id!);
     else if (event === "PostToolUse" && typeof input.tool_input?.command === "string" && merges.test(input.tool_input.command)) await background(all().filter(item => item.owner === id), true);
-    if (out) process.stdout.write(out + "\n");
+    if (out) writeSync(1, out + "\n");
   }
 } catch (error) {
   try {

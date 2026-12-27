@@ -7,10 +7,10 @@ import { defaultBranch, start } from "./start";
 
 /** A worktree nobody registered. A person decides `ends` and `purpose`; an entry without `ends` is left alone. */
 export interface Entry {
-  host: string; name: string; group: "changed files" | "on main" | "probably replaced" | "work of its own" | "not read"; hints: string[]; ends: Ending | ""; purpose: string;
+  host: string; name: string; group: "changed files" | "on main" | "probably replaced" | "work of its own" | "not read"; hints: string[]; ends: Ending | ""; purpose: string; resources?: string[];
   path: string; branch: string; commit: string; last: string; commits: number; files: string;
 }
-export interface Decision { group?: string; names?: string[]; ends: Ending; purpose: string }
+export interface Decision { group?: string; names?: string[]; ends: Ending; purpose: string; resources?: string[] }
 
 const plain = (title: string) => title.replace(/ \(#\d+\)$/, "");
 /** What `git status` says of each folder, eight at a time: on a cold disk one large worktree can take seconds. */
@@ -61,6 +61,7 @@ export async function unregistered(c: Context, host: string, known: Known = { pu
 
 /** Fills one decision in for a group or for names. A name on several hosts is written as `host:name`. */
 export function decide(list: Entry[], d: Decision): Entry[] {
+  if (d.resources && !d.names) throw new Error("--resource goes with --names: a group can hold worktrees without one");
   // What is only in a worktree's files is on no branch, so nobody decides about it without naming it.
   if (d.group === "changed files" || d.group === "not read") throw new Error(`the group "${d.group}" needs a decision for each worktree by name`);
   if (d.group !== undefined && !list.some(e => e.group === d.group)) throw new Error(`the list has no group "${d.group}"`);
@@ -68,7 +69,7 @@ export function decide(list: Entry[], d: Decision): Entry[] {
     const found = list.filter(e => e.name === name || `${e.host}:${e.name}` === name).length;
     if (found !== 1) throw new Error(found ? `"${name}" is on several hosts: write host:name` : `the list has no "${name}"`);
   }
-  return list.map(e => e.group === d.group || d.names?.some(name => name === e.name || name === `${e.host}:${e.name}`) ? { ...e, ends: d.ends, purpose: d.purpose } : e);
+  return list.map(e => e.group === d.group || d.names?.some(name => name === e.name || name === `${e.host}:${e.name}`) ? { ...e, ends: d.ends, purpose: d.purpose, ...(d.resources ? { resources: d.resources } : {}) } : e);
 }
 
 /** Registers what a person decided in the list. An entry that changed since is refused. It removes nothing. */
@@ -82,7 +83,7 @@ export async function adopt(c: Context, list: Entry[]): Promise<{ registered: st
     const changed = state.get(entry.path);
     if (changed === undefined) throw new Error("its files cannot be read");
     if ((changed ? digest(changed) : "") !== entry.files) throw new Error("its files changed since the list was written");
-    start(c, { name: entry.name, purpose: entry.purpose, ends: entry.ends, here: entry.path });
+    start(c, { name: entry.name, purpose: entry.purpose, ends: entry.ends, resources: entry.resources, here: entry.path });
     result.registered.push(entry.name);
   } catch (error) { result.refused.push(`${entry.name}: ${said(error)}`); }
   return result;

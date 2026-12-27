@@ -154,3 +154,17 @@ test("a name with a type prefix makes that branch, and every command takes it", 
   for (const name of ["docs/one", "docs//x", "fix/x.lock"]) expect(run(f.work, ["start", name, "--purpose", "p"]).code).toBe(2);
   expect(run(f.work, ["status", "--json"]).out).toContain('"items":[]');
 });
+
+test("adopt says that it does not know existing resources, and registers one that is named", () => {
+  const run = setup("schema_version: 1\nworktrees: ../trees\nresources:\n  db: { create: touch \"$VH_ADLC_REPO/../$VH_ADLC_ITEM.db\", remove: rm -f \"$VH_ADLC_REPO/../$VH_ADLC_ITEM.db\" }\n");
+  for (const name of ["a", "b"]) git(f.work, "worktree", "add", "-q", "-b", name, join(f.dir, name), "main");
+  writeFileSync(join(f.dir, "a.db"), "");
+  const list = join(f.dir, "list.json"), decision = ["adopt", "--from", list, "--ends", "word", "--purpose", "old"];
+  expect(run(f.work, ["adopt", "--output", list]).out).toContain("which of them have a db");
+  expect(run(f.work, [...decision, "--group", "on main", "--resource", "db"]).err).toContain("--names");
+  expect(run(f.work, ["adopt", "--from", list, "--resource", "db"]).code).toBe(2);
+  expect(run(f.work, [...decision, "--names", "a", "--resource", "nothing"]).out).toContain('no resource "nothing"');
+  expect(run(f.work, [...decision, "--names", "a", "--resource", "db"])).toMatchObject({ code: 0, err: "" });
+  expect(existsSync(join(f.dir, "a.db"))).toBe(true);
+  expect(run(f.work, ["finish", "a", "--word", "dropped"])).toMatchObject({ code: 0, err: "" }); expect(existsSync(join(f.dir, "a.db"))).toBe(false); expect(existsSync(join(f.dir, "a"))).toBe(false);
+});

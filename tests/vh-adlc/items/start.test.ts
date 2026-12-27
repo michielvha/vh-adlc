@@ -36,11 +36,16 @@ test("a start cut off after any command and run again ends in the same state", (
     expect(n).toBe(cut);
     f.refuse();
     // Somebody may already work there before the second run.
-    const path = join(f.context.settings.worktrees, name), added = existsSync(path) ? commit(path, name) : undefined;
+    const path = join(f.context.settings.worktrees, name), existed = existsSync(path), added = existed ? commit(path, name) : undefined;
     const item = start({ ...f.context, settings: { ...f.context.settings, max_running: 99 } }, { name, purpose: "p", resources: ["database"] });
     expect(f.trees()).toContain(item.worktree!);
     expect(f.databases()).toContain(name);
     expect(git(item.worktree!, "rev-parse", "HEAD")).toBe(added ?? item.start);
+    // The record is that of an uncut start, except the list of files the start itself wrote: a person may have changed one in between.
+    // Without that list, finish saves such a file instead of dropping it.
+    const { written: now, ...record } = readItem(f.context, name)!;
+    expect(record).toMatchObject({ purpose: "p", ends: "merge", owner: "owner-chat", branch: name, resources: ["database"], worktree: path });
+    expect(now).toEqual(added || existed ? undefined : {});
     if (added) kept++;
   }
   expect(kept).toBeGreaterThan(0);

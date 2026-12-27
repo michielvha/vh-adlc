@@ -1,5 +1,5 @@
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawn, type Run } from "../../../plugins/vh-adlc/scripts/branches/branches";
 import type { Context } from "../../../plugins/vh-adlc/scripts/items/item";
@@ -24,6 +24,8 @@ export function commit(cwd: string, name: string): string {
 /** A clone with a bare origin, a GitHub stand-in, a state directory and a resource that is a marker file. */
 export function fixture() {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-items-"))), origin = join(dir, "origin.git"), work = join(dir, "work"), github = join(dir, "github.json");
+  // Some tests use this folder as the home. The vh-adlc binary comes from the real one, so that no test downloads it.
+  for (const cache of [".cache", "Library/Caches"]) { const real = join(homedir(), cache, "vh-adlc"); if (existsSync(real)) { mkdirSync(join(dir, cache), { recursive: true }); symlinkSync(real, join(dir, cache, "vh-adlc")); } }
   git(dir, "init", "-q", "--bare", origin); git(dir, "clone", "-q", "--no-local", origin, work);
   writeFileSync(join(work, ".gitignore"), "node_modules/\n.env\n"); commit(work, "base"); git(work, "push", "-q", "origin", "HEAD:main");
   const pulls = (list: unknown[]) => writeFileSync(github, JSON.stringify({ repository: "acme/demo", repo: { default_branch: "main", delete_branch_on_merge: true }, protected: ["main"], pulls: list }));

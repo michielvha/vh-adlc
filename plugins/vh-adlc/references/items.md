@@ -31,7 +31,7 @@ The chat that started an item is responsible for it. Only that chat can end it b
 | `set --take-from <chat> --word <text>` | To become responsible for the items of a chat that is gone. Needs the project owner's word |
 | `status --hosts` | To see what waits for the owner, what is left and why, and which hosts did not answer. Changes nothing |
 | `adopt --output <file> --hosts` | Once, to sort the worktrees that exist already into groups |
-| `adopt --from <file>` | To register what a person decided about that list |
+| `adopt --from <file>` | To register what a person decided about that list. Add `--names a,b --resource database` for worktrees that already have a test database: the list cannot know, and without it the database stays behind |
 
 The name is also the branch. Give the type prefix your repository uses, as in `start docs/setup-guide`: the branch is `docs/setup-guide` and the item
 `docs-setup-guide`. Every command takes either form, and `--help` lists all options.

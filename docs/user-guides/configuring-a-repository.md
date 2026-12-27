@@ -136,6 +136,8 @@ Then sort the worktrees you have already. Ask:
 Use vh-adlc-orchestrate to list my present worktrees in groups, and ask me what to do with each group.
 ```
 
+If some of them already have a test database, say which: the list cannot know, and a database that nobody names stays behind when its worktree ends.
+
 Nothing is removed by that. Work you say is needed gets a purpose and an ending; the rest stays listed until you decide.
 
 ## Declare verification rungs

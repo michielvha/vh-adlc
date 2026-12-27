@@ -26,7 +26,7 @@ const usage = `usage: cli.ts start NAME --purpose TEXT [--here | --base REF] [--
        cli.ts set --take-from CHAT --word TEXT
        cli.ts status [--hosts] [--short]
        cli.ts adopt --output FILE [--hosts]
-       cli.ts adopt --from FILE [(--group GROUP | --names A,B) --ends merge|word --purpose TEXT]
+       cli.ts adopt --from FILE [(--group GROUP | --names A,B) --ends merge|word --purpose TEXT [--resource NAME]...]
 NAME is also the branch. A name such as docs/one makes that branch, and the item docs-one.
 Every command also takes --repo PATH, --repository OWNER/NAME, --json and --chat ID, the chat that runs it.`;
 const text = { type: "string" } as const, yes = { type: "boolean" } as const, many = { type: "string", multiple: true } as const;
@@ -34,7 +34,7 @@ const allowed: Record<string, string[]> = {
   start: ["purpose", "here", "base", "ends", "resource", "replaces", "waits", "for", "host"],
   finish: ["into", "word", "ready", "archived", "hosts", "owner"],
   set: ["purpose", "ends", "waits", "take-from", "word"],
-  status: ["hosts", "short"], adopt: ["output", "from", "hosts", "group", "names", "ends", "purpose"],
+  status: ["hosts", "short"], adopt: ["output", "from", "hosts", "group", "names", "ends", "purpose", "resource"],
 };
 const say = (line: string) => writeSync(1, `${line}\n`);
 
@@ -82,6 +82,7 @@ try {
   if (v.owner !== undefined && !v.ready) throw new Error("--owner goes with --ready");
   if (v.hosts && command === "finish" && !v.ready && v.word === undefined) throw new Error("--hosts goes with --ready or --word");
   const deciding = [v.group, v.names, v.ends, v.purpose].filter(x => x !== undefined).length;
+  if (command === "adopt" && v.resource && !deciding) throw new Error("--resource goes with a decision: --names, --ends and --purpose");
   if (command === "adopt" && deciding && (v.from === undefined || deciding !== 3 || !v.ends || !v.purpose?.trim())) throw new Error("a decision needs --from, --ends, --purpose and either --group or --names");
   if (v.word !== undefined && (v.into !== undefined || v.ready || v.archived !== undefined)) throw new Error("--word ends one item by itself, or goes with --take-from");
   if (command === "start" && !v.purpose?.trim()) throw new Error("start needs --purpose: say what this is for");
@@ -124,11 +125,13 @@ try {
         for (const [group, found] of Map.groupBy(list, e => e.group)) say(`${group}: ${found.length}`);
         for (const why of missing) say(`not read: ${why}`);
         say(`${v.output}: decide for a group or for names with adopt --from, or fill in "ends" and "purpose" there`);
+        const made = Object.keys(c.settings.resources);
+        if (made.length && list.length) say(`the list does not know which of them have a ${made.join(" or ")}: register those by --names with --resource, or it stays behind when they end`);
       });
       if (missing.length && !v.json) process.exitCode = 1;
     } else {
       let list = v.from === "-" ? carried()?.list ?? [] : JSON.parse(readFileSync(v.from!, "utf8")) as Entry[];
-      if (deciding) list = decide(list, { ...(v.group === undefined ? { names: v.names!.split(",") } : { group: v.group }), ends: v.ends as Ending, purpose: v.purpose! });
+      if (deciding) list = decide(list, { ...(v.group === undefined ? { names: v.names!.split(",") } : { group: v.group }), ends: v.ends as Ending, purpose: v.purpose!, resources: v.resource });
       const done = await adopt(c, list.filter(e => v.from === "-" || e.host === here));
       for (const host of new Set(list.filter(e => e.ends && e.host !== here && v.from !== "-").map(e => e.host))) {
         const [a] = await other(["adopt", "--from", "-"], [host], { list: list.filter(e => e.host === host) }), got = a!.value as typeof done | undefined;

@@ -192,6 +192,8 @@ The plugin brings three hooks that clean up [work items](../concepts/orchestrati
 - **Codex** skips them until you trust them. Open Codex, type `/hooks`, read the three commands of **vh-adlc** and press `t` to trust them. Codex asks
   again after each update of the plugin, because its files changed.
 
+The hooks and the work item commands were tested on Linux. They are not tested yet on macOS.
+
 To check, ask `Use vh-adlc-orchestrate to show the status`. It says when Codex skips the hooks. Other clients have no hooks from this plugin, so
 there the agent runs the cleanup itself after a merge.
 
