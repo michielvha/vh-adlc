@@ -91,12 +91,12 @@ function turn(state: State, text: string): void {
   const before = snapshot(state);
   let reply: string, failed: boolean, usageNote: unknown;
   if (state.host === "claude") {
-    const result = claude({ config: state.config, home: state.env.HOME!, dispose() {} }, text, { cwd: state.clone, pluginDirs: [join(state.output, "market/plugins/vh-adlc")], resume: state.session || undefined, model: state.model, timeoutMs: 1_800_000, env: environment(state) as Record<string, string> });
+    const result = claude({ config: state.config, home: state.env.HOME!, dispose() {} }, text, { cwd: state.clone, pluginDirs: [join(state.output, "market/plugins/vh-adlc")], resume: state.session || undefined, model: state.model, timeoutMs: 900_000, env: environment(state) as Record<string, string> });
     writeFileSync(raw, result.raw, { mode: 0o600 });
     ({ result: reply, isError: failed } = result); state.session = result.sessionId || state.session; usageNote = { turns: result.turns, cost_usd: result.costUsd, model: result.model };
   } else {
     const options = ["--json", "--color", "never", "--approve-for-me", "--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true", "--add-dir", state.output, ...(state.model ? ["--model", state.model] : []), "--cd", state.clone];
-    const result = Bun.spawnSync(["codex", "exec", ...options, ...(state.session ? ["resume", state.session] : []), text], { cwd: state.clone, env: environment(state), stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 1_800_000 });
+    const result = Bun.spawnSync(["codex", "exec", ...options, ...(state.session ? ["resume", state.session] : []), text], { cwd: state.clone, env: environment(state), stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 900_000 });
     writeFileSync(raw, result.stdout.toString() + result.stderr.toString(), { mode: 0o600 });
     const events = result.stdout.toString().split("\n").flatMap(line => { try { return [JSON.parse(line)]; } catch { return []; } });
     state.session = events.find(event => event.type === "thread.started")?.thread_id ?? state.session;

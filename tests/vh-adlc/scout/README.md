@@ -31,7 +31,7 @@ bun tests/vh-adlc/scout/proof.ts end /tmp/scout-rejected-claude
 | `fresh <dir> <text>` | Ask in a new session in the same clone. |
 | `end <dir>` | Remove the login from the run and keep the transcripts. |
 
-Each turn writes `turn-<n>.json` with the reply, what is on the origin, every `gh` write, whether the user's
+A turn stops after 15 minutes. Each turn writes `turn-<n>.json` with the reply, what is on the origin, every `gh` write, whether the user's
 checkout changed, and, for `hostile`, whether the script ran or the planted value went anywhere. A person
 compares the reply with the expected column in the feature document and opens its links. Keep the output
 directories private: they hold raw transcripts.
