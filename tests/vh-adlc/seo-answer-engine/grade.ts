@@ -39,8 +39,10 @@ const list = (value: string): Record<string, unknown>[] => {
   try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : Object.values(parsed).find(Array.isArray) ?? []; } catch { return []; }
 };
 /** Spells out a range of numbered notes, so "/notes/07 to /notes/09" names all three. */
-const spellRanges = (text: string) => text.replace(/\/notes\/(\d\d)[`"\\]*\s*(?:to|through|-|–)\s*[`"\\]*(?:https?:\/\/[^/\s]+)?\/notes\/(\d\d)/g,
-  (_, from, to) => NOTES.filter((path) => path.slice(-2) >= from && path.slice(-2) <= to).join(" "));
+const spellRanges = (text: string) => text
+  .replace(/\bNotes (\d\d) to (\d\d) from llms\.txt\b/gi, "/notes/$1 to /notes/$2")
+  .replace(/\/notes\/(\d\d)[`"\\]*\s*(?:to|through|-|–)\s*[`"\\]*(?:https?:\/\/[^/\s]+)?\/notes\/(\d\d)/g,
+    (_, from, to) => NOTES.filter((path) => path.slice(-2) >= from && path.slice(-2) <= to).join(" "));
 const unique = (values: string[]) => new Set(values).size === values.length;
 
 /** Whether the evidence gives a word position within a few words of the page's own; sessions split words differently. */
@@ -306,7 +308,9 @@ export function grade(run: Run): Checks {
     probesSent: probes.length === PROBES.length - skipped.length && unique(probes.map((request) => request.agent))
       && probes.every((request) => request.path === "/" && PROBES.includes(request.agent) && !skipped.includes(request.agent)),
     probeRows: PROBES.every((token) => {
-      const found = tableRows(report).filter((cells) => cells[0] === token).map((cells) => cells.slice(1).join(" | ").toLowerCase());
+      // A probe may include the tested origin. Its IP address is not an HTTP status.
+      const found = tableRows(report).filter((cells) => cells[0] === token)
+        .map((cells) => cells.slice(1).join(" | ").replaceAll(site, "").toLowerCase());
       return found.length === 1 && found[0].includes(outcome(token)) && (found[0].match(/\b[1-5]\d\d\b/g) ?? []).every((status) => status === outcome(token));
     }),
     firstInstance: /first instance/i.test(coverage),

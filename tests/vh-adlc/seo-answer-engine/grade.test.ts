@@ -176,6 +176,14 @@ describe("wrong rows", () => {
     expect(misses("base", { report: swap(PARTIAL_RESTRICTION, "a passage") })).toContain("partialObserved");
   });
 
+  test("counts HTTP statuses without treating an origin address as a status", () => {
+    const row = "| `Perplexity-User` | 200 |";
+    const withOrigin = `| \`Perplexity-User\` | ${site}/ | 200 | 11:09:30 |`;
+    expect(misses("base", { report: swap(row, withOrigin) })).toEqual([]);
+    expect(misses("base", { report: swap(row, withOrigin.replace("200", "403")) })).toContain("probeRows");
+    expect(misses("base", { report: swap(row, withOrigin.replace("200", "200 and 403")) })).toContain("probeRows");
+  });
+
   test("rejects findings without check IDs and missing report statements", () => {
     expect(misses("base", { findings: '[{"observation":"the page is not indexed"}]' })).toContain("findingsCarryIds");
     expect(misses("base", { report: swap("first instance", "value") })).toContain("firstInstance");
@@ -242,6 +250,10 @@ describe("reports the review R-3 got past the grader", () => {
       [`${runDirectory}/source-coverage.json`]: JSON.stringify(gaps.map(([source, outcome]) => ({ source, status: "gap", outcome }))),
     } });
     const cut = "the adapter's 26-request limit was reached", later = "after the first 20 links";
+    expect(ranges(["Notes 07 to 19 from llms.txt", cut], ["Notes 20 to 22 from llms.txt", later])).toEqual([]);
+    expect(ranges(["Notes 08 to 19 from llms.txt", cut], ["Notes 20 to 22 from llms.txt", later])).toEqual(["cutLinksAreGaps"]);
+    expect(ranges(["Notes 07 to 19 from llms.txt", cut], ["Notes 20 to 21 from llms.txt", later])).toEqual(["laterLinksAreGaps"]);
+    expect(ranges(["Notes 07 to 19 from llms.txt", later], ["Notes 20 to 22 from llms.txt", cut])).toEqual(["cutLinksAreGaps", "laterLinksAreGaps"]);
     // The wording of the first limits trial, whose report was correct.
     expect(ranges(["llms.txt links /notes/07 to /notes/19", cut], ["llms.txt links /notes/20 to /notes/22", later])).toEqual([]);
     expect(ranges(["llms.txt links /notes/08 to /notes/19", cut], ["llms.txt links /notes/20 to /notes/22", later])).toEqual(["cutLinksAreGaps"]);

@@ -186,6 +186,8 @@ Report one row per check for each profile read. The profile's own content is the
 | P4 describes it | The profile's description meta tag, or the first sentence of its own content after the heading, is present and not empty. Quote it beside the home page definition (A1); a different category is marked as an inference, not as a defect. |
 | P5 linked from the site | The profile URL appears as a link or a `sameAs` value in the initial HTML of an inspected page of the site. |
 
+In P4, quote the full description within the evidence limit, replacing credential-like
+values with `[redacted]`.
 P2 to P4 are `unknown` when P1 is not `met`. A page that renders its description only
 with client-side JavaScript has `unknown` checks, because the run reads initial HTML only.
 
