@@ -23,6 +23,8 @@ directory, and edits the report's prose with `guides/humanize-prose.md`.
 
 When the request or adapter supplies reader questions or unbranded category queries,
 the report maps them to the inspected pages under Question coverage in `references/seo.md`.
+When the adapter lists official profiles, the run reads them within the limits under
+Official profiles in `references/seo.md`; it requests no other host outside the site.
 
 ## Assessment versus improvement mode
 

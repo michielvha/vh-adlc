@@ -648,6 +648,30 @@ const READINESS_RULES: Array<{ criterion: string; heading: string; rules: string
       "Site requests go only to site origins. Profile requests go only to the official profiles the adapter lists, as [Official profiles](#official-profiles) says.",
     ],
   },
+  // The boundary a profile request must stay inside; each rule is one way a request could leave it.
+  {
+    criterion: "AC-04",
+    heading: "## Adapter",
+    rules: [
+      "official profiles, each a URL with its kind (source repository, package registry, directory listing, knowledge base, community or social profile)",
+      "local profile origins, exact origins (scheme, host and port) on a loopback or private address that may be requested as profiles",
+    ],
+  },
+  {
+    criterion: "AC-04",
+    heading: "### Official profiles",
+    rules: [
+      "the scheme is `https` and the port is the default, or the URL's origin is a listed local profile origin;",
+      "its host is not an IP literal or `localhost`, unless the origin is a listed local profile origin;",
+      "succeeds and returns at least one address, and every address returned is public.",
+      "every request to it, robots.txt included, adds `--proto =https --noproxy '*' --resolve <host>:443:<address>`",
+      "At most 20 profile requests per run, robots.txt requests included, in adapter order.",
+      "A redirect is recorded by its status and not followed.",
+      "No link on a profile page is followed.",
+      "When the adapter lists no official profile, the run makes no profile request",
+      "The run never searches for profiles",
+    ],
+  },
 ];
 
 // Each check by the group that defines it, with a condition its table row must state.
