@@ -177,7 +177,7 @@ Plugin 0.62.0 adds [work items](../concepts/orchestration.md#work-items), which 
 83 rules to 48. If you orchestrate with an earlier version:
 
 - Add `.vh-adlc/items.yaml` as [configuring a repository](../user-guides/configuring-a-repository.md#turn-on-work-items) describes, install Bun, and trust the
-  hooks once in Codex.
+  hooks in Codex, again after each plugin update.
 - Move `Running-session limit` to `max_running` in that file. Remove `Ledger location`, `Worktree provisioning`, `Batch limit`, `Live-session limit` and
   `Status pass interval` from the `## Orchestration` section; nothing reads them.
 - Start and end work with `start` and `finish`, and read `status --hosts`, instead of keeping a hand-written ledger table. Growing batches, the ten-minute wait

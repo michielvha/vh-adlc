@@ -189,8 +189,8 @@ The plugin brings three hooks that clean up [work items](../concepts/orchestrati
 [Bun](https://bun.sh/) on the `PATH`, and say nothing in a repository that has no `.vh-adlc/items.yaml`.
 
 - **Claude Code** runs them once the plugin is installed.
-- **Codex** skips them until you trust them. Open Codex, type `/hooks`, read the three commands of **vh-adlc** and trust them. Codex asks again only when a
-  later version changes the commands themselves.
+- **Codex** skips them until you trust them. Open Codex, type `/hooks`, read the three commands of **vh-adlc** and press `t` to trust them. Codex asks
+  again after each update of the plugin, because its files changed.
 
 To check, ask `Use vh-adlc-orchestrate to show the status`. It says when Codex skips the hooks. Other clients have no hooks from this plugin, so
 there the agent runs the cleanup itself after a merge.

@@ -63,13 +63,13 @@ function stop(input: Input, id: string): string | undefined {
     if (item.owner !== id || belongs(item)) continue;
     const about = `${item.ended?.tip ?? item.start}${item.bare ? "-chats" : ""}`;
     if (item.reminded === about) continue;
-    const command = `bun ${cli} finish ${item.bare && item.chats[0] ? `--archived ${item.chats[0].id}` : item.name} --repo ${item.repo}`;
+    const command = `bun ${cli} finish ${item.bare && item.chats[0] ? `--archived ${item.chats[0].id}` : item.name} --repo ${item.repo} --repository ${item.repository}`;
     const running = item.chats.filter(chat => seen.running(chat.id));
     said.push(`"${item.name}" (${item.purpose}) is finished.${running.length || item.bare ? ` First archive ${(running.length ? running : item.chats).map(chat => `${chat.harness} chat ${chat.id}`).join(", ")}.` : ""} Run: ${command}`);
     const c = records(item.folder, id), now = readItem(c, item.name);
     if (now) writeItem(c, { ...now, reminded: about });
   }
-  if (said.length) return JSON.stringify({ decision: "block", reason: `Work that you are responsible for is finished and still has things on this host.\n${said.join("\n")}\nWhat it keeps, it names with the reason. This reminder comes once.` });
+  if (said.length) return JSON.stringify({ decision: "block", reason: `Work that you are responsible for is finished and still has things on this host.\n${said.join("\n")}\nWhoever starts an item also ends it, so this needs no new permission. What it keeps, it names with the reason. This reminder comes once.` });
   background(everything.filter(item => owners.has(item.owner)), false);
   return undefined;
 }

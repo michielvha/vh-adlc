@@ -62,7 +62,7 @@ The plugin's hooks do three things in a repository that uses work items. When a 
 merge or a push by a responsible chat, and when such a chat starts or ends a turn, `finish --ready` runs in the background. When a responsible chat ends its turn
 while a finished item is still there, it is reminded once with the exact command. `~/.local/state/vh-adlc/items/hook.log` holds what they did.
 
-In Codex, a person trusts the hooks once with `/hooks`. Until then Codex skips them in silence, and `status` says so. In a harness without hooks, run
+In Codex, a person trusts the hooks with `/hooks`, and again after each update of the plugin. Until then Codex skips them, and `status` says so. In a harness without hooks, run
 `finish --ready --hosts` after a merge yourself.
 
 ## Settings
