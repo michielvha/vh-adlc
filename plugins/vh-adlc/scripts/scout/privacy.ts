@@ -7,11 +7,15 @@ import { fail, isTracking, linksIn } from "./records";
 /** Consecutive lines that a commit adds to one file. */
 export type Added = { file: string; line: number; text: string };
 export type Finding = { kind: string; file: string; line: number };
-export type Inspection = { visibility: string; refused: Finding[]; names: Finding[] };
+/** A bare name is an ordinary word often enough that the agent has to see which one was meant. */
+export type NameWarning = Finding & { name: string };
+export type Inspection = { visibility: string; refused: Finding[]; names: NameWarning[] };
 
 // The @ can also be URL-encoded or a JSON escape. An SSH remote is no address.
 const EMAIL = /(?<![A-Za-z0-9._%+-])(?!git@)[A-Za-z0-9._%+-]+(?:@|%40|\\+u0040)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
 const USER_LINK = /\bhttps?:\/\/[^\s/?#]*@/i;
+/** Starts every commit message the helper writes. */
+export const COMMIT_PREFIX = "docs(research): record ";
 const PARAMETERS = ["v", "id", "p"];
 
 /** Everything `commit` adds to `base`: lines, new file names and the commit message. */
@@ -33,7 +37,7 @@ export function addedBy(repo: string, base: string, commit: string): Added[] {
 
 /** Checks the added lines; `base` is the default branch before the commit. Throws when GitHub cannot be asked. */
 export function inspect(repo: string, base: string, added: Added[]): Inspection {
-  const refused: Finding[] = [], names: Finding[] = [];
+  const refused: Finding[] = [], names: NameWarning[] = [];
   for (const block of added) {
     for (const { expression } of loadPatterns()) {
       for (const found of block.text.matchAll(expression)) refused.push({ kind: "secret", file: block.file, line: block.line + block.text.slice(0, found.index).split("\n").length - 1 });
@@ -51,10 +55,10 @@ export function inspect(repo: string, base: string, added: Added[]): Inspection 
   if (!visibility) fail("GitHub could not be asked whether this repository is public");
   if (visibility === "private") return { visibility, refused, names };
   for (const full of ask(hostname, ["--paginate", "user/repos?per_page=100"], ".[] | select(.private) | .full_name")) {
-    const name = full.slice(full.indexOf("/") + 1), hits: Finding[] = [], bare: Finding[] = [];
+    const name = full.slice(full.indexOf("/") + 1), hits: Finding[] = [], bare: NameWarning[] = [];
     eachLine((text, at) => {
       if (holdsName(text, full)) hits.push({ kind: "private repository", ...at });
-      else if (holdsName(text, name)) bare.push({ kind: "name of a private repository", ...at });
+      else if (holdsBareName(at.file === "commit message" ? text.replace(COMMIT_PREFIX, "") : text, name)) bare.push({ kind: "name of a private repository", ...at, name });
     });
     if ((hits.length || bare.length) && !alreadyNamed(repo, base, full)) { refused.push(...hits); names.push(...bare); }
   }
@@ -68,6 +72,11 @@ function hasOtherParameter(link: string): boolean {
 function holdsName(text: string, name: string): boolean {
   const literal = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(?<![\\w.-])${literal}(?:\\.git)?(?![\\w-]|\\.\\w)`, "i").test(text.replace(/%2f/gi, "/"));
+}
+
+/** A part of a path, such as `docs/guide.md`, names a folder and no repository. */
+function holdsBareName(text: string, name: string): boolean {
+  return text.split(/[^\s()[\]<>"'`]*\/[^\s()[\]<>"'`]*/).some(part => holdsName(part, name));
 }
 
 function alreadyNamed(repo: string, commit: string, full: string): boolean {

@@ -10,7 +10,7 @@ description: Learn from an outside source for this project. Read a shared link, 
 For generic vh-adlc requests without an operation name, follow `references/lifecycle.md`; then continue here.
 
 The plugin directory is two levels above this skill's own directory. Every path below that starts
-with `references/` or `scripts/` is in that directory. Follow `references/loop.md` and
+with `references/` or `scripts/`, and `knowledge.md` with the plugin pin, is in that directory. Follow `references/loop.md` and
 `references/authority.md`.
 
 The aim is to learn from the source and keep the project itself. Compare every idea with what the
@@ -62,7 +62,9 @@ the owner, the project and this skill.
    allows it. Record the command and what it showed.
 7. **Record.** Write the record, edit it with `guides/humanize-prose.md`, and run `publish`, also after a
    `no`. This comes before any question, so an unanswered question loses nothing. Done when the output
-   says `published` or `side-branch`, or you handled its other status as `references/scout.md` describes.
+   says `published` or `side-branch`, or you handled its other status as `references/scout.md` describes. When the host or its approval
+   review refuses the push, leave the record file where it is and report its path and the permission
+   that is missing.
 8. **Ask once**, only when an idea is `better` or `try` and nothing covers it fully. Follow
    [The question](#the-question).
 9. **Follow up.** File what the owner approved, exactly as shown. Write each returned link into the
@@ -112,5 +114,5 @@ With nothing to propose, no closed source and a repository that has joined, end 
 ## Report
 
 Keep it short: the verdict on each idea with its evidence, what could not be opened, the proposals, and
-a link to the record. A record that was not pushed is named with its path and the reason. This operation
+a link to the record on the default branch, also when an earlier record already answered. A record that was not pushed is named with its path and the reason. This operation
 writes no spec and changes no product code. Edit the report with `guides/humanize-prose.md`.

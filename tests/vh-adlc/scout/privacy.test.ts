@@ -8,7 +8,7 @@ const w = world({ "AGENTS.md": "# Rules\n", [INDEX]: "# Sources\n", "docs/known.
 const dirs: string[] = [];
 afterAll(() => { w.dispose(); dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })); });
 
-const repositories = [["acme/hidden", true], ["acme/known", true], ["acme/open", false], ["acme/hidden-extra", true]].map(([full_name, isPrivate]) => ({ full_name: full_name as string, private: isPrivate as boolean }));
+const repositories = [["acme/hidden", true], ["acme/known", true], ["acme/open", false], ["acme/hidden-extra", true], ["acme/docs", true]].map(([full_name, isPrivate]) => ({ full_name: full_name as string, private: isPrivate as boolean }));
 const repo = w.clone("work"), tip = git(repo, "rev-parse", "HEAD");
 function commit(files: Record<string, string>, message = "docs(research): record A", base = tip): string {
   git(repo, "checkout", "-q", "--detach", base);
@@ -54,7 +54,13 @@ describe("what a commit adds", () => {
   ])("%s passes", (_, value) => { expect(check(body(value))).toEqual({ visibility: "public", refused: [], names: [] }); });
 
   test("a bare private name is a warning", () => {
-    expect(check(body("Like our hidden project."))).toEqual({ visibility: "public", refused: [], names: [{ kind: "name of a private repository", file: RECORD, line: 12 }] });
+    expect(check(body("Like our hidden project."))).toEqual({ visibility: "public", refused: [], names: [{ kind: "name of a private repository", file: RECORD, line: 12, name: "hidden" }] });
+  });
+
+  test("a private repository named like a folder does not warn about the commit prefix, a path or a file name", () => {
+    expect(check(body("See [the guide](../../docs/known.md) and https://example.com/docs/a.")).names).toEqual([]);
+    expect(check(body("Read the docs first.")).names).toMatchObject([{ name: "docs", line: 12 }]);
+    expect(check({}, {}, "docs(research): record the docs").names).toMatchObject([{ name: "docs", file: "commit message" }]);
   });
 
   test("a private repository keeps the checks for secrets, addresses and links only", () => {

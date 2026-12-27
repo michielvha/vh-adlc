@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, posix, resolve } from "node:path";
 import { gitEnvironment } from "../git-read";
 import { resolveInside } from "../triage/settings";
-import { addedBy, inspect } from "./privacy";
+import { addedBy, COMMIT_PREFIX, inspect } from "./privacy";
 import { blobAt, buildIndex, declaration, defaultTip, fetchBranch, fileAt, type Declaration } from "./project";
 import { fail, parseRecord, RECORD_NAME } from "./records";
 
@@ -47,7 +47,7 @@ function publishFile(repo: string, file: string, options: PublishOptions): Publi
       const added = write(repo, ["worktree", "add", "--quiet", "--detach", tree, target.base]);
       if (!added.ok) fail(`the temporary worktree could not be made: ${added.output}`);
       const leftOut = fill(tree, declared, path, text, present === undefined);
-      const committed = write(tree, ["commit", "--quiet", "--message", `docs(research): record ${title}${options.skipCI ? " [skip ci]" : ""}`]);
+      const committed = write(tree, ["commit", "--quiet", "--message", `${COMMIT_PREFIX}${title}${options.skipCI ? " [skip ci]" : ""}`]);
       if (!committed.ok) fail(`the commit failed: ${committed.output}`);
       const commit = write(tree, ["rev-parse", "HEAD"]).output;
       const { refused: findings, names } = inspect(repo, tip.commit, addedBy(repo, target.base, commit));

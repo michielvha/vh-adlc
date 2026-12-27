@@ -89,7 +89,7 @@ temporary worktree and leaves the user's checkout and branch alone. Its options:
 | --- | --- |
 | `--replaces <blob>` | You update a record. Give the `blob` that `find` or the last `publish` printed for the version you started from. |
 | `--join` | The owner said yes to joining. The commit then also adds the `Research sources:` line. |
-| `--confirm-names` | You read every line under `names` and none refers to the private repository. |
+| `--confirm-names` | You read every entry under `names` and none refers to the private repository. |
 | `--skip-ci` | The repository's delivery rules allow a CI skip marker for these paths. |
 
 What `publish` answers:
@@ -100,7 +100,7 @@ What `publish` answers:
 | `side-branch` | The default branch refuses direct pushes, so the record is on the branch it names. Report the branch. Open no pull request. |
 | `conflict` | Another run changed the same record, and that version stands. Merge your text into it, then publish with `--replaces` and the `current` value. Ask the owner only when the verdicts disagree. |
 | `refused` | Private information at the lines under `findings`. Reword them and publish again. |
-| `confirm-names` | The lines under `names` hold the name of a private repository. Reword them, or use `--confirm-names` when the word means something else. |
+| `confirm-names` | Each entry under `names` gives a line and the private repository's name it holds. Reword it, or use `--confirm-names` when the word means something else. |
 | `not-joined` | Nothing was written. Offer to join in the run's question. |
 | `not-pushed`, `failed` | Report the reason and the path of the record file, and keep that file. |
 
