@@ -1,0 +1,35 @@
+import { readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { join } from "node:path";
+import type { Run } from "../branches/branches";
+
+const inside = (path: string, dir: string) => path === dir || path.startsWith(`${dir}/`);
+/** Whether a command line names something in the folder, as a script that was started from there does. */
+const names = (argv: string[], dir: string) => argv.some(word => inside(word, dir));
+
+/** The processes that work in a folder or were started from a file in it. The caller's own command line does not count. */
+export function busy(run: Run, dir: string): number[] {
+  const seen = new Map<number, { cwd?: string; argv: string[]; parent: number }>();
+  if (process.platform === "linux") {
+    for (const name of readdirSync("/proc")) if (/^\d+$/.test(name)) {
+      // Processes that end meanwhile, or belong to another user, cannot be read.
+      const read = <T>(work: () => T): T | undefined => { try { return work(); } catch { return undefined; } };
+      const stat = read(() => readFileSync(`/proc/${name}/stat`, "utf8"));
+      if (stat) seen.set(Number(name), { cwd: read(() => readlinkSync(`/proc/${name}/cwd`)), argv: read(() => readFileSync(`/proc/${name}/cmdline`, "utf8"))?.split("\0") ?? [], parent: Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]) });
+    }
+  } else {
+    const ps = run(["ps", "-axo", "pid=,ppid=,args="]), open = run(["lsof", "-a", "-d", "cwd", "-Fpn"]);
+    // lsof exits 1 when it could not read some process, and still lists the others.
+    if (ps.code !== 0 || !open.stdout) throw new Error("cannot list the running processes");
+    for (const line of ps.stdout.split("\n")) { const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line); if (m) seen.set(Number(m[1]), { argv: m[3]!.split(" "), parent: Number(m[2]) }); }
+    let pid = 0;
+    for (const line of open.stdout.split("\n")) if (line[0] === "p") pid = Number(line.slice(1)); else if (line[0] === "n") { const p = seen.get(pid); if (p) p.cwd = line.slice(1); }
+  }
+  const own = new Set<number>();
+  for (let pid = process.pid; pid > 1 && !own.has(pid); pid = seen.get(pid)?.parent ?? 0) own.add(pid);
+  return [...seen].filter(([pid, p]) => (p.cwd !== undefined && inside(p.cwd, dir)) || (!own.has(pid) && names(p.argv, dir))).map(([pid]) => pid);
+}
+
+export function capacity(run: Run, folder: string): { ok: boolean; detail: string } {
+  const r = run(["bash", join(import.meta.dir, "../host/capacity.sh"), folder, process.env.TMPDIR || "/tmp"]);
+  return { ok: r.code === 0, detail: r.stdout.split("\n").filter(line => line.startsWith("blocked")).join("; ") || r.stderr.trim() || "the capacity check failed" };
+}

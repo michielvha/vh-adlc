@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { Checkout, worktrees } from "../branches/branches";
 import { alone, items, lockReason, readItem, valid, withScripts, writeItem, type Chat, type Context, type Ending, type Item } from "./item";
 
-export interface StartOptions { name: string; purpose: string; base?: string; ends?: Ending; resources?: string[]; chats?: Chat[]; replaces?: string; waits?: string }
+export interface StartOptions { name: string; purpose: string; base?: string; ends?: Ending; resources?: string[]; chats?: Chat[]; replaces?: string; waits?: string; /** Register the worktree at this path instead of making one. */ here?: string }
 
 /** Records the item first and makes everything after that, so whatever exists is on record. Running it again goes on. */
 export function start(c: Context, o: StartOptions): Item {
@@ -41,15 +41,23 @@ function create(c: Context, checkout: Checkout, o: StartOptions): Item {
   if (!host.ok) throw new Error(`this host has no room for new work: ${host.detail}`);
   const running = items(c).filter(item => item.owner === c.chat && item.chats.some(chat => c.running(chat.id)));
   if (running.length >= c.settings.max_running) throw new Error(`max_running is ${c.settings.max_running} and these still run: ${running.map(item => item.name).join(", ")}`);
+  const own = { name: o.name, purpose: o.purpose.trim(), ends: o.ends ?? "merge", owner: c.chat, repo: worktrees(checkout)[0]!.path, resources: o.resources ?? [], chats: o.chats ?? [], ...(o.replaces ? { replaces: o.replaces } : {}), ...(o.waits ? { waits: o.waits } : {}) } satisfies Partial<Item>;
+  if (o.here !== undefined) {
+    const path = new Checkout({ repo: o.here, repository: c.repository, run: c.run }).root, all = worktrees(checkout), tree = all.find(t => t.path === path);
+    if (!tree || tree === all[0]) throw new Error("the main checkout cannot be a work item: run this in a linked worktree");
+    if (!tree.branch || !tree.head) throw new Error(`${path} has no branch checked out`);
+    const other = items(c).find(item => item.worktree === path || item.branch === tree.branch);
+    if (other) throw new Error(`${path} belongs to item "${other.name}" already`);
+    if (tree.locked && tree.lock !== lockReason(own as Item)) throw new Error(`${path} is locked already${tree.lock ? `: ${tree.lock}` : ""}`);
+    if (!tree.locked) checkout.git(["worktree", "lock", "--reason", lockReason(own as Item), path]);
+    return writeItem(c, { ...own, start: tree.head, branch: tree.branch, worktree: path, earlier: [] });
+  }
   if (checkout.ok(["show-ref", "--verify", "--quiet", `refs/heads/${o.name}`])) throw new Error(`branch ${o.name} exists already`);
   // The item's end deletes the branch on GitHub too, so it must not be somebody else's.
   if (checkout.git(["ls-remote", "--heads", "origin", `refs/heads/${o.name}`]).trim()) throw new Error(`branch ${o.name} exists already on GitHub`);
   checkout.git(["fetch", "--quiet", "--no-tags", "origin"]);
   const base = o.base ?? `origin/${defaultBranch(checkout)}`;
-  return writeItem(c, {
-    name: o.name, purpose: o.purpose.trim(), ends: o.ends ?? "merge", owner: c.chat, repo: worktrees(checkout)[0]!.path, start: checkout.git(["rev-parse", "--verify", `${base}^{commit}`]).trim(), branch: o.name,
-    worktree: join(c.settings.worktrees, o.name), resources: o.resources ?? [], chats: o.chats ?? [], earlier: checkout.merged(o.name).map(pull => pull.number), ...(o.replaces ? { replaces: o.replaces } : {}), ...(o.waits ? { waits: o.waits } : {}),
-  });
+  return writeItem(c, { ...own, start: checkout.git(["rev-parse", "--verify", `${base}^{commit}`]).trim(), branch: o.name, worktree: join(c.settings.worktrees, o.name), earlier: checkout.merged(o.name).map(pull => pull.number) });
 }
 export function defaultBranch(checkout: Checkout): string {
   const name = (checkout.api(`repos/${checkout.repository}`) as { default_branch?: unknown }).default_branch;
