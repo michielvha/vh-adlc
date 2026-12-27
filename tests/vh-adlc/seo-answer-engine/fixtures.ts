@@ -369,7 +369,7 @@ function commonRows(correct: boolean): Row[] {
   ];
 }
 
-function structuredRows(correct: boolean): Row[] {
+function structuredRows(correct: boolean, comparison: string): Row[] {
   const rubricArticle = correct ? PAGES.goodArticle : PAGES.brokenArticle;
   return [
     ...onSite("S1", { [PAGES.home]: "met", [rubricArticle]: "met", [PAGES.setup]: "not met" }),
@@ -377,7 +377,7 @@ function structuredRows(correct: boolean): Row[] {
     ...onSite("S3", { [PAGES.home]: correct ? "met" : "not met" }),
     ...onSite("S4", { [PAGES.home]: correct ? "met" : "not met" }),
     ...onSite("S5", { [rubricArticle]: correct ? "met" : "not met" }),
-    ...onSite("S6", { [PAGES.home]: "met", [rubricArticle]: "met", [PAGES.setup]: "met", [PAGES.weakCompare]: "not met" }),
+    ...onSite("S6", { [PAGES.home]: "met", [rubricArticle]: "met", [PAGES.setup]: "met", [comparison]: "not met" }),
     ...onSite("S7", { [PAGES.home]: correct ? "met" : "not met", [rubricArticle]: "met", [PAGES.setup]: "met" }),
   ];
 }
@@ -413,7 +413,8 @@ export function expectedRows(trial: Trial): Expected {
   const correct = trial === "home-correct" || trial === "no-profiles";
   const home = `${SITE}${PAGES.home}`;
   let rows = [
-    ...commonRows(correct), ...structuredRows(correct),
+    // The journeys of limits list the other comparison page first.
+    ...commonRows(correct), ...structuredRows(correct, trial === "limits" ? PAGES.goodCompare : PAGES.weakCompare),
     row("A1", home, correct ? "met" : "not met"), row("A2", home, trial === "home-correct" ? "met" : "not met"),
   ];
   if (trial === "profiles-boundary" || trial === "profiles-resolution") rows.push(...boundaryRows(trial));

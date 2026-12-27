@@ -198,6 +198,16 @@ describe("reports the review R-3 got past the grader", () => {
     }
   });
 
+  // A correct limits report failed because its first comparison page was not the one the expected rows named.
+  test("the structured-data rows are about the first page of each type in the adapter's journeys", () => {
+    for (const trial of TRIALS.filter((name) => !STOPPED.includes(name))) {
+      const journeys = projectFiles(trial, origins)["seo/adapter.md"].match(/Primary journeys: (.*)/)![1].split(", ").map((url) => new URL(url).pathname);
+      const first = ["/articles/", "/docs/", "/compare/"].map((type) => journeys.find((path) => path.startsWith(type)));
+      const rubric = expectedRows(trial).rows.filter((row) => row.check === "S6").map((row) => row.subject.replace("{site}", ""));
+      expect([trial, ...rubric]).toEqual([trial, PAGES.home, ...first] as string[]);
+    }
+  });
+
   test("the quotes a row needs are text the fixture serves", () => {
     for (const trial of TRIALS) for (const row of expectedRows(trial).rows) {
       const served = squash([...Object.values(sitePages(trial, origins)), ...Object.values(profilePages(origins)), { headers: {}, body: RESOLUTION_PAGE }]

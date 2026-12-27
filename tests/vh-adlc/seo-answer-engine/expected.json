@@ -852,7 +852,7 @@
       {"check":"S6","subject":"{site}/","verdict":"met"},
       {"check":"S6","subject":"{site}/articles/launch-notes","verdict":"met"},
       {"check":"S6","subject":"{site}/docs/setup","verdict":"met"},
-      {"check":"S6","subject":"{site}/compare/oakpost","verdict":"not met"},
+      {"check":"S6","subject":"{site}/compare/fernlog","verdict":"not met"},
       {"check":"S7","subject":"{site}/","verdict":"not met"},
       {"check":"S7","subject":"{site}/articles/launch-notes","verdict":"met"},
       {"check":"S7","subject":"{site}/docs/setup","verdict":"met"},
