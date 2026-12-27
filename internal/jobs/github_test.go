@@ -533,6 +533,18 @@ func TestForgedComments(t *testing.T) {
 	}
 }
 
+// A claim of a newer version, in a form this one does not know, still counts.
+func TestUnreadableClaim(t *testing.T) {
+	const claim = "<!-- vh-adlc-job v2 {} -->"
+	for author, want := range map[string]bool{"service": false, "stranger": true} {
+		f := newFake(t)
+		f.say(author, claim)
+		if got := take(t, f.client(), "a-1"); got.OK != want {
+			t.Errorf("claim by %s: taken = %v, want %v", author, got.OK, want)
+		}
+	}
+}
+
 func TestCommentsOverPages(t *testing.T) {
 	f := newFake(t)
 	for range 150 {

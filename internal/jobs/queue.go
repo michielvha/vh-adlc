@@ -138,12 +138,19 @@ func newestRequest(i Issue, job string) string {
 	return picked
 }
 
+// claimStart begins every claim, also those of versions this one cannot read.
+const claimStart = "<!-- vh-adlc-job "
+
 var claimLine = regexp.MustCompile(`^<!-- vh-adlc-job worker=(\S+) request=(\S+) -->`)
 
 // claimText is the comment with which a worker takes a request.
 func claimText(worker, request string) string {
 	return fmt.Sprintf("<!-- vh-adlc-job worker=%s request=%s -->\nWorker `%s` has taken this job.", worker, request, worker)
 }
+
+// unreadable stands for the worker of a claim in a form this version does not
+// know. No worker has this name, so the issue is left alone.
+const unreadable = "?"
 
 // claimed returns the worker that has a request, or "". The oldest claim by
 // somebody with write access wins, so workers that claim at the same moment
@@ -152,6 +159,9 @@ func claimed(comments []Comment, request string, permission Permission) (string,
 	sorted := slices.SortedFunc(slices.Values(comments), func(a, b Comment) int { return cmp.Compare(a.ID, b.ID) })
 	for _, c := range sorted {
 		m := claimLine.FindStringSubmatch(c.Body)
+		if m == nil && strings.HasPrefix(c.Body, claimStart) {
+			m = []string{"", unreadable, request}
+		}
 		if m == nil || m[2] != request {
 			continue
 		}
