@@ -262,36 +262,36 @@ chats in the records. The plan and digest of `references/branches.md` stay for e
 
 ## Acceptance Criteria
 
-- [x] AC-01: After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps nothing else, and `finish --archived` removes that record.
-      Evidence: R-2 at `69029e6e`: met.
+- [ ] AC-01: After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps nothing else, and `finish --archived` removes that record.
+      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified.
 - [ ] AC-02: A `start` or `finish` that is cut off after any step and run again ends in the same state as one that was not. A commit made in between is never lost.
-      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `start.test.ts` and `finish.test.ts` now cut off before and after every command, each time in a new repository, and commit in between. Not reviewed again yet.
-- [x] AC-03: `finish` keeps, and names with the reason, a worktree with changed or untracked files or with a process inside; a branch without a proven merge; and a new branch without its own commits, also when its name was merged before. A read that fails before the first removal keeps everything.
-      Evidence: R-2 at `69029e6e`: met.
+      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `start.test.ts` and `finish.test.ts` now cut off before and after every command, each time in a new repository, and commit in between. R-3 at `2598458d`: untested.
+- [ ] AC-03: `finish` keeps, and names with the reason, a worktree with changed or untracked files or with a process inside; a branch without a proven merge; and a new branch without its own commits, also when its name was merged before. A read that fails before the first removal keeps everything.
+      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified.
 - [ ] AC-04: An item that ends by a word, and a worktree nobody registered, are never removed by a merge, a hook, a relation to another item or `finish --ready`. A chat that is not responsible for an item cannot end it by a word, and cannot take it over while the responsible chat runs or without a recorded word.
-      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `hooks.test.ts` now merges an item that ends by a word and an unregistered worktree, and both survive the background finish of all three hooks. Not reviewed again yet.
+      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `hooks.test.ts` now merges an item that ends by a word and an unregistered worktree, and both survive the background finish of all three hooks. R-3 at `2598458d`: not verified.
 - [ ] AC-05: `finish --into` ends chat, resources and worktree, with the same wait for a Claude chat as AC-01, and keeps the branch until the parent ends. The end of an item also ends the item it replaces, and a dropped or replaced branch can be brought back with its commits, also when its name was used twice.
-      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `finish.test.ts` now gives the child a Codex and a Claude chat. Not reviewed again yet.
+      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `finish.test.ts` now gives the child a Codex and a Claude chat. R-3 at `2598458d`: not verified.
 - [ ] AC-06: After a merge, the items on every reachable host end without a further command from the agent: at once when the merging chat is responsible for them, otherwise when a chat with the same responsible chat next starts or ends a turn on that host. A host that does not answer is reported.
-      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `hooks.test.ts` now runs the merge hook with a second host and one that is off. Not reviewed again yet.
+      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `hooks.test.ts` now runs the merge hook with a second host and one that is off. R-3 at `2598458d`: not verified.
 - [ ] AC-07: A responsible chat that ends its turn while a finished item is open is refused once with the exact command, in Claude Code and in Codex, and then can end.
-      Evidence: R-2 at `69029e6e`: not verified.
+      Evidence: R-2 at `69029e6e`: not verified. R-3 at `2598458d`: not verified.
 - [ ] AC-08: A chat without items gets no output from the hooks, and each hook ends within 200 ms with 100 records on the host.
-      Evidence: R-2 at `69029e6e`: not met. Since `1d7c7dfe`: the hooks load slow modules only when needed; in `hooks.test.ts` the slowest of 20 runs with 100 records took 53 ms on a host with load 12. Not reviewed again yet.
+      Evidence: R-2 at `69029e6e`: not met. Since `1d7c7dfe`: the hooks load slow modules only when needed; in `hooks.test.ts` the slowest of 20 runs with 100 records took 53 ms on a host with load 12. R-3 at `2598458d`: not verified.
 - [ ] AC-09: `status --hosts` shows every item, every worktree without a record and every open owner decision with its reply, and is `clean` only when everything was read and nothing is left.
-      Evidence: R-2 at `69029e6e`: not met. Since `1d7c7dfe`: `status` lists everything again and `--short` counts. Not reviewed again yet.
+      Evidence: R-2 at `69029e6e`: not met. Since `1d7c7dfe`: `status` lists everything again and `--short` counts. R-3 at `2598458d`: not verified.
 - [ ] AC-10: The whole of `start`, `finish` and `status` works from a Codex chat when Claude has no allowance left, and on a host without Claude Code. Only the archiving of Claude chats waits.
-      Evidence: R-2 at `69029e6e`: not verified.
-- [x] AC-11: `adopt` puts every unregistered worktree in exactly one of the groups "on main", "probably replaced", "work of its own" and "changed files", registers only what the person's list says, and removes nothing.
-      Evidence: R-2 at `69029e6e`: met.
-- [x] AC-12: `start` refuses on a blocked capacity check and above `max_running`.
-      Evidence: R-2 at `69029e6e`: met.
+      Evidence: R-2 at `69029e6e`: not verified. R-3 at `2598458d`: not verified.
+- [ ] AC-11: `adopt` puts every unregistered worktree in exactly one of the groups "on main", "probably replaced", "work of its own" and "changed files", registers only what the person's list says, and removes nothing.
+      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified.
+- [ ] AC-12: `start` refuses on a blocked capacity check and above `max_running`.
+      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified.
 - [x] AC-13: `references/orchestrate.md` no longer holds the 35 rules named above, and still holds the other 48.
-      Evidence: R-2 at `69029e6e`: met.
+      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: met.
 - [x] AC-15: The changelog names the retired rules, the replaced workstream check and what an orchestrator does instead.
-      Evidence: R-2 at `69029e6e`: met.
+      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: met.
 - [ ] AC-14: A new adopter gets this by installing the plugin, adding the settings file and, in Codex, trusting the hooks; the guides use the terms of Words with the same meaning.
-      Evidence: R-2 at `69029e6e`: not verified.
+      Evidence: R-2 at `69029e6e`: not verified. R-3 at `2598458d`: not verified.
 
 ## Test Plan
 
@@ -369,6 +369,7 @@ content, until somebody deletes it, and is not `clean` before that. Tests: `test
 | 2026-12-27 | R-1 | spec | `d846a7be` | gpt-6.2-sol | procedural | Advisory full pass: 7 should-fix. |
 | 2026-12-27 | R-1 | spec | `96d666d6` | n/a | n/a | accepted by owner |
 | 2026-12-27 | R-2 | implementation | `69029e6e` | gpt-6.2-sol | procedural | 6 met, 2 not met, 4 untested, 3 not verified. |
+| 2026-12-27 | R-3 | implementation | `2598458d` | gpt-6.2-sol | procedural | Recheck: 2 met, 1 untested, 12 not verified, because the GitHub stand-in of the tests could not write in the reviewer's sandbox; 1 should-fix. |
 
 ### R-1
 
@@ -482,6 +483,75 @@ EVIDENCE: I read `docs/reference/compatibility.md:176–189` against the lifecyc
 CRITERION: AC-14 A new adopter gets this by installing the plugin, adding the settings file and, in Codex, trusting the hooks; the guides use the terms of Words with the same meaning.
 VERDICT: not verified
 EVIDENCE: I checked the installation guide’s hook instructions at lines 188–192 and the settings and trust instructions in `docs/reference/compatibility.md:179–180`. I did not execute the fresh-home installation checks in both harnesses or verify the full guide terminology.
+
+### R-3
+
+CRITERION: AC-01 After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps nothing else, and `finish --archived` removes that record.
+VERDICT: not verified
+EVIDENCE: I ran the item suite and separately ran `chats.test.ts`. The Claude case stopped in `start` before cleanup. Calling the fixture's `gh api` directly reproduced `EPERM` writing stdout at `fake-gh.ts:19`. The parallel suite returned no final results during this review.
+
+CRITERION: AC-02 A `start` or `finish` that is cut off after any step and run again ends in the same state as one that was not. A commit made in between is never lost.
+VERDICT: untested
+EVIDENCE: I inspected the interruption loops in `start.test.ts:24-47` and `finish.test.ts:89-132`. They interrupt external commands through `f.refuse`. A `start` that skips recording the list of written files on retry after worktree creation would pass the checks for the tree, resource and HEAD. The tests do not compare that record with an uninterrupted start.
+
+CRITERION: AC-03 `finish` keeps, and names with the reason, a worktree with changed or untracked files or with a process inside; a branch without a proven merge; and a new branch without its own commits, also when its name was merged before. A read that fails before the first removal keeps everything.
+VERDICT: not verified
+EVIDENCE: I ran the item suite and the separate CLI tests. The CLI fixture failed at the GitHub lookup before it could exercise the refusal paths. The parallel suite returned no verdict for the cases in `finish.test.ts:64-76,147-163`.
+
+CRITERION: AC-04 An item that ends by a word, and a worktree nobody registered, are never removed by a merge, a hook, a relation to another item or `finish --ready`. A chat that is not responsible for an item cannot end it by a word, and cannot take it over while the responsible chat runs or without a recorded word.
+VERDICT: not verified
+EVIDENCE: I ran the item suite and `chats.test.ts`. The takeover and unauthorized finish case stopped at `chats.test.ts:90` when the fixture's GitHub lookup failed. The parallel run returned no result for the three hook cases or the relation and `--ready` checks.
+
+CRITERION: AC-05 `finish --into` ends chat, resources and worktree, with the same wait for a Claude chat as AC-01, and keeps the branch until the parent ends. The end of an item also ends the item it replaces, and a dropped or replaced branch can be brought back with its commits, also when its name was used twice.
+VERDICT: not verified
+EVIDENCE: I ran the item suite and inspected `finish.test.ts:134-146,176-200`. The tests check the archive calls, remaining Claude ID, child branch and recovery commits. The parallel run returned no results for these cases. The fixture's GitHub stand-in failed on the initial repository lookup in a separate run.
+
+CRITERION: AC-06 After a merge, the items on every reachable host end without a further command from the agent: at once when the merging chat is responsible for them, otherwise when a chat with the same responsible chat next starts or ends a turn on that host. A host that does not answer is reported.
+VERDICT: not verified
+EVIDENCE: I ran the item suite and inspected the browser merge and two-host tests in `hooks.test.ts`. The parallel run returned no hook results. I had no second real host for the manual merged pull request check.
+
+CRITERION: AC-07 A responsible chat that ends its turn while a finished item is open is refused once with the exact command, in Claude Code and in Codex, and then can end.
+VERDICT: not verified
+EVIDENCE: I inspected the Stop test in `hooks.test.ts` and ran the item suite. The test invokes the registered command and checks the block and subsequent silence. I received no result from the parallel run and could not observe a turn ending in either live harness.
+
+CRITERION: AC-08 A chat without items gets no output from the hooks, and each hook ends within 200 ms with 100 records on the host.
+VERDICT: not verified
+EVIDENCE: I ran `bun test tests/vh-adlc/items --parallel --timeout 60000`. The run returned no timing results. The 100-record test in `hooks.test.ts` checks silence and the maximum of 20 runs per event, but its setup needs the GitHub stand-in that failed with `EPERM` here.
+
+CRITERION: AC-09 `status --hosts` shows every item, every worktree without a record and every open owner decision with its reply, and is `clean` only when everything was read and nothing is left.
+VERDICT: not verified
+EVIDENCE: I ran `status.test.ts` and `cli.test.ts`. The fixture failed during setup for the multi-host check. I inspected `cli.ts` and `status.ts:53-82` and confirmed that the default uses the full listing and unread sources yield `incomplete`. I could not verify the combined output through the CLI.
+
+CRITERION: AC-10 The whole of `start`, `finish` and `status` works from a Codex chat when Claude has no allowance left, and on a host without Claude Code. Only the archiving of Claude chats waits.
+VERDICT: not verified
+EVIDENCE: I ran `cli.test.ts`. The Codex case returned exit 2 at `cli.test.ts:34` because the GitHub stand-in could not write its response. I could not run the manual Codex check with Claude's allowance exhausted.
+
+CRITERION: AC-11 `adopt` puts every unregistered worktree in exactly one of the groups "on main", "probably replaced", "work of its own" and "changed files", registers only what the person's list says, and removes nothing.
+VERDICT: not verified
+EVIDENCE: I ran `status.test.ts`, which contains the four-group and edited-list checks at lines 99-119. The group decision test passed. The fixture's repository lookup failed before I could verify the full list and compare the worktrees and refs.
+
+CRITERION: AC-12 `start` refuses on a blocked capacity check and above `max_running`.
+VERDICT: not verified
+EVIDENCE: I ran the item suite and inspected `start.test.ts:49` onward. The parallel run returned no result for the two refusals. The fixture's GitHub stand-in failed in the separate start attempts.
+
+CRITERION: AC-13 `references/orchestrate.md` no longer holds the 35 rules named above, and still holds the other 48.
+VERDICT: met
+EVIDENCE: I ran `bun test tests/vh-adlc/check.test.ts -t 'orchestrate|retired|orchestration'`. All 45 selected tests passed. The checks at lines 897-911 counted 48 active rules and 35 unique retired IDs and rejected the return of each retired rule.
+
+CRITERION: AC-15 The changelog names the retired rules, the replaced workstream check and what an orchestrator does instead.
+VERDICT: met
+EVIDENCE: I compared `docs/reference/compatibility.md:176-189` with the lifecycle document's Workstream check and rules table. The entry links the retired IDs, names `status` as the replacement and gives the operator actions for settings, hooks, starting, ending and adopting work.
+
+CRITERION: AC-14 A new adopter gets this by installing the plugin, adding the settings file and, in Codex, trusting the hooks; the guides use the terms of Words with the same meaning.
+VERDICT: not verified
+EVIDENCE: I checked the installation actions in `docs/reference/compatibility.md:176-181` and ran the orchestration guide checks. I could not complete fresh installations in both harnesses or verify the full guide vocabulary against Words.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/items/cli.ts` and `docs/reference/compatibility.md`
+EVIDENCE: The diff from `69029e6` removes `--all` from strict argument parsing and adds `--short`. The compatibility entry gives no operator action for callers using `status --all`.
+PROPOSAL: Record the breaking change and tell operators to remove `--all` for the full listing or use `--short` for counts.
 
 ## Sources
 
