@@ -31,6 +31,10 @@ files in front of it.
 | `no` | No | It does not fit, costs more than it gives, or takes something away from the product. Say why, and what would change the answer if anything would. |
 | `open` | Open | The source could not be read, or an older entry never recorded a verdict. |
 
+An issue or spec covers an idea when it already holds what the source adds. When an open issue still has to
+try or decide the idea and the source brings facts it lacks, the verdict is `try` or `better`, and the
+proposal is a comment with those facts on that issue.
+
 A record with several ideas takes the first that applies of `better`, `try`, `have`, `no`.
 
 ## The record
