@@ -9,6 +9,7 @@
 allowance. It works in a throwaway clone of the committed candidate:
 
 - The clone's origin reads as GitHub, and every push lands in a local bare repository.
+- The feature document and this folder are removed from the clone, so a session cannot find the expected answers.
 - `gh` is a wrapper. Known reads reach GitHub. Every other call is logged, answered with a made-up link and
   never sent, and later reads show it.
 - The session has its own home directory and settings. The Claude Code login is copied into its profile, or

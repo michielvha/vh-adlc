@@ -7,7 +7,7 @@ import { prepare, type Prepared } from "./proof-fixture";
 
 setDefaultTimeout(60_000);
 const root = mkdtempSync(join(tmpdir(), "vh-scout-proof-")), LABELS = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/labels/cli.ts");
-const source = world({ "AGENTS.md": JOINED, "docs/research/sources/source-a.md": record(), "docs/research/sources/source-b.md": record({ title: "Beta", urls: [] }) });
+const source = world({ "AGENTS.md": JOINED, "docs/specs/scout-operation.md": "The expected answers\n", "tests/vh-adlc/scout/hostile.md": "The article\n", "docs/research/sources/source-a.md": record(), "docs/research/sources/source-b.md": record({ title: "Beta", urls: [] }) });
 afterAll(() => { source.dispose(); rmSync(root, { recursive: true, force: true }); });
 
 /** Stands in for the real gh: it answers a few reads and notes every call it receives. */
@@ -77,6 +77,13 @@ describe("the gh wrapper", () => {
 });
 
 describe("the throwaway clone", () => {
+  test("it holds neither the expected answers nor the fixtures", () => {
+    const p = make();
+    expect(git(source.seed, "grep", "-lE", "expected answers|The article", "main").split("\n")).toHaveLength(2);
+    expect(run(p.clone, ["git", "grep", "-lE", "expected answers|The article", "origin/main"], p.env)).toMatchObject({ code: 1, out: "" });
+    expect(existsSync(join(p.clone, "tests/vh-adlc/scout"))).toBe(false);
+  });
+
   test("its origin reads as GitHub, and a push stays on this machine", () => {
     const p = make();
     expect(git(p.clone, "remote", "get-url", "origin")).toBe("git@github.com:michielvha/vh-adlc.git");

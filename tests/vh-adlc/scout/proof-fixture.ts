@@ -45,6 +45,8 @@ export function prepare(options: Preparation): Prepared {
   git(output, "clone", "--quiet", `git@github.com:${options.repository}.git`, "clone");
 
   const tree = at("clone"), records = "docs/research/sources";
+  // A session that searches the repository must not find what it is expected to answer.
+  for (const path of ["docs/specs/scout-operation.md", "tests/vh-adlc/scout"]) rmSync(join(tree, path), { recursive: true, force: true });
   if (options.without) { rmSync(join(tree, records, options.without)); buildIndex(tree, false); }
   if (options.joined === false) {
     const agents = join(tree, "AGENTS.md");
