@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised with the owner's answers of 2026-12-27: no merge setting, runs as chats, a status output, updates, builders behind one interface, and other systems and harnesses as later steps. The review of this text and acceptance are open."
+status_description: "Revised with the owner's answers of 2026-12-27: no merge setting, runs as chats, a status output, updates, builders behind one interface, and other systems and harnesses as later steps. R-5 is answered. Acceptance is open."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -66,7 +66,7 @@ This feature builds and proves Codex on Linux. Windows through WSL2, native Wind
 with its own criteria and your own go-ahead. On a system that is not proven, the service refuses to start jobs.
 
 The sandbox, the time limit, the allowance check, the hidden home directory and keeping your own Codex settings out of a run
-were tried by hand on Linux. A run that shows up in the app was not tried here yet. Strict settings
+were tried by hand on Linux. Two runs, without a model, appeared by name in Codex's own list; nobody has looked in the app yet. Strict settings
 and the rules for which issue is a job are built, with unit tests. Everything else in the Test Plan is still to do.
 Accepting this allows the Codex build on Linux to be finished on its feature branch. Merging, releasing, installing it on a host and
 turning on any setting that publishes need your approval separately.
@@ -109,6 +109,9 @@ Tried on 2026-12-27 on Ubuntu with systemd 255, Codex 0.179.0 and Git:
   `config/read` listed no server. With an empty directory mounted over `.codex` it did not. A sandboxed command could not write
   `.codex`, whether it existed or not. But a committed `.codex/config.toml` can name a script elsewhere in the repository, and
   a job can change that script. The next step would then start it outside the sandbox.
+
+- Two runs through the app-server with an empty Codex directory, which end at the login, were in `thread/list` with their name, the
+  source `vscode` and one section "Agent jobs". The first draft of `internal/jobs/codex.go` did this.
 
 ## Scope
 
@@ -236,9 +239,11 @@ A worker takes a job in this order:
 1. It writes a job folder on the host.
 2. It adds a comment to the issue that says which worker takes which request. A request is the time of the newest job label, or
    `picked` for an issue the service chose itself. Among comments for the same request by people with write access, the first
-   one wins. A worker that finds an earlier one removes its folder and looks for another job.
+   one wins. A worker that finds an earlier one removes its folder and looks for another job. It claims only when the issue had no
+   running label in the same reading, so a label set during a picked or a labelled job waits until that job ends.
 3. It adds the running label and removes the job label and the labels of an earlier result.
-4. It reads the issue again. When the job label was set again meanwhile, the worker claims that newer request in the same way and
+4. It reads the issue again and compares the time of the newest label event with the request it claimed, also when the label itself is
+   gone, because step 3 may have removed the newer one. When they differ, the worker claims that newer request in the same way and
    goes on with it instead: the older one never starts. One GitHub answer holds the text, its last edit and the label and
    title events. The service judges
    that answer, and stores the title and text in the job folder. Every run, review and resumed run of the job uses the stored
@@ -309,9 +314,10 @@ until the turn is completed. The final message is the answer. Requests for appro
 server. It stores no thread identity and never resumes a thread: a run that dies is repeated as a new one.
 
 The thread is saved in the user's normal Codex directory, so the app on that host lists it. The worker names it after the
-repository, the issue and the step, and puts it in the section "Agent jobs", which it creates when it is missing. When one of
-these calls fails or takes longer than ten seconds, it logs that and the run goes on. That chat is then in the app's
-normal list, under the first words of its prompt.
+repository, the issue and the step, and puts it in the section "Agent jobs", which it creates when it is missing. The two
+are separate: a chat that Codex refuses to name is still put in the section, and one it refuses to place keeps its name in
+the app's normal list. When a call gets no answer within ten seconds, the rest is skipped. Each failure is logged and the
+run goes on.
 
 A message somebody types in such a chat starts a separate Codex turn with that person's own settings. The service does not read
 it. The guide says to look only, because such a turn can still change files in the worktree of a running job. Reviews by another
@@ -340,9 +346,11 @@ locale, `CODEX_HOME`, cache paths and `env`, and nothing else. `HOME` is the cac
 
 Before the first job with a builder, and again when its version changes, the service runs its probe in such a unit. The
 probe tries to read the Codex login, and plants an MCP server in the settings of a scratch worktree. If it can read the
-login, if the server starts, or if the probe cannot run, the service gives that builder no job and says why in its log. The
-probe also starts a detached child and ends its unit. If the child is still there, the service gives that builder no job
-either.
+login, if the server starts, or if the probe cannot run, the service gives that builder no job and says why in its log.
+
+The end of a process tree does not depend on the builder. So the service proves it once at every start, and `install` does so too,
+before it asks GitHub anything: it starts a detached child in a unit and ends the unit. If the child is still there, the
+service stops with an error.
 
 The reviewer is a different program without such a profile. It gets file-reading tools only, no shell, no web, no MCP
 server and none of the repository's own instruction files; the review instructions come from the default branch. It runs in a
@@ -374,9 +382,11 @@ and retry.
 
 ### Updates
 
-`install` copies the binary to the state directory, so a plugin update cannot change a running service. The plugin's
-`ensure-vh-adlc.sh` puts each binary it verified in the user's cache, under its version. Between jobs the service looks there for a
-newer version. A host where nobody uses the plugin gets no new version; there the skill or a person runs `update`.
+`install` copies the binary to the state directory, so a plugin update cannot change a running service. Between jobs the
+service looks at the plugins installed for Codex and Claude Code. Each has a lock file with a version and the digest of its
+binary. For the newest one the service copies the binary from the cache that `ensure-vh-adlc.sh` fills, checks the digest of
+its own copy, and only then runs it. A file with another digest is never run. A host where nobody uses the plugin gets no
+new version; there the skill or a person runs `update`.
 
 A version is compatible when it has the same major number and the same jobs format. The jobs format is one number in the binary.
 A change raises it when an operator must act on it: in the settings, the state directory, the labels or the claims. The version
@@ -473,7 +483,7 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
 - [ ] AC-22: Several workers on one host and on two hosts work at the same time, and no job is built twice. Workers go on building while the reviewer is unavailable, and the waiting results are reviewed when it is back.
 - [ ] AC-23: The review runs on the configured model of another family. Settings that would let the builder's family review are refused.
 - [ ] AC-24: A job that is too large for one run is built in several, each starting fresh from the committed work of the one before, and is reviewed as a whole.
-- [ ] AC-25: On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", during the run and afterwards. When Codex refuses to name or place a chat, that chat is in the app's normal list and the job still finishes. A message typed in a chat is never taken as a job's answer.
+- [ ] AC-25: On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", during the run and afterwards. When Codex refuses or does not answer one of these calls, the log says which, only that part of the display is missing, and the job still finishes. A message typed in a chat is never taken as a job's answer.
 - [ ] AC-26: `vh-adlc jobs status` gives the state, branch, models and review verdict of the newest job for each issue on the host and changes nothing. For the newest request of an issue it agrees with the labels on GitHub.
 - [ ] AC-27: A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
 - [ ] AC-28: On a system without all three guarantees proven, `install` and `serve` refuse and no job starts.
@@ -489,21 +499,21 @@ clients and installed services on Linux hosts.
 | --- | --- |
 | AC-12 | Live procedure: install the service, label an issue that describes a failing test, end the chat. Pass: the branch holds a fix, the test passes there, and the issue has the ready label and the comment. |
 | AC-13 | `internal/jobs`: one worker and four issues, of which one has priority, one fails and one exceeds a limit of seconds. Assert the order of starts, and the labels and reasons at the end. |
-| AC-14 | `internal/jobs`: labels set by a reader, a triager, a bot and a former writer; a text and a title changed after the label; a comment holding a marker. Change the text and set the label again between each pair of requests the service makes while it takes and closes a job, also with the reply to each request lost. Assert which text each run got, that the text of the newest request is either taken or waiting, and that the marker is in no prompt. Then read the real GitHub answer for a labelled and edited issue in the live repository. |
+| AC-14 | `internal/jobs`: labels set by a reader, a triager, a bot and a former writer; a text and a title changed after the label; a comment holding a marker. Change the text and set the label again between each pair of requests the service makes while it takes and closes a job, also with the reply to each request lost. Assert which text each run got, that the text of the newest request is either taken or waiting, that the older text never runs when the new label came before the last reading, and that the marker is in no prompt. Then read the real GitHub answer for a labelled and edited issue in the live repository. |
 | AC-15 | A test with the real Codex sandbox, without a model: commands in the profile try to read planted logins at each listed path and the environment, and to write outside. The test fails when Codex is missing. With a real `codex app-server` in a real unit, plant an MCP server, a hook and an approval policy in the user's settings and in the worktree's `.codex`; assert that no planted program starts and that the thread has the job profile. Run it once without the mounts to show that the planted server does start. A widened profile and a missing mount must each make the probe refuse. `internal/jobs`: a new job whose default branch has a setup script that reads a planted login, a job that changes a setup script and is interrupted before its commit, a `.gitattributes` that selects a filter from the user's configuration with a planted secret, and a planted hook; assert that none of them runs with host access and that the secret is in no commit. A test with a real unit: a stand-in review client tries the planted logins, a symlink to one, the Docker socket and a write to the export. Live: ask the real review client for a file outside the export and for a command. |
 | AC-16 | A test with real systemd units: a stand-in run starts a detached child. Assert that it exists, then that it is gone after the time limit, after SIGTERM to the service and after SIGKILL. Stop the service before and after each request while it takes a job, and in each later step. Restart and assert that the job is built once, and that a second interruption in one step ends in needs a person. Live: reboot a host during a job. |
 | AC-17 | `internal/jobs`: an allowance of 79, 80 and 100 percent with a limit of 80 and of 100, one that cannot be read, and one that runs out during a run. Assert starts, waiting and the final label. |
 | AC-18 | `internal/jobs`: reviews that return nothing, a finding once, twice and three times; a check that fails, and one that repairs a tracked file and passes; a first run without a change; a fix run that only answers. Assert the number of runs and the label. Check out the delivered commit elsewhere and run the checks there. |
 | AC-19 | `internal/jobs`: each `deliver` value against a bare remote. Repeat with a branch of the same name that the service did not make, in the checkout and on the remote: with unrelated commits, at the commit the job started from, and at the result. Then add a person's commit to a delivered branch and run the issue again. Assert the remote's branches, that these heads and commits stay where they were, the pull request call, and that no merge is requested. |
-| AC-20 | `internal/jobs`: candidates that each break one rule, one of them edited by a triager before the choice and one between the choice and the claim, one that was a refused job before, one with its pick label set by a reader, and one that breaks none, with `pick` on and off. Two workers choose the same issue, and a person labels it as a job, between each pair of requests. Assert which are offered, which text is built, that it is built once, and that a refused list is not offered again. |
+| AC-20 | `internal/jobs`: candidates that each break one rule, one of them edited by a triager before the choice and one between the choice and the claim, one that was a refused job before, one with its pick label set by a reader, and one that breaks none, with `pick` on and off. Two workers choose the same issue, and a person labels it as a job, between each pair of requests. Assert which are offered, which text is built, that it is built once, and that a refused list is not offered again. Hold a picked job open and label its issue; assert that another host starts it only after the first job ends. |
 | AC-21 | Live procedure in Codex and in Claude Code, on a machine without the service: perform each action by asking for it. Pass: the labels and the variable on GitHub match, and the service acts on them. |
 | AC-22 | `internal/jobs`: two services with the same worker IDs `1` and `2`, the same login and one queue of twelve issues, started together, with the claim requests interleaved in both orders. Assert that every issue is built once. Make the review client fail for a time; assert that building goes on and that every result is reviewed later. Live: the same with two hosts and four issues. |
 | AC-23 | `internal/jobs`: settings with models of each known family, of OpenAI, `auto` and an unknown name, for both review harnesses. Live: the harness's own usage record names the configured model. |
 | AC-24 | `internal/jobs`: a job that answers `continue` twice, and one that never stops. Assert a commit for each step, a fresh run each time, one review of the whole change, and needs a person when the steps run out. |
-| AC-25 | `internal/jobs`: a stand-in app-server that refuses, delays or drops each display call. Assert that the run still ends with its answer, that the log names the failed call, and that a missing section is made once. Live: during and after a job, find its runs by name in the section in the Codex app; type a message in a finished one and in a running one that changes nothing. Pass: the job's answer, comment and label come from its own turn. |
+| AC-25 | `internal/jobs`: a stand-in app-server that refuses, delays or drops each display call. Assert that the run still ends with its answer, that the log names the failed call, that a refused name still leaves the chat in the section and a refused place still leaves its name, and that a missing section is made once. Live: during and after a job, find its runs by name in the section in the Codex app; type a message in a finished one and in a running one that changes nothing. Pass: the job's answer, comment and label come from its own turn. |
 | AC-26 | `internal/jobs`: job folders in each state, one cut off while it is written, and none. Assert the output, that a planted issue text is not in it, and that no file changed. Label a finished issue again, build it on a second host, and assert which record has the request of the newest claim. Live: compare it with the labels at each state of a job. |
-| AC-27 | `internal/jobs`: caches with a newer patch, minor and major version, one with a higher jobs format, an older one, one whose start check fails, and automatic updates off, each while a job runs. Assert when and to what the service switches, and the status. A test with a real unit: a new binary that passes the check and then exits at every start; assert that the old one runs again. Live: one real release taken by an installed service. |
-| AC-28 | `internal/jobs`: `install` and `serve` with a stand-in for an unproven system, and on Linux with a unit that leaves a child behind. Assert the refusal and that no request reaches GitHub. Build the package for macOS and Windows. |
+| AC-27 | `internal/jobs`: caches with a newer patch, minor and major version, one with a higher jobs format, an older one, one whose start check fails, and automatic updates off, each while a job runs. Assert when and to what the service switches, and the status. Replace the cached binary with one that writes a marker; assert that the marker never appears. A test with a real unit: a new binary that passes the check and then exits at every start; assert that the old one runs again. Live: one real release taken by an installed service. |
+| AC-28 | `internal/jobs`: `install` and `serve` with a stand-in for an unproven system, and on Linux with a unit that leaves a child behind. Assert the refusal and that no request reaches GitHub. With a builder whose probe fails on a sound host, assert that the service runs and gives only that builder no job. Build the package for macOS and Windows. |
 | AC-29 | `internal/jobs`: two stand-in builders behind the interface, one of them without an allowance signal. Jobs with no builder label, with each one, with one that is not listed and with one whose probe fails; one builder runs out of allowance. Assert which builder ran each job, what waited and what went to a person. Settings that list `claude`, `copilot` or `antigravity` as a builder are refused. A test reads the package's own source and fails when a harness is named outside its own file, the table, the settings and the tests. |
 
 ## Tasks
@@ -538,6 +548,7 @@ None. The owner answered Q1 on 2026-12-27: no merge setting yet. The answer is i
 | 2026-12-17 | R-2 | spec | `5ff53199ec41d2dd95174c25af82903621b4acbf` | n/a | n/a | accepted by owner |
 | 2026-12-27 | R-3 | spec | `858d02f58f6344e88d4a58d161117bc367c9eb1b` | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 0 nits |
 | 2026-12-27 | R-4 | spec | `f3cce8dab80b5ec45d862497e2c3fae9f8a08eba` | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 0 nits |
+| 2026-12-27 | R-5 | spec | `2ea886ac0b1dbe163e730233714f3cea12b92024` | gpt-6.2-sol | procedural | 0 blocking, 5 should-fix, 0 nits |
 
 ### R-1
 
@@ -763,6 +774,43 @@ SEVERITY: should-fix
 WHERE: Which issue is a job, What a dashboard can read, Processes, restarts and the allowance, AC-26, Test Plan AC-26
 EVIDENCE: The host retains finished job folders for 30 days. A new approval can start another job for the same issue while the old folder still says ready. GitHub has one current set of labels, and the status fields contain no request identifier. A reader cannot tell which record should agree with those labels. The single-job live comparison passes even if status presents both records as current.
 PROPOSAL: Define which request the labels describe and how status identifies earlier attempts. Compare status with GitHub after a relabel and a second run on another host.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Updates, AC-27, Test Plan AC-27
+EVIDENCE: The service runs a candidate from the cache to check its startup. plugins/vh-adlc/scripts/ensure-vh-adlc.sh:103-108 checks the digest only when the plugin reads the cache. A replacement executable in a newer version directory can run with the service's GitHub access before the service knows whether it is compatible. An updater that trusts the directory name passes every listed case.
+PROPOSAL: Require the service to verify the exact bytes it will execute against a trusted release digest before invoking the candidate. Replace a cached binary with one that writes a marker and assert that the marker never appears.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Which issue is a job, AC-14, Test Plan AC-14
+EVIDENCE: Step 3 removes the job label before step 4 checks for a newer request. If a writer removes and reapplies the label between the claim and that removal, the worker removes the newer label too. A worker that checks only current labels misses the replacement. The revised proof allows the newest text to be waiting even if the older request started.
+PROPOSAL: Compare the newest label event with the claimed request even when the label is absent. Assert that the older text never reaches a run when the replacement precedes the final read.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Which issue is a job, Picking an issue, AC-20, AC-22, Test Plan AC-20
+EVIDENCE: A picker claims `picked` while a second worker can claim the same issue by label time. internal/jobs/queue.go skips claims for other requests in `claimed`. If the picker finishes its final read before the writer labels the issue, the second worker can start while the picker is still building. The proof checks how many times the issue is built without checking that the later request waits its turn.
+PROPOSAL: Define how a worker recognizes an active claim for another request. Hold the picked run open, label the issue and assert that the second host starts only after the first finishes.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, A Codex run and its chat, AC-25, Test Plan AC-25
+EVIDENCE: A placement call can fail after naming succeeds, leaving a named chat in the normal list. A naming call can fail while placement succeeds, leaving an unnamed chat in the section. The design promises the normal list under the first words of the prompt in both cases. An implementation that ignores either failure passes the stand-in proof because it checks only the answer, log and section creation.
+PROPOSAL: Specify the expected location and name for each partial success. Check both after each refusal and distinguish a lost reply from a refused call.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Sandbox and credentials, Operating systems, AC-28, AC-29, Test Plan AC-28
+EVIDENCE: The sandbox section says a surviving child disqualifies that builder. AC-28's proof requires `install` and `serve` to refuse on Linux before any GitHub request, but the probe need only run before the first job. A service that starts, reads the queue and then disables Codex satisfies the stated probe timing and fails the proof.
+PROPOSAL: Define when the host must prove process cleanup and when a failed probe disables only one builder. Align the startup and GitHub assertions with that distinction.
 
 ## Sources
 
