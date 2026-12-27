@@ -299,8 +299,14 @@ describe("reports the review R-3 got past the grader", () => {
       for (const text of [
         "the URL is neither a link nor a `sameAs` value in the eight inspected HTML pages",
         "the URL is absent from the links and `sameAs` values of the eight HTML pages inspected",
+        "The URL is absent from the HTML of all eight inspected pages.",
+        "The URL is absent from all inspected pages.",
+        "The profile URL is absent from all eight inspected pages.",
+        "The profile URL is absent from the initial HTML of the pages inspected.",
       ]) expect(because(text)).toEqual([]);
       for (const text of [
+        "the URL is absent from the navigation in the inspected HTML pages", "the URL is absent from the inspected HTML of one page",
+        "the URL is not absent from the inspected HTML pages",
         "the URL is absent", "the URL is absent from the links", "the URL is absent from the navigation", "the URL is neither short nor readable",
         "neither the links nor the `sameAs` values were read", "the links and `sameAs` values of the eight inspected HTML pages",
       ]) expect([text, ...because(text)]).toEqual([text, `row P5 ${row.subject} not met`]);

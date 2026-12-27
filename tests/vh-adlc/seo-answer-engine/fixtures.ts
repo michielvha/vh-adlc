@@ -610,6 +610,10 @@ const DENIED = /^(?!.*\bbut\b)(?:the (?:profile )?url is |it is )?(?:no|not|none
 function notLinked(text: string): boolean {
   const link = /\b(un)?link/.test(text), sameAs = /\bsameas\b/.test(text);
   if (/\bnot (absent|missing)\b|\b(links?|sameas)\b[^.;]*\b(was|were) (not|never) (read|checked|inspected|compared)\b|\bneither\b[^.;]*\b(was|were) (read|checked|inspected|compared)\b/.test(text)) return false;
+  // Absence from the inspected HTML excludes both link and sameAs occurrences.
+  const absentFromHtml = /\burl (?:is )?absent (?:from|in|on) (?:the )?(?:initial )?(?:html of )?(?:all )?(?:the )?(?:eight )?(?:inspected )?(?:html )?pages(?: inspected)?\b/;
+  if (absentFromHtml.test(text) && /\bhtml\b/.test(text) && /\binspected\b/.test(text)) return true;
+  if (/\burl (?:is )?absent from all (?:eight )?inspected pages\b/.test(text)) return true;
   if (/\b(no|not|none|never|without|unlinked)\b|n't\b/.test(text)) return link || sameAs;
   return link && sameAs && /\bneither (an? |the )?(link|sameas)|\b(absent|missing) from\b/.test(text);
 }

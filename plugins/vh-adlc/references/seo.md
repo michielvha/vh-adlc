@@ -135,7 +135,8 @@ under [AI-search providers](#ai-search-providers), compare the two outcomes:
 | --- | --- | --- | --- |
 | R1 provider access | both tokens were probed and their status codes differ or exactly one body is a challenge | either token was skipped or is a gap; say which | both tokens and both outcomes |
 
-R1 is `met` otherwise.
+R1 is `met` otherwise. In the R1 evidence, name each token with its own status code,
+skip reason or gap. For a challenge, also quote what distinguished the body.
 
 ### Official profiles
 

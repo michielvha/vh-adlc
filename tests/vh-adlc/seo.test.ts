@@ -859,6 +859,7 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
 
   test("AC-02: the probe list names exactly the eight tokens", () => {
     const probes = flat(section(raw(SEO), "### Diagnostic crawler probes"));
+    expect(probes).toContain("In the R1 evidence, name each token with its own status code, skip reason or gap. For a challenge, also quote what distinguished the body.");
     const list = probes.match(/crawler token \(([^)]+)\)/)?.[1] ?? "";
     expect([...list.matchAll(/`([^`]+)`/g)].map((match) => match[1])).toEqual(PROBE_TOKENS);
   });
