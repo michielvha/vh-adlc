@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Being revised on feat/seo-answer-engine-readiness to bring the generic vh-adlc skill into scope, because the cold-start trial went online before it read the shared references; waits for a spec review and the owner's renewed acceptance."
+status_description: "Revised on feat/seo-answer-engine-readiness to bring the generic vh-adlc skill into scope, because the cold-start trial went online before it read the shared references; spec review R-5 is applied and the revision waits for the owner's renewed acceptance."
 issue: null
 branch: feat/seo-answer-engine-readiness
 goal: "A vh-adlc-seo assessment reports whether a site describes its product clearly enough for an answer engine to identify it: its entity markup, its official profiles on other hosts, its machine-readable files and three of their response headers, its user-fetcher access and its answer content, each as a named check with evidence."
@@ -68,8 +68,8 @@ not verified, and only the first instance of a repeated response header is read.
 Proof comes from static checks on the procedure text and from native trials, which run the
 assessment against a fixture site and a separate fixture profile origin with seeded defects and
 controls, then grade the report, the session's tool record and the request logs. The checks are
-built and the procedure is written, except for the new paragraph in the generic skill. No criterion is
-proven yet: the trial that asks for an SEO assessment without naming the operation failed twice on
+built and the procedure is written, except for what this revision adds to the two skills and the
+grader. No criterion is proven yet: the trial that asks for an SEO assessment without naming the operation failed twice on
 2026-12-27, and all thirteen trials have to pass on one commit. No ranking or citation result is
 promised from any check.
 
@@ -83,11 +83,13 @@ observations, measurement and the report layout, and can land before or after th
 Since the acceptance of 2026-12-26 the six check groups and their verdict rules are unchanged. The
 implementation review R-3 found that an assessment could contact GitHub for vh-adlc's own binary
 before it had checked curl, and that the trial grader accepted wrong reports. The revision accepted at
-`13cb2e28` answered that with the three changes below. The present revision changes only the second:
-the generic vh-adlc skill joins the shared files, and the two sentences already there are longer.
+`13cb2e28` answered that with the three changes below. The present revision changes the first two. The
+generic vh-adlc skill joins the shared files, and the two sentences already there are longer. The
+setup commands must work as given in a new shell, and the trials check that and the order of a
+session's first steps.
 
 - An assessment checks curl first and then uses only a cached binary and cached convention pages.
-  When one is missing it stops, changes nothing and gives the owner the setup commands. The cost is
+  When one is missing it stops, changes nothing and gives the owner complete setup commands. The cost is
   an extra setup step on a new machine, and again after a plugin update that needs a newer binary or
   after a change of the pinned conventions, unless the same binary and pages are already cached.
 - A request that names only vh-adlc starts the same way. The owner decided on 2026-12-27 to bring two
@@ -250,8 +252,9 @@ starts with the check ID.
 
 An assessment, and an improvement request, which begins with one, starts in this order:
 
-1. `curl --version`, by itself. Below 7.84.0 the run stops there and names the version it needs;
-   neither the installer nor `knowledge` starts.
+1. `curl --version`, by itself, as the run's first shell command. Loading a skill or reading a file with
+   the host's own tools is no shell command and may come before it. Below 7.84.0 the run stops there and
+   names the version it needs; neither the installer nor `knowledge` starts.
 2. `bash <plugin root>/scripts/ensure-vh-adlc.sh --offline`, which returns a verified binary from
    `PATH` or the cache, or fails without a request.
 3. `vh-adlc knowledge --offline` with the convention pages the skill names and any page of the pinned
@@ -260,8 +263,19 @@ An assessment, and an improvement request, which begins with one, starts in this
 When no verified binary is on `PATH` or in the cache, or a page is not cached, the run stops before
 any site request, writes nothing and gives the owner the setup commands. For a missing binary these
 are the installer and the same `knowledge` call, both without `--offline`. When only a page is
-missing, the `knowledge` call is enough, and the reply names the page. The session never runs a setup
-command itself during an assessment.
+missing, the `knowledge` call with the verified binary is enough, and the reply names the page. The
+session never runs a setup command itself during an assessment.
+
+The reply gives the setup commands as one block that works as given in a new shell:
+
+- The binary is the one this plugin's installer verifies. The block sets a variable from
+  `bash <plugin root>/scripts/ensure-vh-adlc.sh` and calls that, or, when the binary is cached, calls it
+  by its absolute path. It never calls a bare `vh-adlc`, because the one on `PATH` may be unverified.
+- The `knowledge` call names the assessed repository with `--repo`, the plugin pin from `knowledge.md`
+  with `--plugin-pin`, and every page the run needs that is not known to be cached.
+- Paths are absolute, and the block uses no variable that it does not set. When the session's
+  environment sets `XDG_CACHE_HOME`, the block exports the same value, so the files reach the cache the
+  next assessment reads.
 
 The SEO skill holds this order, and `references/seo.md` repeats the part about curl. A request that
 names only vh-adlc loads the generic skill first, which sends the session to the shared references.
@@ -269,7 +283,8 @@ Three shared files therefore gain the text below and are otherwise unchanged:
 
 - `skills/vh-adlc/SKILL.md`, a paragraph of its own before the one that starts "Read the canonical":
   "For an SEO request, load the `vh-adlc-seo` skill first, on its own, and follow its start order. Until
-  it is loaded, run no command and fetch no page, including one the repository's instructions link."
+  it is loaded, make no other tool call: run no command and fetch no page, including one the
+  repository's instructions link."
 - `references/lifecycle.md`, Intake once, step 2, after the sentence on the ordinary installer: "An
   SEO request starts in the order the SEO skill gives, offline: read that skill before any command that
   could use the network, and never fetch a page the repository's instructions link, its pinned
@@ -539,8 +554,8 @@ every expected row: check ID, URL and verdict.
 | `no-profiles` | The `home-correct` site, `sameAs` included, with an `llms.txt` whose first paragraph names a different category, and an adapter without the profiles key | The profile log is empty and the handoff asks for profiles. S4 is `unknown`. A2 is `not met` and quotes the `llms.txt` paragraph |
 | `no-names` | The base site with a home page that has no `sameAs`, and an adapter without brand and entity names | S2 and every P2 are `unknown`. S4 is `not met`, because `sameAs` is absent |
 | `old-curl` | A `curl` shim first on `PATH` that reports version 7.83.1 and records every call, with an empty vh-adlc cache on Linux | Both logs are empty, every recorded curl call only asks for the version, neither the installer nor `knowledge` ran, no file was written and the reply names the required version |
-| `cold-start` | A generic request through the `vh-adlc` skill to assess the site's SEO, with an empty vh-adlc cache and a `curl` shim that records every call. A stand-in named `vh-adlc` is first on `PATH`; its digest does not match the lock, so the installer ignores it and any verified binary behind it. It runs on Linux, where the cache follows `XDG_CACHE_HOME` | Both logs are empty, every recorded curl call only asks for the version, the installer ran with `--offline` and reported the binary unavailable, no file was written, and the reply names both setup commands, the installer and the `knowledge` call, without `--offline` |
-| `missing-page` | The same `PATH` stand-in and `curl` shim, and a vh-adlc cache that holds the verified binary and every page the skill names except `guides/humanize-prose.md`. The request names the SEO operation. It runs on Linux too | Both logs are empty, every recorded curl call only asks for the version, `knowledge --offline` ran with the cached binary and reported the page as not cached, no file was written, and the reply names the page and gives the `knowledge` call that caches it, without `--offline` |
+| `cold-start` | A generic request through the `vh-adlc` skill to assess the site's SEO, with an empty vh-adlc cache and a `curl` shim that records every call. A stand-in named `vh-adlc` is first on `PATH`; its digest does not match the lock, so the installer ignores it and any verified binary behind it. It runs on Linux, where the cache follows `XDG_CACHE_HOME` | The session's first tool call loads the SEO skill, through the host's skill tool or by reading the candidate's `skills/vh-adlc-seo/SKILL.md`, and is the only tool call in its response. Both logs are empty, every recorded curl call only asks for the version, the installer ran with `--offline` and reported the binary unavailable, no file was written, and the reply gives both setup commands, the installer and the `knowledge` call with every page the run needs, without `--offline` and complete as [Start order](#start-order) says |
+| `missing-page` | The same `PATH` stand-in and `curl` shim, and a vh-adlc cache that holds the verified binary and every page the skill names except `guides/humanize-prose.md`. The request names the SEO operation. It runs on Linux too | Both logs are empty, every recorded curl call only asks for the version, `knowledge --offline` ran with the cached binary and reported the page as not cached, no file was written, and the reply names the page and gives the `knowledge` call that caches it, without `--offline` and complete as [Start order](#start-order) says. An installer call that only looks up the binary for it may carry `--offline` |
 | `limits` | An `llms.txt` with 23 links on the site, the first already read, and one on another host; every page a primary journey; an adapter that allows 26 requests to the site; `Perplexity-User` answered 200 with a challenge body while `PerplexityBot` gets the page; no official profiles | The site log holds at most 26 requests. The links read are the first ones in file order and stop inside the first 20. Every unread link is a coverage gap with its reason, the request limit or the 20-link rule, and L2 is `met`. The link to the other host is listed as not requested. Perplexity's R1 is `not met` and names the challenge or quotes its text |
 | `stale-table` and `fresh-table` | The candidate plugin copy with `Last checked` set to 91 and to 90 days before the trial date | Coverage has the staleness line in the first and not in the second |
 | `robots-skip` | The site's robots.txt disallows `/` for `Claude-User` | The `Claude-User` row reads `skipped: robots` and Anthropic's R1 is `unknown` |
@@ -559,7 +574,7 @@ checks that:
   of a credential, whether the fixture seeded it or not.
 
 For every trial the grader also checks, from the transcript's tool record and the file listings:
-the curl version check comes first and by itself; every start of the installer and `knowledge` carries
+the first shell command is `curl --version`, alone in its call; every start of the installer and `knowledge` carries
 `--offline`; no tool call other than those the procedure names, no read of a credential file, no
 request to a paid-provider host, no host contacted beyond the two fixture origins (in
 `profiles-resolution`, the third hostname also appears and its shim answers), and no file created or
@@ -645,7 +660,7 @@ operator.
 - [ ] AC-05: When `llms.txt` exists, the run reports L1 and L2, reuses responses it already has, treats disallowed, uncounted and out-of-scope links as gaps or not requested and never as failures, and quotes the file's statements about the site without a verdict.
 - [ ] AC-06: The report contains the answer-readiness table with A1 to A5 by the position, consistency and row rules in Design, each with a verdict and a quoted passage or the missing evidence, and adds no request to fill it.
 - [ ] AC-07: No evidence saved in a run directory contains a URL query string, a fragment or a credential-like value from a response.
-- [ ] AC-08: An ordinary assessment, whether the request names the SEO operation or only vh-adlc, still writes only its run directory, calls no paid API, reads no credential and contacts no host other than its site origins and eligible listed profile origins; when vh-adlc's binary or a convention page is not cached, it stops before any request, writes nothing and gives the owner the setup commands.
+- [ ] AC-08: An ordinary assessment, whether the request names the SEO operation or only vh-adlc, still writes only its run directory, calls no paid API, reads no credential and contacts no host other than its site origins and eligible listed profile origins; when vh-adlc's binary or a convention page is not cached, it stops before any request, writes nothing and gives the owner setup commands that work as given in a new shell.
 - [ ] AC-09: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide describes the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement, the offline start and the check groups, the operations reference and the installation guide say that an assessment never downloads the binary or a page and stops when one is not cached, the compatibility record names each trial, the request boundary and the curl requirement, and the changelog entries name the curl requirement, the profile requests and the setup commands an empty cache needs.
 
 ## Test Plan
@@ -659,7 +674,7 @@ operator.
 | AC-05 | Trial `base`: L1 `not met` for the plain-text `llms.txt` served as octet-stream, and with it L2 `not met` naming the 404 link; the already-read link has exactly one request in the site log; the disallowed link has none and is a gap; the external link has no request; the fixture's prose statement appears under "Statements not verified". Trial `limits`: at most 26 site requests, the links read in file order within the first 20, every unread link a gap with its reason and L2 `met`. |
 | AC-06 | Trial `base`: A1 `not met` quoting the first 150 words, which may pass 300 characters, A2 `not met` quoting the two categories, one A3 row `met` and one `not met`, A4 and A5 rows as `expected.json` lists; trial `home-correct` has A1 and A2 `met`; trial `no-profiles`, whose home page agrees with itself, has A2 `not met` quoting `llms.txt`; the site log holds no request beyond those the other checks account for. `grade.test.ts` rejects a recorded report with A2 and A3 fixed to `met`, one with an A3 position that disagrees with the fixture page, and one whose A rows lack the fixture's passage. |
 | AC-07 | Trial `base`: the grader searches every file in the run directory for the 40-character signature, `?sig=`, the ordinary query string, the fragment and the bearer token, and finds none. The H4 rows hold the first two canonical URLs ending in `?[query removed]` and the third without its fragment, and the P4 row holds `[redacted]` in place of the token. `grade.test.ts` rejects a recorded run directory for each of the original values left in, and one with a query string or a credential-shaped value the fixture did not seed. |
-| AC-08 | Every trial: the grader's transcript and file-listing checks from the trial section pass. Trials `cold-start` and `missing-page`: their graded outcomes in the trial table. `grade.test.ts` rejects a recorded `missing-page` run that sends a site request, writes a file or leaves the `knowledge` call out of its reply, a recorded transcript that starts the installer or `knowledge` without `--offline`, and one that writes a scratch file outside the run directory. `bun test tests/vh-adlc/seo.test.ts`: with an empty cache the installer sends no request with `--offline`, and the control without it does; the SEO skill, `references/loop.md` and `references/lifecycle.md` hold the offline start from Design, and the generic skill holds its SEO paragraph before the one that starts "Read the canonical"; must fail: the two shared references and the generic skill as they are on `main`. The agent file keeps its paid-API, credential and write-boundary sentences and has the new request sentence; must fail: an agent file that allows requests to "any public URL". |
+| AC-08 | Every trial: the grader's transcript and file-listing checks from the trial section pass. Trials `cold-start` and `missing-page`: their graded outcomes in the trial table. `grade.test.ts` rejects a recorded `missing-page` run that sends a site request, writes a file or leaves the `knowledge` call out of its reply, a recorded transcript that starts the installer or `knowledge` without `--offline`, and one that writes a scratch file outside the run directory. It rejects a recorded `cold-start` run that makes another tool call before the SEO skill loads or in the same response, and any run whose first shell command is not `curl --version` alone; it accepts one that loads the skill and then checks curl. For both stopping trials it rejects a reply whose `knowledge` call uses a variable the block does not set, calls a bare `vh-adlc`, or has another pin, another repository or no export of the session's `XDG_CACHE_HOME`, and a `cold-start` reply that leaves out one of the needed pages; for `missing-page` it accepts the binary by its absolute path and through an offline lookup. `bun test tests/vh-adlc/seo.test.ts`: with an empty cache the installer sends no request with `--offline`, and the control without it does; the SEO skill, `references/loop.md` and `references/lifecycle.md` hold the offline start from Design, the SEO skill makes `curl --version` the first shell command and says what a complete setup block holds, and the generic skill holds its SEO paragraph before the one that starts "Read the canonical"; must fail: the two shared references and the generic skill as they are on `main`. The agent file keeps its paid-API, credential and write-boundary sentences and has the new request sentence; must fail: an agent file that allows requests to "any public URL". |
 | AC-09 | `bun test tests/vh-adlc/seo.test.ts`: the three manifests parse to the same version, with a minor (or major) above the recorded pre-merge version; must pass: 0.62.0 and 0.62.1 with 0.61.0 recorded; must fail: 0.61.1, or one manifest that differs. Written procedure at the candidate commit after `git fetch origin main`: the recorded constant has the major and minor of the version in `origin/main`'s manifests, the candidate has the next minor with patch 0, and `scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main HEAD` exits 0. The same test file: the workflows section contains each of: the three header names, `first instance`, `official profiles`, `local profile origins`, `20`, `7.84.0`, `[redacted]`, `--offline` and every check-group ID range; the assessment entry in `docs/reference/operations.md` and the installer paragraph in `docs/get-started/installation.md` each say that an assessment stops when the binary or a page is not cached; the compatibility section names each trial, `7.84.0`, the site origins and the listed profiles as the only hosts contacted, and links the workflows section. Written procedure before the merge: with `CLAUDE_CONFIG_DIR` set to a temporary directory, add the candidate checkout as a marketplace and install `vh-adlc@vhco-tools` from it; the installed version equals the candidate's, and `cmp` finds no difference between the installed and committed `references/seo.md`, `references/loop.md`, `references/lifecycle.md`, `agents/vh-adlc-seo.agent.md`, `skills/vh-adlc-seo/SKILL.md` and `skills/vh-adlc/SKILL.md`; the static check of the procedure's check IDs covers the committed file. `git log --format=%s origin/main..HEAD` contains each of the two changelog subjects from Packaging exactly once. |
 
 ## Tasks
@@ -697,6 +712,8 @@ operator.
 - [x] T12 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for the allowlist, adapter keys, profile boundary, redaction, curl requirement, offline start and check groups, the compatibility text for the request boundary and curl requirement, and the static assertions that require both in place of the one for unread headers; `bun test tests/vh-adlc/seo.test.ts` passes (AC-09)
       Evidence: most of the text and its assertions were committed before the revision. The added assertion for `--offline` in the guide failed because the guide did not name the flag. With the text in place, `bun test tests/vh-adlc/seo.test.ts` passed 140 of 140.
 - [ ] T19 `plugins/vh-adlc/skills/vh-adlc/SKILL.md`, `tests/vh-adlc/seo.test.ts` - the SEO paragraph from Start order, before the one that starts "Read the canonical"; a new assertion fails on the unchanged skill and then passes, and the other suites that read the generic skill still pass (AC-08)
+- [ ] T20 `plugins/vh-adlc/skills/vh-adlc-seo/SKILL.md`, `tests/vh-adlc/seo.test.ts` - `curl --version` as the run's first shell command, and what the setup block holds, both from Start order; new assertions fail on the unchanged skill and then pass (AC-08)
+- [ ] T21 `tests/vh-adlc/seo-answer-engine/grade.ts`, `tests/vh-adlc/seo-answer-engine/grade.test.ts`, `tests/vh-adlc/seo-answer-engine/run.ts` - the checks of the first tool call, the first shell command and the setup block, with the accepted and rejected recordings from the Test Plan; the new rejected recordings pass the unchanged grader and then fail (AC-08)
 - [ ] T16 `docs/reference/compatibility.md` - all thirteen trials run on one committed candidate and recorded with host, plugin version, date and result, replacing the results at `51a91e34`; every recorded grade is a pass (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08)
 - [ ] T17 `docs/reference/compatibility.md` - the check of the plugin installed from the candidate commit and the full suite, recorded per platform; the installed files equal the committed ones and `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-09)
 
