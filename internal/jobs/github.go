@@ -1,0 +1,451 @@
+package jobs
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os/exec"
+	"slices"
+	"strings"
+	"time"
+)
+
+// GitHub reads and changes one repository's issues through the host's gh login.
+type GitHub struct {
+	Repo   string // owner/name
+	Labels Labels
+	run    func(ctx context.Context, stdin []byte, args ...string) ([]byte, error)
+}
+
+// NewGitHub returns a client for a repository, named as owner/name.
+func NewGitHub(repo string, labels Labels) *GitHub {
+	return &GitHub{Repo: repo, Labels: labels, run: runGH}
+}
+
+func runGH(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "gh", args...)
+	cmd.Stdin = bytes.NewReader(stdin)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	return out, nil
+}
+
+// api makes one request. A nil body sends none.
+func (g *GitHub) api(ctx context.Context, method, path string, body any, extra ...string) ([]byte, error) {
+	args := append([]string{"api", "--method", method, path}, extra...)
+	var stdin []byte
+	if body != nil {
+		var err error
+		if stdin, err = json.Marshal(body); err != nil {
+			return nil, err
+		}
+		args = append(args, "--input", "-")
+	}
+	out, err := g.run(ctx, stdin, args...)
+	if err != nil {
+		return nil, fmt.Errorf("asking GitHub for %s: %w", path, err)
+	}
+	return out, nil
+}
+
+func notFound(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "(HTTP 404)")
+}
+
+func (g *GitHub) path(format string, args ...any) string {
+	return "repos/" + g.Repo + "/" + fmt.Sprintf(format, args...)
+}
+
+// Paused reports whether the repository variable stops new jobs.
+func (g *GitHub) Paused(ctx context.Context) (bool, error) {
+	out, err := g.api(ctx, "GET", g.path("actions/variables/VH_ADLC_JOBS"), nil)
+	if notFound(err) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	var v struct{ Value string }
+	if err := json.Unmarshal(out, &v); err != nil {
+		return false, fmt.Errorf("reading the pause variable: %w", err)
+	}
+	return v.Value == "paused", nil
+}
+
+// permission returns the lookup the trust rules use. An account GitHub does not
+// know as a person has none.
+func (g *GitHub) permission(ctx context.Context) Permission {
+	return func(login string) (string, error) {
+		out, err := g.api(ctx, "GET", g.path("collaborators/%s/permission", url.PathEscape(login)), nil)
+		if notFound(err) {
+			return "none", nil
+		} else if err != nil {
+			return "", err
+		}
+		var p struct{ Permission string }
+		if err := json.Unmarshal(out, &p); err != nil {
+			return "", fmt.Errorf("reading the permission of %s: %w", login, err)
+		}
+		return p.Permission, nil
+	}
+}
+
+const issueFields = `number title body state lastEditedAt author{login} editor{login}
+assignees(first:1){totalCount} closedByPullRequestsReferences(first:1){totalCount} labels(first:100){nodes{name}}
+timelineItems(last:100,itemTypes:[LABELED_EVENT,RENAMED_TITLE_EVENT]){pageInfo{hasPreviousPage} nodes{__typename
+... on LabeledEvent{createdAt actor{login __typename} label{name}} ... on RenamedTitleEvent{createdAt actor{login __typename}}}}`
+
+type account struct {
+	Login string
+	Type  string `json:"__typename"`
+}
+
+func (a *account) login() string {
+	if a == nil {
+		return ""
+	}
+	return a.Login
+}
+
+type issueNode struct {
+	Number         int
+	Title          string
+	Body           string
+	State          string
+	LastEditedAt   *time.Time
+	Author, Editor *account
+	Assignees      struct{ TotalCount int }
+	PullRequests   struct{ TotalCount int } `json:"closedByPullRequestsReferences"`
+	Labels         struct{ Nodes []struct{ Name string } }
+	TimelineItems  struct {
+		PageInfo struct{ HasPreviousPage bool }
+		Nodes    []struct {
+			Type      string `json:"__typename"`
+			CreatedAt time.Time
+			Actor     *account
+			Label     struct{ Name string }
+		}
+	}
+}
+
+func (n issueNode) issue() Issue {
+	i := Issue{
+		Number: n.Number, Title: n.Title, Body: n.Body, Closed: n.State != "OPEN", Author: n.Author.login(), Editor: n.Editor.login(),
+		Assigned: n.Assignees.TotalCount > 0, HasPullRequest: n.PullRequests.TotalCount > 0, Truncated: n.TimelineItems.PageInfo.HasPreviousPage,
+	}
+	if n.LastEditedAt != nil {
+		i.LastEditedAt = *n.LastEditedAt
+	}
+	for _, l := range n.Labels.Nodes {
+		i.Labels = append(i.Labels, l.Name)
+	}
+	for _, e := range n.TimelineItems.Nodes {
+		i.Events = append(i.Events, Event{
+			Label: e.Label.Name, Renamed: e.Type == "RenamedTitleEvent", Actor: e.Actor.login(),
+			Bot: e.Actor != nil && e.Actor.Type != "User", At: e.CreatedAt,
+		})
+	}
+	return i
+}
+
+func (g *GitHub) graphql(ctx context.Context, query string, variables map[string]any, into any) error {
+	owner, name, _ := strings.Cut(g.Repo, "/")
+	variables["owner"], variables["name"] = owner, name
+	out, err := g.api(ctx, "POST", "graphql", map[string]any{"query": query, "variables": variables})
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(out, into); err != nil {
+		return fmt.Errorf("reading GitHub's answer: %w", err)
+	}
+	return nil
+}
+
+// Issue reads one issue with everything the trust rules need, in one answer.
+func (g *GitHub) Issue(ctx context.Context, number int) (Issue, error) {
+	var a struct {
+		Data struct {
+			Repository struct{ Issue *issueNode }
+		}
+	}
+	const query = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){` + issueFields + `}}}`
+	if err := g.graphql(ctx, query, map[string]any{"number": number}, &a); err != nil {
+		return Issue{}, err
+	}
+	if a.Data.Repository.Issue == nil {
+		return Issue{}, fmt.Errorf("reading issue %d: GitHub returned none", number)
+	}
+	return a.Data.Repository.Issue.issue(), nil
+}
+
+// Issues lists the open issues that have at least one of the labels.
+func (g *GitHub) Issues(ctx context.Context, labels ...string) ([]Issue, error) {
+	const query = `query($owner:String!,$name:String!,$labels:[String!],$after:String){repository(owner:$owner,name:$name){
+issues(first:50,after:$after,states:OPEN,labels:$labels,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor} nodes{` + issueFields + `}}}}`
+	var out []Issue
+	for after := any(nil); ; {
+		var a struct {
+			Data struct {
+				Repository struct {
+					Issues *struct {
+						PageInfo struct {
+							HasNextPage bool
+							EndCursor   string
+						}
+						Nodes []issueNode
+					}
+				}
+			}
+		}
+		if err := g.graphql(ctx, query, map[string]any{"labels": labels, "after": after}, &a); err != nil {
+			return nil, err
+		}
+		page := a.Data.Repository.Issues
+		if page == nil {
+			return nil, errors.New("listing issues: GitHub returned no list")
+		}
+		for _, n := range page.Nodes {
+			out = append(out, n.issue())
+		}
+		if !page.PageInfo.HasNextPage {
+			return out, nil
+		}
+		after = page.PageInfo.EndCursor
+	}
+}
+
+func (g *GitHub) comments(ctx context.Context, number int) ([]Comment, error) {
+	out, err := g.api(ctx, "GET", g.path("issues/%d/comments?per_page=100", number), nil, "--paginate")
+	if err != nil {
+		return nil, err
+	}
+	// Depending on its version gh joins the pages or prints one list after another.
+	var all []Comment
+	for d := json.NewDecoder(bytes.NewReader(out)); ; {
+		var page []struct {
+			ID   int64
+			Body string
+			User *account
+		}
+		if err := d.Decode(&page); errors.Is(err, io.EOF) {
+			return all, nil
+		} else if err != nil {
+			return nil, fmt.Errorf("reading the comments of issue %d: %w", number, err)
+		}
+		for _, c := range page {
+			all = append(all, Comment{ID: c.ID, Author: c.User.login(), Body: c.Body})
+		}
+	}
+}
+
+func (g *GitHub) comment(ctx context.Context, number int, body string) error {
+	_, err := g.api(ctx, "POST", g.path("issues/%d/comments", number), map[string]string{"body": body})
+	return err
+}
+
+func (g *GitHub) addLabel(ctx context.Context, number int, label string) error {
+	_, err := g.api(ctx, "POST", g.path("issues/%d/labels", number), map[string][]string{"labels": {label}})
+	return err
+}
+
+func (g *GitHub) removeLabels(ctx context.Context, i Issue, labels ...string) error {
+	for _, l := range labels {
+		if !i.Has(l) {
+			continue
+		}
+		if _, err := g.api(ctx, "DELETE", g.path("issues/%d/labels/%s", i.Number, url.PathEscape(l)), nil); err != nil && !notFound(err) {
+			return err
+		}
+	}
+	return nil
+}
+
+// Taken is the outcome of Take.
+type Taken struct {
+	OK      bool   // this worker has the job
+	Reason  string // why the job may not run, or ""
+	Issue   Issue  // the answer that was judged; its text is what the job gets
+	Request string
+}
+
+// Take tries to get an issue for a worker, whose name must be unique among all
+// hosts. With pick it may also take an issue that nobody labelled as a job.
+// Calling it again after an error or a crash goes on where it stopped.
+//
+// Each round reads the issue once and settles one thing. The issue is taken
+// when a round finds nothing left to change, so the text is always read after
+// the labels were changed. When the job label was set again meanwhile, the
+// newest request replaces the one this worker had claimed.
+func (g *GitHub) Take(ctx context.Context, number int, worker string, pick *Pick) (Taken, error) {
+	may := g.permission(ctx)
+	asked := ""
+	for range 10 {
+		i, err := g.Issue(ctx, number)
+		if err != nil {
+			return Taken{}, err
+		}
+		comments, err := g.comments(ctx, number)
+		if err != nil {
+			return Taken{}, err
+		}
+		want := newestRequest(i, g.Labels.Job)
+		owner, err := claimed(comments, want, may)
+		if err != nil {
+			return Taken{}, err
+		}
+		if owner == "" {
+			if asked == want {
+				return Taken{}, fmt.Errorf("taking issue %d: the claim does not count; the gh login needs write access", number)
+			}
+			if ok, err := g.claimable(i, comments, want, worker, pick, may); err != nil || !ok {
+				return Taken{}, err
+			}
+			if err := g.comment(ctx, number, claimText(worker, want)); err != nil {
+				return Taken{}, err
+			}
+			asked = want
+			continue
+		}
+		if owner != worker {
+			return Taken{}, nil
+		}
+		if done, err := finished(comments, want, may); err != nil || done {
+			return Taken{}, err
+		}
+		if i.Has(g.Labels.Running) && !i.Has(g.Labels.Job) && !i.Has(g.Labels.Ready) && !i.Has(g.Labels.NeedsPerson) {
+			reason, err := g.judge(i, want, pick, may)
+			return Taken{OK: err == nil, Reason: reason, Issue: i, Request: want}, err
+		}
+		if err := g.addLabel(ctx, number, g.Labels.Running); err != nil {
+			return Taken{}, err
+		}
+		if err := g.removeLabels(ctx, i, g.Labels.Job, g.Labels.Ready, g.Labels.NeedsPerson); err != nil {
+			return Taken{}, err
+		}
+	}
+	return Taken{}, fmt.Errorf("taking issue %d: its labels keep changing", number)
+}
+
+// claimable reports whether a worker may claim a request nobody has: the issue
+// is waiting, or may be picked, or this worker already has it running for an
+// earlier request and removed the newer label itself.
+func (g *GitHub) claimable(i Issue, comments []Comment, want, worker string, pick *Pick, may Permission) (bool, error) {
+	if want == picked {
+		if pick == nil {
+			return false, nil
+		}
+		return Pickable(i, *pick, g.Labels, may)
+	}
+	if len(Order([]Issue{i}, g.Labels)) == 1 {
+		return true, nil
+	}
+	if !i.Has(g.Labels.Running) {
+		return false, nil
+	}
+	for _, c := range slices.Backward(comments) {
+		if m := claimLine.FindStringSubmatch(c.Body); m != nil {
+			if owner, err := claimed(comments, m[2], may); err != nil || owner != "" {
+				return owner == worker, err
+			}
+		}
+	}
+	return false, nil
+}
+
+func (g *GitHub) judge(i Issue, want string, pick *Pick, may Permission) (string, error) {
+	if i.Closed {
+		return "the issue was closed", nil
+	}
+	if want != picked {
+		return Distrust(i, g.Labels.Job, may)
+	}
+	i.Labels = slices.DeleteFunc(slices.Clone(i.Labels), func(l string) bool { return strings.EqualFold(l, g.Labels.Running) })
+	if pick != nil {
+		if ok, err := Pickable(i, *pick, g.Labels, may); err != nil || ok {
+			return "", err
+		}
+	}
+	return "the issue changed while it was being chosen", nil
+}
+
+// maxComment stays below the 65,536 characters GitHub accepts.
+const maxComment = 60_000
+
+func resultMark(request string) string { return "<!-- vh-adlc-result request=" + request + " -->" }
+
+// resultText is the comment that ends a job. A name in it notifies nobody.
+func resultText(request, report string) string {
+	text := []rune(strings.ReplaceAll(report, "@", "@\u200b"))
+	if len(text) > maxComment {
+		text = append(text[:maxComment], []rune("\n\nThe rest was cut off.")...)
+	}
+	return resultMark(request) + "\n" + string(text)
+}
+
+// finished reports whether the result of a request was already written.
+func finished(comments []Comment, request string, may Permission) (bool, error) {
+	for _, c := range comments {
+		if strings.HasPrefix(c.Body, resultMark(request)) {
+			if ok, err := mayWrite(c.Author, may); err != nil || ok {
+				return ok, err
+			}
+		}
+	}
+	return false, nil
+}
+
+// Finish ends a job: it writes the result once and sets the labels. A job label
+// that was set again stays, and then the issue gets no other label, because the
+// comment holds the old result and the new request waits for a worker. Calling
+// it again after an error goes on where it stopped.
+func (g *GitHub) Finish(ctx context.Context, number int, request string, ready bool, report string) error {
+	comments, err := g.comments(ctx, number)
+	if err != nil {
+		return err
+	}
+	may := g.permission(ctx)
+	told, err := finished(comments, request, may)
+	if err != nil {
+		return err
+	}
+	if !told {
+		if err := g.comment(ctx, number, resultText(request, report)); err != nil {
+			return err
+		}
+	}
+	outcome := g.Labels.NeedsPerson
+	if ready {
+		outcome = g.Labels.Ready
+	}
+	i, err := g.Issue(ctx, number)
+	if err != nil {
+		return err
+	}
+	if next := newestRequest(i, g.Labels.Job); next != request {
+		// Another worker may have the next request, and then the labels are its.
+		if owner, err := claimed(comments, next, may); err != nil || owner != "" {
+			return err
+		}
+	}
+	if !i.Has(g.Labels.Job) && !i.Has(outcome) {
+		if err := g.addLabel(ctx, number, outcome); err != nil {
+			return err
+		}
+		if i, err = g.Issue(ctx, number); err != nil {
+			return err
+		}
+	}
+	if i.Has(g.Labels.Job) {
+		if err := g.removeLabels(ctx, i, g.Labels.Ready, g.Labels.NeedsPerson); err != nil {
+			return err
+		}
+	}
+	return g.removeLabels(ctx, i, g.Labels.Running)
+}

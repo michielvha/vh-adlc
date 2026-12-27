@@ -13,6 +13,7 @@ import (
 // edit and its events come from the same answer, so they belong together.
 type Issue struct {
 	Number         int
+	Closed         bool
 	Title          string
 	Body           string
 	Author         string // empty when the account is gone
@@ -22,6 +23,7 @@ type Issue struct {
 	LastEditedAt   time.Time // zero when the text was never edited
 	Editor         string    // who edited last; empty when the account is gone
 	Events         []Event   // label and rename events, oldest first
+	Truncated      bool      // there are older events than Events holds
 }
 
 // Event is a label that was set or, with Renamed, a title that changed.
@@ -44,7 +46,7 @@ func (i Issue) Has(label string) bool {
 func Order(issues []Issue, l Labels) []Issue {
 	var out []Issue
 	for _, i := range issues {
-		if i.Has(l.Job) && !i.Has(l.Running) {
+		if !i.Closed && i.Has(l.Job) && !i.Has(l.Running) {
 			out = append(out, i)
 		}
 	}
@@ -123,22 +125,34 @@ type Comment struct {
 	Body   string
 }
 
-var claimLine = regexp.MustCompile(`^<!-- vh-adlc-job worker=(\S+) label=(\S+) -->`)
+// picked is the request of an issue that the service chose itself.
+const picked = "picked"
 
-// ClaimText is the comment with which a worker takes the job that a label set
-// at the given time asked for.
-func ClaimText(worker string, label time.Time) string {
-	return fmt.Sprintf("<!-- vh-adlc-job worker=%s label=%s -->\nWorker `%s` has taken this job.", worker, label.UTC().Format(time.RFC3339), worker)
+// newestRequest names what a worker takes: the newest time the job label was set, or
+// picked when it never was. A job label set again is therefore a new request,
+// and an issue can be picked only once.
+func newestRequest(i Issue, job string) string {
+	if set := newestLabel(i, job); set != nil {
+		return set.At.UTC().Format(time.RFC3339)
+	}
+	return picked
 }
 
-// Claimed returns the worker that has the job of the given label time, or "".
-// The oldest claim by somebody with write access wins, so workers that claim
-// at the same moment agree without talking to each other.
-func Claimed(comments []Comment, label time.Time, permission Permission) (string, error) {
+var claimLine = regexp.MustCompile(`^<!-- vh-adlc-job worker=(\S+) request=(\S+) -->`)
+
+// claimText is the comment with which a worker takes a request.
+func claimText(worker, request string) string {
+	return fmt.Sprintf("<!-- vh-adlc-job worker=%s request=%s -->\nWorker `%s` has taken this job.", worker, request, worker)
+}
+
+// claimed returns the worker that has a request, or "". The oldest claim by
+// somebody with write access wins, so workers that claim at the same moment
+// agree without talking to each other.
+func claimed(comments []Comment, request string, permission Permission) (string, error) {
 	sorted := slices.SortedFunc(slices.Values(comments), func(a, b Comment) int { return cmp.Compare(a.ID, b.ID) })
 	for _, c := range sorted {
 		m := claimLine.FindStringSubmatch(c.Body)
-		if m == nil || m[2] != label.UTC().Format(time.RFC3339) {
+		if m == nil || m[2] != request {
 			continue
 		}
 		ok, err := mayWrite(c.Author, permission)
@@ -153,9 +167,10 @@ func Claimed(comments []Comment, label time.Time, permission Permission) (string
 }
 
 // Pickable reports whether the service may choose this issue itself: somebody
-// with write access stands behind all of its text, and nobody else is on it.
+// with write access stands behind all of its text, it was never a job before,
+// and nobody else is on it.
 func Pickable(i Issue, p Pick, l Labels, permission Permission) (bool, error) {
-	if i.Assigned || i.HasPullRequest || !slices.ContainsFunc(p.Labels, i.Has) ||
+	if i.Closed || i.Truncated || newestLabel(i, l.Job) != nil || i.Assigned || i.HasPullRequest || !slices.ContainsFunc(p.Labels, i.Has) ||
 		slices.ContainsFunc(p.Exclude, i.Has) || slices.ContainsFunc(l.all(), i.Has) {
 		return false, nil
 	}
