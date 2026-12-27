@@ -154,7 +154,7 @@ func newJobTest(t *testing.T) *jobTest {
 			return nil
 		},
 		job: &Job{
-			Repo: "o/r", Number: 7, Request: first, Worker: "a-1", Title: "a title", Body: "the task", Stage: stageSetup,
+			Repo: "o/r", Number: 7, Request: first, Worker: "a-1", Title: "a title", Body: "the task", Stage: stageSetup, Base: "base-1",
 			Instructions: "house rules", ReviewInstructions: "review rules", Builder: BuilderSettings{Harness: "h", Model: "m", ReasoningEffort: "high"},
 			Settings: Settings{TimeLimitMinutes: 5, MaxSteps: 3, Setup: []string{"prepare"}, Checks: []string{"check"}, Env: map[string]string{"DB": "db_{worker}"}},
 		},
@@ -188,7 +188,7 @@ func TestJob(t *testing.T) {
 	if b.Dir != "/work" || b.Copy != "/copy" || b.Cache != "/cache" || b.Network || b.Title != "o/r #7, step 1" || b.Model != "m" || b.Effort != "high" || b.Limit != 5*time.Minute || b.Env["DB"] != "db_1" {
 		t.Errorf("brief = %+v", b)
 	}
-	for _, want := range []string{"a title", "the task", "house rules"} {
+	for _, want := range []string{"a title", "the task", "house rules", "--merge-base base-1"} {
 		if !strings.Contains(b.Prompt, want) {
 			t.Errorf("the run was not told %q", want)
 		}
@@ -365,7 +365,7 @@ func TestJobReviews(t *testing.T) {
 			if c.reviews == nil {
 				want = "one test failed"
 			}
-			if !strings.Contains(b.briefs[1].Prompt, want) || !strings.Contains(b.briefs[1].Prompt, "the task") {
+			if !strings.Contains(b.briefs[1].Prompt, want) || !strings.Contains(b.briefs[1].Prompt, "the task") || !strings.Contains(b.briefs[1].Prompt, "--merge-base base-1") {
 				t.Errorf("the fix run was told\n%s", b.briefs[1].Prompt)
 			}
 			if !strings.Contains(jt.reviewer.briefs[1].Prompt, "evidence") {

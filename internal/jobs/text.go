@@ -18,6 +18,14 @@ func (t *text) part(heading, body string) {
 	}
 }
 
+// start names the commit to compare with, because the job's copy has no branch
+// or remote with the name of the default branch.
+func (j *Job) start(t *text) {
+	if j.Base != "" {
+		t.add("There is no local ref for the default branch. It was at commit %[1]s when this job started, so\n\"git diff --merge-base %[1]s\" shows what this branch changes.\n\n", j.Base)
+	}
+}
+
 func (j *Job) task(t *text) {
 	t.part("The task: "+j.Title, j.Body)
 	if strings.TrimSpace(j.Body) == "" {
@@ -38,6 +46,7 @@ func (j *Job) buildPrompt() string {
 	var t text
 	t.add("%s\nAnswer \"done\" when the task is complete, \"cannot\" when a person has to decide or do something first, and \"continue\"\n"+
 		"when a part is finished and the rest needs a fresh run. This is run %d of at most %d.\n\n", buildRules, j.Steps+1, j.Settings.MaxSteps)
+	j.start(&t)
 	t.part("Instructions of this repository", j.Instructions)
 	j.task(&t)
 	for n, r := range j.Reports {
@@ -50,6 +59,7 @@ func (j *Job) fixPrompt() string {
 	var t text
 	t.add("%s\nThe task below was built and then checked and reviewed. Deal with what was found. When a finding is wrong, change nothing for it\n"+
 		"and give the evidence in your report; the reviewer decides again. Answer \"done\", or \"cannot\" when a person has to decide.\n\n", buildRules)
+	j.start(&t)
 	t.part("Instructions of this repository", j.Instructions)
 	j.task(&t)
 	t.part("Findings of the review", findingList(j.Findings))
