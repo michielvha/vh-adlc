@@ -19,6 +19,7 @@ export function fixture(parent = tmpdir()) {
     writeFileSync(join(root, path), content);
   };
   git(root, "init", "-q", "-b", "main");
+  git(root, "config", "maintenance.auto", "false");
   git(root, "config", "user.name", "Fixture");
   git(root, "config", "user.email", "fixture@example.com");
   git(root, "config", "commit.gpgsign", "false");

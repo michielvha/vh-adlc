@@ -249,6 +249,7 @@ function buildProject(home: string, dir: string, origin: string, worktree: strin
   git(home, dir, "commit", "-q", "-m", "fixture project");
   mkdirSync(origin, { recursive: true });
   git(home, origin, "init", "-q", "--bare", "-b", "main", "--object-format=sha1");
+  git(home, origin, "config", "maintenance.auto", "false");
   git(home, dir, "remote", "add", "origin", origin);
   git(home, dir, "push", "-q", "origin", "main");
   git(home, dir, "remote", "set-head", "origin", "main");
@@ -606,7 +607,7 @@ export function reviewedFeature(f: Fixtures, records = criterionRecords()): stri
 // pushFromElsewhere lands a commit on the remote default branch from another clone, as other work would.
 export function pushFromElsewhere(f: Fixtures, file: string, content: string, message: string) {
   const other = join(f.dir, "other-clone");
-  if (!existsSync(other)) git(f.home, f.dir, "clone", "-q", f.origin, other);
+  if (!existsSync(other)) git(f.home, f.dir, "clone", "-q", "--no-local", f.origin, other);
   git(f.home, other, "pull", "-q", "--ff-only", "origin", "main");
   write(join(other, file), content, 0o755);
   git(f.home, other, "commit", "-q", "-m", message, "--", file);

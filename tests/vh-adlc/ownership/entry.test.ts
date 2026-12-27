@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { adopt, enter, fixture, REF, SPEC } from "./fixture";
 
@@ -62,7 +62,9 @@ test("a different effective push repository holds entry without changing either 
   const f = fixture();
   try {
     await adopt(f);
-    f.git(f.root, "clone", "-q", "--bare", "--no-hardlinks", f.bare, f.mirror);
+    writeFileSync(join(f.bare, "objects", "maintenance.lock"), "");
+    f.git(f.root, "clone", "-q", "--bare", "--no-local", "-c", "maintenance.auto=false", f.bare, f.mirror);
+    expect(existsSync(join(f.mirror, "objects", "maintenance.lock"))).toBe(false);
     const clone = f.clone("candidate");
     f.git(clone, "remote", "set-url", "--push", "origin", "git@fixture.test:team/mirror.git");
     const tip = f.git(f.bare, "rev-parse", REF);
@@ -72,6 +74,18 @@ test("a different effective push repository holds entry without changing either 
     expect(result.reason).toContain("destination");
     expect(f.git(f.bare, "rev-parse", REF)).toBe(tip);
     expect(f.git(f.mirror, "rev-parse", REF)).toBe(tip);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("committing and pushing the ownership fixture starts no automatic Git maintenance", () => {
+  const f = fixture({ traceGit: true });
+  try {
+    const trace = readFileSync(join(f.root, "git.trace"), "utf8");
+    expect(trace).toMatch(/built-in: git commit\b/u);
+    expect(trace).toMatch(/built-in: git receive-pack\b/u);
+    expect(trace.split("\n").filter(line => /\bmaintenance run\b|\bgc --auto\b/u.test(line))).toEqual([]);
   } finally {
     f.cleanup();
   }

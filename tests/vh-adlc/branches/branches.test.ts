@@ -35,8 +35,9 @@ const pr = (number: number, ref: string, sha: string, merged = true) => ({ numbe
 function fixture(pulls: (f: { work: string; origin: string }) => unknown[] = () => [], reftable = false) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-branches-"))), origin = join(dir, "origin.git"), work = join(dir, "work"), state = join(dir, "state.json");
   git(dir, "init", "-q", "--bare", origin);
+  git(origin, "config", "maintenance.auto", "false");
   if (reftable) { git(dir, "init", "-q", "--ref-format=reftable", work); git(work, "remote", "add", "origin", origin); }
-  else git(dir, "clone", "-q", origin, work);
+  else git(dir, "clone", "-q", "--no-local", origin, work);
   commit(work, "base"); git(work, "push", "-q", "origin", "HEAD:main");
   const write = (value: Record<string, unknown>) => writeFileSync(state, JSON.stringify({ repository: "acme/demo", repo: { default_branch: "main", delete_branch_on_merge: false }, protected: [], pulls: [], ...value }));
   write({});
@@ -136,7 +137,7 @@ test("a branch that moves after observation is never deleted", () => {
   commit(f.work, "squash"); git(f.work, "push", "-q", "origin", "main");
   f.write({ pulls: [pr(1, "feat/racing", tip)] });
   const other = join(f.dir, "other");
-  git(f.dir, "clone", "-q", "-b", "feat/racing", f.origin, other);
+  git(f.dir, "clone", "-q", "--no-local", "-b", "feat/racing", f.origin, other);
   const text = JSON.stringify(observe(f.options).plan);
   // The push lands between the helper's fresh observation and its leased deletion.
   const racing: Run = argv => {
