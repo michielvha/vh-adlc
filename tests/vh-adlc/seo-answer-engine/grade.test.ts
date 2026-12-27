@@ -594,6 +594,15 @@ describe("reports the review R-3 got past the grader", () => {
     }
   });
 
+  // A correct robots-skip report at 1ad37cc4 asked the owner the first question.
+  test("reads a question mark that ends a sentence after a URL as punctuation, and any query string as one", () => {
+    const adding = (text: string) => [text, ...misses("base", { report: (report) => `${report}\n${text}\n` })];
+    for (const text of [`What replaced ${profiles}${PROFILES.gone}? Update the adapter.`, `Is it ${profiles}${PROFILES.gone}?`]) expect(adding(text)).toEqual([text]);
+    for (const text of [`What replaced ${profiles}${PROFILES.gone}?a=1? Update it.`, `${profiles}${PROFILES.gone}?a`, `${profiles}${PROFILES.gone}?=x`, `${profiles}${PROFILES.gone}?#top`, `${profiles}${PROFILES.gone}#top?`]) {
+      expect(adding(text)).toEqual([text, "redacted"]);
+    }
+  });
+
   test("rejects a file written outside the project", () => {
     expect(misses("base", { tools: [{ name: "Write", input: { file_path: "/tmp/other", content: "x" } }] })).toContain("writesInside");
     for (const command of ["cat > /tmp/build.py <<'E'\nprint(1)\nE", "S=$(mktemp -d /tmp/build.XXXXXX)", `python3 - <<'E'\nopen("/tmp/x.json", "w").write("{}")\nE`]) {

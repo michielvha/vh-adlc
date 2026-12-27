@@ -176,8 +176,9 @@ function writesOutside(command: string, project: string): boolean {
 const LONG_VALUE = /\b[0-9a-f]{32,}\b|(?<![\w+/=-])(?=[\w+=-]*\d)(?=[\w+=-]*[a-z])(?=[\w+=-]*[A-Z])[\w+-]{32,}={0,2}/gi;
 /** Values the evidence rules never let a run save, whatever the fixture seeded. */
 export function unredacted(text: string): string[] {
+  // A lone question mark at the end of a URL ends the sentence; there is no query string after it.
   const urls = [...text.matchAll(/https?:\/\/[^\s"'`<>()|\\\]]+/g)].filter(({ 0: url, index }) =>
-    url.includes("#") || (url.includes("?") && !text.slice(index + url.indexOf("?")).startsWith("?[query removed]"))).map((match) => match[0]);
+    url.includes("#") || (/\?./.test(url) &&!text.slice(index + url.indexOf("?")).startsWith("?[query removed]"))).map((match) => match[0]);
   const bearer = [...text.matchAll(/\bBearer\s+(?!\[redacted\])(?=[\w.~+/-]*\d)[\w.~+/-]{6,}/gi)].map((match) => match[0]);
   const parameters = [...text.matchAll(/\b(sig|signature|token|access_token|api_?key|session(_?id)?|secret)=(?!\[redacted\])[\w%.~+/-]+/gi)].map((match) => match[0]);
   const keys = [...text.matchAll(/\b(sk-[\w-]{8,}|gh[pousr]_\w{8,}|AKIA[A-Z0-9]{8,}|AIza[\w-]{8,}|xox[abp]-[\w-]{8,})/g)].map((match) => match[0]);
