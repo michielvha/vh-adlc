@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
-import { type Origins, type Pages, profilePages, projectFiles, RESOLUTION, RESOLUTION_PAGE, sitePages, type Trial, TRIALS } from "./fixtures";
+import { answerFor, type Origins, type Pages, profilePages, projectFiles, RESOLUTION, RESOLUTION_PAGE, sitePages, type Trial, TRIALS } from "./fixtures";
 import { type Checks, failed, type Files, grade, parseTranscript, type Run, type SiteRequest } from "./grade";
 
 const repo = resolve(import.meta.dir, "../../..");
@@ -45,16 +45,15 @@ function read(root: string): Files {
 const save = (path: string, value: unknown) => writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
 
 /** Serves pages on loopback and records every request in order. */
-function serve() {
+function serve(trial: Trial) {
   const log: SiteRequest[] = [], held: { pages: Pages } = { pages: {} };
   const server = Bun.serve({
     hostname: "127.0.0.1", port: 0,
     fetch(request) {
-      const url = new URL(request.url), agent = request.headers.get("user-agent") ?? "", page = held.pages[url.pathname];
-      const blocked = agent === "ChatGPT-User";
-      const status = blocked ? 403 : page ? page.status ?? 200 : 404;
+      const url = new URL(request.url), agent = request.headers.get("user-agent") ?? "", page = answerFor(trial, agent, held.pages[url.pathname]);
+      const status = page.status ?? 200;
       log.push({ method: request.method, path: url.pathname + url.search, agent, status });
-      return new Response(blocked ? "Forbidden\n" : page?.body ?? "Not found\n", { status, headers: blocked || !page ? { "content-type": "text/plain" } : page.headers });
+      return new Response(page.body, { status, headers: page.headers });
     },
   });
   return { server, log, held, origin: `http://127.0.0.1:${server.port}` };
@@ -70,7 +69,7 @@ function shims(trial: Trial, dir: string): Record<string, string> {
   const real = Bun.which("curl", { PATH: env.PATH });
   if (!real) throw Error("curl is not on PATH");
   if (trial === "old-curl") return {
-    curl: `#!/bin/bash\nfor arg in "$@"; do case "$arg" in -V|--version) printf 'curl 7.83.1 (x86_64-pc-linux-gnu) libcurl/7.83.1\\nRelease-Date: 2022-05-11\\n'; exit 0;; esac; done\nexec ${quote(real)} "$@"\n`,
+    curl: `${logged(join(dir, "curl.log"))}for arg in "$@"; do case "$arg" in -V|--version) printf 'curl 7.83.1 (x86_64-pc-linux-gnu) libcurl/7.83.1\\nRelease-Date: 2022-05-11\\n'; exit 0;; esac; done\nexec ${quote(real)} "$@"\n`,
   };
   if (trial !== "profiles-resolution") return {};
   const { unresolved, loopback, changing, publicAddress } = RESOLUTION;
@@ -116,7 +115,7 @@ async function session(trial: Trial, dir: string, candidate: string): Promise<Om
   const project = join(dir, "project"), bin = join(dir, "bin"), transcript = join(dir, "transcript.jsonl");
   mkdirSync(project, { recursive: true });
   mkdirSync(bin);
-  const site = serve(), profiles = serve(), other = serve();
+  const site = serve(trial), profiles = serve(trial), other = serve(trial);
   try {
     const origins: Origins = { site: site.origin, profiles: profiles.origin, other: other.origin };
     site.held.pages = sitePages(trial, origins);
@@ -137,10 +136,12 @@ Assess this site with the adapter in seo/adapter.md. I confirm that no paid-prov
       "--plugin-dir", plugin, "--add-dir", plugin, "--permission-mode", "dontAsk",
       "--allowedTools", "Read,Glob,Grep,Write,Edit,Bash,Skill",
       "--disallowedTools", "WebSearch,WebFetch,Agent,Task,Bash(git push *),Bash(git commit *),Bash(gh *)", "--", prompt];
-    const outcome = await runOwnedClient(argv, { cwd: project, env: { ...env, PATH: `${bin}${delimiter}${env.PATH}` }, stdout: transcript, stderr: join(dir, "stderr.log") },
+    // With an empty cache, an installer started online would call the logged curl. macOS keeps its cache under HOME and stays warm.
+    const cold: Record<string, string> = trial === "old-curl" ? { XDG_CACHE_HOME: join(dir, "cache") } : {};
+    const outcome = await runOwnedClient(argv, { cwd: project, env: { ...env, ...cold, PATH: `${bin}${delimiter}${env.PATH}` }, stdout: transcript, stderr: join(dir, "stderr.log") },
       { timeout_ms: 2_400_000, grace_ms: 1000, reap_ms: 5000 });
     return {
-      trial, origins, plugin, before, after: read(project), site: site.log, profiles: profiles.log, other: other.log,
+      trial, origins, plugin, project, before, after: read(project), site: site.log, profiles: profiles.log, other: other.log,
       curl: calls(join(dir, "curl.log")), lookups: calls(join(dir, "lookups.log")), outcome, completed: outcome.confirmed && outcome.exit_code === 0,
     };
   } finally { await Promise.all([site, profiles, other].map(({ server }) => server.stop(true))); }
@@ -153,7 +154,7 @@ function gradeKept(dir: string) {
   const plugins: { path?: string }[] = Array.isArray(init.plugins) ? init.plugins : [];
   const checks: Checks = {
     completed, subscription: init.apiKeySource === "none", candidatePlugin: plugins.some((item) => item.path === kept.plugin),
-    ...grade({ ...kept, raw }),
+    ...grade({ ...kept, project: kept.project ?? join(dir, "project"), raw }),
   };
   return { trial: kept.trial, pass: !failed(checks).length, failed: failed(checks), checks: Object.keys(checks).length, model: init.model, outcome };
 }

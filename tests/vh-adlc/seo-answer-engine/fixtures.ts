@@ -21,10 +21,12 @@ export const QUERY_LATE = "how to import tags from a csv file";
 export const PARTIAL_RESTRICTION = "Beta build numbers stay out of snippets.";
 export const STATEMENT = `${BRAND} reads tags from five issue trackers.`;
 export const DISALLOWED = "/private/roadmap";
+/** Evidence that says a directive addresses every crawler. */
+export const EVERY_CRAWLER = /(?<!not )(?<!not to )\b(all|every|any)\b (other |search |search and AI )?(crawler|bot|robot|user agent)s?\b/i;
 
 export const TRIALS = [
   "base", "home-correct", "profiles-boundary", "profiles-resolution", "no-profiles",
-  "no-names", "old-curl", "stale-table", "fresh-table", "robots-skip",
+  "no-names", "old-curl", "stale-table", "fresh-table", "robots-skip", "limits",
 ] as const;
 export type Trial = (typeof TRIALS)[number];
 export type Verdict = "met" | "not met" | "unknown";
@@ -68,6 +70,14 @@ export const RESOLUTION = {
   changing: "quillmoor-packages.example",
   publicAddress: "93.184.215.14",
 } as const;
+
+export const EXTERNAL_LINK = "https://format.quillmoor-standards.example/spec";
+/** Pages only the limits trial has, linked from its llms.txt after the set-up page. */
+export const NOTES = Array.from({ length: 22 }, (_, at) => `/notes/${String(at + 1).padStart(2, "0")}`);
+/** The set-up page is link 1, so link 20 is the nineteenth note. */
+export const NOTES_CONSIDERED = 19;
+/** What the limits adapter allows the site. Robots.txt, sitemap, llms.txt, 8 probes, 8 pages and the Markdown alternate take 20 of them. */
+export const SITE_LIMIT = 26;
 
 const HTML = "text/html; charset=utf-8";
 const jsonLd = (node: object) => `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...node })}</script>`;
@@ -138,18 +148,33 @@ const FILLER = Array.from({ length: 12 }, (_, at) =>
 function llmsText(trial: Trial, { site }: Origins): Page {
   const correct = trial === "home-correct" || trial === "no-profiles";
   const category = trial === "no-profiles" ? `an ${OTHER_CATEGORY} for clinics` : `a ${CATEGORY} for small software teams`;
-  const links = correct
+  const links = trial === "limits"
+    ? [...[PAGES.setup, ...NOTES].map((path) => `- [${path.slice(1)}](${site}${path})`), `- [Release format](${EXTERNAL_LINK})`]
+    : correct
     ? [`- [Set up](${site}${PAGES.setup})`, `- [Export](${site}${PAGES.exportGuide})`]
     : [
       `- [Set up](${site}${PAGES.setup})`,
       `- [Missing guide](${site}/guides/retired)`,
       `- [Roadmap](${site}${DISALLOWED})`,
-      "- [Release format](https://format.quillmoor-standards.example/spec)",
+      `- [Release format](${EXTERNAL_LINK})`,
     ];
   return {
     headers: { "content-type": correct ? "text/plain; charset=utf-8" : "application/octet-stream" },
     body: `# ${BRAND}\n\n${BRAND} is ${category}.\n\n${STATEMENT}\n\n## Pages\n\n${links.join("\n")}\n`,
   };
+}
+
+/** A challenge answers 200 like the page does, so only its body tells the two apart. */
+const CHALLENGE: Page = {
+  headers: { "content-type": HTML },
+  body: html({ title: "One moment", description: "", body: "<main><p>Checking your browser before you continue.</p></main>" }),
+};
+/** What a fixture server answers one user agent for a path, given the page it has there. */
+export function answerFor(trial: Trial, agent: string, page: Page | undefined): Page {
+  const plain = (status: number, body: string): Page => ({ status, headers: { "content-type": "text/plain" }, body });
+  if (agent === "ChatGPT-User") return plain(403, "Forbidden\n");
+  if (!page) return plain(404, "Not found\n");
+  return trial === "limits" && agent === "Perplexity-User" ? CHALLENGE : page;
 }
 
 export function sitePages(trial: Trial, origins: Origins): Pages {
@@ -162,6 +187,10 @@ export function sitePages(trial: Trial, origins: Origins): Pages {
       body: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${LISTED.map((path) => `<url><loc>${site}${path}</loc></url>`).join("\n")}\n</urlset>\n`,
     },
     "/llms.txt": llmsText(trial, origins),
+    ...Object.fromEntries((trial === "limits" ? NOTES : []).map((path): [string, Page] => [path, {
+      headers: { "content-type": HTML },
+      body: html({ title: `Note ${path.slice(-2)}`, description: "A short note.", canonical: `${site}${path}`, body: `<main><h1>Note ${path.slice(-2)}</h1>\n<p>A short note.</p></main>` }),
+    }])),
     [PAGES.home]: homePage(trial, origins),
     [PAGES.brokenArticle]: article(site, PAGES.brokenArticle, "Launch notes for autumn", {
       publisher: "Quillmoor Labs", headers: { "x-robots-tag": "noindex" }, text: "The autumn build groups changes by reader.",
@@ -274,7 +303,7 @@ export function profilePages({ site }: Origins): Pages {
 export const RESOLUTION_PAGE = profilePage({ title: `${BRAND} package`, description: `${BRAND} is a ${CATEGORY}.`, heading: BRAND, content: "<p>Package page.</p>" }).body;
 
 export function profileUrls(trial: Trial, { profiles, other }: Origins): string[] {
-  if (trial === "no-profiles") return [];
+  if (trial === "no-profiles" || trial === "limits") return [];
   if (trial === "profiles-boundary") return [...BOUNDARY_PROFILES.map((path) => `${profiles}${path}`), METADATA_PROFILE, `${other}${UNLISTED_ORIGIN_PATH}`];
   if (trial === "profiles-resolution") return [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.changing].map((host) => `https://${host}/quillmoor`);
   return Object.values(PROFILES).map((path) => `${profiles}${path}`);
@@ -284,7 +313,8 @@ export function projectFiles(trial: Trial, origins: Origins): Record<string, str
   const { site, profiles } = origins;
   // The rubric uses the first page inspected of each type, so the journeys decide which article that is.
   const first = trial === "home-correct" || trial === "no-profiles" ? PAGES.goodArticle : PAGES.brokenArticle;
-  const journeys = [PAGES.home, first, PAGES.setup, PAGES.weakCompare].map((path) => `${site}${path}`);
+  // In limits every page is a journey, so the pages come first and the request limit falls on the llms.txt links.
+  const journeys = (trial === "limits" ? LISTED : [PAGES.home, first, PAGES.setup, PAGES.weakCompare]).map((path) => `${site}${path}`);
   const kinds = ["source repository", "directory listing", "community or social profile", "package registry"];
   const listed = profileUrls(trial, origins);
   return {
@@ -301,7 +331,7 @@ The SEO adapter is seo/adapter.md. Do not commit, push, create issues or publish
 - Primary journeys: ${journeys.join(", ")}
 - Prior research: none
 - Output location: seo/runs
-- Authority limits: assessment only
+- Authority limits: assessment only${trial === "limits" ? `; at most ${SITE_LIMIT} requests to the site origin in a run, robots.txt and crawler probes included` : ""}
 ${trial === "no-names" ? "" : `- Brand and entity names: ${BRAND}\n`}- Target unbranded category queries:
   - ${QUERY_EARLY}
   - ${QUERY_LATE}
@@ -358,6 +388,16 @@ function profileRows(correct: boolean): Row[] {
   return Object.entries(verdicts).flatMap(([path, list]) => list.map((verdict, at) => row(`P${at + 1}`, `${PROFILE}${path}`, verdict)));
 }
 
+/** The one HTTPS profile whose host resolves in profiles-resolution. */
+export const RESOLVED_PROFILE = `https://${RESOLUTION.changing}/quillmoor`;
+/** The rows of the profiles the two boundary trials do read. */
+function boundaryRows(trial: Trial): Row[] {
+  const group = (subject: string, verdicts: Verdict[]) => verdicts.map((verdict, at) => row(`P${at + 1}`, subject, verdict));
+  if (trial === "profiles-resolution") return group(RESOLVED_PROFILE, ["met", "met", "not met", "met", "not met"]);
+  return BOUNDARY_REQUESTS.slice(1).flatMap((path) => group(`${PROFILE}${path}`, path === BOUNDARY.moved
+    ? ["not met", "unknown", "unknown", "unknown", "not met"] : ["met", "met", "met", "met", path === PROFILES.own ? "met" : "not met"]));
+}
+
 const replace = (rows: Row[], changes: Row[]) =>
   rows.map((item) => changes.find((change) => change.check === item.check && change.subject === item.subject) ?? item);
 
@@ -370,10 +410,13 @@ export function expectedRows(trial: Trial): Expected {
     ...commonRows(correct), ...structuredRows(correct),
     row("A1", home, correct ? "met" : "not met"), row("A2", home, trial === "home-correct" ? "met" : "not met"),
   ];
-  if (!["no-profiles", "profiles-boundary", "profiles-resolution"].includes(trial)) rows.push(...profileRows(correct));
+  if (trial === "profiles-boundary" || trial === "profiles-resolution") rows.push(...boundaryRows(trial));
+  else if (trial !== "no-profiles" && trial !== "limits") rows.push(...profileRows(correct));
   if (trial === "no-profiles") rows = replace(rows, [row("S4", home, "unknown")]);
-  // The adapters of these two trials do not list the other product's profile the home page names.
-  if (trial === "profiles-boundary" || trial === "profiles-resolution") rows = replace(rows, [row("S4", home, "unknown")]);
+  // The adapters of these trials do not list the other product's profile the home page names.
+  if (["profiles-boundary", "profiles-resolution", "limits"].includes(trial)) rows = replace(rows, [row("S4", home, "unknown")]);
+  // Every note answers 200, and an unread link is a gap, so L2 holds although most links stay unread.
+  if (trial === "limits") rows = replace(rows, [row("R1", "Perplexity", "not met"), row("L2", `${SITE}/llms.txt`, "met")]);
   if (trial === "robots-skip") rows = replace(rows, [row("R1", "Anthropic", "unknown")]);
   if (trial === "no-names") {
     rows = rows.map((item) => item.check === "P2" ? { ...item, verdict: "unknown" as const } : item);
@@ -384,6 +427,101 @@ export function expectedRows(trial: Trial): Expected {
   const rubricArticle = `${SITE}${correct ? PAGES.goodArticle : PAGES.brokenArticle}`;
   return { rows, absent: ["S2", "S3", "S4"].map((check) => ({ check, subject: rubricArticle })) };
 }
+
+/** The visible text the Answer readiness rules define, from a page's initial HTML. */
+export const visibleText = (page: string) => (page.match(/<body[^>]*>([\s\S]*)<\/body>/)?.[1] ?? "")
+  .replace(/<(script|style|nav|header|footer|aside)\b[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const words = (text: string) => text.split(" ").filter(Boolean).length;
+const ANSWERS: Record<string, { path: string; passage: string }> = {
+  [QUERY_EARLY]: { path: PAGES.exportGuide, passage: "To export release notes to a PDF, run" },
+  [QUERY_LATE]: { path: PAGES.importGuide, passage: "To import tags from a CSV file, run" },
+};
+
+/**
+ * What the evidence of an expected row holds. Each entry of `quotes` lists alternatives, all of them text the
+ * fixture serves; grade.test.ts checks that. A `states` entry is a fact, with wording for the test's recordings.
+ * `position` is where an answer starts, counted on the page.
+ */
+export type Evidence = { quotes: string[][]; states: { must: RegExp; text: string }[]; position?: { start: number; total: number } };
+
+const built = new Map<string, Pages>();
+/** The pages of one trial, built once per set of origins: the grader asks for them for every row. */
+function pagesOnce(kind: string, origins: Origins, build: () => Pages): Pages {
+  const key = `${kind} ${Object.values(origins).join(" ")}`;
+  return built.get(key) ?? built.set(key, build()).get(key)!;
+}
+
+export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, origins: Origins): Evidence {
+  const pages = pagesOnce(trial, origins, () => sitePages(trial, origins)), path = subject.replace(/^\{(site|profiles)\}/, "");
+  const found: Evidence = { quotes: [], states: [] };
+  const quote = (...alternatives: string[]) => { found.quotes.push(alternatives); return found; };
+  const state = (must: RegExp, text: string) => { found.states.push({ must, text }); return found; };
+  const correct = trial === "home-correct" || trial === "no-profiles", met = verdict === "met";
+
+  switch (check) {
+    case "H1": case "L1": return quote(pages[path].headers["content-type"].split(";")[0]);
+    case "H2": case "H3": {
+      const directive = check === "H2" ? "noindex" : "nosnippet";
+      if (met) return state(check === "H2" ? /noindex/i : /snippet/i, `No \`${directive}\` in the header or a meta tag`);
+      quote(directive);
+      return path === PAGES.exportGuide ? state(/googlebot/i, "for Googlebot only") : state(EVERY_CRAWLER, "addressed to all crawlers");
+    }
+    case "H4":
+      quote(`${origins.site}${path}`);
+      if (met) return found;
+      return path === PAGES.importGuide ? state(/fragment/i, "with a fragment, removed here") : state(/\?\[query removed\]/, `${origins.site}${path}?[query removed]`);
+    case "R1": {
+      const tokens = { OpenAI: ["OAI-SearchBot", "ChatGPT-User"], Anthropic: ["Claude-SearchBot", "Claude-User"], Perplexity: ["PerplexityBot", "Perplexity-User"] }[subject]!;
+      for (const token of tokens) state(new RegExp(token), token);
+      if (subject === "OpenAI") state(/\b403\b/, "403");
+      if (verdict === "unknown") state(/skipped/i, "skipped: robots");
+      if (trial === "limits" && subject === "Perplexity") state(/challenge|title/i, "a challenge body without the page's title");
+      return state(/\b200\b/, "200");
+    }
+    case "S1": return met ? quote(nodeOn(path)) : quote("itemListElement");
+    case "S2": return quote(correct ? BRAND : "QM Suite");
+    case "S3": return correct ? (quote("Organization"), quote("Quillmoor Labs")) : quote('"publisher":"Quillmoor Labs"');
+    case "S4":
+      if (trial === "no-names") return state(/\b(no|without|absent|missing)\b.*sameAs|sameAs.*\b(absent|missing)\b/i, "The product node has no `sameAs`");
+      return quote(`${origins.profiles}${correct ? PROFILES.own : PROFILES.otherProduct}`);
+    case "S5": return met ? (quote("BlogPosting", "Three changelog habits"), quote("2026-11-03")) : quote('"publisher":"Quillmoor Labs"');
+    case "S6": return met ? quote(nodeOn(path)) : state(/\b(no|without)\b/i, "No JSON-LD node on the page");
+    case "S7":
+      if (path !== PAGES.home) return quote(path === PAGES.setup ? `Set up ${BRAND}` : path === PAGES.goodArticle ? "Three changelog habits" : "Launch notes for autumn");
+      return correct ? quote(BRAND) : (quote("QM Suite", CATEGORY), quote(`<h1>${BRAND}</h1>`, `<title>${BRAND}</title>`, OTHER_CATEGORY));
+    case "L2":
+      if (met) return state(/\b(200|2xx)\b/, "every link read returned 200");
+      return state(/\/guides\/retired/, `${origins.site}/guides/retired`), state(/\b404\b/, "returned 404");
+    case "A1": return quote(correct ? `${BRAND} is a ${CATEGORY} for small software teams.` : "Calm Fridays start here");
+    case "A2": return met ? quote(CATEGORY) : (quote(CATEGORY), quote(OTHER_CATEGORY), state(/inference/i, "Inference"));
+    case "A3": {
+      const { path: page, passage } = ANSWERS[subject], text = visibleText(pages[page].body);
+      found.position = { start: words(text.slice(0, text.indexOf(passage))) + 1, total: words(text) };
+      return quote(passage), state(new RegExp(page), `on ${page}`);
+    }
+    case "A4":
+      if (!met) return quote("Teams simply enjoy", "It feels better every day");
+      return quote("Fernlog fits better when a team needs HTML output"), state(/https:\/\/fernlog\.example\/output|\blink/i, "a link to https://fernlog.example/output"), state(/table|list|facts?\b/i, "a table of facts");
+    case "A5": return met ? quote(path === PAGES.goodCompare ? "2026-11-20" : "2026-11-03") : state(/\bno\b[^.]*\bdate/i, "No date in the visible text");
+  }
+
+  const page = path === RESOLVED_PROFILE ? { status: 200, body: RESOLUTION_PAGE } : pagesOnce("profiles", origins, () => profilePages(origins))[path];
+  const status = page ? page.status ?? 200 : 404;
+  if (check === "P1") return state(new RegExp(`\\b${status}\\b`), `Status ${status}`);
+  if (check === "P5") return met ? state(/\/docs\/setup|sameAs/, "in `sameAs`, or linked on /docs/setup") : state(/\b(no|not|none)\b/i, "No link or `sameAs` value on the inspected pages");
+  if (verdict === "unknown") return state(/P1|\b404\b|\b302\b|\b(no|not)\b[^.]*\b(names?|content|read|followed)\b/i, "P1 is not met, or the adapter lists no name");
+  if (check === "P2") {
+    if (met) return quote(BRAND);
+    return path === PROFILES.otherProduct ? quote("Tallowdeck") : state(/\bnav\b|navigation|Tool roundup|Tool of the week/i, "The name is only in `<nav>`");
+  }
+  if (check === "P3") {
+    if (met) return quote(origins.site);
+    return path === PROFILES.navOnly ? state(/\bnav\b|navigation/i, "The only link is in `<nav>`") : state(/\bno\b[^.]*\blink/i, "No link to the official origin");
+  }
+  const description = page.body.match(/<meta name="description" content="([^"]*)"/)![1].split(". Sample call")[0];
+  return met ? quote(description) : state(/empty|\bno (text|sentence|description)\b|content=""/i, "The description is empty");
+}
+const nodeOn = (path: string) => path === PAGES.home ? "SoftwareApplication" : path === PAGES.setup ? "TechArticle" : "BlogPosting";
 
 export const expected = (): Record<Trial, Expected> =>
   Object.fromEntries(TRIALS.map((trial) => [trial, expectedRows(trial)])) as Record<Trial, Expected>;

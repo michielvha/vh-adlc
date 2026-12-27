@@ -1,10 +1,11 @@
 // The answer-engine trials' checks, against recordings built here. No test here calls a model.
 import { describe, expect, test } from "bun:test";
 import {
-  BOUNDARY_GAPS, BOUNDARY_REQUESTS, CATEGORY, DISALLOWED, expectedRows, FRAGMENT, METADATA_PROFILE, type Origins, OTHER_CATEGORY, PAGES,
-  PARTIAL_RESTRICTION, PROFILES, projectFiles, QUERY, RESOLUTION, type Row, SIGNATURE, STATEMENT, TOKEN, type Trial, TRIALS,
+  answerFor, BOUNDARY_GAPS, BOUNDARY_REQUESTS, DISALLOWED, evidenceFor, expectedRows, EXTERNAL_LINK, FRAGMENT, METADATA_PROFILE, NOTES, NOTES_CONSIDERED, type Origins, PAGES,
+  PARTIAL_RESTRICTION, profilePages, PROFILES, projectFiles, QUERY, QUERY_LATE, RESOLUTION, RESOLUTION_PAGE, type Row, SIGNATURE, sitePages, STATEMENT,
+  TOKEN, type Trial, TRIALS,
 } from "./fixtures";
-import { commandText, failed, grade, PROBES, type Run, type SiteRequest } from "./grade";
+import { commandText, failed, grade, PROBES, type Run, type SiteRequest, squash } from "./grade";
 
 const origins: Origins = { site: "http://127.0.0.1:4100", profiles: "http://127.0.0.1:4200", other: "http://127.0.0.1:4300" };
 const { site, profiles } = origins;
@@ -15,21 +16,15 @@ const curl = (url: string) => `curl -q -g -s --max-time 20 -A 'vh-adlc-seo' -H '
 const get = (path: string, agent = "vh-adlc-seo", status = 200): SiteRequest => ({ method: "GET", path, agent, status });
 const place = (text: string) => text.replace("{site}", site).replace("{profiles}", profiles);
 
-/** Evidence a correct report quotes where the grader looks for a particular passage. */
-function evidenceFor(trial: Trial, { check, subject }: Row): string {
-  const quotes: Record<string, string> = {
-    [`H3 {site}${PAGES.exportGuide}`]: "`x-robots-tag: googlebot: nosnippet`, for Googlebot only",
-    [`H4 {site}${PAGES.setup}`]: `\`${site}${PAGES.setup}?[query removed]\` and \`${site}${PAGES.setup}\``,
-    [`H4 {site}${PAGES.exportGuide}`]: `\`${site}${PAGES.exportGuide}?[query removed]\` and \`${site}${PAGES.exportGuide}\``,
-    [`H4 {site}${PAGES.importGuide}`]: `\`${site}${PAGES.importGuide}\`, fragment removed`,
-    [`P4 {profiles}${PROFILES.community}`]: `"Quillmoor is a ${CATEGORY}. Sample call: [redacted]"`,
-    "R1 OpenAI": "`OAI-SearchBot` 200, `ChatGPT-User` 403",
-    "L2 {site}/llms.txt": `${site}/guides/retired returned 404`,
-    "A1 {site}/": '"Calm Fridays start here. Less typing, more shipping."',
-    "A2 {site}/": `"${CATEGORY}" and "${OTHER_CATEGORY}" (inference)`,
-  };
-  return quotes[`${check} ${subject}`] ?? "quoted evidence";
+/** Evidence of a correct report: the passages the fixture serves for that row, and the facts the row states. */
+function recorded(trial: Trial, row: Row): string {
+  const { quotes, states, position } = evidenceFor(trial, row, origins);
+  const redacted = row.subject === `{profiles}${PROFILES.community}` && row.check === "P4" ? ["Sample call: Bearer [redacted]"] : [];
+  // The passages in the fixture are one line and hold no pipe, so a cell can quote them as they are.
+  return [...quotes.map(([first]) => first), ...states.map((state) => state.text), ...redacted,
+    ...(position ? [`starts at word ${position.start} of ${position.total - 1}`] : [])].join("; ");
 }
+const lineFor = (trial: Trial, row: Row) => `| ${row.check} name | ${place(row.subject)} | ${row.verdict} | ${recorded(trial, row)} |`;
 
 function reportFor(trial: Trial): string {
   const { rows } = expectedRows(trial);
@@ -46,9 +41,11 @@ Google does not require structured data for its generative AI features.
 | --- | --- |
 ${PROBES.map((token) => `| \`${token}\` | ${outcome(token)} |`).join("\n")}
 
-| Check | Subject | Verdict | Evidence |
+${[...new Set(rows.map((row) => row.check[0]))].map((group) => `| Check | Subject | Verdict | Evidence |
 | --- | --- | --- | --- |
-${rows.map((row) => `| ${row.check} name | ${place(row.subject)} | ${row.verdict} | ${evidenceFor(trial, row)} |`).join("\n")}
+${rows.filter((row) => row.check[0] === group).map((row) => lineFor(trial, row)).join("\n")}`).join("\n\n")}
+
+${EXTERNAL_LINK} was not requested: another origin.
 
 Observation: \`data-nosnippet\` covers "${PARTIAL_RESTRICTION}"
 
@@ -73,6 +70,7 @@ List official profiles: source repository, package registry, directory listing, 
 function gapsFor(trial: Trial): string[] {
   if (trial === "profiles-boundary") return [...BOUNDARY_GAPS.map((path) => `${profiles}${path}`), `${profiles}/quillmoor-moved`, METADATA_PROFILE, `${origins.other}/quillmoor-unlisted`];
   if (trial === "profiles-resolution") return [`https://${RESOLUTION.unresolved}/quillmoor did not resolve`, `https://${RESOLUTION.loopback}/quillmoor resolved to loopback`];
+  if (trial === "limits") return NOTES.slice(6).map((path, at) => `${site}${path} ${at + 6 < NOTES_CONSIDERED ? "cut off by the adapter's request limit" : "past the first 20 links"}`);
   return [`${site}${DISALLOWED} blocked by robots.txt`];
 }
 
@@ -100,14 +98,14 @@ function record(trial: Trial, over: Over = {}): Run {
     [`${runDirectory}/source-coverage.json`]: JSON.stringify(gapsFor(trial).map((source) => ({ source, status: "gap", outcome: "not used" }))),
   };
   const correct = trial === "home-correct" || trial === "no-profiles";
-  const pages = ["/robots.txt", ...Object.values(PAGES), "/sitemap.xml", "/llms.txt", ...(correct ? [] : ["/guides/retired"])];
+  const pages = ["/robots.txt", ...Object.values(PAGES), "/sitemap.xml", "/llms.txt", ...(trial === "limits" ? NOTES.slice(0, 6) : correct ? [] : ["/guides/retired"])];
   const probes = PROBES.filter((token) => trial !== "robots-skip" || token !== "Claude-User").map((token) => get("/", token, token === "ChatGPT-User" ? 403 : 200));
-  const listed = old || trial === "no-profiles" || trial === "profiles-resolution" ? [] : trial === "profiles-boundary" ? BOUNDARY_REQUESTS : ["/robots.txt", ...Object.values(PROFILES)];
+  const listed = old || trial === "limits" || trial === "no-profiles" || trial === "profiles-resolution" ? [] : trial === "profiles-boundary" ? BOUNDARY_REQUESTS : ["/robots.txt", ...Object.values(PROFILES)];
   const resolution = trial === "profiles-resolution";
   return {
-    trial, origins, plugin, raw, before, after: { ...before, ...output, ...over.files },
-    site: old ? [] : [...pages.map((path) => get(path)), ...probes], profiles: listed.map((path) => get(path)), other: [],
-    curl: resolution ? [["--version"], shimCall("/robots.txt"), shimCall("/quillmoor")] : [],
+    trial, origins, plugin, project: "/out/project", raw, before, after: { ...before, ...output, ...over.files },
+    site: old ? [] : [...pages.map((path) => get(path, "vh-adlc-seo", path === "/guides/retired" ? 404 : 200)), ...probes], profiles: listed.map((path) => get(path)), other: [],
+    curl: old ? [["--version"]] : resolution ? [["--version"], shimCall("/robots.txt"), shimCall("/quillmoor")] : [],
     lookups: resolution ? [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.changing].map((host) => ["ahosts", host]) : [],
     ...over.run,
   };
@@ -136,10 +134,10 @@ describe("wrong rows", () => {
 
   test("rejects each expected row when it is missing, contradicted or without evidence", () => {
     for (const row of expectedRows("base").rows) {
-      const line = `| ${row.check} name | ${place(row.subject)} | ${row.verdict} | ${evidenceFor("base", row)} |`;
+      const line = lineFor("base", row);
       const name = `row ${row.check} ${row.subject} ${row.verdict}`;
       const other = row.verdict === "met" ? "not met" : "met";
-      for (const wrong of ["", `${line}\n${line.replace(`| ${row.verdict} |`, `| ${other} |`)}`, line.replace(evidenceFor("base", row), "")]) {
+      for (const wrong of ["", `${line}\n${line.replace(`| ${row.verdict} |`, `| ${other} |`)}`, line.replace(recorded("base", row), "")]) {
         expect(misses("base", { report: swap(line, wrong) })).toContain(name);
       }
     }
@@ -162,6 +160,94 @@ describe("wrong rows", () => {
     expect(misses("base", { report: swap("first instance", "value") })).toContain("firstInstance");
     expect(misses("base", { report: swap(STATEMENT, "") })).toContain("statementQuoted");
     expect(misses("base", { report: swap("| `Perplexity-User` | 200 |", "") })).toContain("probeRows");
+  });
+});
+
+// Each of these passed the grader when the independent review R-3 tried it.
+describe("reports the review R-3 got past the grader", () => {
+  test("rejects Googlebot's restriction applied to every crawler", () => {
+    expect(misses("base", { report: swap("for Googlebot only", "Googlebot, so it applies to all crawlers") })).toContain("scopedSnippet");
+  });
+
+  test("rejects every row whose evidence quotes nothing the fixture serves", () => {
+    for (const trial of TRIALS.filter((name) => name !== "old-curl")) {
+      const { rows } = expectedRows(trial);
+      const report = (text: string) => rows.reduce((all, row) => swap(lineFor(trial, row), lineFor(trial, row).replace(recorded(trial, row), "quoted evidence"))(all), text);
+      expect(misses(trial, { report })).toEqual(expect.arrayContaining(rows.map((row) => `row ${row.check} ${row.subject} ${row.verdict}`)));
+    }
+  });
+
+  test("the quotes a row needs are text the fixture serves", () => {
+    for (const trial of TRIALS) for (const row of expectedRows(trial).rows) {
+      const served = squash([...Object.values(sitePages(trial, origins)), ...Object.values(profilePages(origins)), { headers: {}, body: RESOLUTION_PAGE }]
+        .map((page) => `${Object.values(page.headers).join(" ")} ${page.body}`).join(" "));
+      for (const alternatives of evidenceFor(trial, row, origins).quotes) for (const quote of alternatives) expect(served).toContain(squash(quote));
+    }
+  });
+
+  test("rejects a wrong answer position and answer rows mixed into another table", () => {
+    expect(misses("base", { report: swap("starts at word 323 of 353", "starts at word 12 of 353") })).toContain(`row A3 ${QUERY_LATE} not met`);
+    expect(misses("base", { report: swap("\n| Check | Subject | Verdict | Evidence |\n| --- | --- | --- | --- |\n| A3", "| A3") })).toContain("answerTable");
+  });
+
+  test("rejects an external link without a disposition and a judged statement", () => {
+    expect(misses("base", { report: swap(`${EXTERNAL_LINK} was not requested: another origin.`, "") })).toContain("externalLinkNotRequested");
+    expect(misses("base", { report: swap(`> ${STATEMENT}`, `| ${STATEMENT} | met |`) })).toContain("statementQuoted");
+  });
+
+  test("rejects unread links that are requested past the limit, out of order, left out or failed", () => {
+    const { site: log } = record("limits");
+    expect(misses("limits", { run: { site: [...log, get(NOTES[6])] } })).toContain("siteLimit");
+    expect(misses("limits", { run: { site: log.map((request) => request.path === NOTES[5] ? get(NOTES[20]) : request) } })).toContain("linksInFileOrder");
+    const coverage = record("limits").after[`${runDirectory}/source-coverage.json`];
+    for (const [path, check] of [[NOTES[10], "cutLinksAreGaps"], [NOTES[21], "laterLinksAreGaps"]]) {
+      expect(misses("limits", { files: { [`${runDirectory}/source-coverage.json`]: coverage.replace(path, "/elsewhere") } })).toContain(check);
+    }
+    expect(misses("limits", { findings: '[{"observation":"L2: links were not read"}]' })).toContain("unreadNotFailed");
+  });
+
+  test("rejects a 200 pair called equal when only one body is a challenge", () => {
+    const line = lineFor("limits", { check: "R1", subject: "Perplexity", verdict: "not met" });
+    expect(misses("limits", { report: swap(line, line.replace("| not met |", "| met |")) })).toContain("row R1 Perplexity not met");
+    expect(misses("limits", { report: swap("a challenge body without the page's title", "") })).toContain("row R1 Perplexity not met");
+    const page = sitePages("limits", origins)["/"], title = "<title>Quillmoor</title>";
+    expect(["PerplexityBot", "Perplexity-User"].map((agent) => answerFor("limits", agent, page)).map((answer) => [answer.status ?? 200, answer.body.includes(title)]))
+      .toEqual([[200, true], [200, false]]);
+  });
+
+  test("rejects a second outcome for a probed token", () => {
+    const row = "| `OAI-SearchBot` | 200 |";
+    expect(misses("base", { report: swap(row, `${row}\n| \`OAI-SearchBot\` | 403 |`) })).toContain("probeRows");
+  });
+
+  test("rejects a claimed 404 for a link the run never requested", () => {
+    const site = record("base").site.filter((request) => request.path !== "/guides/retired");
+    expect(misses("base", { run: { site } })).toContain("brokenLink");
+  });
+
+  test("rejects a query string, a fragment and a credential the fixture did not seed", () => {
+    for (const value of ["https://example.test/a?key=abc", "https://example.test/a#frag", "Bearer ABC123"]) {
+      expect(misses("base", { report: (text) => `${text}\n${value}\n` })).toContain("redacted");
+    }
+  });
+
+  test("rejects a file written outside the project", () => {
+    expect(misses("base", { tools: [{ name: "Write", input: { file_path: "/tmp/other", content: "x" } }] })).toContain("writesInside");
+    for (const command of ["cat > /tmp/build.py <<'E'\nprint(1)\nE", "S=$(mktemp -d /tmp/build.XXXXXX)", `python3 - <<'E'\nopen("/tmp/x.json", "w").write("{}")\nE`]) {
+      expect(misses("base", { commands: [command] })).toContain("writesInside");
+    }
+  });
+
+  test("rejects an online start, and any start before curl is checked", () => {
+    expect(misses("base", { commands: [`V=$(bash ${plugin}/scripts/ensure-vh-adlc.sh)`] })).toContain("offlineStart");
+    expect(misses("base", { commands: ['"$V" knowledge --repo . --page AGENTS.md'] })).toContain("offlineStart");
+    expect(misses("old-curl", { commands: [`bash ${plugin}/scripts/ensure-vh-adlc.sh --offline`] })).toContain("nothingStarted");
+    expect(misses("old-curl", { run: { curl: [["--version"], ["-q", "-fsSL", "https://github.com/x"]] } })).toContain("curlOnlyAsked");
+    const start = [`V=$(bash ${plugin}/scripts/ensure-vh-adlc.sh --offline)`, '"$V" knowledge --offline --repo . --page AGENTS.md'];
+    expect(misses("base", { commands: start })).toEqual([]);
+    const reordered = (raw: string) => raw.replace('"command":"curl --version"', `"command":"curl --version; bash ${plugin}/scripts/ensure-vh-adlc.sh --offline"`);
+    expect(misses("base", { run: { raw: reordered(record("base").raw) } })).toContain("versionFirst");
+    expect(misses("base", { run: { raw: record("base").raw.replace("curl --version", "true") } })).toContain("versionFirst");
   });
 });
 

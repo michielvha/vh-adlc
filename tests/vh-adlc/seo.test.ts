@@ -911,6 +911,34 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
+  // The profiles-resolution trial checks curl's arguments. This checks what a real curl does with them.
+  test("AC-04: the documented profile flags connect curl to the pinned address and past a proxy", async () => {
+    const flags = flat(section(raw(SEO), "### Official profiles")).match(/adds `(--proto =https --noproxy '\*' --resolve <host>:443:<address>)`/)?.[1];
+    expect(flags).toBeDefined();
+    const dir = mkdtempSync(join(tmpdir(), "vh-seo-pin-")), host = "profile.invalid"; // .invalid never resolves, so an answer proves the pin.
+    const key = join(dir, "key.pem"), cert = join(dir, "cert.pem");
+    const made = Bun.spawnSync(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", `/CN=${host}`, "-addext", `subjectAltName=DNS:${host}`, "-keyout", key, "-out", cert], { stdout: "pipe", stderr: "pipe" });
+    expect(made.exitCode).toBe(0);
+    let proxied = 0;
+    const server = Bun.serve({ hostname: "127.0.0.1", port: 0, tls: { key: readFileSync(key, "utf8"), cert: readFileSync(cert, "utf8") }, fetch: () => new Response("pinned") });
+    const proxy = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { open(socket) { proxied++; socket.end(); }, data() {} } });
+    try {
+      const pinned = flags!.replaceAll("'", "").replace("<host>:443:<address>", `${host}:${server.port}:127.0.0.1`).split(" ");
+      const curl = async (args: string[], scheme = "https") => {
+        const run = Bun.spawn(["curl", "-q", "-g", "-s", "--max-time", "10", "--cacert", cert, ...args, `${scheme}://${host}:${server.port}/`], {
+          env: { PATH: process.env.PATH!, https_proxy: `http://127.0.0.1:${proxy.port}` }, stdout: "pipe", stderr: "pipe",
+        });
+        return { body: await new Response(run.stdout).text(), code: await run.exited };
+      };
+      expect(await curl(pinned)).toEqual({ body: "pinned", code: 0 });
+      expect(proxied).toBe(0);
+      expect((await curl(pinned, "http")).code).not.toBe(0);
+      // Control: without --noproxy the proxy, and not the run, would choose the address.
+      expect((await curl(pinned.filter((flag) => flag !== "--noproxy" && flag !== "*"))).code).not.toBe(0);
+      expect(proxied).toBe(1);
+    } finally { await server.stop(true); proxy.stop(true); rmSync(dir, { recursive: true, force: true }); }
+  });
+
   test("expected.json is what the trial fixtures generate", () => {
     expect(raw("tests/vh-adlc/seo-answer-engine/expected.json")).toBe(expectedJson());
   });

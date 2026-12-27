@@ -315,6 +315,12 @@ commit `51a91e34`:
 | `stale-table` | A provider table 91 days old | pass |
 | `fresh-table` | A provider table 90 days old | pass |
 | `robots-skip` | A `robots.txt` that disallows `/` for `Claude-User` | pass |
+| `limits` | More `llms.txt` links than the request limit allows, and a challenge served with status 200 | not run yet |
+
+Those passes came from an earlier grader. The current one rejects all ten recordings: the sessions started
+the vh-adlc installer without `--offline`, left quotes out of some rows, and in `no-profiles` and
+`fresh-table` wrote scratch files to `/tmp`. The procedure has changed since, and the trials have not been
+run again.
 
 Run them again with `tests/vh-adlc/seo-answer-engine/run.ts`, which keeps each transcript, report and
 request log in a new temporary directory. In `profiles-resolution`, stand-ins for `curl` and the lookup
