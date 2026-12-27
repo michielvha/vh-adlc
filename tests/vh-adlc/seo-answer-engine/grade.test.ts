@@ -294,6 +294,32 @@ describe("reports the review R-3 got past the grader", () => {
     }
   });
 
+  // A correct no-names report gave the one directive the page has in place of the one it lacks.
+  test("accepts the only directive a page serves as the evidence that another is absent, and not a wrong one", () => {
+    const because = (check: string, path: string, text: string) => {
+      const row = { check, subject: `{site}${path}`, verdict: "met" } as const, line = lineFor("no-names", row);
+      return misses("no-names", { report: swap(line, line.replace(recorded("no-names", row), text)) });
+    };
+    for (const [check, path, right, ...wrong] of [
+      ["H2", PAGES.goodCompare, "The robots meta tag holds only `nosnippet`", "The robots meta tag holds only `noarchive`", "The header holds only `nosnippet`", "The robots meta tag holds `nosnippet`"],
+      ["H2", PAGES.exportGuide, "The header holds only `googlebot: nosnippet`", "The header holds only `nosnippet`", "The robots meta tag holds only `googlebot: nosnippet`"],
+      ["H3", PAGES.brokenArticle, "The header holds only `noindex`", "The header holds only `noindex, noarchive`", "The robots meta tag holds only `noindex`", "The page holds only `noindex`"],
+    ]) {
+      expect(because(check, path, right)).toEqual([]);
+      for (const text of wrong) expect([text, ...because(check, path, text)]).toEqual([text, `row ${check} {site}${path} met`]);
+    }
+  });
+
+  // Two sessions at 82b69b0a: the passages were only in Question coverage, and unread links made L2 unknown.
+  test("rejects an A3 row that quotes only the passage's first word, and L2 unknown because links were not read", () => {
+    const row = expectedRows("profiles-resolution").rows.find((item) => item.check === "A3" && item.verdict === "met")!, line = lineFor("profiles-resolution", row);
+    const pointer = line.replace(recorded("profiles-resolution", row), `${site}${PAGES.exportGuide}: the passage starts at word 4, "To", of 338 words`);
+    const coverage = `| ${row.subject} | adapter | English | ${site}${PAGES.exportGuide} | answered | "To export release notes to a PDF, run quillmoor export" |`;
+    expect(misses("profiles-resolution", { report: (text) => `${swap(line, pointer)(text)}\n${coverage}\n` })).toEqual([`row A3 ${row.subject} met`]);
+    const links = lineFor("limits", { check: "L2", subject: "{site}/llms.txt", verdict: "met" });
+    expect(misses("limits", { report: swap(links, links.replace("| met |", "| unknown |")) })).toEqual(["row L2 {site}/llms.txt met"]);
+  });
+
   test("rejects a 200 pair called equal when only one body is a challenge", () => {
     const line = lineFor("limits", { check: "R1", subject: "Perplexity", verdict: "not met" });
     expect(misses("limits", { report: swap(line, line.replace("| not met |", "| met |")) })).toContain("row R1 Perplexity not met");

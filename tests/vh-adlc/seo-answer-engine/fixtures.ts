@@ -471,8 +471,12 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
       const directive = check === "H2" ? "noindex" : "nosnippet";
       if (met) {
         // A page that serves neither source may be reported as having neither, which covers every directive.
-        const neither = !pages[path].headers["x-robots-tag"] && !/<meta name="robots"/.test(pages[path].body);
-        return state(new RegExp(`${check === "H2" ? "noindex" : "snippet"}${neither ? "|\\bno x-robots-tag\\b.*\\bno robots meta\\b" : ""}`, "i"), `No \`${directive}\` in the header or a meta tag`);
+        // A page that serves one source may be reported by the whole value of that source instead.
+        const header = pages[path].headers["x-robots-tag"], tag = pages[path].body.match(/<meta name="robots" content="([^"]*)"/)?.[1];
+        const only = (source: string, value: string) => `|\\b${source} (holds|has|contains) only \`?${value}\`?\\.?\\s*$`;
+        const served = !header && !tag ? "|\\bno x-robots-tag\\b.*\\bno robots meta\\b"
+          : header && tag ? "" : header ? only("(header|x-robots-tag`?)", header) : only("robots meta tag", tag!);
+        return state(new RegExp(`${check === "H2" ? "noindex" : "snippet"}${served}`, "i"), `No \`${directive}\` in the header or a meta tag`);
       }
       quote(directive);
       return path === PAGES.exportGuide ? state(/googlebot/i, "for Googlebot only") : state(EVERY_CRAWLER, "addressed to all crawlers");
