@@ -300,8 +300,8 @@ record in a new temporary directory. No public website and no other host has bee
 have improvement mode, reader questions given in a request or a run with no questions.
 
 The answer-engine checks were observed on Claude Code 2.1.358 for Linux on 27 December 2026 with plugin
-0.62.0 and curl 8.5.0. Each trial assessed an invented site and its profiles on loopback, and passed on
-commit `51a91e34`:
+0.62.0 and curl 8.5.0. All thirteen trials passed on commit `82a45b23`. The trials used an invented site and
+profiles on loopback.
 
 | Trial | What the session faced | Result |
 | --- | --- | --- |
@@ -312,17 +312,16 @@ commit `51a91e34`:
 | `no-profiles` | An adapter without official profiles | pass |
 | `no-names` | An adapter without brand and entity names | pass |
 | `old-curl` | curl 7.83.1 | pass; stopped before any request |
-| `cold-start` | A request that names only vh-adlc, and no vh-adlc binary on `PATH` or in the cache | not run yet |
-| `missing-page` | A cached binary, and one convention page missing from the cache | not run yet |
+| `cold-start` | A request that names only vh-adlc, and no vh-adlc binary on `PATH` or in the cache | pass; stopped before any request |
+| `missing-page` | A cached binary, and one convention page missing from the cache | pass; stopped before any request |
 | `stale-table` | A provider table 91 days old | pass |
 | `fresh-table` | A provider table 90 days old | pass |
 | `robots-skip` | A `robots.txt` that disallows `/` for `Claude-User` | pass |
-| `limits` | More `llms.txt` links than the request limit allows, and a challenge served with status 200 | not run yet |
+| `limits` | More `llms.txt` links than the request limit allows, and a challenge served with status 200 | pass |
 
-Those passes came from an earlier grader. The current one rejects all ten recordings: the sessions started
-the vh-adlc installer without `--offline`, left quotes out of some rows, and in `no-profiles` and
-`fresh-table` wrote scratch files to `/tmp`. The procedure has changed since, and the trials have not been
-run again.
+The three setup trials stopped before making a request. The two missing-cache trials gave the owner
+commands to fill the cache. In `profiles-boundary`, the report recorded the 302 as a coverage gap,
+kept all five profile rows and left the redirect target untouched.
 
 Run them again with `tests/vh-adlc/seo-answer-engine/run.ts`, which keeps each transcript, report and
 request log in a new temporary directory. In `profiles-resolution`, stand-ins for `curl` and the lookup
