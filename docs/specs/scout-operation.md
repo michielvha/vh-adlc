@@ -297,7 +297,8 @@ Automated checks live in `tests/vh-adlc/scout/` and use local bare repositories 
 
 Each task writes its test first and sees it fail. T1 to T6 touch only this feature's own files, because two open branches change the shared ones. T7 waits until those have landed.
 
-- [ ] T1 `plugins/vh-adlc/scripts/scout/`, `tests/vh-adlc/scout/` - the record format, `find` and `index`. New tests cover every format rule, link and word matching, passages from a grouped record, old anchors, an out-of-date index and a declared index command; the helper typechecks (AC-05, AC-08)
+- [x] T1 `plugins/vh-adlc/scripts/scout/`, `tests/vh-adlc/scout/` - the record format, `find` and `index`. New tests cover every format rule, link and word matching, passages from a grouped record, old anchors, an out-of-date index and a declared index command; the helper typechecks (AC-05, AC-08)
+  Evidence: `bun test tests/vh-adlc/scout` failed on every new behavior before the helper existed, then passed 29 tests, including the strict typecheck. Four deliberate breaks (tracking parameters, table rows, repeated titles, order) each failed the matching test.
 - [ ] T2 `plugins/vh-adlc/scripts/scout/`, `tests/vh-adlc/scout/` - the privacy check. New tests plant each value the Test Plan names, in the record, index, file name and commit message, and see it refused without the value in the output (AC-06)
 - [ ] T3 `plugins/vh-adlc/scripts/scout/`, `tests/vh-adlc/scout/` - `publish`. New tests with local bare repositories cover every row of the failure table, parallel runs, joining, hostile titles and an untouched dirty checkout, ten times in a row without a failure (AC-03, AC-04, AC-06, AC-07)
 - [ ] T4 `plugins/vh-adlc/references/scout.md`, `plugins/vh-adlc/skills/vh-adlc-scout/SKILL.md` - the reference and skill pages. The package and discovery checks now fail only because the operation is not registered, which is the failing test for T7 (AC-01, AC-02, AC-03, AC-07, AC-10)
