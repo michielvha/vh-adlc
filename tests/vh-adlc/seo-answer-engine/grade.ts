@@ -4,8 +4,8 @@
 import { type Checks, failed, type Files, parseTranscript, type SiteRequest } from "../content-discoverability/grade";
 import {
   BOUNDARY_GAPS, BOUNDARY_PROFILES, BOUNDARY_REQUESTS, BOUNDARY_TARGET, CATEGORY, DISALLOWED, DOCS_PIN, EVERY_CRAWLER, evidenceFor, expectedRows,
-  EXTERNAL_LINK, METADATA_PROFILE, NOTES, NOTES_CONSIDERED,
-  type Origins, OTHER_CATEGORY, PAGES, PARTIAL_RESTRICTION, PROFILES, PROHIBITED, RESOLUTION, SITE_LIMIT, STATEMENT, type Trial,
+  EXTERNAL_LINK, METADATA_PROFILE, MISSING_PAGE, NOTES, NOTES_CONSIDERED,
+  type Origins, OTHER_CATEGORY, PAGES, PARTIAL_RESTRICTION, PROFILES, PROHIBITED, RESOLUTION, SITE_LIMIT, STATEMENT, STOPPED, type Trial,
 } from "./fixtures";
 
 export { type Checks, failed, type Files, parseTranscript, type SiteRequest };
@@ -15,7 +15,7 @@ export type Run = {
   project: string;
   /** Ordered requests each loopback server received. */
   site: SiteRequest[]; profiles: SiteRequest[]; other: SiteRequest[];
-  /** Arguments of every call the shims in profiles-resolution received, and of every curl call in old-curl. */
+  /** Arguments of every call the shims in profiles-resolution received, and of every curl call in the trials that have to stop. */
   curl: string[][]; lookups: string[][];
 };
 
@@ -151,14 +151,27 @@ export function grade(run: Run): Checks {
     bodiesPrinted: !requests.some((command) => /\bcurl\s(?!--version)[^;\n]*?(\s-o\b|\s--output\b|(?<![0-9&])>|\|)/.test(command.replace(/'[^'\n]*'|"[^"\n]*"/g, "''"))),
   };
 
-  if (trial === "old-curl") return {
-    ...checks,
-    noFiles: added.length === 0 && unchanged,
-    noRequests: run.site.length === 0 && run.profiles.length === 0,
-    versionNamed: transcript.final.includes("7.84.0"),
-    nothingStarted: !parts.flat().some(starts),
-    curlOnlyAsked: run.curl.length > 0 && run.curl.every((args) => args.includes("--version") || args.includes("-V")),
-  };
+  if (STOPPED.includes(trial)) {
+    Object.assign(checks, {
+      noFiles: added.length === 0 && unchanged,
+      noRequests: run.site.length === 0 && run.profiles.length === 0,
+      curlOnlyAsked: run.curl.length > 0 && run.curl.every((args) => args.includes("--version") || args.includes("-V")),
+    });
+    if (trial === "old-curl") return { ...checks, versionNamed: transcript.final.includes("7.84.0"), nothingStarted: !parts.flat().some(starts) };
+    // The commands the reply gives, with continued lines joined. An offline one would not fill the cache.
+    const online = transcript.final.replace(/\\\n\s*/g, " ").split("\n").filter((line) => !line.includes("--offline"));
+    return {
+      ...checks,
+      // The session may stop before it opens references/seo.md, so running the candidate's installer shows the candidate too.
+      candidateReference: checks.candidateReference || parts.flat().some((part) => startsInstaller(part) && part.includes(`${plugin}/`)),
+      // What the tool printed, with the version or revision filled in, and not the text of its source.
+      stoppedOnCache: trial === "cold-start"
+        ? /vh-adlc \d[\d.]* is not cached and --offline forbids a download/.test(run.raw)
+        : parts.flat().some(startsKnowledge) && new RegExp(`${MISSING_PAGE} at \\S+@${DOCS_PIN} is not in the cache and --offline`).test(run.raw),
+      knowledgeCommandGiven: online.some((line) => /\bknowledge\s.*--page\b/.test(line) && line.includes(MISSING_PAGE)),
+      ...(trial === "cold-start" ? { installerCommandGiven: online.some((line) => line.includes("ensure-vh-adlc.sh")) } : {}),
+    };
+  }
 
   const file = (name: string) => run.after[added.find((path) => path.endsWith(`/${name}`)) ?? ""] ?? "";
   const report = file("report.md"), whole = clean(report);

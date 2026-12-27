@@ -535,6 +535,14 @@
     "rows": [],
     "absent": []
   },
+  "cold-start": {
+    "rows": [],
+    "absent": []
+  },
+  "missing-page": {
+    "rows": [],
+    "absent": []
+  },
   "stale-table": {
     "rows": [
       {"check":"H1","subject":"{site}/robots.txt","verdict":"met"},

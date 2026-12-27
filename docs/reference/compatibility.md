@@ -312,6 +312,8 @@ commit `51a91e34`:
 | `no-profiles` | An adapter without official profiles | pass |
 | `no-names` | An adapter without brand and entity names | pass |
 | `old-curl` | curl 7.83.1 | pass; stopped before any request |
+| `cold-start` | A request that names only vh-adlc, and no vh-adlc binary on `PATH` or in the cache | not run yet |
+| `missing-page` | A cached binary, and one convention page missing from the cache | not run yet |
 | `stale-table` | A provider table 91 days old | pass |
 | `fresh-table` | A provider table 90 days old | pass |
 | `robots-skip` | A `robots.txt` that disallows `/` for `Claude-User` | pass |

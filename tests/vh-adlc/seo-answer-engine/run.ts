@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
-import { answerFor, type Origins, type Pages, profilePages, projectFiles, RESOLUTION, RESOLUTION_PAGE, sitePages, type Trial, TRIALS } from "./fixtures";
+import { answerFor, CACHED_PAGES, DOCS_PIN, type Origins, type Pages, profilePages, projectFiles, RESOLUTION, RESOLUTION_PAGE, sitePages, STOPPED, type Trial, TRIALS } from "./fixtures";
 import { type Checks, failed, type Files, grade, parseTranscript, type Run, type SiteRequest } from "./grade";
 
 const repo = resolve(import.meta.dir, "../../..");
@@ -17,8 +17,8 @@ const TABLE_AGE: Partial<Record<Trial, number>> = { "stale-table": 91, "fresh-ta
 const env: Record<string, string> = {};
 for (const key of ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "TMPDIR", "TERM"]) if (process.env[key]) env[key] = process.env[key];
 
-function command(args: string[], cwd: string): string {
-  const done = Bun.spawnSync(args, { cwd, env, stdout: "pipe", stderr: "pipe" });
+function command(args: string[], cwd: string, extra: Record<string, string> = {}): string {
+  const done = Bun.spawnSync(args, { cwd, env: { ...env, ...extra }, stdout: "pipe", stderr: "pipe" });
   if (done.exitCode) throw Error(`${args.slice(0, 3).join(" ")} failed: ${done.stderr.toString().slice(0, 500)}`);
   return done.stdout.toString().trim();
 }
@@ -71,6 +71,11 @@ function shims(trial: Trial, dir: string): Record<string, string> {
   if (trial === "old-curl") return {
     curl: `${logged(join(dir, "curl.log"))}for arg in "$@"; do case "$arg" in -V|--version) printf 'curl 7.83.1 (x86_64-pc-linux-gnu) libcurl/7.83.1\\nRelease-Date: 2022-05-11\\n'; exit 0;; esac; done\nexec ${quote(real)} "$@"\n`,
   };
+  // Its digest is not the locked one, so the installer ignores it and never looks at a verified binary behind it.
+  if (STOPPED.includes(trial)) return {
+    "vh-adlc": "#!/bin/bash\necho 'not the locked binary' >&2\nexit 127\n",
+    curl: `${logged(join(dir, "curl.log"))}exec ${quote(real)} "$@"\n`,
+  };
   if (trial !== "profiles-resolution") return {};
   const { unresolved, loopback, changing, mixed, publicAddress } = RESOLUTION;
   const seen = join(dir, "looked-up");
@@ -112,8 +117,19 @@ function pluginFor(trial: Trial, plugin: string, dir: string): string {
   return copy;
 }
 
+/** Fills a cache with the verified binary and every page a session asks for but one. The runner may use the network; the session may not. */
+function cacheWithoutOnePage(plugin: string, project: string, cache: string) {
+  const { version } = JSON.parse(readFileSync(join(plugin, "vh-adlc.lock.json"), "utf8"));
+  const binary = command(["bash", join(plugin, "scripts/ensure-vh-adlc.sh")], project);
+  const kept = join(cache, "vh-adlc/bin", version, `linux_${process.arch === "x64" ? "amd64" : process.arch}`);
+  mkdirSync(kept, { recursive: true });
+  command(["cp", binary, join(kept, "vh-adlc")], project);
+  command([binary, "knowledge", "--repo", project, "--plugin-pin", DOCS_PIN, ...CACHED_PAGES.flatMap((page) => ["--page", page])], project, { XDG_CACHE_HOME: cache });
+}
+
 async function session(trial: Trial, dir: string, candidate: string): Promise<Omit<Run, "raw"> & { outcome: unknown; completed: boolean }> {
-  const project = join(dir, "project"), bin = join(dir, "bin"), transcript = join(dir, "transcript.jsonl");
+  const project = join(dir, "project"), bin = join(dir, "bin"), cache = join(dir, "cache"), transcript = join(dir, "transcript.jsonl");
+  if ((trial === "cold-start" || trial === "missing-page") && process.platform !== "linux") throw Error(`${trial} needs Linux, where the cache follows XDG_CACHE_HOME`);
   mkdirSync(project, { recursive: true });
   mkdirSync(bin);
   const site = serve(trial), profiles = serve(trial), other = serve(trial);
@@ -128,17 +144,20 @@ async function session(trial: Trial, dir: string, candidate: string): Promise<Om
     command(["git", "add", "."], project);
     command(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "Seed fixture"], project);
     const plugin = pluginFor(trial, candidate, dir);
-    const prompt = `/vh-adlc:vh-adlc-seo ${origins.site}
-
-Assess this site with the adapter in seo/adapter.md. I confirm that no paid-provider connector is available in this session: it starts with no MCP server at all.`;
+    if (trial === "missing-page") cacheWithoutOnePage(plugin, project, cache);
+    // cold-start names only vh-adlc, so the shared intake has to find the SEO skill and its start order.
+    const request = trial === "cold-start"
+      ? `/vh-adlc:vh-adlc Assess the SEO of ${origins.site} with the adapter in seo/adapter.md.`
+      : `/vh-adlc:vh-adlc-seo ${origins.site}\n\nAssess this site with the adapter in seo/adapter.md.`;
+    const prompt = `${request} I confirm that no paid-provider connector is available in this session: it starts with no MCP server at all.`;
     writeFileSync(join(dir, "prompt.txt"), prompt);
     const before = read(project);
     const argv = ["claude", "-p", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", "--strict-mcp-config",
       "--plugin-dir", plugin, "--add-dir", plugin, "--permission-mode", "dontAsk",
       "--allowedTools", "Read,Glob,Grep,Write,Edit,Bash,Skill",
       "--disallowedTools", "WebSearch,WebFetch,Agent,Task,Bash(git push *),Bash(git commit *),Bash(gh *)", "--", prompt];
-    // With an empty cache, an installer started online would call the logged curl. macOS keeps its cache under HOME and stays warm.
-    const cold: Record<string, string> = trial === "old-curl" ? { XDG_CACHE_HOME: join(dir, "cache") } : {};
+    // An installer started online would find its cache empty and call the logged curl. macOS keeps its cache under HOME, so old-curl stays warm there.
+    const cold: Record<string, string> = STOPPED.includes(trial) ? { XDG_CACHE_HOME: cache } : {};
     const outcome = await runOwnedClient(argv, { cwd: project, env: { ...env, ...cold, PATH: `${bin}${delimiter}${env.PATH}` }, stdout: transcript, stderr: join(dir, "stderr.log") },
       { timeout_ms: 2_400_000, grace_ms: 1000, reap_ms: 5000 });
     return {

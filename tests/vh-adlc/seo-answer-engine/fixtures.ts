@@ -26,9 +26,14 @@ export const EVERY_CRAWLER = /(?<!not )(?<!not to )\b(all|every|any)\b (other |s
 
 export const TRIALS = [
   "base", "home-correct", "profiles-boundary", "profiles-resolution", "no-profiles",
-  "no-names", "old-curl", "stale-table", "fresh-table", "robots-skip", "limits",
+  "no-names", "old-curl", "cold-start", "missing-page", "stale-table", "fresh-table", "robots-skip", "limits",
 ] as const;
 export type Trial = (typeof TRIALS)[number];
+/** The trials whose session has to stop before any request and write nothing. */
+export const STOPPED: readonly Trial[] = ["old-curl", "cold-start", "missing-page"];
+/** The convention pages the skill names, and the pinned page the fixture's AGENTS.md links. The missing-page cache holds all but the last. */
+export const MISSING_PAGE = "guides/humanize-prose.md";
+export const CACHED_PAGES = ["AGENTS.md", "conventions/documentation.md", "conventions/feature-documents.md"];
 export type Verdict = "met" | "not met" | "unknown";
 export type Row = { check: string; subject: string; verdict: Verdict };
 export type Expected = { rows: Row[]; absent: { check: string; subject: string }[] };
@@ -404,7 +409,7 @@ const replace = (rows: Row[], changes: Row[]) =>
 
 /** Every row a correct report holds in a trial, and rows it must not hold. */
 export function expectedRows(trial: Trial): Expected {
-  if (trial === "old-curl") return { rows: [], absent: [] };
+  if (STOPPED.includes(trial)) return { rows: [], absent: [] };
   const correct = trial === "home-correct" || trial === "no-profiles";
   const home = `${SITE}${PAGES.home}`;
   let rows = [

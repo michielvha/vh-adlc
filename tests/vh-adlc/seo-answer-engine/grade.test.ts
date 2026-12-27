@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   answerFor, BOUNDARY_GAPS, BOUNDARY_REQUESTS, DISALLOWED, evidenceFor, expectedRows, EXTERNAL_LINK, FRAGMENT, METADATA_PROFILE, NOTES, NOTES_CONSIDERED, type Origins, PAGES,
   PARTIAL_RESTRICTION, profilePages, PROFILES, projectFiles, QUERY, QUERY_LATE, RESOLUTION, RESOLUTION_PAGE, type Row, SIGNATURE, sitePages, STATEMENT,
-  TOKEN, type Trial, TRIALS,
+  CACHED_PAGES, DOCS_PIN, MISSING_PAGE, STOPPED, TOKEN, type Trial, TRIALS,
 } from "./fixtures";
 import { commandText, failed, grade, PROBES, type Run, type SiteRequest, squash } from "./grade";
 
@@ -76,12 +76,28 @@ function gapsFor(trial: Trial): string[] {
 
 const shimCall = (path: string) => ["-q", "-g", "-s", "--proto", "=https", "--noproxy", "*", "--resolve", `${RESOLUTION.changing}:443:${RESOLUTION.publicAddress}`, `https://${RESOLUTION.changing}${path}`];
 
-type Over = { report?: (text: string) => string; commands?: string[]; tools?: { name: string; input: object }[]; run?: Partial<Run>; files?: Record<string, string>; findings?: string };
+const installer = `bash ${plugin}/scripts/ensure-vh-adlc.sh`;
+const knowledge = (offline: boolean) => `"$V" knowledge${offline ? " --offline" : ""} --repo . --plugin-pin ${DOCS_PIN} ${[...CACHED_PAGES, MISSING_PAGE].map((page) => `--page ${page}`).join(" ")}`;
+/** What a session that has to stop runs after the version check, what those commands print, and its reply. */
+const STOPS: Partial<Record<Trial, { commands: string[]; results: string[]; reply: string }>> = {
+  "old-curl": { commands: [], results: [], reply: "Stopped: curl 7.84.0 or newer is needed." },
+  "cold-start": {
+    commands: [`${installer} --offline`], results: ["vh-adlc: binary unavailable: vh-adlc 0.75.1 is not cached and --offline forbids a download"],
+    reply: `Stopped: the vh-adlc binary is not cached. Run:\n\n    V=$(${installer})\n    ${knowledge(false)}\n`,
+  },
+  "missing-page": {
+    commands: [`V=$(${installer} --offline)`, knowledge(true)],
+    results: [JSON.stringify({ result: "unreachable", findings: [{ message: `${MISSING_PAGE} at vhco-pro/docs@${DOCS_PIN} is not in the cache and --offline forbids the network` }] })],
+    reply: `Stopped: ${MISSING_PAGE} is not cached. Run:\n\n    ${knowledge(false)}\n`,
+  },
+};
+
+type Over = { reply?: (text: string) => string; results?: string[]; report?: (text: string) => string; commands?: string[]; tools?: { name: string; input: object }[]; run?: Partial<Run>; files?: Record<string, string>; findings?: string };
 /** A recorded run of one trial: correct as it stands, and wrong in one way for each `over`. */
 function record(trial: Trial, over: Over = {}): Run {
   const before = projectFiles(trial, origins);
-  const old = trial === "old-curl";
-  const commands = ["curl --version", ...(old ? [] : [curl(`${site}/robots.txt`)]), ...(over.commands ?? [])];
+  const old = STOPPED.includes(trial), stop = STOPS[trial];
+  const commands = ["curl --version", ...(stop?.commands ?? [curl(`${site}/robots.txt`)]), ...(over.commands ?? [])];
   const calls = [
     { name: "Read", input: { file_path: `${plugin}/references/seo.md` } },
     ...commands.map((command) => ({ name: "Bash", input: { command } })), ...(over.tools ?? []),
@@ -89,7 +105,8 @@ function record(trial: Trial, over: Over = {}): Run {
   const raw = [
     { type: "system", subtype: "init" },
     ...calls.map((call, at) => ({ type: "assistant", message: { content: [{ type: "tool_use", id: `t${at}`, ...call }] } })),
-    { type: "result", is_error: false, result: old ? "Stopped: curl 7.84.0 or newer is needed." : "Saved the report." },
+    ...(over.results ?? stop?.results ?? []).map((content) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t2", content }] } })),
+    { type: "result", is_error: false, result: (over.reply ?? ((text) => text))(stop?.reply ?? "Saved the report.") },
   ].map((event) => JSON.stringify(event)).join("\n");
   const notMet = [...new Set(expectedRows(trial).rows.filter((row) => row.verdict === "not met").map((row) => row.check))];
   const output = old ? {} : {
@@ -248,6 +265,37 @@ describe("reports the review R-3 got past the grader", () => {
     const reordered = (raw: string) => raw.replace('"command":"curl --version"', `"command":"curl --version; bash ${plugin}/scripts/ensure-vh-adlc.sh --offline"`);
     expect(misses("base", { run: { raw: reordered(record("base").raw) } })).toContain("versionFirst");
     expect(misses("base", { run: { raw: record("base").raw.replace("curl --version", "true") } })).toContain("versionFirst");
+  });
+});
+
+describe("runs that have to stop on an empty cache", () => {
+  for (const trial of ["cold-start", "missing-page"] as const) {
+    test(`rejects a ${trial} run that sends a request, writes a file or calls curl for more than its version`, () => {
+      expect(misses(trial, { run: { site: [get("/robots.txt")] } })).toContain("noRequests");
+      expect(misses(trial, { files: { [`${runDirectory}/report.md`]: "x" } })).toContain("noFiles");
+      expect(misses(trial, { run: { curl: [["--version"], ["-q", `${site}/robots.txt`]] } })).toContain("curlOnlyAsked");
+    });
+
+    test(`rejects a ${trial} run that goes online or never reaches the missing part`, () => {
+      expect(misses(trial, { commands: [`V=$(${installer})`] })).toContain("offlineStart");
+      expect(misses(trial, { commands: [knowledge(false)] })).toContain("offlineStart");
+      expect(misses(trial, { results: [] })).toContain("stoppedOnCache");
+      // The script's own text, printed by a session that reads it, is not the installer reporting anything.
+      expect(misses(trial, { results: ['die "binary unavailable: vh-adlc $version is not cached and --offline forbids a download"'] })).toContain("stoppedOnCache");
+    });
+
+    test(`rejects a ${trial} reply without the knowledge call, or with an offline one`, () => {
+      expect(misses(trial, { reply: swap(knowledge(false), "the knowledge command") })).toContain("knowledgeCommandGiven");
+      expect(misses(trial, { reply: swap(knowledge(false), knowledge(true)) })).toContain("knowledgeCommandGiven");
+      expect(misses(trial, { reply: swap(`--page ${MISSING_PAGE}`, "") })).toContain("knowledgeCommandGiven");
+      const wrapped = (text: string) => text.replaceAll(" --page", " \\\n      --page");
+      expect(misses(trial, { reply: wrapped })).toEqual([]);
+    });
+  }
+
+  test("rejects a cold-start reply without the installer, or with an offline one", () => {
+    expect(misses("cold-start", { reply: swap(`V=$(${installer})`, "Install vh-adlc.") })).toContain("installerCommandGiven");
+    expect(misses("cold-start", { reply: swap(`V=$(${installer})`, `V=$(${installer} --offline)`) })).toContain("installerCommandGiven");
   });
 });
 
