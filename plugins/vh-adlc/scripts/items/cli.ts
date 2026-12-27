@@ -24,7 +24,7 @@ const usage = `usage: cli.ts start NAME --purpose TEXT [--here | --base REF] [--
        cli.ts finish --archived CHAT
        cli.ts set NAME [--purpose TEXT] [--ends merge|word] [--waits URL]
        cli.ts set --take-from CHAT --word TEXT
-       cli.ts status [--hosts] [--all]
+       cli.ts status [--hosts] [--short]
        cli.ts adopt --output FILE [--hosts]
        cli.ts adopt --from FILE [(--group GROUP | --names A,B) --ends merge|word --purpose TEXT]
 NAME is also the branch. A name such as docs/one makes that branch, and the item docs-one.
@@ -34,7 +34,7 @@ const allowed: Record<string, string[]> = {
   start: ["purpose", "here", "base", "ends", "resource", "replaces", "waits", "for", "host"],
   finish: ["into", "word", "ready", "archived", "hosts", "owner"],
   set: ["purpose", "ends", "waits", "take-from", "word"],
-  status: ["hosts", "all"], adopt: ["output", "from", "hosts", "group", "names", "ends", "purpose"],
+  status: ["hosts", "short"], adopt: ["output", "from", "hosts", "group", "names", "ends", "purpose"],
 };
 const say = (line: string) => writeSync(1, `${line}\n`);
 
@@ -69,7 +69,7 @@ if (process.argv.slice(2).some(a => a === "--help" || a === "-h")) { say(usage);
 try {
   const { values: v, positionals } = parseArgs({ args: process.argv.slice(2), allowPositionals: true, strict: true, options: {
     repo: text, repository: text, chat: text, purpose: text, here: yes, base: text, ends: text, resource: many, replaces: text, waits: text, for: many,
-    into: text, word: text, ready: yes, archived: text, "take-from": text, json: yes, hosts: yes, host: text, owner: text, all: yes, group: text, names: text, output: text, from: text,
+    into: text, word: text, ready: yes, archived: text, "take-from": text, json: yes, hosts: yes, host: text, owner: text, short: yes, group: text, names: text, output: text, from: text,
   } });
   const [command = "", given, ...others] = positionals, name = given === undefined ? undefined : plain(given), rest = others.map(plain);
   if (!Object.hasOwn(allowed, command) || (rest.length && !(command === "finish" && v.word !== undefined))) throw new Error(usage);
@@ -103,7 +103,7 @@ try {
       // Decisions are the same everywhere, so only this host's are used; what another host could not read still counts.
       all.push(got ? { ...got.hosts[0]!, host: a.host, unread: [...got.hosts[0]!.unread, ...got.forge.unread] } : { host: a.host, items: [], unregistered: [], saved: [], unread: [a.failed!] });
     }
-    answer({ hosts: all, forge: facts, result: verdict(all, facts) }, () => say(render(all, facts, v.all)));
+    answer({ hosts: all, forge: facts, result: verdict(all, facts) }, () => say(render(all, facts, v.short)));
   } else if (command === "adopt") {
     const here = "this host";
     if (v.output !== undefined) {

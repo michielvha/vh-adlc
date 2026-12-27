@@ -1,5 +1,5 @@
 import { Checkout, inspect, worktrees } from "../branches/branches";
-import { alone, items, lockReason, readItem, removeItem, withScripts, writeItem, type Context, type Item } from "./item";
+import { alone, items, lockReason, ownWork, readItem, removeItem, withScripts, writeItem, type Context, type Item } from "./item";
 import { save } from "./saved";
 import { defaultBranch } from "./start";
 
@@ -73,9 +73,6 @@ export function finishReady(c: Context, owner?: string): Result[] {
   }
   return results;
 }
-
-/** The reflog tells work done here from commits the branch only started at or was moved to. */
-export const ownWork = (log: string[]) => log.some(line => /^(commit|cherry-pick|am|revert)\b|Merge made by/.test(line));
 
 export function prove(c: Context, checkout: Checkout, item: Item, tip: string, o: FinishOptions): Proof {
   if (!tip) return { reason: `branch ${item.branch} is gone and no ending is on record` };

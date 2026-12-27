@@ -64,15 +64,15 @@ test("what is not registered is listed, and nothing passes for clean unless ever
   expect(s.unread.join()).toContain("1.json"); expect(verdict([s], nothing)).toBe("incomplete");
 });
 
-test("the page starts with what waits for the owner and what failed, and counts the rest unless asked", () => {
+test("the page starts with what waits for the owner and what failed, and --short counts the rest", () => {
   f = fixture();
   const decisions = [{ number: 9, title: "Pick a name", url: "https://github.com/acme/demo/issues/9", reply: "name A" }, { number: 10, title: "No line", url: "u" }];
-  const page = render([look()], { ...nothing, decisions });
+  const page = render([look()], { ...nothing, decisions }, true);
   expect(page).toContain('Pick a name: reply "name A"'); expect(page).not.toContain("No line"); expect(page).toContain("1 more without a reply line"); expect(page).toContain("Everything left waits for you.");
-  expect(render([look()], { ...nothing, decisions }, true)).toContain("No line");
+  expect(render([look()], { ...nothing, decisions })).toContain("No line");
   start(f.context, { name: "one", purpose: "p" }); git(f.work, "worktree", "add", "-q", "-b", "stranger", join(f.dir, "stranger"), "main");
-  const full = { ...nothing, decisions, unread: ["GitHub: offline"] }, busy = render([look()], full);
-  expect(busy).not.toContain("Everything left waits for you."); expect(busy).toContain("here  1"); expect(busy).not.toContain("[stranger]"); expect(render([look()], full, true)).toContain("[stranger]");
+  const full = { ...nothing, decisions, unread: ["GitHub: offline"] }, busy = render([look()], full, true);
+  expect(busy).not.toContain("Everything left waits for you."); expect(busy).toContain("here  1"); expect(busy).not.toContain("[stranger]"); expect(render([look()], full)).toContain("[stranger]");
   const order = ["Waits for the owner", "Not read", "Open", "Not registered"].map(title => busy.indexOf(title));
   expect(order.every(n => n >= 0)).toBe(true); expect([...order].sort((x, y) => x - y)).toEqual(order);
 });

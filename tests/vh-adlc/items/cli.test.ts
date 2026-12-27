@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFile
 import { join, resolve } from "node:path";
 import { busy } from "../../../plugins/vh-adlc/scripts/items/host";
 import { spawn } from "../../../plugins/vh-adlc/scripts/branches/branches";
-import { commit, fixture, git, merge } from "./fixture";
+import { commit, far, fixture, git, merge } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
 setDefaultTimeout(120_000);
@@ -81,19 +81,10 @@ test("a process in a folder, or one started from a file there, uses it", async (
   finally { at.kill(); from.kill(); }
 });
 
-/** A second host: `ssh far COMMAND` runs the command with another home, state folder and checkout; `ssh off` never connects. */
-function far() {
-  const home = join(f.dir, "far"), work = join(home, "work"), ssh = join(f.dir, "bin/ssh"); mkdirSync(home);
-  git(home, "clone", "-q", "--no-local", f.origin, work);
-  writeFileSync(ssh, `#!/bin/sh\nwhile [ "$1" = -o ]; do shift 2; done\n[ "$1" = far ] || { echo "ssh: connect to host $1: timed out" >&2; exit 255; }\nshift; cd "${home}" || exit 1\nHOME="${home}" XDG_STATE_HOME="${home}/state" CLAUDE_CONFIG_DIR="${home}/claude" CODEX_HOME="${home}/codex" exec sh -c "$1"\n`); chmodSync(ssh, 0o755);
-  mkdirSync(join(f.dir, "config/vh-adlc"), { recursive: true }); writeFileSync(join(f.dir, "config/vh-adlc/hosts"), "# mine\nfar\noff\n");
-  return work;
-}
-
 test("one command starts, shows and finishes items on another host, and names a host that does not answer", () => {
   const run = setup("schema_version: 1\nworktrees: ../trees\nscripts: [db.sh]\nresources:\n  db: { create: sh db.sh up, remove: sh db.sh down }\n");
   writeFileSync(join(f.work, "db.sh"), `[ "$1" = up ] && touch "$HOME/$VH_ADLC_ITEM.db" || rm -f "$HOME/$VH_ADLC_ITEM.db"\n`); commit(f.work, "db"); git(f.work, "push", "-q", "origin", "main");
-  const work = far(), home = join(f.dir, "far"), here = (args: string[]) => run(f.work, args, { CODEX_THREAD_ID: "boss", HOME: f.dir });
+  const work = far(f), home = join(f.dir, "far"), here = (args: string[]) => run(f.work, args, { CODEX_THREAD_ID: "boss", HOME: f.dir });
   const made = here(["start", "two", "--purpose", "it's \"quoted\" $HOME", "--resource", "db", "--host", "far"]);
   expect(made).toMatchObject({ code: 0, err: "" });
   const tree = join(home, "trees/two"); expect(existsSync(tree)).toBe(true); expect(existsSync(join(home, "two.db"))).toBe(true);
@@ -109,13 +100,13 @@ test("one command starts, shows and finishes items on another host, and names a 
 test("status and the adopt list can be read before a repository uses work items; registering cannot", () => {
   const run = setup(); git(f.work, "rm", "-q", ".vh-adlc/items.yaml"); commit(f.work, "off"); git(f.work, "push", "-q", "origin", "main");
   git(f.work, "worktree", "add", "-q", "-b", "old", join(f.dir, "old"), "main");
-  expect(run(f.work, ["status"]).out).toContain("this host  1"); expect(run(f.work, ["status", "--all"]).out).toContain("old [old]");
+  expect(run(f.work, ["status", "--short"]).out).toContain("this host  1"); expect(run(f.work, ["status"]).out).toContain("old [old]");
   const list = join(f.dir, "list.json"); expect(run(f.work, ["adopt", "--output", list]).out).toContain("on main: 1");
   expect(run(f.work, ["adopt", "--from", list])).toMatchObject({ code: 2 });
 });
 
 test("one list covers all hosts, one decision registers on each, and one word ends several", () => {
-  const run = setup(), work = far(), here = (args: string[]) => run(f.work, args, { CODEX_THREAD_ID: "boss", HOME: f.dir });
+  const run = setup(), work = far(f), here = (args: string[]) => run(f.work, args, { CODEX_THREAD_ID: "boss", HOME: f.dir });
   writeFileSync(join(f.dir, "config/vh-adlc/hosts"), "far\n");
   git(f.work, "worktree", "add", "-q", "-b", "a", join(f.dir, "a"), "main"); git(work, "worktree", "add", "-q", "-b", "b", join(f.dir, "far/b"), "origin/main"); git(work, "worktree", "add", "-q", "-b", "c", join(f.dir, "far/c"), "origin/main"); writeFileSync(join(f.dir, "far/c/x"), "");
   const list = join(f.dir, "list.json"); expect(here(["adopt", "--output", list, "--hosts"])).toMatchObject({ code: 0, err: "" });

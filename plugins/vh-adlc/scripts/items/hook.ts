@@ -1,18 +1,16 @@
 #!/usr/bin/env bun
 // The plugin's hooks. They read local files and refs only; anything that needs the network runs in the background.
+// Every turn of every chat runs one, so what is slow to load is loaded where it is needed.
 // A hook must never hold up a chat, so every failure goes to a log and the hook ends as if it had nothing to say.
-import { spawn as detach } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { parseOrigin, spawn } from "../branches/branches";
 import { chats, places } from "./chats";
-import { ownWork } from "./finish";
-import { alive, items, itemName, readItem, stateRoot, writeItem, type Chat, type Context, type Item } from "./item";
+import { alive, items, itemName, ownWork, readItem, stateRoot, writeItem, type Chat, type Context, type Item } from "./item";
 
 interface Input { session_id?: string; transcript_path?: string; cwd?: string; hook_event_name?: string; stop_hook_active?: boolean; tool_input?: { command?: unknown } }
 const state = stateRoot(), at = places(), cli = join(import.meta.dir, "cli.ts"), seen = chats(at);
-const git = (repo: string, ...args: string[]) => { const r = spawn(["git", "-C", repo, ...args]); return r.code === 0 ? r.stdout.trim() : undefined; };
+const git = (repo: string, ...args: string[]) => { const r = Bun.spawnSync(["git", "-C", repo, ...args], { stdin: "ignore", stdout: "pipe", stderr: "ignore" }); return r.exitCode === 0 ? r.stdout.toString().trim() : undefined; };
 /** Enough of a context to read and write records; it cannot end anything. */
 const records = (repository: string, chat: string) => ({ state, repository, chat }) as Context;
 
@@ -21,7 +19,9 @@ type Mine = Item & { folder: string };
 const all = (): Mine[] => repositories().flatMap(folder => items(records(folder, "")).map(item => ({ ...item, folder })));
 
 /** Starts `finish --ready` for the items of these responsible chats, once at a time for each checkout. */
-function background(found: Mine[], hosts: boolean): void {
+async function background(found: Mine[], hosts: boolean): Promise<void> {
+  if (!found.length) return;
+  const { spawn: detach } = await import("node:child_process");
   for (const key of new Set(found.map(item => `${item.owner}\n${item.repo}`))) {
     const [owner, repo] = key.split("\n") as [string, string], mark = join(state, `${owner}-${Bun.hash(repo).toString(36)}.running`);
     try { const pid = Number(readFileSync(mark, "utf8")); if (pid > 0 && alive(pid)) continue; } catch { /* none runs */ }
@@ -46,7 +46,7 @@ function finished(mine: Mine[]): Mine[] {
   });
 }
 
-function stop(input: Input, id: string): string | undefined {
+async function stop(input: Input, id: string): Promise<string | undefined> {
   if (input.stop_hook_active) return undefined;
   const everything = all(), belongs = (item: Mine) => item.chats.some(chat => seen.names(id).includes(chat.id));
   const mine = everything.filter(item => item.owner === id || belongs(item));
@@ -70,20 +70,20 @@ function stop(input: Input, id: string): string | undefined {
     if (now) writeItem(c, { ...now, reminded: about });
   }
   if (said.length) return JSON.stringify({ decision: "block", reason: `Work that you are responsible for is finished and still has things on this host.\n${said.join("\n")}\nWhoever starts an item also ends it, so this needs no new permission. What it keeps, it names with the reason. This reminder comes once.` });
-  background(everything.filter(item => owners.has(item.owner)), false);
+  await background(everything.filter(item => owners.has(item.owner)), false);
   return undefined;
 }
 
-function begin(input: Input, id: string): string | undefined {
+async function begin(input: Input, id: string): Promise<string | undefined> {
   const everything = all(), names = seen.names(id);
-  const told = enter(input, id, names, everything);
+  const told = await enter(input, id, names, everything);
   const owners = new Set(everything.filter(item => item.owner === id || item.chats.some(chat => names.includes(chat.id))).map(item => item.owner));
-  if (owners.size) background(everything.filter(item => owners.has(item.owner)), false);
+  if (owners.size) await background(everything.filter(item => owners.has(item.owner)), false);
   return told;
 }
 
 /** Connects a chat with the worktree it starts in. */
-function enter(input: Input, id: string, names: string[], everything: Mine[]): string | undefined {
+async function enter(input: Input, id: string, names: string[], everything: Mine[]): Promise<string | undefined> {
   if (!input.cwd || !existsSync(input.cwd)) return undefined;
   const read = git(input.cwd, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir")?.split("\n");
   if (!read || read[1] === read[2]) return undefined;
@@ -97,7 +97,7 @@ function enter(input: Input, id: string, names: string[], everything: Mine[]): s
     return tell(`This worktree is the work item "${item.name}": ${item.purpose}. It ends when ${ends}, and then its chats, resources, worktree and branch go together.${others.length ? ` Another chat runs here too: ${others.map(x => `${x.harness} ${x.id}`).join(", ")}.` : ""}`);
   }
   if (git(repo, "cat-file", "-e", "refs/remotes/origin/HEAD:.vh-adlc/items.yaml") === undefined) return undefined;
-  const branch = git(path, "symbolic-ref", "--short", "HEAD"), head = git(path, "rev-parse", "HEAD"), repository = parseOrigin(git(repo, "remote", "get-url", "origin") ?? "")?.repository;
+  const branch = git(path, "symbolic-ref", "--short", "HEAD"), head = git(path, "rev-parse", "HEAD"), repository = (await import("../branches/branches")).parseOrigin(git(repo, "remote", "get-url", "origin") ?? "")?.repository;
   if (!branch || !head || everything.some(i => i.repo === repo && i.branch === branch)) return undefined;
   const known = everything.find(i => i.repo === repo)?.repository ?? repository ?? "";
   if (!known) return undefined;
@@ -115,9 +115,9 @@ try {
   event = input.hook_event_name ?? event;
   if (id && existsSync(state) || id && event === "SessionStart") {
     let out: string | undefined;
-    if (event === "Stop") out = stop(input, id!);
-    else if (event === "SessionStart") out = begin(input, id!);
-    else if (event === "PostToolUse" && typeof input.tool_input?.command === "string" && merges.test(input.tool_input.command)) background(all().filter(item => item.owner === id), true);
+    if (event === "Stop") out = await stop(input, id!);
+    else if (event === "SessionStart") out = await begin(input, id!);
+    else if (event === "PostToolUse" && typeof input.tool_input?.command === "string" && merges.test(input.tool_input.command)) await background(all().filter(item => item.owner === id), true);
     if (out) process.stdout.write(out + "\n");
   }
 } catch (error) {

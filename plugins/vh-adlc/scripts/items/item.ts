@@ -83,6 +83,8 @@ export function items(c: Context): Item[] {
   return names.filter(n => n.endsWith(".json")).sort().map(n => readItem(c, n.slice(0, -5))).filter(i => i !== undefined);
 }
 
+/** The reflog tells work done here from commits the branch only started at or was moved to. */
+export const ownWork = (log: string[]) => log.some(line => /^(commit|cherry-pick|am|revert)\b|Merge made by/.test(line));
 export const lockReason = (item: Item) => `vh-adlc item ${item.name}: ${item.purpose}`;
 export const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; } };
 /** Runs `work` while no other process does so for this item. A lock whose process is gone does not count. */

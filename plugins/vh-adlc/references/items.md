@@ -40,7 +40,7 @@ More for `start`: `--ends word`, `--replaces <item>` for a new attempt, `--waits
 to make it on another host, and `--for claude:<id>` or `--for codex:<id>` for the chat that will do the work. Where the plugin's hooks run, a
 chat that starts in the worktree is added by itself.
 
-`status` lists only what needs somebody and counts the rest; `--all` lists that too. Every command takes `--json`.
+`status` lists everything, with what needs somebody first. `--short` only counts the worktrees without a record and the decisions without a `Reply:` line. Every command takes `--json`.
 
 ## What finish keeps
 

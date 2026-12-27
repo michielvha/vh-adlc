@@ -2,7 +2,7 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { items, readItem } from "../../../plugins/vh-adlc/scripts/items/item";
-import { finish, finishReady } from "../../../plugins/vh-adlc/scripts/items/finish";
+import { archived, finish, finishReady } from "../../../plugins/vh-adlc/scripts/items/finish";
 import { start } from "../../../plugins/vh-adlc/scripts/items/start";
 import { commit, fixture, git, merge } from "./fixture";
 
@@ -92,15 +92,56 @@ test("a finish cut off after any command and run again leaves nothing", () => {
   ready("whole"); f.log.length = 0; finish(f.context, "whole");
   const steps = f.log.length;
   expect(steps).toBeGreaterThan(5);
-  for (let cut = 1; cut <= steps; cut++) {
-    ready(`cut-${cut}`);
+  // Right after a command is also right before the record that follows it is written.
+  for (const after of [false, true]) for (let cut = 1; cut <= steps; cut++) {
+    const name = `cut-${cut}-${after}`;
+    ready(name);
     let n = 0;
-    f.refuse(() => ++n === cut);
-    try { finish(f.context, `cut-${cut}`); } catch (error) { expect((error as Error).message).toBe("cut off"); }
+    f.refuse(() => ++n === cut, after);
+    try { finish(f.context, name); } catch (error) { expect((error as Error).message).toBe("cut off"); }
     f.refuse();
-    expect(finish(f.context, `cut-${cut}`)).toMatchObject({ complete: true, kept: [] });
+    expect(finish(f.context, name)).toMatchObject({ complete: true, kept: [] });
     clean();
   }
+});
+
+for (const after of [false, true]) test(`a commit made where a finish was cut off ${after ? "after" : "before"} any command is never lost`, () => {
+  f = fixture();
+  const ready = (name: string) => { const item = begin(name); commit(item.worktree!, name); merge(f.work, name); return item; };
+  ready("whole"); f.log.length = 0; finish(f.context, "whole");
+  const steps = f.log.length;
+  let made = 0;
+  for (let cut = 1; cut <= steps; cut++) {
+    f.end(); f = fixture();
+    const name = `add-${cut}-${after}`, item = ready(name);
+    let n = 0;
+    f.refuse(() => ++n === cut, after);
+    try { finish(f.context, name); } catch { /* cut off */ }
+    expect(n).toBe(cut);
+    f.refuse();
+    if (!f.branches().includes(name)) continue;
+    // Once the worktree is gone, another checkout can still add to the branch.
+    let sha: string;
+    if (existsSync(item.worktree!)) sha = commit(item.worktree!, `${name}-more`);
+    else { sha = git(f.work, "commit-tree", "-p", name, "-m", "more", `${name}^{tree}`); git(f.work, "update-ref", `refs/heads/${name}`, sha); }
+    made++;
+    expect(finish(f.context, name).complete).toBe(false);
+    expect(git(f.work, "rev-parse", name)).toBe(sha);
+  }
+  expect(made).toBeGreaterThan(5);
+});
+
+test("an item that goes into a parent archives its Codex chat and waits for its Claude chat, and keeps its branch", () => {
+  f = fixture();
+  const batch = begin("batch"), child = begin("child", { chats: [{ harness: "codex", id: "x1" }, { harness: "claude", id: "c1" }] }), sha = commit(child.worktree!, "child");
+  git(batch.worktree!, "merge", "-q", "--no-ff", "-m", "join child", "child");
+  expect(finish({ ...f.context, running: id => id === "c1" }, "child", { into: "batch" }).kept.join()).toContain("c1 still runs"); expect(existsSync(child.worktree!)).toBe(true);
+  const waits = finish(f.context, "child", { into: "batch" });
+  expect(waits.complete).toBe(false); expect(waits.kept.join()).toContain("finish --archived c1");
+  expect(f.archived).toEqual(["x1"]); expect(existsSync(child.worktree!)).toBe(false); expect(f.databases()).toEqual(["batch"]);
+  expect(readItem(f.context, "child")!.chats).toEqual([{ harness: "claude", id: "c1" }]);
+  archived(f.context, "c1"); expect(git(f.work, "rev-parse", "child")).toBe(sha); expect(readItem(f.context, "child")!.chats).toEqual([]);
+  merge(f.work, "batch"); expect(finish(f.context, "batch").complete).toBe(true); clean();
 });
 
 test("finish keeps unmerged work, new branches, changed files, busy worktrees and what it cannot read", () => {

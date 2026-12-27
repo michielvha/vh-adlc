@@ -1,7 +1,9 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { readItem } from "../../../plugins/vh-adlc/scripts/items/item";
 import { start } from "../../../plugins/vh-adlc/scripts/items/start";
-import { fixture, git } from "./fixture";
+import { commit, fixture, git } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
 setDefaultTimeout(120_000);
@@ -23,16 +25,25 @@ test("a start cut off after any command and run again ends in the same state", (
   f = fixture();
   start(f.context, { name: "whole", purpose: "reference", resources: ["database"] });
   const steps = f.log.length;
-  for (let cut = 1; cut <= steps; cut++) {
-    const name = `cut-${cut}`;
+  let kept = 0;
+  for (const after of [false, true]) for (let cut = 1; cut <= steps; cut++) {
+    // A new repository each time: every worktree in it adds commands, and then the last steps are never reached.
+    f.end(); f = fixture();
+    const name = `cut-${cut}-${after}`;
     let n = 0;
-    f.refuse(() => ++n === cut);
+    f.refuse(() => ++n === cut, after);
     try { start(f.context, { name, purpose: "p", resources: ["database"] }); } catch (error) { expect((error as Error).message).toBe("cut off"); }
+    expect(n).toBe(cut);
     f.refuse();
+    // Somebody may already work there before the second run.
+    const path = join(f.context.settings.worktrees, name), added = existsSync(path) ? commit(path, name) : undefined;
     const item = start({ ...f.context, settings: { ...f.context.settings, max_running: 99 } }, { name, purpose: "p", resources: ["database"] });
     expect(f.trees()).toContain(item.worktree!);
     expect(f.databases()).toContain(name);
+    expect(git(item.worktree!, "rev-parse", "HEAD")).toBe(added ?? item.start);
+    if (added) kept++;
   }
+  expect(kept).toBeGreaterThan(0);
 });
 
 test("start refuses on a blocked host, above the limit, without a purpose and for an unknown resource", () => {

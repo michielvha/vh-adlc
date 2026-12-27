@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { finish, finishReady } from "../../../plugins/vh-adlc/scripts/items/finish";
 import { items, readItem, writeItem, type Chat } from "../../../plugins/vh-adlc/scripts/items/item";
 import { start } from "../../../plugins/vh-adlc/scripts/items/start";
-import { commit, fixture, git, merge } from "./fixture";
+import { commit, far, fixture, git, merge } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
 setDefaultTimeout(120_000);
@@ -25,7 +25,7 @@ function hook(event: string, input: Record<string, unknown> = {}, chat = "owner-
   const command = wired[event]![0]!.hooks[0]!.command, began = performance.now();
   const r = Bun.spawnSync(["sh", "-c", command], {
     stdin: Buffer.from(JSON.stringify({ session_id: chat, transcript_path: `/x/${chat}.jsonl`, cwd: f.work, hook_event_name: event, ...input })), stdout: "pipe", stderr: "pipe",
-    env: { ...process.env, CLAUDE_PLUGIN_ROOT: plugin, PATH: `${join(f.dir, "bin")}:${process.env.PATH}`, BRANCHES_FIXTURE: join(f.dir, "github.json"), XDG_STATE_HOME: join(f.dir, "xdg"), XDG_CONFIG_HOME: join(f.dir, "config"), CLAUDE_CONFIG_DIR: join(f.dir, "claude"), CODEX_HOME: join(f.dir, "codex") },
+    env: { ...process.env, HOME: f.dir, CLAUDE_PLUGIN_ROOT: plugin, PATH: `${join(f.dir, "bin")}:${process.env.PATH}`, BRANCHES_FIXTURE: join(f.dir, "github.json"), XDG_STATE_HOME: join(f.dir, "xdg"), XDG_CONFIG_HOME: join(f.dir, "config"), CLAUDE_CONFIG_DIR: join(f.dir, "claude"), CODEX_HOME: join(f.dir, "codex") },
   });
   const out = r.stdout.toString();
   return { ms: performance.now() - began, code: r.exitCode, out, json: out ? JSON.parse(out) as { decision?: string; reason?: string; hookSpecificOutput?: { additionalContext: string } } : undefined, err: r.stderr.toString() };
@@ -77,6 +77,28 @@ test("a merge or a push by the responsible chat, and a start of one of its chats
     expect(hook(event, input, "stranger")).toMatchObject(silent); expect(hook(event, input)).toMatchObject(silent);
     await until(() => !existsSync(one.worktree!) && !readItem(f.context, "one")); await settle();
   }
+});
+
+test("no hook removes an item that ends by a word or a worktree nobody registered, also when both are merged", async () => {
+  setup(); const word = begin("reserve", { ends: "word" }), path = join(f.dir, "stranger");
+  git(f.work, "worktree", "add", "-q", "-b", "stranger", path, "main"); commit(path, "stranger"); merge(f.work, "reserve"); merge(f.work, "stranger");
+  for (const [event, input] of [["PostToolUse", { tool_name: "Bash", tool_input: { command: "git push" } }], ["Stop", {}], ["SessionStart", {}]] as const) {
+    // A normal item in the same run shows that the background finish did its work.
+    const one = begin("one", { base: "main" }); merge(f.work, "one"); if (event === "Stop") writeItem(f.context, { ...readItem(f.context, "one")!, reminded: one.start });
+    expect(hook(event, input)).toMatchObject(silent);
+    await until(() => !readItem(f.context, "one")); await settle();
+    expect(existsSync(word.worktree!)).toBe(true); expect(readItem(f.context, "reserve")).toBeDefined(); expect(existsSync(path)).toBe(true);
+    expect(f.branches()).toEqual(["main", "reserve", "stranger"]);
+  }
+});
+
+test("a merge by the responsible chat ends the items on another host too, and a host that is off is in the log", async () => {
+  setup(); const work = far(f), there = { ...f.context, repo: work, state: join(f.dir, "far/state/vh-adlc/items"), settings: { ...f.context.settings, worktrees: join(f.dir, "far/trees") } };
+  const here = begin("one"), two = start(there, { name: "two", purpose: "why two" }); commit(two.worktree!, "two"); git(work, "push", "-q", "origin", "two");
+  merge(f.work, "one"); git(f.work, "fetch", "-q"); merge(f.work, "origin/two");
+  expect(hook("PostToolUse", { tool_name: "Bash", tool_input: { command: "gh pr merge 5" } })).toMatchObject(silent);
+  await until(() => !existsSync(here.worktree!) && !existsSync(two.worktree!) && !readItem(there, "two")); await settle();
+  const log = readFileSync(join(f.context.state, "hook.log"), "utf8"); expect(log).toContain("two: finished"); expect(log).toMatch(/off:\n  not reached: .*timed out/);
 });
 
 test("a chat that starts in a worktree joins its item, or registers the worktree under its own ending", () => {

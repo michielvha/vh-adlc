@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawn, type Run } from "../../../plugins/vh-adlc/scripts/branches/branches";
@@ -30,11 +30,16 @@ export function fixture() {
   pulls([]);
   const marker = join(dir, "database"), log: string[][] = [], archived: string[] = [];
   mkdirSync(marker);
-  let refuse: ((argv: string[]) => boolean) | undefined;
+  let refuse: ((argv: string[]) => boolean) | undefined, late = false;
   const run: Run = argv => {
     log.push(argv);
-    if (refuse?.(argv)) throw new Error("cut off");
-    if (argv[0] !== "gh") return spawn(argv);
+    const cut = refuse?.(argv);
+    if (cut && !late) throw new Error("cut off");
+    const done = argv[0] === "gh" ? gh(argv) : spawn(argv);
+    if (cut) throw new Error("cut off");
+    return done;
+  };
+  const gh: Run = argv => {
     const r = Bun.spawnSync(["bun", fakeGh, ...argv.slice(1)], { stdout: "pipe", stderr: "pipe", env: { ...process.env, BRANCHES_FIXTURE: github } });
     return { code: r.exitCode ?? 1, stdout: r.stdout.toString(), stderr: r.stderr.toString() };
   };
@@ -44,7 +49,8 @@ export function fixture() {
     capacity: () => ({ ok: true, detail: "" }), busy: () => [], running: () => false, archive: chat => { archived.push(chat.id); },
   };
   return {
-    dir, origin, work, context, pulls, log, archived, databases: () => readdirSync(marker), refuse: (f?: (argv: string[]) => boolean) => { refuse = f; },
+    dir, origin, work, context, pulls, log, archived, databases: () => readdirSync(marker), /** Cuts off before the command that matches, or right after it. */
+    refuse: (f?: (argv: string[]) => boolean, after = false) => { refuse = f; late = after; },
     trees: () => git(work, "worktree", "list", "--porcelain").split("\n").filter(l => l.startsWith("worktree ")).map(l => l.slice(9)),
     branches: () => git(work, "for-each-ref", "--format=%(refname:short)", "refs/heads").split("\n").filter(Boolean).sort(),
     remote: () => git(origin, `--git-dir=${origin}`, "for-each-ref", "--format=%(refname:short)", "refs/heads").split("\n").filter(Boolean).sort(),
@@ -54,4 +60,13 @@ export function fixture() {
 /** Merges a branch into main on the origin with a merge commit, as a batch or a pull request does. */
 export function merge(work: string, branch: string) {
   git(work, "switch", "-q", "main"); git(work, "merge", "-q", "--no-ff", "-m", `Merge ${branch}`, branch); git(work, "push", "-q", "origin", "main");
+}
+
+/** A second host: `ssh far COMMAND` runs the command with another home, state folder and checkout; `ssh off` never connects. */
+export function far(f: ReturnType<typeof fixture>) {
+  const home = join(f.dir, "far"), work = join(home, "work"), ssh = join(f.dir, "bin/ssh"); mkdirSync(home);
+  git(home, "clone", "-q", "--no-local", f.origin, work);
+  writeFileSync(ssh, `#!/bin/sh\nwhile [ "$1" = -o ]; do shift 2; done\n[ "$1" = far ] || { echo "ssh: connect to host $1: timed out" >&2; exit 255; }\nshift; cd "${home}" || exit 1\nHOME="${home}" XDG_STATE_HOME="${home}/state" CLAUDE_CONFIG_DIR="${home}/claude" CODEX_HOME="${home}/codex" exec sh -c "$1"\n`); chmodSync(ssh, 0o755);
+  mkdirSync(join(f.dir, "config/vh-adlc"), { recursive: true }); writeFileSync(join(f.dir, "config/vh-adlc/hosts"), "# mine\nfar\noff\n");
+  return work;
 }
