@@ -11,8 +11,9 @@ export type Finding = { kind: string; file: string; line: number };
 export type NameWarning = Finding & { name: string };
 export type Inspection = { visibility: string; refused: Finding[]; names: NameWarning[] };
 
-// The @ can also be URL-encoded or a JSON escape. An SSH remote is no address.
-const EMAIL = /(?<![A-Za-z0-9._%+-])(?!git@)[A-Za-z0-9._%+-]+(?:@|%40|\\+u0040)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
+// The @ can also be URL-encoded or a JSON escape. An SSH remote is no address:
+// `git@host:path` or `ssh://git@host/path`. Any other `git@` counts.
+const EMAIL = /(?<![A-Za-z0-9._%+-])(?!git@[A-Za-z0-9.-]+:[\w~\/.])(?<!\bssh:\/\/(?=git@))[A-Za-z0-9._%+-]+(?:@|%40|\\+u0040)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
 const USER_LINK = /\bhttps?:\/\/[^\s/?#]*@/i;
 /** Starts every commit message the helper writes. */
 export const COMMIT_PREFIX = "docs(research): record ";

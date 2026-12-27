@@ -283,6 +283,7 @@ That is fourteen runs, seven in each harness. Private transcripts stay outside t
 - [ ] AC-06: A secret, an email address, a link with an access key or a private repository that the project does not already name never reaches a public repository through a record, its index or its commit message. Nothing is pushed when the check could not run.
   Evidence: `bun test tests/vh-adlc/scout/privacy.test.ts tests/vh-adlc/scout/publish.test.ts` passes with each planted value, also in the index, the file name and the commit message.
   Evidence: R-2 returned `not met`: the check lets an address that starts with `git@` through.
+  Evidence: after R-2, only an SSH remote is exempt. `privacy.test.ts` refuses `git@example.org`, alone and before a colon; both cases failed before the fix, and all 81 scout tests pass after it.
 - [ ] AC-07: No issue or comment is posted without the owner's approval of its exact text. An approved proposal lands on the issue that covers it, or on a new issue with the repository's labels, and the record links to it. A failed or uncertain step afterwards never leads to posting twice. The operation creates no spec and changes no product code.
   Evidence: [the evidence](../internal/evidence/scout-operation/README.md). One comment with the approved text after a yes, after a refused commit and after a lost answer; none after a no. `proof.test.ts` files both label forms through the labels helper.
   Evidence: R-2 returned `not verified`.

@@ -30,6 +30,7 @@ describe("what a commit adds", () => {
     ["a signed link", PLANTED.signed, "link with a parameter"], ["a link with a user name", PLANTED.userLink, "link with a user name"],
     ["a private repository", "acme/hidden", "private repository"], ["a private repository link", "https://github.com/Acme/Hidden/issues/3", "private repository"],
     ["an encoded private repository", "https://example.com/acme%2Fhidden", "private repository"],
+    ["an address that starts with git", "git@example.org", "email address"], ["the same at the end of a clause", "git@example.org: thanks", "email address"],
   ])("%s is refused in the record, with its line and without its value", (_, value, kind) => {
     const { refused } = check(body(`See ${value} here.`));
     expect(refused).toContainEqual({ kind, file: RECORD, line: 12 });
@@ -50,7 +51,7 @@ describe("what a commit adds", () => {
 
   test.each([
     ["a public repository", "https://github.com/acme/open"], ["a private repository a tracked file already names", "https://github.com/acme/known and acme/known."],
-    ["a longer public name", "other/acme-open"], ["ordinary parameters", "https://news.example.com/item?id=1&v=2&p=3&utm_source=share"], ["an SSH remote", "git@github.com:acme/open.git"],
+    ["a longer public name", "other/acme-open"], ["ordinary parameters", "https://news.example.com/item?id=1&v=2&p=3&utm_source=share"], ["an SSH remote", "git@github.com:acme/open.git"], ["an SSH address", "ssh://git@github.com/acme/open.git"],
   ])("%s passes", (_, value) => { expect(check(body(value))).toEqual({ visibility: "public", refused: [], names: [] }); });
 
   test("a bare private name is a warning", () => {
