@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { codexSession, prepareReviewClone, runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
 import { pidNamespaceAvailable, seatbeltAvailable } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
-import { pagesStub } from "./pages-stub";
+import { pagesStub, pathWithYamlReader } from "./pages-stub";
 
 const made: string[] = [];
 
@@ -624,12 +624,13 @@ describe("review policy comes from the reviewed commit", () => {
     const { root, commit } = repository(dir => { mkdirSync(join(dir, ".vh-adlc")); writeFileSync(join(dir, ".vh-adlc/loop.yaml"), committed); });
     writeFileSync(join(root, ".vh-adlc/loop.yaml"), `schema_version: 1\nroles:\n  spec_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stubScript}, "{model}", "{prompt}"]\n`);
     const cli = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts"), pages = pagesStub();
+    made.push(pages.dir);
     const run = Bun.spawnSync([process.execPath, cli, "review", "--repo", root, "--document", "docs/specs/feature.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def"], { stdout: "pipe", stderr: "pipe", timeout: 60_000,
-      env: { ...process.env, XDG_CONFIG_HOME: join(stubDir, "no-override"), ...pages.env } });
+      env: { ...process.env, XDG_CONFIG_HOME: join(stubDir, "no-override"), ...pages.env, PATH: pathWithYamlReader() } });
     const outcome = JSON.parse(run.stdout.toString() || "{}");
     if (outcome.records_file) made.push(dirname(outcome.records_file));
-    expect(outcome).toMatchObject({ status: "ready", records: "NO FINDINGS\n" });
+    expect({ code: run.exitCode, outcome }, run.stderr.toString()).toMatchObject({ code: 0, outcome: { status: "ready", records: "NO FINDINGS\n" } });
   });
 });
 
