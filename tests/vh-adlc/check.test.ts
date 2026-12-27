@@ -22,7 +22,7 @@ const SCHEDULE: Record<number, string[]> = {
   7: ["ship", "triage", "maintenance", "audit", "projects"],
 };
 const ALL_OPERATIONS = Object.values(SCHEDULE).flat();
-const CONTENT_OPERATIONS = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff", "seo", "deep-dive"];
+const CONTENT_OPERATIONS = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff", "seo", "deep-dive", "scout"];
 // Host operations call the vh-adlc binary on PATH, unverified and without
 // knowledge, as references/loop.md's exception allows.
 const HOST_OPERATIONS = ["clean"];
@@ -417,6 +417,14 @@ describe("skills", () => {
       expect(fm?.name).toBe(`vh-adlc-${op}`);
       expect(fm).not.toHaveProperty("model");
     }
+  });
+
+  test("scout is found from a shared source, and its guide says what happens without asking", () => {
+    expect(frontmatter(read(skillPath("scout")))?.["disable-model-invocation"]).toBeUndefined();
+    expect(read(join(PKG, "references", "lifecycle.md"))).toMatch(/\| An outside source shared to learn from \|[^\n]*skills\/vh-adlc-scout\/SKILL.md/);
+    expect(read(join(PKG, "references", "authority.md"))).toMatch(/\| Commit and push a source record with `vh-adlc-scout`/);
+    const guide = read(resolve(PKG, "../../docs/user-guides/workflows.md")).split("\n## Learn from an outside source\n")[1]?.split("\n## ")[0] ?? "";
+    for (const text of ["Already have it", "Better than ours", "Try it first", "Research sources: docs/research/sources/", "without asking", "does not catch", "approval review"]) expect(guide).toContain(text);
   });
 
   test("deep dive is an explicitly selected content operation with native invocation controls", () => {

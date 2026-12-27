@@ -20,7 +20,7 @@ A development workflow for coding agents, from first question to reviewed pull r
 </div>
 
 vh-adlc is a plugin that gives coding agents in Codex, Claude Code and VS Code Local chat a fixed way
-to work. Describe the work, or choose one of its 23 operations yourself.
+to work. Describe the work, or choose one of its 24 operations yourself.
 
 For a feature, one Markdown document holds the spec, the plan, the evidence and every review. A small Go
 binary checks that document before each status change. Independent reviewers check the spec and the
@@ -45,6 +45,7 @@ flowchart TB
 | --- | --- |
 | Build features | Spec, tasks, implement, review and ship, with [binary-checked gates](docs/concepts/statuses-and-gates.md) and independent reviews. |
 | Diagnose | Investigate a failure or question against the live code and report, without fixing. |
+| Learn from others | Share a link or screenshot and get a [verdict against your project](docs/user-guides/workflows.md#learn-from-an-outside-source), with a kept record. |
 | Look after a codebase | Triage a backlog, with [each published verdict proven in the confined controller](plugins/vh-adlc/references/triage-boundary.md), sweep [dependencies and security alerts](docs/user-guides/workflows.md#dependency-and-security-maintenance), keep a [persistent finding ledger](docs/user-guides/workflows.md#persistent-codebase-audit). |
 | Keep docs true | Find the docs a change affects, verify claims, and audit a whole corpus for drift with [`vh-adlc-docs-drift`](plugins/vh-adlc/references/docs-drift.md). |
 | Write and draw | Draft articles and product copy, author architecture diagrams, assess a site's SEO. |
