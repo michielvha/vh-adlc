@@ -407,10 +407,17 @@ func (a *App) check(ctx context.Context, c Config) error {
 // clientWorks returns an error when the review client is not a working one. A
 // missing login or allowance is no reason to stop building.
 func (a *App) clientWorks(ctx context.Context, r Reviewer) error {
-	if c, ok := r.(interface{ Installed(context.Context) error }); ok {
-		return c.Installed(ctx)
+	c, ok := r.(interface {
+		Installed(context.Context) (string, error)
+	})
+	if !ok {
+		return nil
 	}
-	return nil
+	client, err := c.Installed(ctx)
+	if err == nil {
+		a.Log("reviews use " + client)
+	}
+	return err
 }
 
 // prepare does what a repository needs once before its first job: its labels

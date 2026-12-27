@@ -87,6 +87,10 @@ VH_ADLC=$(bash scripts/ensure-vh-adlc.sh)
 "$VH_ADLC" jobs install --repo ~/code/my-project --worker 1 --worker 2
 ```
 
+`install` prints which Codex and which review client it takes, with version and full path. It looks for them on the `PATH` of
+the shell you run it in, and the service keeps that `PATH`. If it names the wrong program, put the right one first on `PATH`
+and run `install` again. The log of the service names them too.
+
 Repeat `--repo` for more repositories and `--worker` for more jobs at the same time. `install` first proves that this host
 ends a job with everything it started, that commands cannot read your logins, and that the logins work. When something is
 missing it says what, and changes nothing. When the service starts, it creates the labels the repository does not have yet. Run it again to change the repositories or the workers.
@@ -144,7 +148,7 @@ read it. Reviews are not in the app; their findings are in the comment.
 | --- | --- |
 | Reads | System tools, a copy of the repository, and the paths in `read`. |
 | Writes | Its own worktree and cache. |
-| Cannot reach | Your home directory, your GitHub, SSH, cloud, Codex and reviewer logins, your Codex settings and other processes. |
+| Cannot reach | Your home directory, your GitHub, SSH, cloud, Codex and reviewer logins, your Codex settings, plugins and hooks, the apps connected to your ChatGPT account, and other processes. |
 | Network | Off, unless you set `network`. `setup` may use it on a new branch. |
 
 With `network: true` a job can send the contents of the repository anywhere.

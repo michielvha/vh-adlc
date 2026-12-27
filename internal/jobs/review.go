@@ -47,8 +47,9 @@ func (c *reviewClient) SignedIn() error {
 	return err
 }
 
-// Installed returns an error when the program is not the client it should be.
-func (c *reviewClient) Installed(ctx context.Context) error {
+// Installed returns the version and the path of the client, or an error when the
+// program is not the client it should be.
+func (c *reviewClient) Installed(ctx context.Context) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, askLimit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, c.path, "--version") //nolint:gosec // The user's own client.
@@ -61,9 +62,10 @@ func (c *reviewClient) Installed(ctx context.Context) error {
 		err = errors.New("it is another program")
 	}
 	if err != nil {
-		return fmt.Errorf("%s is not a working review client: %w: %s", c.path, err, tail(string(out)))
+		return "", fmt.Errorf("%s is not a working review client: %w: %s", c.path, err, tail(string(out)))
 	}
-	return nil
+	version, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	return version + " at " + c.path, nil
 }
 
 // Review implements Reviewer.

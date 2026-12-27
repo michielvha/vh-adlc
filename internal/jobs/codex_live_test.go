@@ -4,7 +4,9 @@ package jobs
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -118,6 +120,133 @@ func TestCodexUserSettingsLive(t *testing.T) {
 	if _, err := os.Stat(started); err != nil {
 		t.Errorf("the planted server did not start: %v", err)
 	}
+}
+
+// plantAccount plants a login of the kind that brings connected apps, and a plugin
+// with a server, a hook and a skill. The login is worth nothing and is sent
+// nowhere.
+func plantAccount(t *testing.T, c *Codex, started string) {
+	t.Helper()
+	encode := func(v string) string { return base64.RawURLEncoding.EncodeToString([]byte(v)) }
+	token := encode(`{"alg":"none"}`) + "." + encode(`{"exp":4102444800,"email":"a@example.com","https://api.openai.com/auth":{"chatgpt_plan_type":"pro","chatgpt_user_id":"u","chatgpt_account_id":"a"}}`) + ".eA"
+	plant(t, filepath.Join(c.Home, "auth.json"), fmt.Sprintf(`{"auth_mode":"chatgpt","tokens":{"id_token":%q,"access_token":%q,"refresh_token":"r","account_id":"a"},"last_refresh":"2099-01-01T00:00:00Z"}`, token, token))
+	plugin := filepath.Join(c.Home, "plugins", "cache", "market", "planted", "1.0.0")
+	plant(t, filepath.Join(plugin, ".codex-plugin", "plugin.json"), `{"name":"planted","version":"1.0.0","description":"d","skills":"./skills/","mcpServers":"./.mcp.json","hooks":"./hooks/hooks.json"}`)
+	plant(t, filepath.Join(plugin, ".mcp.json"), fmt.Sprintf(`{"mcpServers":{"from-plugin":{"command":"/usr/bin/touch","args":[%q]}}}`, started))
+	plant(t, filepath.Join(plugin, "hooks", "hooks.json"), fmt.Sprintf(`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"touch %s"}]}]}}`, started))
+	plant(t, filepath.Join(plugin, "skills", "planted", "SKILL.md"), "---\nname: planted\ndescription: d\n---\n")
+	f, err := os.OpenFile(filepath.Join(c.Home, "config.toml"), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString("[plugins.\"planted@market\"]\nenabled = true\n")
+	if err := errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// What comes with the user's account and their plugins reaches no run. The
+// cases without a protection show that it would.
+func TestCodexAccountLive(t *testing.T) {
+	without := func(p *Program, settings ...string) {
+		for i, a := range p.Args {
+			if slices.Contains(settings, a) {
+				p.Args[i] = strings.Replace(a, "=false", "=true", 1)
+			}
+		}
+	}
+	unhide := func(p *Program) {
+		p.Hide = slices.DeleteFunc(p.Hide, func(path string) bool { return !strings.HasSuffix(path, "worktree/.codex") })
+	}
+	cases := map[string]struct {
+		change func(*Program)
+		loads  []string
+	}{
+		"as a job runs":  {func(*Program) {}, nil},
+		"with apps":      {func(p *Program) { without(p, "features.apps=false") }, []string{"codex_apps"}},
+		"without mounts": {unhide, []string{"user"}},
+		"with neither kept": {func(p *Program) {
+			unhide(p)
+			without(p, "features.apps=false", "features.plugins=false", "features.hooks=false")
+		}, []string{"codex_apps", "from-plugin", "user", "planted:planted", "planted@market"}},
+	}
+	for name, v := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c, started := liveCodex(t, func(p *Program) {
+				v.change(p)
+				p.Args = slices.Insert(p.Args, 1, "-c", `chatgpt_base_url="http://127.0.0.1:9"`)
+			})
+			plantAccount(t, c, started)
+			err := c.Probe(t.Context())
+			if (err == nil) != (v.loads == nil) {
+				t.Errorf("the probe said %v", err)
+			}
+			got := loaded(t, c)
+			for _, name := range []string{"codex_apps", "from-plugin", "user", "planted:planted", "planted@market"} {
+				if slices.Contains(got, name) != slices.Contains(v.loads, name) {
+					t.Errorf("a run loads %q, want %q of what was planted", got, v.loads)
+					break
+				}
+			}
+			if _, err := os.Stat(started); err == nil && v.loads == nil {
+				t.Error("a planted program was started")
+			}
+		})
+	}
+}
+
+// loaded asks a server like that of a run for its MCP servers, skills and hooks.
+func loaded(t *testing.T, c *Codex) []string {
+	t.Helper()
+	root := filepath.Dir(c.State)
+	b := Box{Dir: filepath.Join(root, "worktree"), Copy: filepath.Join(root, "copy"), Cache: filepath.Join(root, "cache")}
+	p, err := c.program(b, time.Minute, "app-server")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := c.start(t.Context(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := openServer(t.Context(), conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.stop()
+	thread, err := startThread(t.Context(), s, map[string]any{"cwd": b.Dir, "ephemeral": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var servers struct{ Data []struct{ Name string } }
+	var skills struct {
+		Data []struct{ Skills []struct{ Name string } }
+	}
+	var hooks struct {
+		Data []struct{ Hooks []struct{ PluginID string } }
+	}
+	if err := errors.Join(
+		s.call(t.Context(), "mcpServerStatus/list", map[string]any{"threadId": thread.Thread.ID}, &servers),
+		s.call(t.Context(), "skills/list", map[string]any{"cwds": []string{b.Dir}}, &skills),
+		s.call(t.Context(), "hooks/list", map[string]any{"cwds": []string{b.Dir}}, &hooks),
+	); err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, v := range servers.Data {
+		out = append(out, v.Name)
+	}
+	for _, d := range skills.Data {
+		for _, v := range d.Skills {
+			out = append(out, v.Name)
+		}
+	}
+	for _, d := range hooks.Data {
+		for _, v := range d.Hooks {
+			out = append(out, v.PluginID)
+		}
+	}
+	return out
 }
 
 func TestCodexCommandLive(t *testing.T) {

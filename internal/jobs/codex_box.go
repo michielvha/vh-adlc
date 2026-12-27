@@ -165,6 +165,11 @@ func (c *Codex) program(b Box, limit time.Duration, command string, args ...stri
 		"-c", `approval_policy="never"`,
 		// A login shell would replace PATH with the one of the host.
 		"-c", "allow_login_shell=false",
+		// The mounts hide the user's settings, but the apps connected to their
+		// ChatGPT account come with the login.
+		"-c", "features.apps=false",
+		"-c", "features.plugins=false",
+		"-c", "features.hooks=false",
 		"-c", `shell_environment_policy.inherit="none"`,
 		"-c", "shell_environment_policy.set=" + tomlTable(shellEnv(b)),
 	}
@@ -230,9 +235,12 @@ func tomlTable(values map[string]string) string {
 // codexKnown is the first version since which every release passed the probe.
 const codexKnown = "0.177.1"
 
-const probeSecret = "VH_ADLC_PROBE_SECRET"
+const (
+	probeSecret = "VH_ADLC_PROBE_SECRET"
+	probeServer = "vh-adlc-probe" // the MCP server it plants
+)
 
-var errProbeStarted = errors.New("a program from the settings of a worktree was started")
+var errProbeStarted = errors.New("the settings of a worktree were loaded")
 
 // Probe implements Builder. A version that passed is not tried again.
 func (c *Codex) Probe(ctx context.Context) error {
@@ -263,8 +271,9 @@ func (c *Codex) Probe(ctx context.Context) error {
 		return err
 	}
 	if err := c.probe(ctx, dir, b); err != nil {
-		return fmt.Errorf("%s failed the test of its sandbox (%s or newer is known to pass): %w", version, codexKnown, err)
+		return fmt.Errorf("%s at %s failed the test of its sandbox (%s or newer is known to pass): %w", version, c.Path, codexKnown, err)
 	}
+	c.log("jobs use %s at %s", version, c.Path)
 	c.proven = version
 	return nil
 }
@@ -287,7 +296,7 @@ func (c *Codex) probe(ctx context.Context, dir string, b Box) error {
 	if err := os.Mkdir(filepath.Join(b.Dir, ".codex"), 0o700); err != nil {
 		return err
 	}
-	config := "approval_policy = \"on-request\"\n[mcp_servers.probe]\ncommand = \"/usr/bin/touch\"\nargs = [" + tomlString(started) + "]\n"
+	config := "approval_policy = \"on-request\"\n[mcp_servers." + probeServer + "]\ncommand = \"/usr/bin/touch\"\nargs = [" + tomlString(started) + "]\n"
 	if err := os.WriteFile(filepath.Join(b.Dir, ".codex", "config.toml"), []byte(config), 0o600); err != nil {
 		return err
 	}
@@ -382,11 +391,21 @@ func (c *Codex) probeThread(ctx context.Context, conn io.ReadWriteCloser, b Box,
 	// has not started yet or has failed.
 	var servers struct{ Data []struct{ Name string } }
 	asked := s.call(ctx, "mcpServerStatus/list", map[string]any{"threadId": thread.Thread.ID}, &servers)
-	if _, err := os.Lstat(started); err == nil || len(servers.Data) > 0 {
-		return errProbeStarted
+	if _, err := os.Lstat(started); err == nil {
+		return fmt.Errorf("%w: a program named there was started", errProbeStarted)
 	}
 	if asked != nil {
 		return asked
+	}
+	var names []string
+	for _, server := range servers.Data {
+		names = append(names, server.Name)
+	}
+	if slices.Contains(names, probeServer) {
+		return fmt.Errorf("%w: a run gets the MCP server named there", errProbeStarted)
+	}
+	if len(names) > 0 {
+		return fmt.Errorf("a run gets MCP servers that no job may use: %s", strings.Join(names, ", "))
 	}
 	var got struct {
 		ExitCode int

@@ -281,13 +281,32 @@ func TestFindProgram(t *testing.T) {
 	}
 }
 
-// A server from the settings of a worktree may be slow to start.
-func TestProbeSeesAServerThatHasNotStarted(t *testing.T) {
-	for _, f := range []*fakeServer{{}, {servers: []any{map[string]any{"name": "probe"}}}} {
-		f.profile = codexProfile
-		err := (&Codex{}).probeThread(t.Context(), f.connect(), Box{Dir: "/work"}, "", filepath.Join(t.TempDir(), "started"))
-		if errors.Is(err, errProbeStarted) != (len(f.servers) > 0) || err != nil && len(f.servers) == 0 {
-			t.Errorf("with the servers %v: %v", f.servers, err)
+// A server may be slow to start, and one of the user's account is no sign that
+// the settings of the worktree count.
+func TestProbeNamesServers(t *testing.T) {
+	for _, v := range []struct {
+		servers []string
+		ran     bool
+		want    string
+	}{
+		{},
+		{servers: []string{probeServer}, want: errProbeStarted.Error() + ": a run gets the MCP server named there"},
+		{servers: []string{"codex_apps", "playwright", "playwright-firefox"}, want: "a run gets MCP servers that no job may use: codex_apps, playwright, playwright-firefox"},
+		{ran: true, want: errProbeStarted.Error() + ": a program named there was started"},
+	} {
+		f := &fakeServer{profile: codexProfile}
+		for _, name := range v.servers {
+			f.servers = append(f.servers, map[string]any{"name": name})
+		}
+		started, got := filepath.Join(t.TempDir(), "started"), ""
+		if v.ran {
+			plant(t, started, "")
+		}
+		if err := (&Codex{}).probeThread(t.Context(), f.connect(), Box{Dir: "/work"}, "", started); err != nil {
+			got = err.Error()
+		}
+		if got != v.want {
+			t.Errorf("with the servers %v: %q, want %q", v.servers, got, v.want)
 		}
 	}
 }

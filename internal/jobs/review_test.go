@@ -156,8 +156,9 @@ func TestReviewClientInstalled(t *testing.T) {
 		if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil { //nolint:gosec // It has to be a program.
 			t.Fatal(err)
 		}
-		if err := newCopilot(nil, path, "/nowhere", "claude-opus-5.6").Installed(t.Context()); (err == nil) != ok {
-			t.Errorf("%s: %v", script, err)
+		got, err := newCopilot(nil, path, "/nowhere", "claude-opus-5.6").Installed(t.Context())
+		if (err == nil) != ok || ok && !strings.HasSuffix(got, " at "+path) {
+			t.Errorf("%s: %q, %v", script, got, err)
 		}
 	}
 }

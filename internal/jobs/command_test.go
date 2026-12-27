@@ -369,6 +369,8 @@ func TestAppPrepares(t *testing.T) {
 	if err := os.WriteFile(path, []byte("#!/bin/sh\necho GitHub Copilot CLI 1.0\n"), 0o700); err != nil { //nolint:gosec // It has to be a program.
 		t.Fatal(err)
 	}
+	var logged []string
+	at.Log = func(line string) { logged = append(logged, line) }
 	for range 2 {
 		if err := at.prepare(t.Context(), at.host, "o/r", &s); err != nil {
 			t.Fatal(err)
@@ -376,6 +378,9 @@ func TestAppPrepares(t *testing.T) {
 	}
 	if at.asked != 10 {
 		t.Errorf("%d requests, want two for each label and only once", at.asked)
+	}
+	if want := "reviews use GitHub Copilot CLI 1.0 at " + path; !slices.Equal(logged, []string{want}) {
+		t.Errorf("logged %q, want %q", logged, want)
 	}
 }
 
