@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Built, with the proof through the Codex route recorded; R-3 found every criterion met except AC-05, which it could not run inside the review sandbox (see Handoff under Tasks)."
+status_description: "Built, with the proof through the Codex route recorded; R-3 found every criterion met except AC-05, which it could not run inside the review sandbox; waits for the owner's decision on it (see Handoff under Tasks)."
 issue: https://github.com/michielvha/vh-adlc/issues/361
 branch: feat/conventions-source
 goal: "A repository selects its own public, version-pinned conventions repository with one line in AGENTS.md, and every vh-adlc operation, check and review uses exactly that source or stops."
@@ -232,7 +232,7 @@ team that rolls back should expect them.
 - [x] AC-04: Without a declaration, pins, the plugin default, links to other repositories and existing caches behave as before, and the output differs only by the `conventions_repository` field.
       Evidence: the earlier `internal/knowledge` tests pass unchanged, with the added case of a link without a declaration, and the golden files changed only by the new field; CI run https://github.com/michielvha/vh-adlc/actions/runs/51030663047 at `d24dbdfc56b5cc4f0ea2e8ee2a065ca772ba08e4`.
 - [ ] AC-05: An independent review in a repository with a declared source applies the conventions of that source, and stays pending when the dispatched source differs from the one the checkout declares, whether or not its pages are cached. The skip-CI check and the confined triage run read their pages from the declared source too.
-      Evidence: `pages.test.ts`, `cli.test.ts`, `delivery.test.ts` and `engineering-inputs.test.ts` pass at `777fad9c4df2166ac4e8e83c1fee970c511513d3`, after main's changes to the review route. The spec review through the configured Codex route passed at the same commit: `gpt-6.2-sol`, attested from its session log, returned a should-fix finding against Scope for the missing `Retention period:` line, a rule that only the declared source holds (T9). Its trial source was placed in the cache, so this run fetched nothing from GitHub.
+      Evidence: `pages.test.ts`, `cli.test.ts`, `delivery.test.ts` and `engineering-inputs.test.ts` pass at `777fad9c4df2166ac4e8e83c1fee970c511513d3`, after main's changes to the review route. The spec review through the configured Codex route ran six times: four passed, one failed and one stayed pending (T9). The three runs fixed beforehand at `9d2328d3e5734b9018483a042ef9ed0ba5f0da79`, after T14, all passed. In every run the reviewer opened the declared source and no other. The trial source was placed in the cache, so these runs fetched nothing from GitHub.
       Evidence: R-3 at `af66b948` returned not verified: the reviewer ran inside the route's macOS sandbox, where the route cannot start a second reviewer, so it could not observe the run with the source's own rule. The mismatch, skip-CI and triage checks passed in that review.
 - [x] AC-06: The public documentation shows how to declare a conventions source, which pages it must contain, what happens when it is invalid or unavailable, the limits in Scope, which policies stay with the plugin and the required version, and uses "conventions source" as the glossary defines it.
       Evidence: the four pages read against the Design and the glossary after the merge of main. The eight listed pages still match a search of `plugins/vh-adlc`, because main added no convention page name, and no public page says that only `vhco-pro/docs` can be used. The compatibility page names the required release by its line in the release notes, because the number exists only after the merge (T13). R-2 returned not met for a predicted version, so the re-check decided: R-3 at `af66b948` returned met.
@@ -269,7 +269,16 @@ Each task writes its test first and watches it fail before the change it names.
 - [x] T8 `docs/user-guides/configuring-a-repository.md`, `docs/concepts/how-the-loop-works.md`, `docs/reference/cli.md`, `docs/reference/compatibility.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - the public documentation and plugin version 0.62.0; the page list matches a search of the plugin, and no public page says that only `vhco-pro/docs` can be used (AC-06)
       Evidence: `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/seo.test.ts tests/vh-adlc/blog.test.ts --timeout 60000` passes 243 of 243, including the version check that failed in T7. The eight listed pages match a search of `plugins/vh-adlc` for `conventions/`, `guides/` and `knowledge/` page names. Three names are left out on purpose: `guides/onboard-a-repository.md` is read only without a pin or declaration, `conventions/repository-security.md` is fixed plugin policy, and `conventions/typescript.md` is an example of an optional page. A search of the public docs for `vhco-pro/docs` and for the conventions pin finds no statement that only that repository can be used.
 - [x] T9 `docs/specs/conventions-source.md` - the two manual runs of the Test Plan, a fetch from a public repository and a spec review through the Codex route, recorded with their results (AC-01, AC-05)
-      Evidence: the built binary, with a fresh cache and `Michielvha/VH-ADLC` declared at `ed4d90a5`, stored `README.md` in `vh-adlc/sources/michielvha/vh-adlc/<sha>/`, byte for byte the file at that commit; it then answered `missing-page`, because that repository holds no feature document standard. `bun tests/vh-adlc/conventions-source/run.ts` at `777fad9c4df2166ac4e8e83c1fee970c511513d3`, a clean checkout, on macOS on 26 December 2026: exit 0 and `passed` on the first run, model `gpt-6.2-sol`; finding F-02 names the `Retention period:` line that the source's feature document standard requires. Two stand-in runs at the same commit still gave `passed` and `failed` as in T12.
+      Evidence: the built binary, with a fresh cache and `Michielvha/VH-ADLC` declared at `ed4d90a5`, stored `README.md` in `vh-adlc/sources/michielvha/vh-adlc/<sha>/`, byte for byte the file at that commit; it then answered `missing-page`, because that repository holds no feature document standard. Every run of `bun tests/vh-adlc/conventions-source/run.ts` with the real reviewer, `gpt-6.2-sol` attested from its session log, on macOS on 26 and 27 December 2026:
+
+      | Run | Commit | Rule in the page | Result |
+      | --- | --- | --- | --- |
+      | 1 | `777fad9c` | under Sections | passed; the reviewer read part of the page, and the rule was in it |
+      | 2 | `3db96f52` | under Sections | failed: one valid finding, none on the rule. The orchestrator ran it on a fresh clone. The reviewer opened the declared source only, but no command printed the part with the rule |
+      | 3 | `9d2328d3` | at the top | pending: the reviewer named its model `GPT-6`, and the route refuses that name beside the attested ID ([#487](https://github.com/michielvha/vh-adlc/issues/487)). The refused reply cited the rule; it is not counted |
+      | 4, 5, 6 | `9d2328d3` | at the top | passed, three in a row, each citing the rule against Scope |
+
+      Before run 4 the series was fixed at three passes, with every start recorded and any failure ending it. No start was replaced. A reviewer that skips most of a conventions page is a weakness of the review route for every source, tracked in [#486](https://github.com/michielvha/vh-adlc/issues/486).
 - [x] T10 `docs/specs/conventions-source.md` - the full Go and plugin suites pass in CI at the implementation commit, recorded with the run (AC-01, AC-02, AC-03, AC-04, AC-05)
       Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/51030663047 at `d24dbdfc56b5cc4f0ea2e8ee2a065ca772ba08e4`: all jobs passed. `verify` ran the Go suite on Linux; `checker` ran the full plugin suite with 5311 passed, 30 skipped and 0 failed; `checker-macos` ran its portable subset with 1578 passed, 2 skipped and 0 failed.
 - [x] T11 `tests/vh-adlc/loop/pages.test.ts`, `plugins/vh-adlc/scripts/loop/pages.ts`, `docs/user-guides/configuring-a-repository.md`, `docs/reference/compatibility.md` - the fixes for R-2: a bare revision that is no plain SHA cannot leave the cache's `docs/` directory, the page table names implement and ship, and no page names a predicted version; the new skip-CI case fails first, then the loop and triage tests pass (AC-05, AC-06)
@@ -278,6 +287,8 @@ Each task writes its test first and watches it fail before the change it names.
       Evidence: `bun tests/vh-adlc/conventions-source/run.ts <settings file>` with two stand-in reviewers on macOS: exit 0 and `passed` when the reviewer cited the source's own rule from the page the prompt names, exit 1 and `failed` when it answered `NO FINDINGS`. The trial pages were gone from the user cache after both runs. This proves the script; T9 is the run with the real reviewer.
 - [x] T13 `docs/reference/compatibility.md`, `docs/user-guides/configuring-a-repository.md`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - main merged, with what its changes ask of this feature: the compatibility page identifies the required release without a predicted number, the user guide names two section names a source must keep and says that the plugin's reviewer instructions limit what a spec review raises, and the third manifest has the same version; the checker tests pass (AC-05, AC-06)
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes 135 of 135 with the three manifests equal. The conflicts in the merge were the version, one import line and four golden files, which keep main's `inherited` and `uncovered_paths` beside `conventions_repository`.
+- [x] T14 `tests/vh-adlc/conventions-source/run.ts` - the trial's rule opens the page, so the proof measures which source the reviewer reads and not how much of it; the stand-in that reads the source passes and the one that does not fails (AC-05)
+      Evidence: at `9d2328d3e5734b9018483a042ef9ed0ba5f0da79` the two stand-ins give exit 0 with `passed` and exit 1 with `failed`. The scratch repository does not mention the rule.
 
 ### Handoff
 
@@ -300,11 +311,11 @@ judged. `pages.ts` changed only by T11.
 Left, in this order. The plugin version 0.62.0 is a placeholder; the manifests are outside `covers`, so setting the
 final number does not make the re-check stale.
 
-1. AC-05 needs a review that can start the Codex route itself. R-3 could not, because macOS sandbox profiles do not
-   nest, so another run through the same route ends the same way. It would be the third implementation review, which
-   needs the owner's yes. The reviewer then runs outside the route's sandbox and runs
-   `tests/vh-adlc/conventions-source/run.ts` and the four test files of AC-05 itself.
-2. With every criterion `met`, run `git fetch origin main` and `vh-adlc gate complete`, set `complete`, remove this
+1. AC-05 waits for the owner's decision. R-3 could not start the route from inside the review sandbox, because macOS
+   sandbox profiles do not nest, and the convention accepts `met` only for evidence observed in the review itself.
+   The proposal is a residual with its own issue. Otherwise a third implementation review, which also needs the
+   owner's yes, runs where it can start the route itself.
+2. With every criterion `met` or residualised, run `git fetch origin main` and `vh-adlc gate complete`, set `complete`, remove this
    subsection and commit with the gate's line.
 3. Set the final plugin version, push and mark the PR ready. The owner decides the merge.
 
