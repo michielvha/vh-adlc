@@ -50,6 +50,15 @@ Use the host's humanizer skill when available. Otherwise edit with
 `guides/humanize-prose.md` at the resolved revision and name that fallback.
 Local voice and formatting requirements still apply. Personal experience comes
 from the author's notes, never from an invented customer story or endorsement.
+Use the author's latest corrections when a reference sample contains a habit
+the author has since rejected.
+
+## Check the prose
+
+Read and run `references/llm-tell-hunter.md` from the installed package on
+every draft, revision, review and promotion. Run it before dispatch and again
+on the final copy after repairs. Include unchanged prose, captions and every
+draft in a set. Review-only runs report repairs without changing the text.
 
 ## Write and check
 
@@ -308,7 +317,9 @@ Dispatch the editor in a separate context without parent history, so it never
 inherits the writer's own reading of an image; on Codex that means `spawn_agent`
 with `fork_turns` set to `none`. Tell it to read
 `agents/vh-adlc-blog-editor.agent.md` from the installed package itself rather
-than pasting its text. Give it the resolved docs revision and the path of each
+than pasting its text. Require the editor to read and run `references/llm-tell-hunter.md`
+independently, including when a site-specific critic handles the review.
+Give it the resolved docs revision and the path of each
 cached convention page it needs, built from that revision as `references/loop.md`
 describes rather than by listing the cache, so neither of you searches outside the
 project, the package and those pages. Supply the original and candidate, source-position
@@ -322,7 +333,8 @@ if the adopter explicitly requires it, but run one editorial procedure rather th
 two competing rewrites. Keep the shared editor as the default when the adopter has
 no additional critic contract.
 
-Apply justified minimal repairs and revert unnecessary paraphrases. Never treat
+Apply justified minimal repairs and revert unnecessary paraphrases. Repeat
+the prose check on the final copy, including when you self-edit. Never treat
 a replacement article as an editor's verdict. Resolve factual findings against
 their evidence and expose changed recommendations or unknowns to the owner.
 Let the editor finish its turn and use its final return; do not interrupt or
@@ -367,6 +379,12 @@ checks.
    test alone cannot clear an unobserved reader outcome.
 
 ## Handoff
+
+Report who ran `llm-tell-hunter` and which copy they checked. Name the prose
+guide or skill actually used and give one before-and-after example from the
+final copy, or say the pass found no repairs. For review-only work, give the
+proposed repair. If the hunter was unavailable or a pass was incomplete,
+identify the missing check and leave the prose review unverified.
 
 Give the owner the saved article/social paths and a usable private preview when
 available. State the inspected project revision, checks actually executed,
