@@ -319,8 +319,10 @@ that rely on client-side JavaScript to render core copy. Visible text is the tex
 page's initial HTML `<body>` with `<script>`, `<style>`, `<nav>`, `<header>`, `<footer>`
 and `<aside>` removed, in document order. Every row quotes the passage its verdict rests
 on or names the missing evidence. The evidence of a `not met` A2 row starts with
-`Inference:`, also when its finding says so. An A3 row also gives the page, the word the
-passage starts at and the number of words in the page's visible text.
+`Inference:`, also when its finding says so. An A3 row quotes the passage itself, not
+only its first word, also when Question coverage quotes it. It also gives the page, the
+number of the word the passage starts at and the number of words in the page's visible
+text.
 
 | Check | Met when |
 | --- | --- |
@@ -348,7 +350,8 @@ L2 considers the first 20 links in file order whose origin this run assesses. Re
 response the run already has for a URL; otherwise request it once, counted toward that
 origin's 50-request cap. A link robots.txt disallows, a link beyond the first 20 and a
 link the cap leaves unrequested are coverage gaps, never failures, and consume no
-request. List a link to any other origin as not requested; show a listed official profile
+request. Those gaps do not change the verdict: L2 is `met` when no link the run read
+failed. List a link to any other origin as not requested; show a listed official profile
 already read with its P1 verdict. L1 `not met` does not stop L2 or the quotes below when
 the body is readable text.
 

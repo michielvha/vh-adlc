@@ -646,7 +646,9 @@ const READINESS_RULES: Array<{ criterion: string; heading: string; rules: string
     heading: "### Technical readiness",
     rules: [
       "Every row quotes the passage its verdict rests on or names the missing evidence.",
-      "An A3 row also gives the page, the word the passage starts at and the number of words in the page's visible text.",
+      // A profiles-resolution trial read "the word the passage starts at" as the word itself and quoted only that.
+      "An A3 row quotes the passage itself, not only its first word, also when Question coverage quotes it.",
+      "It also gives the page, the number of the word the passage starts at and the number of words in the page's visible text.",
     ],
   },
   {
@@ -732,6 +734,8 @@ const READINESS_RULES: Array<{ criterion: string; heading: string; rules: string
       "L1 `not met` does not stop L2",
       // One profiles-boundary trial wrote an L2 row per linked page, with that page as the subject.
       "Write one L1 row and one L2 row per `llms.txt`, with that file's URL as the subject. The L2 evidence names every link that failed, with its status or `content-type`.",
+      // A limits trial gave L2 `unknown` because 13 links were left unread.
+      "Those gaps do not change the verdict: L2 is `met` when no link the run read failed.",
     ],
   },
   // The boundary a profile request must stay inside; each rule is one way a request could leave it.
