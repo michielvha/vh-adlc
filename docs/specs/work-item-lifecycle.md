@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Written on 2026-12-27; reviewed once and revised; the owner's acceptance and answer to Q1 are open. A first version of start and finish exists with tests; the rest is not built."
+status: planned
+status_description: "Accepted by the owner on 2026-12-27 with Q1 B, which they narrowed the same day; ready for task planning. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "Whoever starts a work item records how it ends, and one command then ends everything it owns, on every host, without an agent having to remember it."
 covers:
@@ -304,24 +304,32 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: What happens to an ignored file that the repository does not list as disposable?
+None open.
 
-A repository lists what can always go, such as `node_modules`. This is about the rest, for example a `.env` file.
+### Decided on 2026-12-27: Q1, local files in a finished worktree
 
-**Recommendation:** B. Every finished worktree really goes, and nothing is lost.
+The question was what happens to an ignored file that the repository does not list as disposable, for example a `.env`. The choice was to keep the
+worktree (A), or to move the file to one folder and remove the worktree (B).
 
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Keep the worktree** | The file stays where it was, and `status` names it | A finished worktree stays until somebody looks at it |
-| **B. Move the file to one folder** | The worktree goes. The file waits in `~/.local/state/vh-adlc/saved/<item>-<ID>/`, a folder of its own for each item, also when a name is used twice. An interrupted move goes on without overwriting anything, and `status` shows how much is there | Copies of local settings and keys stay in that folder until you empty it |
+The owner's words: "accept work item lifecycle at 96d666d6, Q1 B", and later that day: "also only keep those files if they are really needed okey".
 
-**Why this is yours:** it decides where your local settings and keys may stay. 66 of the 86 worktrees hold ignored files.
+So before the worktree goes, `finish` saves such a file in `~/.local/state/vh-adlc/saved/<owner>-<repository>/<name>-<ID>/`, a folder of its own for each
+item, unless one of these holds:
+
+- It is a link, or its content equals the same file in the main checkout or any file saved before.
+- The start or a resource command of the item put it there, and its content is still the same.
+- It is in a dependency folder, a cache or a build folder. Those are known by name, such as `node_modules` or `dist`, or by a `CACHEDIR.TAG` file.
+
+The folders have mode 700 and the files 600, because they can hold keys. Two versions under one name both stay, and a save that was cut off goes on
+without overwriting anything. A file that cannot be read keeps the worktree, with the reason. `status` lists each folder by the names in it, never by
+content, until somebody deletes it, and is not `clean` before that. Tests: `tests/vh-adlc/items/saved.test.ts`, one for each case.
 
 ## Review Log
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-27 | R-1 | spec | `d846a7be` | gpt-6.2-sol | procedural | Advisory full pass: 7 should-fix. |
+| 2026-12-27 | R-1 | spec | `96d666d6` | n/a | n/a | accepted by owner |
 
 ### R-1
 
