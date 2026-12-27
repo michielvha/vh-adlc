@@ -300,6 +300,65 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 | R-1 | spec | `ccd98372d252d329ca53aac4b60f5c9add13a553` | gpt-6.2-sol | procedural | 8 should-fix |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Where records live, The helper, Private information, AC-06, Test Plan AC-06
+EVIDENCE: `publish` checks one record before running the index command, then commits every changed Markdown index under the parent folder. A generator that includes an email address from another record in its table publishes it even if the new record is clean. Every AC-06 fixture plants the value in the submitted record, so this implementation passes.
+PROPOSAL: Check the entire staged change before pushing, including generated indexes and the commit message. Test a clean submission whose generator adds a private value to an index.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Untrusted content, The source record, The helper, Private information, AC-06, Test Plan AC-06
+EVIDENCE: The record keeps every source address. A signed download URL with a `sig` query parameter can grant access to a private file. The URL pattern in `plugins/vh-adlc/references/retro.md:167` checks credentials before the host, and the key-value pattern at line 173 omits `sig`. A publisher that copies the URL verbatim and applies only those patterns passes the planted-token test.
+PROPOSAL: Define how to retain a searchable source address without publishing access credentials. Test a signed URL in both the record and the generated index.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: The steps 1 and 4, Untrusted content, The source record, Authority and discovery, AC-03, Test Plan AC-03
+EVIDENCE: A later run treats an older record as evidence, but the design places source-derived Markdown under a directory the agent searches for project instructions. A source titled `AGENTS` can produce `AGENTS.md` under the title-based filename rule. The hostile run checks only the first session, so it passes even if a later session loads that record as instructions.
+PROPOSAL: Reserve harness instruction filenames and exclude source records from instruction discovery. Test a hostile title and a fresh session that reads the resulting record.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, The steps 7 and 9, The helper, Authority and discovery, AC-04, Test Plan AC-04
+EVIDENCE: AC-04 requires both concurrent records on the default branch. The helper stops when both runs change the same record, gives up after three retries and uses a side branch when direct pushes are refused. The proof explicitly expects two of those outcomes. A correct implementation of the helper fails the unconditional criterion.
+PROPOSAL: State the conditions for default-branch publication and distinguish concurrent changes to different records from conflicting edits to one record. Specify how the owner can recover the unpublished version.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: The steps 9, The helper, A source that concerns two projects, Proof runs, AC-07, Test Plan AC-07
+EVIDENCE: The wrapper refuses every GitHub write. The yes run therefore cannot establish that the comment landed or that the record links to it. An implementation that sends the exact comment and discards every successful response passes the proof. The design also leaves a successful post followed by a failed second publish without a recovery path.
+PROPOSAL: Use a fake GitHub endpoint that accepts the approved write and returns a link. Check the published record, then repeat with a failed second publish and verify that recovery adds the link without posting twice.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Glossary, The steps 2, 5 and 8, Reading a blocked page, The source record, AC-01, AC-02, AC-05, Test Plan AC-01 and AC-02
+EVIDENCE: AC-01 requires four verdicts and no question when nothing merits a proposal. AC-02 and its proof require `open` and a screenshot request when nothing opens. On resubmission, step 2 stops at the earlier verdict unless the source changed or the owner asks something new. An owner supplying the requested screenshot can therefore get the same `open` result again.
+PROPOSAL: Define `open` as a pending result and exempt the request for missing material from the proposal rule. Test that supplying the screenshot resumes the same record and produces a verdict.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Where records live, The source record, The helper, Moving the 31 entries, AC-05, AC-08, Test Plan AC-05 and AC-08
+EVIDENCE: `docs/research/sources.md:316-334` groups unrelated sources under one heading, including Shunt, MeMo and Humanizer. The move requires one record per heading, while `find` returns one description and verdict per record. A search for MeMo can return the group’s verdict without its reason. The migration proof checks preservation and counts, and the repeat run uses a single-source entry.
+PROPOSAL: Specify how a lookup identifies the matching source and its reason within a grouped entry. Test two distinct URLs from the recovered table and preserve the old heading link.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, The steps 7 and 8, Where records live, Authority and discovery, AC-01, AC-09, Test Plan AC-01 and AC-09
+EVIDENCE: A repository without the declaration gets an adoption question even after a no. Step 8 permits a question only for an uncovered proposal, and AC-01 forbids one when nothing merits proposing. The other-repository run starts with both declarations, so it never exercises the first use described in the summary.
+PROPOSAL: Specify when adoption may be offered and how it fits the single question. Test a first run with a rejected idea and a first run with three proposals.
 
 ## Sources
 
