@@ -296,6 +296,7 @@ installed service on a Linux host.
 | 2026-12-16 | R-1 | spec | `61bf3e65` | n/a | n/a | accepted by owner |
 | 2026-12-17 | R-2 | spec | `64a43597363cac8c197d20d8a8d07b84edf6ee44` | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 0 nits |
 | 2026-12-17 | R-2 | spec | `5ff53199ec41d2dd95174c25af82903621b4acbf` | n/a | n/a | accepted by owner |
+| 2026-12-27 | R-3 | spec | `858d02f58f6344e88d4a58d161117bc367c9eb1b` | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 0 nits |
 
 ### R-1
 
@@ -412,6 +413,64 @@ SEVERITY: should-fix
 WHERE: `covers`, Test Plan
 EVIDENCE: The pinned feature document standard requires `covers` to name every path that can affect the feature. This document covers the local Git closeout probe but omits the dispatcher tests and the Fedora launcher, coordinator fixture and verifier it relies on (`docs/specs/unattended-workstream-dispatch.md:6-10,115-118,210`). Freshness filters changed paths through `covers` (`internal/fresh/fresh.go:268`), so changes to those proofs can leave an implementation review current.
 PROPOSAL: Add the dispatcher tests and Fedora proof files that the document relies on to `covers`.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Settings, One job steps 2 and 4, Sandbox and credentials, AC-15, AC-19, Test Plan AC-15 and AC-19
+EVIDENCE: The service runs setup outside the sandbox whenever the branch has no commits of its own. If the first run changes a script that setup invokes and the host reboots before step 4, recovery continues in that worktree. Repeating setup there can execute the job's uncommitted script with host access. The sandbox probe and planted Git hook tests both pass in an implementation that does this.
+PROPOSAL: Allow unsandboxed setup only on a verified clean checkout of the trusted default-branch commit. Interrupt a run after it changes a setup script but before commit, then verify that recovery cannot execute that script with host access.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Settings, One job steps 2 and 4, Sandbox and credentials, AC-15, AC-19, Test Plan AC-15 and AC-19
+EVIDENCE: The service commits job-controlled files with host Git and disables hooks. A job can add a `.gitattributes` rule that selects a clean filter configured on the host. Staging a matching file runs that filter, which can read a path supplied in the file and put its contents into the committed blob. A host with such a filter can pass both proofs while a push publishes a credential.
+PROPOSAL: Specify how host Git operations on job-controlled files exclude external filters and other configured commands. Test staging and delivery with a configured filter and a planted secret outside the worktree.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Which issue is a job, Processes, restarts and the allowance, Picking a bug, AC-14, AC-20, Test Plan AC-14 and AC-20
+EVIDENCE: The labelled route checks who approved the text and whether it changed. The picker checks only who wrote the issue, then gives the choosing run the current text. A writer can open a bug and a triager can edit it later. The picker can send the edited text to Codex without a writer approving it. AC-20's candidate tests can pass with that implementation, and AC-14 tests edits only on the labelled route.
+PROPOSAL: Define whose approval covers the exact title and body shown to the picker and the worker. Test a writer's issue edited by a non-writer before selection and again before a resumed run.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Which issue is a job, One job steps 2 and 8, Processes, restarts and the allowance, AC-13, AC-16, Test Plan AC-16
+EVIDENCE: Recovery requires both a running label and a local folder. If the service dies after GitHub sets the label but before the folder exists, the restart rule treats the issue as belonging to another host and leaves it alone indefinitely. The proof interrupts an already running job, so an implementation with this gap passes.
+PROPOSAL: Persist the local claim before requesting the running label and define how restart reconciles a lost GitHub reply. Interrupt claiming on both sides of the label update and verify that the job runs once or gets a needs-person reason.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, One job steps 5 to 8, Processes, restarts and the allowance, AC-17, AC-18, Test Plan AC-17 and AC-18
+EVIDENCE: The service commits before running checks, and checks can write to the worktree. A check can repair a file and pass, then the review can read the repaired file while delivery pushes the earlier commit. The tests count runs and inspect labels, so they can pass even when the ready branch fails its checks.
+PROPOSAL: Bind checks and review to the exact tree delivered and specify how check-generated changes are handled. Run a check that repairs a tracked file and verify the delivered commit independently.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Settings, One job steps 2 and 8, AC-12, AC-19, Test Plan AC-12 and AC-19
+EVIDENCE: The branch name is the prefix plus the issue number. Step 2 allows reuse after an earlier attempt, but gives no way to distinguish that branch from an unrelated local branch with the same name. An implementation that reuses any matching branch can push a developer's unpublished commits when delivery is enabled. The bare-remote proof can pass with an unused branch name.
+PROPOSAL: Require evidence that the branch belongs to the same job before reuse or publication. Test a collision with an unrelated local branch and verify that its commits stay local and its head stays intact.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Which issue is a job, One job step 8, Processes, restarts and the allowance, The chat, AC-13, AC-14, AC-21
+EVIDENCE: A person can edit and relabel an issue while the old job is running. Step 8 removes the job label and marks the issue ready without checking which approval it is consuming. The next request can disappear and the ready label can describe work on different text. The same race applies when rejecting an issue after a fresh approval arrives.
+PROPOSAL: Define how closeout and rejection preserve a newer approval and keep the result tied to the text actually processed. Exercise an edit and relabel between the initial query and each label update.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, One job steps 3 to 8, AC-18, Test Plan AC-18
+EVIDENCE: Step 7 requires a fix round after a failed check or finding, while the next paragraph says a run that changes nothing needs a person. A first run can make no changes, fail a check and then fix it in the second run. The document gives both ready and needs-person outcomes for that sequence. The proof can pass with every run changing a file.
+PROPOSAL: Specify which run's lack of changes determines the outcome and when it ends the job. Include a no-change first run with a failed check and a successful fix in the proof.
 
 ## Sources
 
