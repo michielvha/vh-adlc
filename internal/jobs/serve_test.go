@@ -23,6 +23,8 @@ type fakeQueue struct {
 	distrust map[int]string
 	down     error
 	taken    []int
+	free     []Issue // what the service may pick
+	picks    []int   // what was taken that way
 }
 
 func newQueue(issues ...Issue) *fakeQueue {
@@ -51,11 +53,22 @@ func (q *fakeQueue) Issues(context.Context, ...string) ([]Issue, error) {
 	return out, q.down
 }
 
-func (q *fakeQueue) Take(_ context.Context, n int, worker string, _ *Pick) (Taken, error) {
+func (q *fakeQueue) Candidates(context.Context, Pick) ([]Issue, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return slices.Clone(q.free), q.down
+}
+
+func (q *fakeQueue) Take(_ context.Context, n int, worker string, pick *Pick) (Taken, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if q.down != nil {
 		return Taken{}, q.down
+	}
+	if at := slices.IndexFunc(q.free, func(i Issue) bool { return i.Number == n }); pick != nil && at >= 0 {
+		q.picks = append(q.picks, n)
+		q.issues = append(q.issues, &q.free[at])
+		q.free = append([]Issue{}, append(slices.Clone(q.free[:at]), q.free[at+1:]...)...)
 	}
 	if q.claims[n] == "" {
 		q.claims[n] = worker
@@ -98,6 +111,8 @@ type slowBuilder struct {
 	starts    []string // the titles, in order
 	do        func(ctx context.Context, title string) error
 	probe     error
+	choice    string   // the answer of a read-only run
+	prompts   []string // of read-only runs
 	allowance func() (Allowance, error)
 }
 
@@ -113,6 +128,9 @@ func (b *slowBuilder) Allowance(context.Context) (Allowance, error) {
 func (b *slowBuilder) Run(ctx context.Context, brief Brief) (Answer, error) {
 	b.mu.Lock()
 	b.starts = append(b.starts, brief.Title)
+	if brief.ReadOnly {
+		b.prompts = append(b.prompts, brief.Prompt)
+	}
 	b.mu.Unlock()
 	select {
 	case <-ctx.Done():
@@ -123,6 +141,9 @@ func (b *slowBuilder) Run(ctx context.Context, brief Brief) (Answer, error) {
 		if err := b.do(ctx, brief.Title); err != nil {
 			return Answer{}, err
 		}
+	}
+	if brief.ReadOnly {
+		return Answer{Text: b.choice, Model: "m"}, nil
 	}
 	return Answer{Text: `{"answer":"done","commit":"c","report":"r"}`, Model: "m"}, nil
 }
@@ -576,7 +597,8 @@ func TestServeLeavesACutOffClaim(t *testing.T) {
 	q := newQueue(labelled(1, "agent-job"))
 	h := newHost(t, q, "a-1", "a-2")
 	h.busy, h.later = map[string]bool{}, map[string]time.Time{}
-	c := h.waiting(t.Context())[0]
+	jobs, _ := h.waiting(t.Context())
+	c := jobs[0]
 	q.down = errors.New("no connection")
 	h.start(t.Context(), "a-1", c, false)
 	q.down = nil

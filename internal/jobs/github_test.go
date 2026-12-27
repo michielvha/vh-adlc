@@ -25,6 +25,7 @@ type fakeGitHub struct {
 	paused   string
 	seen     string // the repository's visibility
 	requests int
+	path     string                  // the arguments of the last request
 	before   func(request int) error // runs before a request is applied
 	after    func(request int) error // runs after it was applied
 	graph    func()                  // runs when the issue is read
@@ -74,6 +75,7 @@ func (f *fakeGitHub) say(author, body string) {
 
 func (f *fakeGitHub) run(_ context.Context, stdin []byte, args ...string) ([]byte, error) {
 	f.requests++
+	f.path = strings.Join(args, " ")
 	n := f.requests
 	f.now = f.now.Add(time.Second)
 	if f.before != nil {
@@ -187,7 +189,7 @@ func (f *fakeGitHub) graphql() []byte {
 	if !f.issue.LastEditedAt.IsZero() {
 		node["lastEditedAt"] = f.issue.LastEditedAt
 	}
-	b, err := json.Marshal(map[string]any{"data": map[string]any{"repository": map[string]any{"visibility": f.seen, "issue": node}}})
+	b, err := json.Marshal(map[string]any{"data": map[string]any{"repository": map[string]any{"visibility": f.seen, "issue": node, "issues": map[string]any{"nodes": []any{node}}}}})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -673,5 +675,34 @@ func TestPaused(t *testing.T) {
 func TestResultTextLimit(t *testing.T) {
 	if n := len([]rune(resultText(first, strings.Repeat("é", 100_000)))); n > 65_536 {
 		t.Errorf("%d characters, more than GitHub accepts", n)
+	}
+}
+
+func TestCandidates(t *testing.T) {
+	f := newFake(t)
+	pick := Pick{Labels: []string{"bug"}}
+	list := func() []Issue {
+		t.Helper()
+		got, err := f.client().Candidates(t.Context(), pick)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := list(); len(got) != 0 {
+		t.Errorf("candidates = %+v, want none of a stranger", got)
+	}
+	f.pickable()
+	if got := list(); len(got) != 1 || got[0].Body != "first text" {
+		t.Errorf("candidates = %+v, want the writer's bug", got)
+	}
+	f.before = func(int) error {
+		if strings.Contains(f.path, "collaborators") {
+			return errTest
+		}
+		return nil
+	}
+	if got, err := f.client().Candidates(t.Context(), pick); err == nil {
+		t.Errorf("candidates = %+v although the permission could not be read", got)
 	}
 }

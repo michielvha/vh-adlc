@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -237,6 +238,30 @@ issues(first:50,after:$after,states:OPEN,labels:$labels,orderBy:{field:CREATED_A
 		}
 		after = page.PageInfo.EndCursor
 	}
+}
+
+// Candidates lists the issues that the service may choose itself, the most
+// wanted label first and then the lowest number.
+func (g *GitHub) Candidates(ctx context.Context, p Pick) ([]Issue, error) {
+	issues, err := g.Issues(ctx, p.Labels...)
+	if err != nil {
+		return nil, err
+	}
+	may := g.permission(ctx)
+	issues = slices.DeleteFunc(issues, func(i Issue) bool {
+		if err != nil {
+			return true
+		}
+		var ok bool
+		ok, err = Pickable(i, p, g.Labels, may)
+		return !ok
+	})
+	if err != nil {
+		return nil, err
+	}
+	rank := func(i Issue) int { return slices.IndexFunc(p.Labels, i.Has) }
+	slices.SortFunc(issues, func(a, b Issue) int { return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(a.Number, b.Number)) })
+	return issues, nil
 }
 
 func (g *GitHub) comments(ctx context.Context, number int) ([]Comment, error) {

@@ -26,6 +26,7 @@ const (
 type Queue interface {
 	Paused(ctx context.Context) (bool, error)
 	Issues(ctx context.Context, labels ...string) ([]Issue, error)
+	Candidates(ctx context.Context, p Pick) ([]Issue, error)
 	Take(ctx context.Context, number int, worker string, pick *Pick) (Taken, error)
 	Finish(ctx context.Context, number int, request string, ready bool, report string) error
 }
@@ -324,7 +325,8 @@ type candidate struct {
 
 // takeNext takes the first waiting job that this host can build now.
 func (s *Service) takeNext(ctx context.Context, worker string) bool {
-	for _, c := range s.waiting(ctx) {
+	jobs, open := s.waiting(ctx)
+	for _, c := range jobs {
 		// A label that names no builder is settled by taking the job: a person
 		// gets it back with the reason.
 		if b, reason := c.rules.Settings.BuilderFor(c.issue); reason == "" && !s.ready(ctx, b) {
@@ -334,15 +336,28 @@ func (s *Service) takeNext(ctx context.Context, worker string) bool {
 			return true
 		}
 	}
+	if len(jobs) > 0 {
+		return false
+	}
+	for _, r := range open {
+		if r.rules.Settings.Pick != nil && s.pick(ctx, worker, r) {
+			return true
+		}
+	}
 	return false
 }
 
+// source is a repository that takes new jobs now.
+type source struct {
+	repo  string
+	rules Rules
+}
+
 // waiting lists the jobs of all repositories that take new ones, in the order
-// to run them.
-func (s *Service) waiting(ctx context.Context) []candidate {
-	var out []candidate
+// to run them, and those repositories.
+func (s *Service) waiting(ctx context.Context) (out []candidate, open []source) {
 	for _, repo := range s.Repos {
-		if err := s.list(ctx, repo, &out); err != nil && ctx.Err() == nil {
+		if err := s.list(ctx, repo, &out, &open); err != nil && ctx.Err() == nil {
 			s.log("%s takes no jobs now: %v", repo, err)
 		}
 	}
@@ -355,10 +370,10 @@ func (s *Service) waiting(ctx context.Context) []candidate {
 		}
 		return cmp.Compare(a.issue.Number, b.issue.Number)
 	})
-	return out
+	return out, open
 }
 
-func (s *Service) list(ctx context.Context, repo string, out *[]candidate) error {
+func (s *Service) list(ctx context.Context, repo string, out *[]candidate, open *[]source) error {
 	rules, err := s.Rules(ctx, repo)
 	if err != nil {
 		return err
@@ -378,6 +393,7 @@ func (s *Service) list(ctx context.Context, repo string, out *[]candidate) error
 	if err != nil {
 		return err
 	}
+	*open = append(*open, source{repo, rules})
 	for _, i := range Order(issues, rules.Settings.Labels) {
 		*out = append(*out, candidate{repo: repo, issue: i, first: i.Has(rules.Settings.Labels.Priority), rules: rules})
 	}

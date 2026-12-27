@@ -73,6 +73,8 @@ type Brief struct {
 	Schema json.RawMessage // the form of the answer
 	Env    map[string]string
 	Limit  time.Duration
+	// ReadOnly keeps the run from writing anywhere, also in Dir.
+	ReadOnly bool
 }
 
 // Answer is the last message of a finished run.
