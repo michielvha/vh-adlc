@@ -518,10 +518,11 @@ func exportTree(ctx context.Context, dir, commit, dest string) error {
 }
 
 func unpackTree(archive *tar.Reader, root *os.Root) error {
+	links := map[string]string{}
 	for {
 		h, err := archive.Next()
 		if errors.Is(err, io.EOF) {
-			return nil
+			return plainLinks(root, links)
 		}
 		if err != nil {
 			return err
@@ -532,6 +533,7 @@ func unpackTree(archive *tar.Reader, root *os.Root) error {
 		case tar.TypeDir:
 			err = root.Mkdir(h.Name, 0o755)
 		case tar.TypeSymlink:
+			links[h.Name] = h.Linkname
 			err = root.Symlink(h.Linkname, h.Name)
 		case tar.TypeReg:
 			f, err := root.OpenFile(h.Name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, h.FileInfo().Mode().Perm())
@@ -549,6 +551,21 @@ func unpackTree(archive *tar.Reader, root *os.Root) error {
 			return err
 		}
 	}
+}
+
+// plainLinks makes a file with the target as its text of every link that leads
+// to nothing inside the tree. The reviewer reads the export where its own login
+// is also in reach, and a job must not be able to point it there.
+func plainLinks(root *os.Root, links map[string]string) error {
+	for name, target := range links {
+		if _, err := root.Stat(name); err == nil {
+			continue
+		}
+		if err := errors.Join(root.Remove(name), root.WriteFile(name, []byte(target), 0o600)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Deliver puts a commit of the job branch into the checkout and, unless mode is

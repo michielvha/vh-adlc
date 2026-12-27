@@ -58,6 +58,17 @@ func TestRepoCommitsAndExportsTheJobTree(t *testing.T) {
 	if err := os.Symlink("docs/examples/sample.txt", filepath.Join(path, "sample-link")); err != nil {
 		t.Fatal(err)
 	}
+	outside := filepath.Join(t.TempDir(), "login")
+	writeRepoFile(t, filepath.Dir(outside), "login", "planted", 0o600)
+	away := map[string]string{
+		"absolute": outside, "chain": "absolute", "missing": "nowhere", "own": filepath.Join(path, "result.txt"),
+		"docs/up": "../../change.diff",
+	}
+	for name, target := range away {
+		if err := os.Symlink(target, filepath.Join(path, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	commit, err := job.Commit(ctx, "Build result")
 	if err != nil {
 		t.Fatal(err)
@@ -91,6 +102,13 @@ func TestRepoCommitsAndExportsTheJobTree(t *testing.T) {
 	assertRepoFile(t, export, "docs/examples/sample.txt", "nested\n")
 	if target, err := os.Readlink(filepath.Join(export, "sample-link")); err != nil || target != "docs/examples/sample.txt" {
 		t.Fatalf("exported symlink target = %q, %v", target, err)
+	}
+	for name, target := range away {
+		// A link to such a link may stay, because it now ends at the text.
+		b, err := os.ReadFile(filepath.Join(export, name))
+		if err != nil || string(b) != target && (name != "chain" || string(b) != outside) {
+			t.Errorf("a link that leads away: %s holds %q, %v; want its target %q", name, b, err, target)
+		}
 	}
 	info, err := os.Stat(filepath.Join(export, "result.txt"))
 	if err != nil || info.Mode().Perm()&0o111 == 0 {
