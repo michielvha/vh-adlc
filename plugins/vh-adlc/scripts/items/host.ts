@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { Run } from "../branches/branches";
+import { carried } from "./remote";
 
 const inside = (path: string, dir: string) => path === dir || path.startsWith(`${dir}/`);
 /** Whether a command line names something in the folder, as a script that was started from there does. */
@@ -30,6 +31,6 @@ export function busy(run: Run, dir: string): number[] {
 }
 
 export function capacity(run: Run, folder: string): { ok: boolean; detail: string } {
-  const r = run(["bash", join(import.meta.dir, "../host/capacity.sh"), folder, process.env.TMPDIR || "/tmp"]);
+  const r = run(["bash", ...(carried() ? ["-c", carried()!.capacity, "capacity"] : [join(import.meta.dir, "../host/capacity.sh")]), folder, process.env.TMPDIR || "/tmp"]);
   return { ok: r.code === 0, detail: r.stdout.split("\n").filter(line => line.startsWith("blocked")).join("; ") || r.stderr.trim() || "the capacity check failed" };
 }

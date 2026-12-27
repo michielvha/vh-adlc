@@ -1,4 +1,4 @@
-import { basename, join, resolve } from "node:path";
+import { basename, join } from "node:path";
 import type { Run } from "../branches/branches";
 import { readYAML } from "../settings-file";
 import type { Settings } from "./item";
@@ -14,7 +14,8 @@ function record(value: unknown, field: string, known: string[]): Record<string, 
   return value as Record<string, unknown>;
 }
 
-/** The settings on the fetched default branch, or undefined when the repository has none. `repo` is the main checkout. */
+/** The settings on the fetched default branch, or undefined when the repository has none. `repo` is the main checkout.
+ * `worktrees` stays as written, relative to the main checkout, because each host has its own. */
 export function settings(run: Run, repo: string, main: string): Settings | undefined {
   const git = (...args: string[]) => run(["git", "-C", repo, ...args]);
   const tip = git("rev-parse", "--verify", "--quiet", `refs/remotes/origin/${main}^{commit}`);
@@ -37,5 +38,5 @@ export function settings(run: Run, repo: string, main: string): Settings | undef
     if (typeof create !== "string" || !create.trim() || typeof remove !== "string" || !remove.trim()) return fail(`resource ${name} needs a create and a remove command`);
     resources[name] = { create, remove };
   }
-  return { revision, scripts, resources, disposable: texts(v.disposable ?? [], "disposable"), max_running: max as number, worktrees: resolve(repo, folder) };
+  return { revision, scripts, resources, disposable: texts(v.disposable ?? [], "disposable"), max_running: max as number, worktrees: folder };
 }

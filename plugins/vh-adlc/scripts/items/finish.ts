@@ -7,8 +7,8 @@ export interface Result { name: string; complete: boolean; removed: string[]; ke
 export interface FinishOptions { into?: string; word?: string; relation?: boolean }
 type Proof = { how: string; tip: string; merged: boolean } | { reason: string };
 
-const said = (error: unknown) => error instanceof Error ? error.message : String(error);
-const tipOf = (checkout: Checkout, branch: string) => checkout.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`], true).trim();
+export const said = (error: unknown) => error instanceof Error ? error.message : String(error);
+export const tipOf = (checkout: Checkout, branch: string) => checkout.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`], true).trim();
 
 /** Ends one item: its chats, resources, worktree and branch, in that order. Each step may already be done. */
 export function finish(c: Context, name: string, o: FinishOptions = {}): Result {
@@ -73,7 +73,7 @@ export function finishReady(c: Context): Result[] {
   return results;
 }
 
-function prove(c: Context, checkout: Checkout, item: Item, tip: string, o: FinishOptions): Proof {
+export function prove(c: Context, checkout: Checkout, item: Item, tip: string, o: FinishOptions): Proof {
   if (!tip) return { reason: `branch ${item.branch} is gone and no ending is on record` };
   if (o.into && item.ends === "word") return { reason: "ends by a word, so it cannot go into another item" };
   if (o.word !== undefined && !o.relation && c.chat !== item.owner) return { reason: `only its responsible chat ${item.owner} can end it by a word` };
@@ -97,7 +97,7 @@ function prove(c: Context, checkout: Checkout, item: Item, tip: string, o: Finis
 }
 
 /** Everything that keeps the worktree. Read before anything is removed, so a kept item stays whole. */
-function holding(c: Context, checkout: Checkout, item: Item): string[] {
+export function holding(c: Context, checkout: Checkout, item: Item): string[] {
   const running = item.chats.filter(chat => c.running(chat.id)).map(chat => `${chat.harness} chat ${chat.id} still runs: archive it, then run finish again`);
   if (!item.worktree) return running;
   const trees = worktrees(checkout), tree = trees.find(t => t.path === item.worktree);

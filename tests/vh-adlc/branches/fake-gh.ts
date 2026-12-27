@@ -9,6 +9,7 @@ const args = process.argv.slice(2);
 appendFileSync(path + ".calls", JSON.stringify(args) + "\n");
 const method = args.includes("-X") ? args[args.indexOf("-X") + 1] : "GET";
 const endpoint = args.find((arg, i) => i > 0 && arg.startsWith("repos/"));
+if ((args[0] === "pr" || args[0] === "issue") && args[1] === "list") { process.stdout.write("[]\n"); process.exit(0); }
 if (args[0] !== "api" || !endpoint) { process.stderr.write("unexpected fixture request"); process.exit(1); }
 if (state.fail?.some(prefix => endpoint.startsWith(prefix))) { process.stderr.write("fixture API refusal"); process.exit(1); }
 const [route, query = ""] = endpoint.split("?");

@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { busy } from "../../../plugins/vh-adlc/scripts/items/host";
 import { spawn } from "../../../plugins/vh-adlc/scripts/branches/branches";
@@ -17,7 +17,7 @@ function setup(settings = "schema_version: 1\nworktrees: ../trees\n") {
   writeFileSync(join(bin, "gh"), `#!/bin/sh\nexec "${process.execPath}" "${fakeGh}" "$@"\n`); chmodSync(join(bin, "gh"), 0o755);
   const env = (chat: Record<string, string>) => {
     const { CLAUDE_CODE_SESSION_ID: _a, CODEX_THREAD_ID: _b, ...rest } = process.env;
-    return { ...rest, PATH: `${bin}:${process.env.PATH}`, BRANCHES_FIXTURE: join(f.dir, "github.json"), XDG_STATE_HOME: join(f.dir, "xdg"), CLAUDE_CONFIG_DIR: join(f.dir, "claude"), CODEX_HOME: join(f.dir, "codex"), VH_ADLC_MIN_FREE_GIB: "0", VH_ADLC_MAX_USED_PCT: "101", VH_ADLC_MAX_LOAD_PER_CPU: "9999", ...chat };
+    return { ...rest, PATH: `${bin}:${process.env.PATH}`, BRANCHES_FIXTURE: join(f.dir, "github.json"), XDG_STATE_HOME: join(f.dir, "xdg"), CLAUDE_CONFIG_DIR: join(f.dir, "claude"), CODEX_HOME: join(f.dir, "codex"), XDG_CONFIG_HOME: join(f.dir, "config"), VH_ADLC_MIN_FREE_GIB: "0", VH_ADLC_MAX_USED_PCT: "101", VH_ADLC_MAX_LOAD_PER_CPU: "9999", ...chat };
   };
   return (cwd: string, args: string[], chat: Record<string, string> = { CODEX_THREAD_ID: "boss" }) => {
     const r = Bun.spawnSync(["bun", cli, ...args, "--repository", "acme/demo"], { cwd, env: env(chat), stdout: "pipe", stderr: "pipe" });
@@ -76,4 +76,37 @@ test("a process in a folder, or one started from a file there, uses it", async (
   await Bun.sleep(200);
   try { const seen = busy(spawn, dir); expect(seen).toContain(at.pid); expect(seen).toContain(from.pid); expect(seen).not.toContain(process.pid); expect(busy(spawn, `${dir}-other`)).toEqual([]); }
   finally { at.kill(); from.kill(); }
+});
+
+/** A second host: `ssh far COMMAND` runs the command with another home, state folder and checkout; `ssh off` never connects. */
+function far() {
+  const home = join(f.dir, "far"), work = join(home, "work"), ssh = join(f.dir, "bin/ssh"); mkdirSync(home);
+  git(home, "clone", "-q", "--no-local", f.origin, work);
+  writeFileSync(ssh, `#!/bin/sh\nwhile [ "$1" = -o ]; do shift 2; done\n[ "$1" = far ] || { echo "ssh: connect to host $1: timed out" >&2; exit 255; }\nshift; cd "${home}" || exit 1\nHOME="${home}" XDG_STATE_HOME="${home}/state" CLAUDE_CONFIG_DIR="${home}/claude" CODEX_HOME="${home}/codex" exec sh -c "$1"\n`); chmodSync(ssh, 0o755);
+  mkdirSync(join(f.dir, "config/vh-adlc"), { recursive: true }); writeFileSync(join(f.dir, "config/vh-adlc/hosts"), "# mine\nfar\noff\n");
+  return work;
+}
+
+test("one command starts, shows and finishes items on another host, and names a host that does not answer", () => {
+  const run = setup("schema_version: 1\nworktrees: ../trees\nscripts: [db.sh]\nresources:\n  db: { create: sh db.sh up, remove: sh db.sh down }\n");
+  writeFileSync(join(f.work, "db.sh"), `[ "$1" = up ] && touch "$HOME/$VH_ADLC_ITEM.db" || rm -f "$HOME/$VH_ADLC_ITEM.db"\n`); commit(f.work, "db"); git(f.work, "push", "-q", "origin", "main");
+  const work = far(), home = join(f.dir, "far"), here = (args: string[]) => run(f.work, args, { CODEX_THREAD_ID: "boss", HOME: f.dir });
+  const made = here(["start", "two", "--purpose", "it's \"quoted\" $HOME", "--resource", "db", "--host", "far"]);
+  expect(made).toMatchObject({ code: 0, err: "" });
+  const tree = join(home, "trees/two"); expect(existsSync(tree)).toBe(true); expect(existsSync(join(home, "two.db"))).toBe(true);
+  expect(JSON.parse(readFileSync(join(home, "state/vh-adlc/items/acme-demo/two.json"), "utf8"))).toMatchObject({ owner: "boss", purpose: "it's \"quoted\" $HOME" });
+  expect(here(["start", "x", "--purpose", "p", "--host", "off"]).err).toContain("timed out");
+  commit(tree, "two"); git(work, "push", "-q", "origin", "two:main");
+  const page = here(["status", "--hosts"]).out;
+  expect(page).toMatch(/Finished, not cleaned \(1\)\n  far  two/); expect(page).toContain("off  ssh: connect to host off: timed out"); expect(page).toContain("Result: incomplete");
+  const done = here(["finish", "--ready", "--hosts"]);
+  expect(done.code).toBe(1); expect(done.out).toContain("two: finished"); expect(done.out).toContain("not reached"); expect(existsSync(tree)).toBe(false); expect(existsSync(join(home, "two.db"))).toBe(false);
+}, 30000);
+
+test("status and the adopt list can be read before a repository uses work items; registering cannot", () => {
+  const run = setup(); git(f.work, "rm", "-q", ".vh-adlc/items.yaml"); commit(f.work, "off"); git(f.work, "push", "-q", "origin", "main");
+  git(f.work, "worktree", "add", "-q", "-b", "old", join(f.dir, "old"), "main");
+  expect(run(f.work, ["status"]).out).toContain("old [old]");
+  const list = join(f.dir, "list.json"); expect(run(f.work, ["adopt", "--output", list]).out).toContain("on main: 1");
+  expect(run(f.work, ["adopt", "--from", list])).toMatchObject({ code: 2 });
 });

@@ -29,6 +29,8 @@ export interface Context {
   busy: (path: string) => number[];
   /** Whether a chat still runs. Throws when this host cannot tell. */
   running: (id: string) => boolean;
+  /** What a chat waits for, such as a permission prompt. */
+  waiting?: (id: string) => string | undefined;
   /** Archives a Codex chat. Throws unless it is in the archive afterwards. */
   archive: (chat: Chat) => void;
 }

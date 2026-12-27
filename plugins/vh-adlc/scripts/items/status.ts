@@ -1,0 +1,67 @@
+import { Checkout, worktrees } from "../branches/branches";
+import { holding, prove, said, tipOf } from "./finish";
+import type { Forge } from "./forge";
+import { items, type Context, type Item } from "./item";
+
+export interface Row { name: string; purpose: string; state: "finished" | "open"; notes: string[]; next?: string }
+export interface HostStatus { host: string; items: Row[]; unregistered: { path: string; branch?: string }[]; unread: string[] }
+
+/** Everything about the items of one host. It writes no record, removes nothing and moves no branch. */
+export function status(c: Context, forge: Forge, host: string): HostStatus {
+  const result: HostStatus = { host, items: [], unregistered: [], unread: [] };
+  let checkout: Checkout, trees: ReturnType<typeof worktrees>, all: Item[];
+  try {
+    checkout = new Checkout({ repo: c.repo, repository: c.repository, run: c.run }); trees = worktrees(checkout); all = items(c);
+  } catch (error) { return { ...result, unread: [said(error)] }; }
+  const known = new Set(all.map(item => item.worktree));
+  result.unregistered = trees.slice(1).filter(tree => !known.has(tree.path)).map(({ path, branch }) => ({ path, ...(branch ? { branch } : {}) }));
+  for (const item of all) try { result.items.push(row(c, checkout, item, forge)); } catch (error) {
+    result.items.push({ name: item.name, purpose: item.purpose, state: "open", notes: ["not read"] });
+    result.unread.push(`${item.name}: ${said(error)}`);
+  }
+  return result;
+}
+
+function row(c: Context, checkout: Checkout, item: Item, forge: Forge): Row {
+  const base = { name: item.name, purpose: item.purpose }, chats = item.chats.filter(chat => c.running(chat.id));
+  if (item.into && !item.worktree) return { ...base, state: "open", notes: [`in ${item.into}, and ends with it`, ...item.chats.map(chat => `archive Claude chat ${chat.id}`)] };
+  if (item.ended || !("reason" in prove(c, checkout, item, tipOf(checkout, item.branch), {}))) {
+    const waiting = item.bare ? item.chats.map(chat => `archive Claude chat ${chat.id}`) : [];
+    return { ...base, state: "finished", notes: [...holding(c, checkout, item), ...waiting], next: item.bare && item.chats[0] ? `finish --archived ${item.chats[0].id}` : `finish ${item.name}` };
+  }
+  const notes = item.ends === "word" ? ["ends by a word"] : [];
+  for (const chat of chats) notes.push(`${chat.harness} chat ${chat.id} runs${c.waiting?.(chat.id) ? `, waits for: ${c.waiting(chat.id)}` : ""}`);
+  if (!chats.length && item.worktree) {
+    const read = (...args: string[]) => checkout.git(["--no-optional-locks", "-C", item.worktree!, ...args]).split("\n").filter(Boolean).length;
+    const loose = read("log", "--format=%H", item.branch, "--not", "--remotes", item.start), changed = read("status", "--porcelain");
+    if (loose) notes.push(`${loose} commit${loose > 1 ? "s" : ""} not pushed`);
+    if (changed) notes.push(`${changed} changed file${changed > 1 ? "s" : ""}`);
+  }
+  const open = forge.open.filter(pull => pull.branch === item.branch);
+  for (const pull of open) {
+    if (pull.conflict) notes.push(`#${pull.number} conflicts with its base`);
+    if (pull.failing.length) notes.push(`#${pull.number} fails: ${pull.failing.join(", ")}`);
+  }
+  if (!open.length) for (const pull of forge.closed) if (pull.branch === item.branch && !item.earlier.includes(pull.number)) notes.push(`#${pull.number} was closed without a merge`);
+  if (item.waits) notes.push(forge.cleared.includes(item.waits) ? `no longer waits for ${item.waits}` : `waits for ${item.waits}`);
+  return { ...base, state: "open", notes };
+}
+
+/** `clean` needs every read to have worked and nothing to be left. */
+export function verdict(hosts: HostStatus[], forge: Forge): "clean" | "left" | "incomplete" {
+  if (forge.unread.length || hosts.some(h => h.unread.length)) return "incomplete";
+  return forge.decisions.length || hosts.some(h => h.items.length || h.unregistered.length) ? "left" : "clean";
+}
+
+export function render(hosts: HostStatus[], forge: Forge): string {
+  const lines: string[] = [], section = (title: string, rows: string[]) => { if (rows.length) lines.push(`${title} (${rows.length})`, ...rows.map(r => `  ${r}`), ""); };
+  const rows = (state: Row["state"]) => hosts.flatMap(h => h.items.filter(i => i.state === state).map(i => `${h.host}  ${i.name}: ${[i.purpose, ...i.notes].join("; ")}${i.next ? ` -> ${i.next}` : ""}`));
+  section("Finished, not cleaned", rows("finished"));
+  section("Open", rows("open"));
+  section("Not registered", hosts.flatMap(h => h.unregistered.map(t => `${h.host}  ${t.path}${t.branch ? ` [${t.branch}]` : ""}`)));
+  section("Waits for the owner", [...forge.decisions].sort((a, b) => Number(!a.reply) - Number(!b.reply)).map(d => `#${d.number} ${d.title}: ${d.reply ? `reply "${d.reply}"` : "no reply line yet"}  ${d.url}`));
+  const unread = [...forge.unread, ...hosts.flatMap(h => h.unread.map(u => `${h.host}  ${u}`))];
+  section("Not read", unread);
+  if (forge.decisions.length && !unread.length && !hosts.some(h => h.items.length || h.unregistered.length)) lines.push("Everything left waits for you.");
+  return [...lines, `Result: ${verdict(hosts, forge)}`].join("\n");
+}
