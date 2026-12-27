@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Accepted again by the owner on 2026-12-27 at 13cb2e28; implementation continues on feat/seo-answer-engine-readiness with T12 to T18."
+status: draft
+status_description: "Being revised on feat/seo-answer-engine-readiness to bring the generic vh-adlc skill into scope, because the cold-start trial went online before it read the shared references; waits for a spec review and the owner's renewed acceptance."
 issue: null
 branch: feat/seo-answer-engine-readiness
 goal: "A vh-adlc-seo assessment reports whether a site describes its product clearly enough for an answer engine to identify it: its entity markup, its official profiles on other hosts, its machine-readable files and three of their response headers, its user-fetcher access and its answer content, each as a named check with evidence."
