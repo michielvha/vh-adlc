@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Accepted by the owner on 2026-12-27 at 673af46a. The service, its commands, the skill and the guide are built, and most of the live procedure has passed on two hosts. The live update of AC-27 follows right after the first release with jobs."
+status: draft
+status_description: "Back to draft on 2026-12-27 to answer review R-6. The service is built and most of the live procedure has passed; its behavior does not change."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
