@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-27 at bb6a4dc9 after advisory review R-5; the code is on the feature branch and its live proof is open."
+status: in-progress
+status_description: "Accepted by the owner on 2026-12-27 at bb6a4dc9. The service and its commands are built and tested without a model; the skill, the guide and the live procedure are open."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -536,19 +536,32 @@ clients and installed services on Linux hosts.
 
 ## Tasks
 
-- [ ] T9 `internal/jobs/settings_test.go`, `internal/jobs/settings.go` - strict settings with defaults, refused paths and refused review models and builders; its tests pass (AC-15, AC-19, AC-20, AC-23, AC-29, AC-30)
-- [ ] T10 `internal/jobs/queue_test.go`, `internal/jobs/queue.go` - order, label trust, edits after the label, who wrote the text and which claim wins; its tests pass (AC-13, AC-14, AC-22, AC-30)
-- [ ] T11 `internal/jobs/host.go`, `internal/jobs/unit_test.go`, `internal/jobs/unit.go` - the interface to the system, transient units, the permission profile, the reviewer's unit and the refusal elsewhere; the process and sandbox tests pass (AC-15, AC-16, AC-28)
-- [ ] T18 `internal/jobs/repo_test.go`, `internal/jobs/repo.go` - the service's own copy, worktrees, commits, exports and delivery without the user's Git configuration; its tests pass (AC-15, AC-18, AC-19)
-- [ ] T19 `internal/jobs/github_test.go`, `internal/jobs/github.go` - reading issues, taking and closing a job; its tests pass (AC-14, AC-16, AC-22, AC-30)
-- [ ] T23 `internal/jobs/builder_test.go`, `internal/jobs/builder.go` - the interface, the table and which builder a job gets; its tests pass (AC-29)
-- [ ] T20 `internal/jobs/codex_test.go`, `internal/jobs/codex.go` - the Codex builder: a run through the app-server, its answer, its name and section, and the allowance; its tests pass (AC-15, AC-17, AC-25)
-- [ ] T12 `internal/jobs/job_test.go`, `internal/jobs/job.go` - one job in steps, with checks, reviews and fix rounds; its tests pass (AC-13, AC-18, AC-24)
-- [ ] T13 `internal/jobs/serve_test.go`, `internal/jobs/serve.go` - workers, the reviewer, the allowance and restarts; its tests pass (AC-13, AC-16, AC-17, AC-22)
-- [ ] T14 `internal/jobs/pick_test.go`, `internal/jobs/pick.go` - picking an issue; its tests pass (AC-20)
-- [ ] T21 `internal/jobs/status_test.go`, `internal/jobs/status.go` - the status output; its tests pass (AC-26)
-- [ ] T22 `internal/jobs/update_test.go`, `internal/jobs/update.go` - finding, checking and switching to a new version; its tests pass (AC-27)
-- [ ] T15 `cmd/vh-adlc/main_test.go`, `cmd/vh-adlc/main.go`, `internal/jobs/install.go` - the commands and the service file; its tests pass (AC-12, AC-16)
+- [x] T9 `internal/jobs/settings_test.go`, `internal/jobs/settings.go` - strict settings with defaults, refused paths and refused review models and builders; its tests pass (AC-15, AC-19, AC-20, AC-23, AC-29, AC-30)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with the settings and refusal cases.
+- [x] T10 `internal/jobs/queue_test.go`, `internal/jobs/queue.go` - order, label trust, edits after the label, who wrote the text and which claim wins; its tests pass (AC-13, AC-14, AC-22, AC-30)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with the order, trust and claim cases.
+- [x] T11 `internal/jobs/host.go`, `internal/jobs/unit_test.go`, `internal/jobs/unit.go`, `internal/jobs/codex_box_test.go`, `internal/jobs/codex_box.go`, `internal/jobs/host_other.go` - the interface to the system, transient units, the permission profile, the reviewer's unit and the refusal elsewhere; the process and sandbox tests pass (AC-15, AC-16, AC-28)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and systemd, no model: pass. The cases cover the sandbox, each broken bound, planted user settings, the unit's end by limit, stop, SIGTERM and SIGKILL, and the reviewer's unit.
+- [x] T18 `internal/jobs/repo_test.go`, `internal/jobs/repo.go`, `internal/jobs/tree_test.go`, `internal/jobs/tree.go` - the service's own copy, worktrees, commits, exports and delivery without the user's Git configuration; its tests pass (AC-15, AC-18, AC-19)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, against real Git repositories. Planted defects in the delivery and the tree were caught.
+- [x] T19 `internal/jobs/github_test.go`, `internal/jobs/github.go` - reading issues, taking and closing a job; its tests pass (AC-14, AC-16, AC-22, AC-30)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, against a stand-in for `gh`. The real GitHub answer is read in T17.
+- [x] T23 `internal/jobs/builder_test.go`, `internal/jobs/builder.go` - the interface, the table and which builder a job gets; its tests pass (AC-29)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with two stand-in builders.
+- [x] T20 `internal/jobs/codex_test.go`, `internal/jobs/codex.go` - the Codex builder: a run through the app-server, its answer, its name and section, and the allowance; its tests pass (AC-15, AC-17, AC-25)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, against a stand-in app-server; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and systemd, no model: pass. No model has run yet, which is T17.
+- [x] T12 `internal/jobs/job_test.go`, `internal/jobs/job.go` - one job in steps, with checks, reviews and fix rounds; its tests pass (AC-13, AC-18, AC-24)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with checks, reviews, fix rounds and steps.
+- [x] T13 `internal/jobs/serve_test.go`, `internal/jobs/serve.go`, `internal/jobs/review_test.go`, `internal/jobs/review.go`, `internal/jobs/review_clients.go` - workers, the reviewer, the allowance and restarts; its tests pass (AC-13, AC-16, AC-17, AC-22)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; both real review clients start in the closed unit, accept the arguments and stop only at the missing login. A review with a model is T17.
+- [x] T14 `internal/jobs/pick_test.go`, `internal/jobs/pick.go` - picking an issue; its tests pass (AC-20)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with the candidate and race cases.
+- [x] T21 `internal/jobs/status_test.go`, `internal/jobs/status.go` - the status output; its tests pass (AC-26)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with a folder in each state.
+- [x] T22 `internal/jobs/update_test.go`, `internal/jobs/update.go` - finding, checking and switching to a new version; its tests pass (AC-27)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; planted defects in finding, putting and restoring a version were caught.
+- [x] T15 `cmd/vh-adlc/main.go`, `internal/jobs/command_test.go`, `internal/jobs/command.go`, `internal/jobs/harnesses.go`, `internal/jobs/unit_service.go` - the commands and the service file; its tests pass (AC-12, AC-16)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with one job from its label to its branch through the commands; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and systemd, no model: pass, with an installed unit that fails three times and is brought back. Twenty planted defects were caught. A first run showed the proof of the host waiting for the detached child, so that it passed a host that leaves one; it now fails there.
 - [ ] T16 `plugins/vh-adlc/skills/vh-adlc-jobs/SKILL.md`, `plugins/vh-adlc/references/jobs.md`, `docs/user-guides/agent-jobs.md`, `tests/vh-adlc/check.test.ts` - the skill and the guide, which says that users check their provider's terms; the package checker passes (AC-21, AC-30)
 - [ ] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26, AC-27, AC-30)
 
