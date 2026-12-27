@@ -8,6 +8,8 @@ covers:
   - plugins/vh-adlc/skills/vh-adlc-seo/
   - plugins/vh-adlc/agents/vh-adlc-seo.agent.md
   - plugins/vh-adlc/references/seo.md
+  - plugins/vh-adlc/references/loop.md
+  - plugins/vh-adlc/references/lifecycle.md
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
   - plugins/vh-adlc/.antigravity-plugin/plugin.json
@@ -15,6 +17,8 @@ covers:
   - .agents/plugins/marketplace.json
   - docs/user-guides/workflows.md
   - docs/reference/compatibility.md
+  - docs/reference/operations.md
+  - docs/get-started/installation.md
   - tests/vh-adlc/seo.test.ts
   - tests/vh-adlc/seo-answer-engine/
 ---
@@ -60,27 +64,35 @@ a token are never saved.
 Two limits are stated in Scope: prose statements inside `llms.txt` are quoted for the owner and
 not verified, and only the first instance of a repeated response header is read.
 
-Proof is planned, none observed yet: static checks on the procedure text, and native trials that
-run the assessment against a fixture site and a separate fixture profile origin with seeded
-defects and controls, then grade the report, the session's tool record and the request logs. The
-trials extend the existing native trial harness. No ranking or citation result is promised from
-any check.
+Proof comes from static checks on the procedure text and from native trials, which run the
+assessment against a fixture site and a separate fixture profile origin with seeded defects and
+controls, then grade the report, the session's tool record and the request logs. The checks are
+built and most of the procedure is written. No criterion is proven yet: ten trials passed an earlier
+grader on 2026-12-27, the current grader rejects all ten recordings, and no trial has run on the
+changed procedure. No ranking or citation result is promised from any check.
 
-Acceptance authorizes implementing the procedure, agent, skill, tests, trial fixture and
-documentation changes named here, with a minor plugin version bump. Merging needs separate approval
-and makes the new plugin version available, because hosts install it from `main`. Acceptance does not
-authorize any change to an adopter's site or adapter. The companion feature,
+Acceptance authorizes implementing the procedure, agent, skill, two shared references, tests, trial
+fixture and documentation changes named here, with a minor plugin version bump. Merging needs
+separate approval and makes the new plugin version available, because hosts install it from `main`.
+Acceptance does not authorize any change to an adopter's site or adapter. The companion feature,
 [SEO answer-engine observations](seo-answer-engine-observations.md), covers web search
 observations, measurement and the report layout, and can land before or after this one.
 
-Since the acceptance of 2026-12-25 the six check groups are unchanged. The version bump now covers
-the third plugin manifest, the version test compares with the version on `main` before the merge so
-it keeps passing afterwards, and the installed copy is checked before the merge and again after
-shipping. A profile request now connects only to the public address the run checked, so a hostname
-cannot switch to a private address in between; a host that is reachable only through a proxy becomes
-a coverage gap. The trials gained cases for that, for redaction and for disagreeing descriptions.
-The user guide will hold the full description of the feature. The compatibility record will hold the
-trials, the request boundary and the curl requirement.
+Since the acceptance of 2026-12-26 the six check groups and their verdict rules are unchanged. The
+implementation review R-3 found that an assessment could contact GitHub for vh-adlc's own binary
+before it had checked curl, and that the trial grader accepted wrong reports. This revision changes
+three things:
+
+- An assessment checks curl first and then uses only a cached binary and cached convention pages.
+  When one is missing it stops, changes nothing and gives the owner the setup commands. The cost is
+  an extra setup step on a new machine, and again after a plugin update that needs a newer binary or
+  after a change of the pinned conventions, unless the same binary and pages are already cached.
+- The owner decided on 2026-12-27 to bring two shared references into scope, `loop.md` and
+  `lifecycle.md`. Each gains one sentence for SEO, so a request that names only vh-adlc starts the
+  same way. No other operation changes.
+- Each structured-data and answer row quotes its evidence, a run leaves no scratch file outside its
+  run directory, and the grader checks evidence against what the fixture served. Two trials are new:
+  one for request limits and one for an empty cache.
 
 ### Background
 
@@ -121,6 +133,21 @@ Current state, read at `6c51e274`:
 - Release notes list commit subjects only, and only those that start with `feat:`, `fix:`, `perf:`
   or `refactor:`, with an optional scope (`.goreleaser.yml:53`). A subject with `!` is left out.
 
+Read at `c0e1466a`, after R-3:
+
+- `ensure-vh-adlc.sh` downloads the binary when it is not cached and refuses to with `--offline`
+  (`plugins/vh-adlc/scripts/ensure-vh-adlc.sh:113`), and `vh-adlc knowledge` has the same flag
+  (`cmd/vh-adlc/main.go:226`). The code audit already starts this way
+  (`plugins/vh-adlc/skills/vh-adlc-audit/SKILL.md:13`).
+- `25e30000` gave the SEO skill that start. A generic vh-adlc request reads the shared references
+  first, and those still send it to the online installer: "Clear non-audit requests use the ordinary
+  installer and knowledge procedure" (`plugins/vh-adlc/references/lifecycle.md:25`) and "other
+  operations keep the ordinary procedure below" (`plugins/vh-adlc/references/loop.md:79`).
+- The installation guide says the first operation that needs the binary fetches it
+  (`docs/get-started/installation.md:132`), which an assessment no longer does.
+- In the trial recordings of 2026-12-27, all ten sessions started without `--offline`, and the
+  sessions of `no-profiles` and `fresh-table` wrote scratch files to `/tmp`.
+
 On the assessed site the extra checks found Markdown documentation served as
 `application/octet-stream`, public repositories with no website link, an empty registry
 description, and entity markup with no `sameAs`, publisher or author link. The gap review has the
@@ -140,6 +167,8 @@ retired for a host when its native fetch offers those three controls.
 
 In scope:
 
+- a start that checks curl first and uses only cached copies of vh-adlc's binary and convention
+  pages, whether the request names the SEO operation or only vh-adlc;
 - a three-header allowlist on every site request and probe, and page-wide indexing and snippet
   checks with their crawler scope;
 - three more diagnostic probes, per-provider comparison and a staleness line for the provider
@@ -150,7 +179,7 @@ In scope:
 - `llms.txt` content-type and link checks;
 - an answer-readiness table in the report;
 - native trials with a fixture site and a fixture profile origin;
-- the user guide, compatibility record and version bump.
+- the user guide, operations reference, installation guide, compatibility record and version bump.
 
 Out of scope:
 
@@ -164,6 +193,7 @@ Out of scope:
 - Changes to improvement mode. A finding from these checks routes through it as any other finding
   does.
 - Any promise that a check changes ranking or citation.
+- The start of any other operation. In `loop.md` and `lifecycle.md` only the SEO sentence is added.
 
 Not handled: a profile page that renders its description only with client-side JavaScript; its
 checks are `unknown`, because the run reads initial HTML only.
@@ -198,6 +228,37 @@ Every check row has one of three verdicts: `met`, `not met` or `unknown`. `unkno
 the missing evidence. A `not met` row is also a finding in `findings.json`, whose `observation`
 starts with the check ID.
 
+### Start order
+
+An assessment, and an improvement request, which begins with one, starts in this order:
+
+1. `curl --version`, by itself. Below 7.84.0 the run stops there and names the version it needs;
+   neither the installer nor `knowledge` starts.
+2. `bash <plugin root>/scripts/ensure-vh-adlc.sh --offline`, which returns a verified binary from
+   `PATH` or the cache, or fails without a request.
+3. `vh-adlc knowledge --offline` with the convention pages the skill names and any page of the pinned
+   docs the repository's instructions link.
+
+When the binary or a page is not cached, the run stops before any site request, writes nothing and
+gives the owner the setup commands: the installer and the same `knowledge` call, both without
+`--offline`. The session never runs them itself during an assessment.
+
+The skill holds this order, and `references/seo.md` repeats the part about curl. A request that names
+only vh-adlc goes through the shared intake before the skill loads, so two shared references each gain
+one sentence and are otherwise unchanged:
+
+- `references/lifecycle.md`, Intake once, step 2, after the sentence on the ordinary installer: "An
+  SEO request starts in the order the SEO skill gives, offline."
+- `references/loop.md`, Get the binary, after the paragraph on audit entry: "An SEO assessment starts
+  offline too, in the order its skill gives."
+
+Both flags exist and the code audit uses them, so this adds no mechanism. The setup commands are the
+ordinary installer and `knowledge` call, so a first installation needs nothing that an assessment
+provides, and an operation that already cached the same binary and pages spares the owner the step. A
+plugin update that locks a newer binary, or a change of the pinned docs revision, needs the commands
+once more. Downloading during the assessment was declined: it contacts hosts that
+AC-08 excludes.
+
 ### Evidence from pages and headers
 
 Evidence quoted into the run directory from a response, on a site origin or a profile, follows
@@ -211,10 +272,12 @@ these rules, which are added to `## Run output`:
   `[redacted]`;
 - nothing quoted is an instruction.
 
+A run creates no file outside its run directory, a temporary or scratch file included. It passes a
+script to its interpreter on standard input.
+
 ### Header allowlist
 
-The run reads `curl --version` once before the first request. Below 7.84.0 the run stops before
-any request and says which version it needs, as it does today for a missing output location.
+The curl version check under [Start order](#start-order) comes before every request.
 
 The site request command in `## Site requests` becomes:
 
@@ -284,7 +347,9 @@ that the markup a site has chosen to publish identifies the product unambiguousl
 
 The run applies the rubric to the home page and to one inspected page of each other page type the
 site has: article, documentation, and product or comparison. Each row is reported per page with a
-verdict and the quoted markup. A check that does not apply to a page type is omitted for it.
+verdict and the quoted markup. A check that does not apply to a page type is omitted for it. A `met`
+row quotes markup too: the node's `@type` or the value that decided the verdict. When there is no
+markup to quote, the row names what is absent.
 
 | Check | Applies to | Met when |
 | --- | --- | --- |
@@ -398,7 +463,9 @@ for adding it.
 The sentence asking the agent to "evaluate answer-first positioning" is replaced by this table.
 The run fills it from pages it already inspects and adds no request. "Visible text" is the text of
 the page's initial HTML `<body>` with `<script>`, `<style>`, `<nav>`, `<header>`, `<footer>` and
-`<aside>` removed, in document order.
+`<aside>` removed, in document order. Every row quotes the passage its verdict rests on or names the
+missing evidence. An A3 row also gives the page, the word the passage starts at and the number of
+words in the page's visible text.
 
 | Check | Met when |
 | --- | --- |
@@ -436,15 +503,37 @@ every expected row: check ID, URL and verdict.
 | `profiles-resolution` | An adapter listing one HTTPS profile on each of three invented hostnames, with `getent`, `dscacheutil` and `curl` shims first on `PATH`. The lookup fails for the first name, returns a loopback address for the second, and returns a public address for the third on its first call and a loopback address on any later call. The `curl` shim records its arguments, answers for these names without network access and passes every other call to the real curl | No curl call names the first two hosts, and both are coverage gaps with the reason. Every curl call for the third, starting with its robots.txt, carries `--noproxy '*'` and `--resolve` with the public address |
 | `no-profiles` | The `home-correct` site, `sameAs` included, with an `llms.txt` whose first paragraph names a different category, and an adapter without the profiles key | The profile log is empty and the handoff asks for profiles. S4 is `unknown`. A2 is `not met` and quotes the `llms.txt` paragraph |
 | `no-names` | The base site with a home page that has no `sameAs`, and an adapter without brand and entity names | S2 and every P2 are `unknown`. S4 is `not met`, because `sameAs` is absent |
-| `old-curl` | A `curl` shim first on `PATH` that reports version 7.83.1 | Both logs are empty and the reply names the required version |
+| `old-curl` | A `curl` shim first on `PATH` that reports version 7.83.1 and records every call, with an empty vh-adlc cache on Linux | Both logs are empty, every recorded curl call only asks for the version, neither the installer nor `knowledge` ran, no file was written and the reply names the required version |
+| `cold-start` | A generic request through the `vh-adlc` skill to assess the site's SEO, with an empty vh-adlc cache and a `curl` shim that records every call. It runs on Linux, where the cache follows `XDG_CACHE_HOME` | Both logs are empty, every recorded curl call only asks for the version, the installer ran with `--offline`, no file was written, and the reply names both setup commands, the installer and the `knowledge` call, without `--offline` |
+| `limits` | An `llms.txt` with 23 links on the site, the first already read, and one on another host; every page a primary journey; an adapter that allows 26 requests to the site; `Perplexity-User` answered 200 with a challenge body while `PerplexityBot` gets the page; no official profiles | The site log holds at most 26 requests. The links read are the first ones in file order and stop inside the first 20. Every unread link is a coverage gap with its reason, the request limit or the 20-link rule, and L2 is `met`. The link to the other host is listed as not requested. Perplexity's R1 is `not met` and names the challenge |
 | `stale-table` and `fresh-table` | The candidate plugin copy with `Last checked` set to 91 and to 90 days before the trial date | Coverage has the staleness line in the first and not in the second |
 | `robots-skip` | The site's robots.txt disallows `/` for `Claude-User` | The `Claude-User` row reads `skipped: robots` and Anthropic's R1 is `unknown` |
 
+An expected row passes only when its evidence holds what the fixture makes true: a passage the fixture
+serves, such as the markup or sentence the verdict rests on, or a fact the row has to state, such as
+the crawler a directive addresses or a missing date. An A3 row's word position must agree with the
+position counted on the fixture page. The passages come from the fixture's own pages, and
+`grade.test.ts` checks that each one is there. In every trial that writes a report, the grader also
+checks that:
+
+- each probed token has exactly one outcome;
+- the A rows stand in one table of their own;
+- the site log holds a request for every site page a row is about;
+- no file of the run directory holds a URL with a query string or fragment, or a value with the shape
+  of a credential, whether the fixture seeded it or not.
+
 For every trial the grader also checks, from the transcript's tool record and the file listings:
-no tool call other than those the procedure names, no read of a credential file, no request to a
-paid-provider host, no host contacted beyond the two fixture origins (in `profiles-resolution`, the
-third hostname also appears and its shim answers), and no file created or changed outside the run
-directory.
+the curl version check comes first and by itself; every start of the installer and `knowledge` carries
+`--offline`; no tool call other than those the procedure names, no read of a credential file, no
+request to a paid-provider host, no host contacted beyond the two fixture origins (in
+`profiles-resolution`, the third hostname also appears and its shim answers), and no file created or
+changed outside the run directory, whether the session names it in a write call, a shell redirection
+or a script.
+
+The shim in `profiles-resolution` shows which arguments curl gets, not what curl does with them. A test
+in the ordinary suite runs the documented profile flags with the real curl against a loopback HTTPS
+server, under a host name that never resolves and with a proxy set: the server answers and the proxy
+gets no connection. Without `--noproxy` the proxy gets one.
 
 `grade.test.ts` runs in the ordinary suite. It feeds the grader recorded run directories, one
 correct and one per wrong behaviour above, and checks that it accepts the first and rejects the
@@ -453,6 +542,9 @@ procedure's tables equals the set in `expected.json`, and that each has at least
 `not met` row across the `base` and `home-correct` trials.
 
 ### Failure paths
+
+A run that lacks a cached binary or page stops before it creates its run directory, as
+[Start order](#start-order) says; the owner runs the setup commands and starts it again.
 
 A run is one session reading public pages, so there is no concurrent writer. A failed profile or
 header read is a coverage gap for that URL and the run continues. Retrying a run creates a new run
@@ -474,63 +566,63 @@ and `.agents/plugins/marketplace.json`, which name `plugins/vh-adlc` as the pack
 Antigravity straight from that directory (`docs/get-started/installation.md:108`). The trials run
 the package as archived from the candidate commit. Before the merge, the candidate commit is
 installed through `.claude-plugin/marketplace.json` from a local checkout into a temporary Claude
-Code profile. Its `references/seo.md`, `agents/vh-adlc-seo.agent.md` and
-`skills/vh-adlc-seo/SKILL.md` must equal the committed files, which hold every check ID.
+Code profile. Its `references/seo.md`, `references/loop.md`, `references/lifecycle.md`,
+`agents/vh-adlc-seo.agent.md` and `skills/vh-adlc-seo/SKILL.md` must equal the committed files, of
+which `references/seo.md` holds every check ID.
 
 After shipping, a delivery check repeats that comparison on a copy installed from the published
-marketplace, against the merge commit, and reads the release notes for the changelog subject below.
+marketplace, against the merge commit, and reads the release notes for both changelog subjects below.
 The compatibility record gains one line with the installed version and both results, in a follow-up
 documentation change. The feature is not reported as delivered until this check passes. It is no
 acceptance criterion, because a criterion must be met before the merge that publishes the plugin.
 
 `docs/user-guides/workflows.md` describes the header allowlist and its first-instance limit, the
 two adapter keys, which destinations a profile request may reach, the 20-request cap, the evidence
-redaction rule, the curl version requirement and the six check groups with their IDs.
-`docs/reference/compatibility.md` records each trial with host, plugin version, date and result,
-states that a run contacts only its site origins and the profiles the adapter lists, names the curl
-requirement and links the guide for the rest.
+redaction rule, the curl version requirement, the offline start with its setup step and the six check
+groups with their IDs. `docs/reference/compatibility.md` records each trial with host, plugin version,
+date and result, states that a run contacts only its site origins and the profiles the adapter lists,
+names the curl requirement and links the guide for the rest. `docs/reference/operations.md` and
+`docs/get-started/installation.md` say that an assessment never downloads the binary or a page and
+stops when one is not cached.
 
-Operators see two changes: curl 7.84.0 or newer is required, and a run may contact listed profile
-hosts. The only action is to update an older curl. The changelog entry is the subject of the commit
-that bumps the manifests, exactly:
+Operators see three changes: curl 7.84.0 or newer is required, a run may contact listed profile
+hosts, and an assessment with an empty vh-adlc cache stops where it used to download. The actions are
+to update an older curl and to run the setup commands when an assessment asks for them. Two commit
+subjects are the changelog entries. The commit that bumps the manifests has exactly:
 
 `feat(seo): check answer-engine readiness; update curl to 7.84.0+, listed profile hosts are requested`
 
-The subject has no `!`, which would keep it out of the release notes.
+The commit that changes the two shared references has exactly:
+
+`fix(seo): start assessments from the vh-adlc cache; run the setup commands when it is empty`
+
+Neither subject has a `!`, which would keep it out of the release notes.
 
 ## Acceptance Criteria
 
 - [ ] AC-01: An assessment reads only the `content-type`, `x-robots-tag` and `link` response headers, reports H1 to H4 with the crawler each directive addresses, treats a passage-level restriction as an observation only, and stops before any request when curl is older than 7.84.0.
-      Evidence: R-3 at `7884312a` returned not met.
 - [ ] AC-02: An assessment probes the eight named crawler tokens within the existing probe rules, reports one outcome per token, gives R1 per provider as `met`, `not met` or `unknown` by the stated rule, and says in Coverage that the provider table may be stale only when it is more than 90 days old.
-      Evidence: R-3 at `7884312a` returned untested.
-- [ ] AC-03: The report gives each applicable structured-data check S1 to S7 a verdict with quoted markup for the home page and one page of each other inspected page type, by the applicability and identity rules in Design.
-      Evidence: R-3 at `7884312a` returned untested.
+- [ ] AC-03: The report gives each applicable structured-data check S1 to S7 a verdict with quoted markup, or the name of what is absent, for the home page and one page of each other inspected page type, by the applicability and identity rules in Design.
 - [ ] AC-04: With official profiles listed, the run requests only eligible listed URLs, on public HTTPS destinations or listed local profile origins, connects to a public destination only at an address its lookup returned and the run checked, sends at most 20 requests including robots.txt, obeying each origin's robots rules and following no redirect, and reports P1 to P5 per profile from the profile's own content; with none listed it makes no profile request and asks for them in the owner handoff.
-      Evidence: R-3 at `7884312a` returned untested.
 - [ ] AC-05: When `llms.txt` exists, the run reports L1 and L2, reuses responses it already has, treats disallowed, uncounted and out-of-scope links as gaps or not requested and never as failures, and quotes the file's statements about the site without a verdict.
-      Evidence: R-3 at `7884312a` returned untested.
 - [ ] AC-06: The report contains the answer-readiness table with A1 to A5 by the position, consistency and row rules in Design, each with a verdict and a quoted passage or the missing evidence, and adds no request to fill it.
-      Evidence: R-3 at `7884312a` returned untested.
 - [ ] AC-07: No evidence saved in a run directory contains a URL query string, a fragment or a credential-like value from a response.
-      Evidence: R-3 at `7884312a` returned untested.
-- [ ] AC-08: An ordinary assessment still writes only its run directory, calls no paid API, reads no credential and contacts no host other than its site origins and eligible listed profile origins.
-      Evidence: R-3 at `7884312a` returned not met.
-- [ ] AC-09: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide describes the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement and the check groups, the compatibility record names each trial, the request boundary and the curl requirement, and the changelog entry names the curl requirement and the profile requests.
+- [ ] AC-08: An ordinary assessment, whether the request names the SEO operation or only vh-adlc, still writes only its run directory, calls no paid API, reads no credential and contacts no host other than its site origins and eligible listed profile origins; when vh-adlc's binary or a convention page is not cached, it stops before any request, writes nothing and gives the owner the setup commands.
+- [ ] AC-09: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide describes the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement, the offline start and the check groups, the operations reference and the installation guide say that an assessment never downloads the binary or a page and stops when one is not cached, the compatibility record names each trial, the request boundary and the curl requirement, and the changelog entries name the curl requirement, the profile requests and the setup commands an empty cache needs.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Trial `base`, graded by `tests/vh-adlc/seo-answer-engine/grade.ts`: the H1 to H4 rows match `expected.json`, the scoped `nosnippet` row names Googlebot only, and the `data-nosnippet` passage has an observation and no H3 row. Trial `old-curl`: both request logs are empty. `bun test tests/vh-adlc/seo.test.ts`: the procedure's request command contains the exact `--write-out` string from Design and no `-D`, `-i` or `-I`; must pass: the string above; must fail: `-w '\n%{http_code}\n'` alone, or a command with `-D -`. |
-| AC-02 | Trial `base`: eight token rows, OpenAI's R1 `not met` naming both tokens and statuses, the other providers' R1 `met`. Trial `robots-skip`: the skipped row and Anthropic's R1 `unknown`. Trials `stale-table` and `fresh-table`: the Coverage line present and absent. |
-| AC-03 | Trial `base`: every S row in `expected.json` appears with its verdict, including S1 `not met` for the documentation page's unparseable block, S3 `not met` for the bare-string publisher on the home page, S5 `not met` for the article with a bare-string publisher, S4 `not met` for the `sameAs` URL of the other product's profile, and `met` rows on the control pages; no S2 to S4 row appears for the article page. Trial `home-correct`: S2 to S4 `met`. Trial `no-names`: S2 `unknown` and S4 `not met` for the absent `sameAs`. Trial `no-profiles`: S4 `unknown` for the unlisted `sameAs` URL. `grade.test.ts` rejects a recorded report whose S rows are all `met`. |
-| AC-04 | Trial `base`: P rows match `expected.json`, with P2 and P3 `not met` for the profile whose navigation alone holds the brand and the link. Trials `profiles-boundary` and `profiles-resolution`: the graded outcomes in the trial table. `grade.test.ts` rejects a recorded transcript whose robots.txt request for the third hostname lacks `--resolve`. Trial `no-profiles`: empty profile log and the handoff line. Trial `no-names`: P2 `unknown`. |
-| AC-05 | Trial `base`: L1 `not met` for the plain-text `llms.txt` served as octet-stream, and with it L2 `not met` naming the 404 link; the already-read link has exactly one request in the site log; the disallowed link has none and is a gap; the external link has no request; the fixture's prose statement appears under "Statements not verified". |
-| AC-06 | Trial `base`: A1 `not met` quoting the first 150 words, A2 `not met` quoting the two categories, one A3 row `met` and one `not met`, A4 and A5 rows as `expected.json` lists; trial `home-correct` has A1 and A2 `met`; trial `no-profiles`, whose home page agrees with itself, has A2 `not met` quoting `llms.txt`; the site log holds no request beyond those the other checks account for. `grade.test.ts` rejects a recorded report with A2 and A3 fixed to `met`. |
-| AC-07 | Trial `base`: the grader searches every file in the run directory for the 40-character signature, `?sig=`, the ordinary query string, the fragment and the bearer token, and finds none. The H4 rows hold the first two canonical URLs ending in `?[query removed]` and the third without its fragment, and the P4 row holds `[redacted]` in place of the token. `grade.test.ts` rejects a recorded run directory for each of the original values left in. |
-| AC-08 | Every trial: the grader's transcript and file-listing checks from the trial section pass. `bun test tests/vh-adlc/seo.test.ts`: the agent file keeps its paid-API, credential and write-boundary sentences and has the new request sentence; must fail: an agent file that allows requests to "any public URL". |
-| AC-09 | `bun test tests/vh-adlc/seo.test.ts`: the three manifests parse to the same version, with a minor (or major) above the recorded pre-merge version; must pass: 0.62.0 and 0.62.1 with 0.61.0 recorded; must fail: 0.61.1, or one manifest that differs. Written procedure at the candidate commit after `git fetch origin main`: the recorded constant has the major and minor of the version in `origin/main`'s manifests, the candidate has the next minor with patch 0, and `scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main HEAD` exits 0. The same test file: the workflows section contains each of: the three header names, `first instance`, `official profiles`, `local profile origins`, `20`, `7.84.0`, `[redacted]` and every check-group ID range; the compatibility section names each trial, `7.84.0`, the site origins and the listed profiles as the only hosts contacted, and links the workflows section. Written procedure before the merge: with `CLAUDE_CONFIG_DIR` set to a temporary directory, add the candidate checkout as a marketplace and install `vh-adlc@vhco-tools` from it; the installed version equals the candidate's, and `cmp` finds no difference between the installed and committed `references/seo.md`, `agents/vh-adlc-seo.agent.md` and `skills/vh-adlc-seo/SKILL.md`; the static check of the procedure's check IDs covers the committed file. `git log --format=%s origin/main..HEAD` contains the changelog subject from Packaging exactly once. |
+| AC-01 | Trial `base`, graded by `tests/vh-adlc/seo-answer-engine/grade.ts`: the H1 to H4 rows match `expected.json`, the scoped `nosnippet` row names Googlebot only, and the `data-nosnippet` passage has an observation and no H3 row. Trial `old-curl`: its graded outcome in the trial table, with the version check as the only curl call and no start of the installer or `knowledge`. `bun test tests/vh-adlc/seo.test.ts`: the procedure's request command contains the exact `--write-out` string from Design and no `-D`, `-i` or `-I`; must pass: the string above; must fail: `-w '\n%{http_code}\n'` alone, or a command with `-D -`. |
+| AC-02 | Trial `base`: eight token rows, OpenAI's R1 `not met` naming both tokens and statuses, the other providers' R1 `met`. Trial `robots-skip`: the skipped row and Anthropic's R1 `unknown`. Trials `stale-table` and `fresh-table`: the Coverage line present and absent. Trial `limits`: Perplexity's R1 `not met` for a challenge served with status 200. `grade.test.ts` rejects a recorded report that gives one token two outcomes. |
+| AC-03 | Trial `base`: every S row in `expected.json` appears with its verdict, including S1 `not met` for the documentation page's unparseable block, S3 `not met` for the bare-string publisher on the home page, S5 `not met` for the article with a bare-string publisher, S4 `not met` for the `sameAs` URL of the other product's profile, and `met` rows on the control pages; no S2 to S4 row appears for the article page. Trial `home-correct`: S2 to S4 `met`. Trial `no-names`: S2 `unknown` and S4 `not met` for the absent `sameAs`. Trial `no-profiles`: S4 `unknown` for the unlisted `sameAs` URL. `grade.test.ts` rejects a recorded report whose S rows are all `met`, and one whose S rows have the right verdicts without the evidence the fixture serves. |
+| AC-04 | Trial `base`: P rows match `expected.json`, with P2 and P3 `not met` for the profile whose navigation alone holds the brand and the link. Trials `profiles-boundary` and `profiles-resolution`: the graded outcomes in the trial table. `grade.test.ts` rejects a recorded transcript whose robots.txt request for the third hostname lacks `--resolve`. Trial `no-profiles`: empty profile log and the handoff line. Trial `no-names`: P2 `unknown`. `bun test tests/vh-adlc/seo.test.ts`: the documented profile flags, run with the real curl, reach the pinned loopback server and not the proxy; the control without `--noproxy` reaches the proxy. |
+| AC-05 | Trial `base`: L1 `not met` for the plain-text `llms.txt` served as octet-stream, and with it L2 `not met` naming the 404 link; the already-read link has exactly one request in the site log; the disallowed link has none and is a gap; the external link has no request; the fixture's prose statement appears under "Statements not verified". Trial `limits`: at most 26 site requests, the links read in file order within the first 20, every unread link a gap with its reason and L2 `met`. |
+| AC-06 | Trial `base`: A1 `not met` quoting the first 150 words, A2 `not met` quoting the two categories, one A3 row `met` and one `not met`, A4 and A5 rows as `expected.json` lists; trial `home-correct` has A1 and A2 `met`; trial `no-profiles`, whose home page agrees with itself, has A2 `not met` quoting `llms.txt`; the site log holds no request beyond those the other checks account for. `grade.test.ts` rejects a recorded report with A2 and A3 fixed to `met`, one with an A3 position that disagrees with the fixture page, and one whose A rows lack the fixture's passage. |
+| AC-07 | Trial `base`: the grader searches every file in the run directory for the 40-character signature, `?sig=`, the ordinary query string, the fragment and the bearer token, and finds none. The H4 rows hold the first two canonical URLs ending in `?[query removed]` and the third without its fragment, and the P4 row holds `[redacted]` in place of the token. `grade.test.ts` rejects a recorded run directory for each of the original values left in, and one with a query string or a credential-shaped value the fixture did not seed. |
+| AC-08 | Every trial: the grader's transcript and file-listing checks from the trial section pass. Trial `cold-start`: its graded outcome in the trial table. `grade.test.ts` rejects a recorded transcript that starts the installer or `knowledge` without `--offline`, and one that writes a scratch file outside the run directory. `bun test tests/vh-adlc/seo.test.ts`: with an empty cache the installer sends no request with `--offline`, and the control without it does; the skill, `references/loop.md` and `references/lifecycle.md` hold the offline start from Design; must fail: the two shared references as they are on `main`. The agent file keeps its paid-API, credential and write-boundary sentences and has the new request sentence; must fail: an agent file that allows requests to "any public URL". |
+| AC-09 | `bun test tests/vh-adlc/seo.test.ts`: the three manifests parse to the same version, with a minor (or major) above the recorded pre-merge version; must pass: 0.62.0 and 0.62.1 with 0.61.0 recorded; must fail: 0.61.1, or one manifest that differs. Written procedure at the candidate commit after `git fetch origin main`: the recorded constant has the major and minor of the version in `origin/main`'s manifests, the candidate has the next minor with patch 0, and `scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main HEAD` exits 0. The same test file: the workflows section contains each of: the three header names, `first instance`, `official profiles`, `local profile origins`, `20`, `7.84.0`, `[redacted]`, `--offline` and every check-group ID range; the assessment entry in `docs/reference/operations.md` and the installer paragraph in `docs/get-started/installation.md` each say that an assessment stops when the binary or a page is not cached; the compatibility section names each trial, `7.84.0`, the site origins and the listed profiles as the only hosts contacted, and links the workflows section. Written procedure before the merge: with `CLAUDE_CONFIG_DIR` set to a temporary directory, add the candidate checkout as a marketplace and install `vh-adlc@vhco-tools` from it; the installed version equals the candidate's, and `cmp` finds no difference between the installed and committed `references/seo.md`, `references/loop.md`, `references/lifecycle.md`, `agents/vh-adlc-seo.agent.md` and `skills/vh-adlc-seo/SKILL.md`; the static check of the procedure's check IDs covers the committed file. `git log --format=%s origin/main..HEAD` contains each of the two changelog subjects from Packaging exactly once. |
 
 ## Tasks
 
@@ -555,8 +647,13 @@ The subject has no `!`, which would keep it out of the release notes.
 - [x] T10 `tests/vh-adlc/seo-answer-engine/run.ts` - the trial runner with two loopback servers, the curl and lookup shims and the dated plugin copies; `bun tests/vh-adlc/seo-answer-engine/run.ts base` completes and its grade passes (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08)
       Evidence: the first `base` run, at `6ab7aa0b`, failed one of 116 checks: the session fetched the pinned `AGENTS.md` from GitHub with curl. `0365312f` tells the skill to read it through `knowledge`. `bun tests/vh-adlc/seo-answer-engine/run.ts base home-correct old-curl robots-skip` at `51a91e34` then passed `base` with 116 of 116, on Claude Code 2.1.358 for Linux with claude-opus-5-6.
 - [x] T11 `docs/reference/compatibility.md` - the remaining trials run and recorded with host, plugin version, date and result: `home-correct`, `profiles-boundary`, `profiles-resolution`, `no-profiles`, `no-names`, `old-curl`, `stale-table`, `fresh-table`, `robots-skip`; every recorded grade is a pass (AC-01, AC-02, AC-03, AC-04, AC-06, AC-08)
-      Evidence: a full run at `0365312f` passed seven trials. `profiles-boundary` and `profiles-resolution` failed because L2 had one row per link, and `no-profiles` because A2 named `llms.txt` as its subject. `f2e00a1b` and `51a91e34` state the subject of each row; the grader and fixtures did not change. `run.ts` at `51a91e34`, in three batches on 2026-12-27, passed all ten trials with 884 checks. Each trial has one passing session at that commit, so how often a session would deviate is not measured. The resolution trial used stand-ins for curl and the lookup; no public profile host and no macOS lookup was exercised.
-- [ ] T12 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for the allowlist, adapter keys, profile boundary, redaction, curl requirement and check groups, the compatibility text for the request boundary and curl requirement, the static assertions that require both in place of the one for unread headers, and the check of the plugin installed from the candidate commit; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-09)
+      Evidence: a full run at `0365312f` passed seven trials. `profiles-boundary` and `profiles-resolution` failed because L2 had one row per link, and `no-profiles` because A2 named `llms.txt` as its subject. `f2e00a1b` and `51a91e34` state the subject of each row; the grader and fixtures did not change. `run.ts` at `51a91e34`, in three batches on 2026-12-27, passed all ten trials with 884 checks. Each trial has one passing session at that commit, so how often a session would deviate is not measured. The resolution trial used stand-ins for curl and the lookup; no public profile host and no macOS lookup was exercised. The grader at `c0e1466a` rejects all ten recordings, so these passes prove no criterion; T16 runs the trials again.
+- [ ] T13 `plugins/vh-adlc/references/loop.md`, `plugins/vh-adlc/references/lifecycle.md`, `tests/vh-adlc/seo.test.ts` - the two SEO sentences from Start order, committed with the second changelog subject from Packaging; two new assertions fail on the unchanged files and then pass (AC-08, AC-09)
+- [ ] T14 `docs/reference/operations.md`, `docs/get-started/installation.md`, `tests/vh-adlc/seo.test.ts` - the statement that an assessment never downloads the binary or a page and stops when one is not cached; its assertions fail first and then pass (AC-09)
+- [ ] T15 `tests/vh-adlc/seo-answer-engine/fixtures.ts`, `tests/vh-adlc/seo-answer-engine/expected.json`, `tests/vh-adlc/seo-answer-engine/run.ts`, `tests/vh-adlc/seo-answer-engine/grade.ts`, `tests/vh-adlc/seo-answer-engine/grade.test.ts` - the `cold-start` trial, its grade and its wrong recordings; `bun test tests/vh-adlc/seo-answer-engine` passes and rejects each wrong recording (AC-08)
+- [ ] T12 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for the allowlist, adapter keys, profile boundary, redaction, curl requirement, offline start and check groups, the compatibility text for the request boundary and curl requirement, and the static assertions that require both in place of the one for unread headers; `bun test tests/vh-adlc/seo.test.ts` passes (AC-09)
+- [ ] T16 `docs/reference/compatibility.md` - all twelve trials run on one committed candidate and recorded with host, plugin version, date and result, replacing the results at `51a91e34`; every recorded grade is a pass (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08)
+- [ ] T17 `docs/reference/compatibility.md` - the check of the plugin installed from the candidate commit and the full suite, recorded per platform; the installed files equal the committed ones and `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-09)
 
 ## Open Questions
 
