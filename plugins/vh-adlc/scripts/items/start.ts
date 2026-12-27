@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { randomBytes } from "node:crypto";
 import { Checkout, worktrees } from "../branches/branches";
+import { written } from "./saved";
 import { alone, items, lockReason, readItem, valid, withScripts, writeItem, type Chat, type Context, type Ending, type Item } from "./item";
 
 export interface StartOptions { name: string; purpose: string; base?: string; ends?: Ending; resources?: string[]; chats?: Chat[]; replaces?: string; waits?: string; /** Register the worktree at this path instead of making one. */ here?: string }
@@ -21,10 +23,12 @@ export function start(c: Context, o: StartOptions): Item {
     if (item.purpose !== o.purpose.trim()) throw new Error(`item "${o.name}" exists already, for: ${item.purpose}`);
     if (item.ended || item.into) throw new Error(`item "${o.name}" is ending already`);
     const path = item.worktree!;
+    let fresh = false;
     if (!worktrees(checkout).some(tree => tree.path === path)) {
       if (existsSync(path)) throw new Error(`${path} exists and is not a worktree of this repository`);
       const made = checkout.ok(["show-ref", "--verify", "--quiet", `refs/heads/${item.branch}`]);
       checkout.git(["worktree", "add", "--quiet", "--lock", "--reason", lockReason(item), ...(made ? [path, item.branch] : ["--no-track", "-b", item.branch, path, item.start])]);
+      fresh = true;
     }
     if (item.resources.length) withScripts(c, item, run => {
       for (const name of item.resources) {
@@ -32,7 +36,9 @@ export function start(c: Context, o: StartOptions): Item {
         if (result.code !== 0) throw new Error(`making ${name} failed: ${result.stderr.trim()}`);
       }
     });
-    return item;
+    // Only in the run that made the worktree: later a person may have changed a file already, and then it has to be kept.
+    if (!fresh) return item;
+    return writeItem(c, { ...item, written: written(c, path) });
   });
 }
 
@@ -41,7 +47,7 @@ function create(c: Context, checkout: Checkout, o: StartOptions): Item {
   if (!host.ok) throw new Error(`this host has no room for new work: ${host.detail}`);
   const running = items(c).filter(item => item.owner === c.chat && item.chats.some(chat => c.running(chat.id)));
   if (running.length >= c.settings.max_running) throw new Error(`max_running is ${c.settings.max_running} and these still run: ${running.map(item => item.name).join(", ")}`);
-  const own = { name: o.name, purpose: o.purpose.trim(), ends: o.ends ?? "merge", owner: c.chat, repo: worktrees(checkout)[0]!.path, resources: o.resources ?? [], chats: o.chats ?? [], ...(o.replaces ? { replaces: o.replaces } : {}), ...(o.waits ? { waits: o.waits } : {}) } satisfies Partial<Item>;
+  const own = { id: randomBytes(4).toString("hex"), name: o.name, purpose: o.purpose.trim(), ends: o.ends ?? "merge", owner: c.chat, repo: worktrees(checkout)[0]!.path, resources: o.resources ?? [], chats: o.chats ?? [], ...(o.replaces ? { replaces: o.replaces } : {}), ...(o.waits ? { waits: o.waits } : {}) } satisfies Partial<Item>;
   if (o.here !== undefined) {
     const path = new Checkout({ repo: o.here, repository: c.repository, run: c.run }).root, all = worktrees(checkout), tree = all.find(t => t.path === path);
     if (!tree || tree === all[0]) throw new Error("the main checkout cannot be a work item: run this in a linked worktree");

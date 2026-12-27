@@ -1,5 +1,6 @@
 import { Checkout, inspect, worktrees } from "../branches/branches";
 import { alone, items, lockReason, readItem, removeItem, withScripts, writeItem, type Context, type Item } from "./item";
+import { save } from "./saved";
 import { defaultBranch } from "./start";
 
 export interface Result { name: string; complete: boolean; removed: string[]; kept: string[]; also: Result[]; restore?: string }
@@ -102,12 +103,10 @@ export function holding(c: Context, checkout: Checkout, item: Item): string[] {
   if (!item.worktree) return running;
   const trees = worktrees(checkout), tree = trees.find(t => t.path === item.worktree);
   if (!tree) return running;
-  const { reasons, ignored } = inspect(checkout, tree, trees), pids = c.busy(tree.path);
+  const { reasons } = inspect(checkout, tree, trees), pids = c.busy(tree.path);
   if (tree.branch !== item.branch) reasons.push(`it has ${tree.branch ?? "no branch"} checked out, not ${item.branch}`);
   reasons.push(...tree.state);
   if (pids.length) reasons.push(`in use by process ${pids.join(", ")}`);
-  const unknown = ignored.map(i => i.path).filter(path => !c.settings.disposable.includes(path));
-  if (unknown.length) reasons.push(`ignored files the settings do not list as disposable: ${unknown.join(", ")}`);
   return [...running, ...reasons.map(reason => `${tree.path}: ${reason}`)];
 }
 
@@ -124,6 +123,9 @@ function release(c: Context, checkout: Checkout, item: Item, result: Result): bo
   }));
   if (!freed) return false;
   if (!tree) return true;
+  try {
+    result.removed.push(...save(c, item).map(what => `the worktree's copy of a local file; saved ${what}`));
+  } catch (error) { result.kept.push(`${tree.path}: saving its local files failed: ${said(error)}`); return false; }
   if (tree.locked) checkout.git(["worktree", "unlock", tree.path]);
   const gone = checkout.call(["worktree", "remove", tree.path]);
   if (gone.code !== 0) {

@@ -30,7 +30,7 @@ test("a start cut off after any command and run again ends in the same state", (
     expect(f.trees()).toContain(item.worktree!);
     expect(f.databases()).toContain(name);
   }
-}, 60000);
+});
 
 test("start refuses on a blocked host, above the limit, without a purpose and for an unknown resource", () => {
   f = fixture();

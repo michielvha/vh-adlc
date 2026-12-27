@@ -1,9 +1,12 @@
+import { setDefaultTimeout } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawn, type Run } from "../../../plugins/vh-adlc/scripts/branches/branches";
 import type { Context } from "../../../plugins/vh-adlc/scripts/items/item";
 
+// These tests run hundreds of Git processes, which take longer when other suites share the host.
+setDefaultTimeout(120_000);
 const fakeGh = resolve(import.meta.dir, "../branches/fake-gh.ts");
 const identity = { GIT_AUTHOR_NAME: "Fixture", GIT_AUTHOR_EMAIL: "fixture@example.invalid", GIT_COMMITTER_NAME: "Fixture", GIT_COMMITTER_EMAIL: "fixture@example.invalid" };
 const inherited = ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_PREFIX"];

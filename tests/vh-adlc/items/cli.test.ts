@@ -101,7 +101,7 @@ test("one command starts, shows and finishes items on another host, and names a 
   expect(page).toMatch(/Finished, not cleaned \(1\)\n  far  two/); expect(page).toContain("off  ssh: connect to host off: timed out"); expect(page).toContain("Result: incomplete");
   const done = here(["finish", "--ready", "--hosts"]);
   expect(done.code).toBe(1); expect(done.out).toContain("two: finished"); expect(done.out).toContain("not reached"); expect(existsSync(tree)).toBe(false); expect(existsSync(join(home, "two.db"))).toBe(false);
-}, 30000);
+});
 
 test("status and the adopt list can be read before a repository uses work items; registering cannot", () => {
   const run = setup(); git(f.work, "rm", "-q", ".vh-adlc/items.yaml"); commit(f.work, "off"); git(f.work, "push", "-q", "origin", "main");

@@ -1,14 +1,15 @@
 import { Checkout, worktrees } from "../branches/branches";
 import { holding, prove, said, tipOf } from "./finish";
 import type { Forge } from "./forge";
+import { saved, type Saved } from "./saved";
 import { items, type Context, type Item } from "./item";
 
 export interface Row { name: string; purpose: string; state: "finished" | "open"; notes: string[]; next?: string }
-export interface HostStatus { host: string; items: Row[]; unregistered: { path: string; branch?: string }[]; unread: string[] }
+export interface HostStatus { host: string; items: Row[]; unregistered: { path: string; branch?: string }[]; saved: Saved[]; unread: string[] }
 
 /** Everything about the items of one host. It writes no record, removes nothing and moves no branch. */
 export function status(c: Context, forge: Forge, host: string): HostStatus {
-  const result: HostStatus = { host, items: [], unregistered: [], unread: [] };
+  const result: HostStatus = { host, items: [], unregistered: [], saved: [], unread: [] };
   let checkout: Checkout, trees: ReturnType<typeof worktrees>, all: Item[];
   try {
     checkout = new Checkout({ repo: c.repo, repository: c.repository, run: c.run }); trees = worktrees(checkout); all = items(c);
@@ -19,6 +20,7 @@ export function status(c: Context, forge: Forge, host: string): HostStatus {
     result.items.push({ name: item.name, purpose: item.purpose, state: "open", notes: ["not read"] });
     result.unread.push(`${item.name}: ${said(error)}`);
   }
+  try { result.saved = saved(c); } catch (error) { result.unread.push(`saved local files: ${said(error)}`); }
   return result;
 }
 
@@ -50,7 +52,7 @@ function row(c: Context, checkout: Checkout, item: Item, forge: Forge): Row {
 /** `clean` needs every read to have worked and nothing to be left. */
 export function verdict(hosts: HostStatus[], forge: Forge): "clean" | "left" | "incomplete" {
   if (forge.unread.length || hosts.some(h => h.unread.length)) return "incomplete";
-  return forge.decisions.length || hosts.some(h => h.items.length || h.unregistered.length) ? "left" : "clean";
+  return forge.decisions.length || hosts.some(h => h.items.length || h.unregistered.length || h.saved.length) ? "left" : "clean";
 }
 
 export function render(hosts: HostStatus[], forge: Forge): string {
@@ -59,9 +61,10 @@ export function render(hosts: HostStatus[], forge: Forge): string {
   section("Finished, not cleaned", rows("finished"));
   section("Open", rows("open"));
   section("Not registered", hosts.flatMap(h => h.unregistered.map(t => `${h.host}  ${t.path}${t.branch ? ` [${t.branch}]` : ""}`)));
+  section("Saved local files", hosts.flatMap(h => [...Map.groupBy(h.saved, s => s.folder)].map(([folder, list]) => `${h.host}  ${folder}: ${list.slice(0, 5).map(s => s.path).join(", ")}${list.length > 5 ? ` and ${list.length - 5} more` : ""}; look, then delete the folder`)));
   section("Waits for the owner", [...forge.decisions].sort((a, b) => Number(!a.reply) - Number(!b.reply)).map(d => `#${d.number} ${d.title}: ${d.reply ? `reply "${d.reply}"` : "no reply line yet"}  ${d.url}`));
   const unread = [...forge.unread, ...hosts.flatMap(h => h.unread.map(u => `${h.host}  ${u}`))];
   section("Not read", unread);
-  if (forge.decisions.length && !unread.length && !hosts.some(h => h.items.length || h.unregistered.length)) lines.push("Everything left waits for you.");
+  if ((forge.decisions.length || hosts.some(h => h.saved.length)) && !unread.length && !hosts.some(h => h.items.length || h.unregistered.length)) lines.push("Everything left waits for you.");
   return [...lines, `Result: ${verdict(hosts, forge)}`].join("\n");
 }

@@ -92,7 +92,7 @@ try {
     if (v.hosts) for (const a of await other(["status"])) {
       const got = a.value as { hosts: HostStatus[]; forge: Forge } | undefined;
       // Decisions are the same everywhere, so only this host's are used; what another host could not read still counts.
-      all.push(got ? { ...got.hosts[0]!, host: a.host, unread: [...got.hosts[0]!.unread, ...got.forge.unread] } : { host: a.host, items: [], unregistered: [], unread: [a.failed!] });
+      all.push(got ? { ...got.hosts[0]!, host: a.host, unread: [...got.hosts[0]!.unread, ...got.forge.unread] } : { host: a.host, items: [], unregistered: [], saved: [], unread: [a.failed!] });
     }
     answer({ hosts: all, forge: known, result: verdict(all, known) }, () => say(render(all, known)));
   } else if (command === "adopt") {

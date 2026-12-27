@@ -7,10 +7,14 @@ import type { Result, Run } from "../branches/branches";
 export type Ending = "merge" | "chat" | "word";
 export interface Chat { harness: "claude" | "codex"; id: string }
 export interface Item {
+  /** Tells two items apart that had the same name. */
+  id: string;
   name: string; purpose: string; ends: Ending; owner: string; repo: string; start: string; branch: string;
   worktree?: string; resources: string[]; chats: Chat[]; replaces?: string; waits?: string;
   /** Each time another chat became responsible, and on whose word. */
   taken?: { from: string; word: string }[];
+  /** Local files that its start put there, by content. */
+  written?: Record<string, string>;
   /** Pull requests merged under this branch name before the item began; they prove nothing about it. */
   earlier: number[];
   /** The item whose branch took this one's commits; only the branch is left then. */

@@ -98,7 +98,7 @@ test("a finish cut off after any command and run again leaves nothing", () => {
     expect(finish(f.context, `cut-${cut}`)).toMatchObject({ complete: true, kept: [] });
     clean();
   }
-}, 60000);
+});
 
 test("finish keeps unmerged work, new branches, changed files, busy worktrees and what it cannot read", () => {
   f = fixture();
@@ -111,8 +111,6 @@ test("finish keeps unmerged work, new branches, changed files, busy worktrees an
   const open = begin("open"); commit(open.worktree!, "open"); untouched("open", "not proven merged");
   const dirty = begin("dirty"); commit(dirty.worktree!, "dirty"); merge(f.work, "dirty");
   writeFileSync(join(dirty.worktree!, "notes.md"), "mine"); untouched("dirty", "changed or untracked files");
-  const secret = begin("secret"); commit(secret.worktree!, "secret"); merge(f.work, "secret");
-  writeFileSync(join(secret.worktree!, ".env"), "KEY=1"); untouched("secret", ".env");
   const busy = begin("busy"); commit(busy.worktree!, "busy"); merge(f.work, "busy");
   untouched("busy", "4242", { ...f.context, busy: () => [4242] });
   untouched("busy", "GitHub", { ...f.context, run: argv => argv[0] === "gh" ? { code: 1, stdout: "", stderr: "offline" } : f.context.run(argv) });
