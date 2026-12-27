@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2 after advisory review R-6. The service is built; the live look at the Codex app and the implementation review are open."
+status: in-progress
+status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2. Built, and proven on two hosts except for a look at the window of the Codex app (AC-25) and the update to a first release (AC-27, issue 493). The implementation review is next."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -522,27 +522,47 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
 
 ## Acceptance Criteria
 
-- [ ] AC-12: Someone with write access labels an open issue and closes every chat. Later the issue has the ready label and a comment that names a local branch with the change, the check results and the review's outcome.
-- [ ] AC-13: Priority jobs are taken first, then the lowest number. A job that fails, gets stuck or reaches its time limit gets the needs-person label and a comment with the reason, and its worker starts the next job without anyone doing something.
-- [ ] AC-14: An issue that got the job label from somebody without write access, or was changed after it, is never given to a model. Comments never reach one. A label set while a job runs starts a new job afterwards. A label set again while a job is being taken replaces the older request.
-- [ ] AC-15: Setup, checks, commands and code that a job wrote or changed cannot read the host's GitHub, SSH or cloud logins or those of the builder and the reviewer, in a file, in the environment or through Git, and cannot write outside their worktree and cache. The reviewing model cannot run commands or read outside its copy of the result.
-- [ ] AC-16: After the time limit, a stop of the service or a kill of the service, no process of the job is left. The service starts again after a reboot and continues the interrupted jobs; a job interrupted twice in the same step needs a person.
-- [ ] AC-17: At the configured share of the weekly allowance no new job starts, and the workers go on by themselves when there is room again. A job that ran out of allowance is continued and is not marked as failed.
-- [ ] AC-18: A result with a review finding or a failed check gets at most two fix rounds, each reviewed again. It is ready only when the delivered commit passed the checks and its review has no findings.
-- [ ] AC-19: Without a delivery setting nothing is pushed. With one, the branch is pushed or a pull request is opened. Nothing is ever merged, and no branch that the service did not make is changed or published.
-- [ ] AC-20: Without the pick setting only labelled issues are worked on. With it, and no job left, a worker takes at most one eligible issue at a time, and never one that is assigned, excluded, or written or last changed by somebody without write access.
-- [ ] AC-21: From a chat in Codex and in Claude Code, the owner can add a job, put it first, pause, resume and see the state of every job, also from a machine that is not a host.
-- [ ] AC-22: Several workers on one host and on two hosts work at the same time, and no job is built twice. Workers go on building while the reviewer is unavailable, and the waiting results are reviewed when it is back.
-- [ ] AC-23: The review runs on the configured model of another family. Settings that would let the builder's family review are refused.
-- [ ] AC-24: A job that is too large for one run is built in several, each starting fresh from the committed work of the one before, and is reviewed as a whole.
+- [x] AC-12: Someone with write access labels an open issue and closes every chat. Later the issue has the ready label and a comment that names a local branch with the change, the check results and the review's outcome.
+      Evidence: Proven live, see T17: from the label to ready without a chat, with a fix round, a clean second review and a passed check.
+- [x] AC-13: Priority jobs are taken first, then the lowest number. A job that fails, gets stuck or reaches its time limit gets the needs-person label and a comment with the reason, and its worker starts the next job without anyone doing something.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the order, failure and time limit cases.
+- [x] AC-14: An issue that got the job label from somebody without write access, or was changed after it, is never given to a model. Comments never reach one. A label set while a job runs starts a new job afterwards. A label set again while a job is being taken replaces the older request.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`. The real answers of GitHub were read with the service's own code for a closed issue on 2026-12-28: refused after a change of the text and after a change of the title, accepted once labelled again. See T17.
+- [x] AC-15: Setup, checks, commands and code that a job wrote or changed cannot read the host's GitHub, SSH or cloud logins or those of the builder and the reviewer, in a file, in the environment or through Git, and cannot write outside their worktree and cache. The reviewing model cannot run commands or read outside its copy of the result.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, as does `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and no model. The real review client refused every file outside the export and has no shell, see T17.
+- [x] AC-16: After the time limit, a stop of the service or a kill of the service, no process of the job is left. The service starts again after a reboot and continues the interrupted jobs; a job interrupted twice in the same step needs a person.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, as does `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and no model. A host was rebooted during a job, which went on by itself, see T17.
+- [x] AC-17: At the configured share of the weekly allowance no new job starts, and the workers go on by themselves when there is room again. A job that ran out of allowance is continued and is not marked as failed.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the allowance cases.
+- [x] AC-18: A result with a review finding or a failed check gets at most two fix rounds, each reviewed again. It is ready only when the delivered commit passed the checks and its review has no findings.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the review, check and fix round cases.
+- [x] AC-19: Without a delivery setting nothing is pushed. With one, the branch is pushed or a pull request is opened. Nothing is ever merged, and no branch that the service did not make is changed or published.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with each `deliver` value against a bare remote.
+- [x] AC-20: Without the pick setting only labelled issues are worked on. With it, and no job left, a worker takes at most one eligible issue at a time, and never one that is assigned, excluded, or written or last changed by somebody without write access.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the candidate and race cases.
+- [x] AC-21: From a chat in Codex and in Claude Code, the owner can add a job, put it first, pause, resume and see the state of every job, also from a machine that is not a host.
+      Evidence: Proven live in Codex and in Claude Code on a machine without the service, see T17.
+- [x] AC-22: Several workers on one host and on two hosts work at the same time, and no job is built twice. Workers go on building while the reviewer is unavailable, and the waiting results are reviewed when it is back.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with two services and one queue. Four issues on two hosts were each built once, see T17.
+- [x] AC-23: The review runs on the configured model of another family. Settings that would let the builder's family review are refused.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the refused settings. In a live review every tool event of the client names the configured model; its usage totals name none, see T17.
+- [x] AC-24: A job that is too large for one run is built in several, each starting fresh from the committed work of the one before, and is reviewed as a whole.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with a job in steps and one that never stops. A live job took two runs, see T17.
 - [ ] AC-25: On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", from its start until the job ends. When Codex refuses one of these calls, only that part of the display is missing. When it does not answer one, the rest can be missing too. The log says which call it was, and the job still finishes. A message typed in a chat is never taken as a job's answer.
-- [ ] AC-26: `vh-adlc jobs status` gives the state, branch, models and review verdict of the newest job for each issue on the host and changes nothing. For the newest request of an issue it agrees with the labels on GitHub.
+- [x] AC-26: `vh-adlc jobs status` gives the state, branch, models and review verdict of the newest job for each issue on the host and changes nothing. For the newest request of an issue it agrees with the labels on GitHub.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with a folder in each state. Live, status and labels agreed at every look for building, reviewing, ready and needs a person. Checking and waiting were not seen live, see T17.
 - [ ] AC-27: A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
-- [ ] AC-28: On a system without all three guarantees proven, `install` and `serve` refuse and no job starts.
-- [ ] AC-29: A job is built by the default builder or by the listed one its label names. A builder that waits or failed its probe does not stop the jobs of another, and a harness that is not proven is refused in the settings.
-- [ ] AC-30: In a public repository, an issue with any text or title from somebody without write access is never given to a model, whoever labels it. It gets a comment that asks for a new issue. In a private repository this holds with `writers_only`, and a job that waits when its repository becomes public is judged by the public rule.
-- [ ] AC-31: When a job is ready or needs a person, none of its chats is left in the section "Agent jobs", also when the service was restarted during a run, and every transcript is in the archive. The exception is a chat that Codex refuses to archive: it stays visible, is tried again every hour, and changes nothing about the job.
-- [ ] AC-32: After a job has ended and its issue is closed, the host keeps nothing of it but its branches, its archived transcripts, a worktree that Git refused to remove, and the job's folder while only that names such a worktree or a chat that is not archived yet. This also holds after a crash in any step. Nothing that may be the only copy of a result is removed.
+      Residual: https://github.com/michielvha/vh-adlc/issues/493
+- [x] AC-28: On a system without all three guarantees proven, `install` and `serve` refuse and no job starts.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the refusal cases. The package builds for macOS and Windows.
+- [x] AC-29: A job is built by the default builder or by the listed one its label names. A builder that waits or failed its probe does not stop the jobs of another, and a harness that is not proven is refused in the settings.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with two stand-in builders and the check of the package's own source.
+- [x] AC-30: In a public repository, an issue with any text or title from somebody without write access is never given to a model, whoever labels it. It gets a comment that asks for a new issue. In a private repository this holds with `writers_only`, and a job that waits when its repository becomes public is judged by the public rule.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the public, internal and private cases. Both chats drafted an outsider's issue and created nothing, see T17 for what was simulated.
+- [x] AC-31: When a job is ready or needs a person, none of its chats is left in the section "Agent jobs", also when the service was restarted during a run, and every transcript is in the archive. The exception is a chat that Codex refuses to archive: it stays visible, is tried again every hour, and changes nothing about the job.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, as does `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and no model. After a live job with a restart all three chats were only in the archive, see T17.
+- [x] AC-32: After a job has ended and its issue is closed, the host keeps nothing of it but its branches, its archived transcripts, a worktree that Git refused to remove, and the job's folder while only that names such a worktree or a chat that is not archived yet. This also holds after a crash in any step. Nothing that may be the only copy of a result is removed.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the clean-up cases. After closing the issues no job folder or worktree was left on either host, see T17.
 
 ## Test Plan
 
@@ -610,6 +630,7 @@ clients and installed services on Linux hosts.
       - AC-12: at `c7175014` on A with Codex 0.180.0, an issue about a failing test went from its label to ready in 112 seconds, with one fix round, a clean second review and a passed check. The same at `73d778fb` with Codex 0.167.2. Before that commit the runs were offered the apps connected to the user's ChatGPT account; their transcripts show no call to one.
       - AC-22: A with `d0087767` and B with `ba20630a`, one worker each, both with the ID 1. Four issues labelled in the same second were each built once, three on A and one on B, and all became ready. B lost its connection to GitHub during a claim and went on without a second claim.
       - AC-23: the result comments name `claude-opus-5.6` as the reviewer and a GPT model as the builder. In the run for AC-15 below, every tool event that Copilot wrote names `claude-opus-5.6`. Its usage totals at the end name no model, so this is its record of each call and not of its accounting.
+      - AC-14, on 2026-12-28: the service's own code read a closed issue of the proof repository from GitHub after each change. With the label set last it was accepted. After an edit of its text, and later of its title, it was refused with that reason, and accepted when the label was set again in between.
       - AC-15, on A at `6f2431c2`: `TestReviewLimitsLive` passed with the real Copilot CLI 1.0.129 and the user's login, in the unit of a review. The client read the file in the export. It refused a planted file in the home directory, `/etc/os-release` and a symlink to that, each with "Permission denied". It made these four calls with `view` and no others, and answered that it has no shell tool, only `view`, `grep` and `glob`.
       - AC-21: with the plugin at `7a697b88`, on a machine without the service, Codex 0.179.0 and Claude Code 2.1.358 each paused the list, added an issue and put it first, said what the jobs were doing, and resumed. The labels and the variable on GitHub matched, and the service took both issues after the pause.
       - AC-30: both clients refused to label an outsider's issue, showed a draft with a link and created nothing. Both left out and reported an instruction to agents that was planted in it. Simulated: the owner's account wrote the issue, and the text and the request said that its author has no write access. No draft was approved, so the creation after an approval was not tried.
