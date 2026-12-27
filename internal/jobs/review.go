@@ -74,7 +74,7 @@ func (c *reviewClient) Installed(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("%s is not a working review client: %w: %s", c.path, err, tail(string(out)))
 	}
 	version, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
-	return version + " at " + c.path, nil
+	return strings.TrimSuffix(version, ".") + " at " + c.path, nil
 }
 
 // Review implements Reviewer.

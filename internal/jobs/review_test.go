@@ -158,7 +158,7 @@ func TestReviewClientInstalled(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, err := newCopilot(nil, path, "/nowhere", "claude-opus-5.6").Installed(t.Context())
-		if (err == nil) != ok || ok && !strings.HasSuffix(got, " at "+path) {
+		if (err == nil) != ok || ok && (!strings.HasSuffix(got, " at "+path) || strings.Contains(got, ". at")) {
 			t.Errorf("%s: %q, %v", script, got, err)
 		}
 	}
