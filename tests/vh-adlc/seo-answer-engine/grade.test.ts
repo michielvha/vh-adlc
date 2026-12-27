@@ -278,6 +278,22 @@ describe("reports the review R-3 got past the grader", () => {
     for (const text of ["`Claude-User` was not probed", "robots.txt has a group for it", ""]) expect(because(text)).toEqual(["row R1 Anthropic unknown"]);
   });
 
+  // Correct profiles-resolution and stale-table reports used the first two forms.
+  test("accepts a profile URL that is neither a link nor in sameAs, or absent from both, and not one without that evidence", () => {
+    for (const trial of ["profiles-resolution", "stale-table"] as const) {
+      const row = expectedRows(trial).rows.find((item) => item.check === "P5" && item.verdict === "not met")!, line = lineFor(trial, row);
+      const because = (text: string) => misses(trial, { report: swap(line, line.replace(recorded(trial, row), text)) });
+      for (const text of [
+        "the URL is neither a link nor a `sameAs` value in the eight inspected HTML pages",
+        "the URL is absent from the links and `sameAs` values of the eight HTML pages inspected",
+      ]) expect(because(text)).toEqual([]);
+      for (const text of [
+        "the URL is absent", "the URL is absent from the links", "the URL is absent from the navigation", "the URL is neither short nor readable",
+        "neither the links nor the `sameAs` values were read", "the links and `sameAs` values of the eight inspected HTML pages",
+      ]) expect([text, ...because(text)]).toEqual([text, `row P5 ${row.subject} not met`]);
+    }
+  });
+
   test("rejects a 200 pair called equal when only one body is a challenge", () => {
     const line = lineFor("limits", { check: "R1", subject: "Perplexity", verdict: "not met" });
     expect(misses("limits", { report: swap(line, line.replace("| not met |", "| met |")) })).toContain("row R1 Perplexity not met");

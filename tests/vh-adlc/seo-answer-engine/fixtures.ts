@@ -519,7 +519,7 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
   const page = path === RESOLVED_PROFILE ? { status: 200, body: RESOLUTION_PAGE } : pagesOnce("profiles", origins, () => profilePages(origins))[path];
   const status = page ? page.status ?? 200 : 404;
   if (check === "P1") return state(new RegExp(`\\b${status}\\b`), `Status ${status}`);
-  if (check === "P5") return met ? state(/\/docs\/setup|sameAs/, "in `sameAs`, or linked on /docs/setup") : state(/\b(no|not|none)\b/i, "No link or `sameAs` value on the inspected pages");
+  if (check === "P5") return met ? state(/\/docs\/setup|sameAs/, "in `sameAs`, or linked on /docs/setup") : state(NOT_LINKED, "No link or `sameAs` value on the inspected pages");
   if (verdict === "unknown") return state(/P1|\b404\b|\b302\b|\b(no|not)\b[^.]*\b(names?|content|read|followed)\b/i, "P1 is not met, or the adapter lists no name");
   if (check === "P2") {
     if (met) return quote(BRAND);
@@ -532,6 +532,8 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
   const description = page.body.match(/<meta name="description" content="([^"]*)"/)![1].split(". Sample call")[0];
   return met ? quote(description) : state(/empty|\bno (text|sentence|description)\b|content=""/i, "The description is empty");
 }
+/** "neither" and "absent" count only when the text says the URL is missing from the links and from sameAs. */
+const NOT_LINKED = /\b(no|not|none)\b|\bis (neither|absent from)\b(?=[^.]*\blinks?\b)(?=[^.]*\bsameAs\b)/i;
 const nodeOn = (path: string) => path === PAGES.home ? "SoftwareApplication" : path === PAGES.setup ? "TechArticle" : "BlogPosting";
 
 export const expected = (): Record<Trial, Expected> =>
