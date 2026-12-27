@@ -44,7 +44,8 @@ list filled. It never builds. When the builder's weekly allowance is used up the
 want to keep part of it for other work, you set a share. While the reviewer has no allowance, the workers keep building.
 
 You can open the Codex app on the host and look into every run as a chat, in a section named "Agent jobs". The chats are only
-for looking: the work does not depend on them, and the service does not read what you type there.
+for looking: the work does not depend on them, and the service does not read what you type there. When a job is ready or needs
+a person, its chats are archived; their transcripts stay.
 
 Results stay on the machine as local branches. A repository can choose to have branches pushed or pull requests opened.
 The service never merges, and there is no setting for it. An optional setting lets it pick suitable open issues itself when
@@ -209,6 +210,7 @@ A builder is a harness that builds. Everything the service needs from one is an 
 | Allowance | Say how much is used and when it resets, or that it cannot tell. |
 | Run | Start one run with a brief in a worktree, wait, and return the last message and the model. Tell done, failed, time limit and allowance used up apart. |
 | Command | Run one shell command, for setup and checks, in the same sandbox. |
+| Archive | Put away the chats of a job that ended, in a harness that shows its runs, and keep their transcripts. |
 
 The rest of the service knows no harness by name: the list of builders in the binary is a table with one entry, `codex`.
 There is no way to add one from outside. An issue gets the default builder, or another listed one with the label
@@ -325,13 +327,19 @@ sets the job label again.
 
 For each Codex run the worker starts its own `codex app-server`, opens one thread, starts one turn with the output schema
 and waits until the turn is completed. The final message is the answer. Requests for approval are refused. The worker then
-ends the server. It stores no thread identity and never resumes a thread: a run that dies is repeated as a new one.
+ends the server. It never resumes a thread: a run that dies is repeated as a new one. The job folder keeps the identity of each
+thread for one purpose, to archive it later.
 
 The thread is saved in the user's normal Codex directory, so the app on that host lists it. The worker names it after the
 repository, the issue and the step, and puts it in the section "Agent jobs", which it creates when it is missing. The two
 are separate: a chat that Codex refuses to name is still put in the section, and one it refuses to place keeps its name in
 the app's normal list. When a call gets no answer within ten seconds, the rest is skipped. Each failure is logged and the
 run goes on.
+
+In the step that removes the worktree, the service archives all threads of the job, also those of runs that a restart cut off
+(owner decision of 2026-12-27). The transcripts stay in the Codex directory. Until then the chats stay visible. A thread that
+cannot be archived is logged and tried again later, and the job goes on. The chat in which the service chose an issue is archived
+as soon as the choice is made. A new attempt starts new chats.
 
 A message somebody types in such a chat starts a separate Codex turn with that person's own settings. The service does not read
 it. The guide says to look only, because such a turn can still change files in the worktree of a running job. Reviews by another
@@ -499,12 +507,13 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
 - [ ] AC-22: Several workers on one host and on two hosts work at the same time, and no job is built twice. Workers go on building while the reviewer is unavailable, and the waiting results are reviewed when it is back.
 - [ ] AC-23: The review runs on the configured model of another family. Settings that would let the builder's family review are refused.
 - [ ] AC-24: A job that is too large for one run is built in several, each starting fresh from the committed work of the one before, and is reviewed as a whole.
-- [ ] AC-25: On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", during the run and afterwards. When Codex refuses or does not answer one of these calls, the log says which, only that part of the display is missing, and the job still finishes. A message typed in a chat is never taken as a job's answer.
+- [ ] AC-25: On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", from its start until the job ends. When Codex refuses or does not answer one of these calls, the log says which, only that part of the display is missing, and the job still finishes. A message typed in a chat is never taken as a job's answer.
 - [ ] AC-26: `vh-adlc jobs status` gives the state, branch, models and review verdict of the newest job for each issue on the host and changes nothing. For the newest request of an issue it agrees with the labels on GitHub.
 - [ ] AC-27: A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
 - [ ] AC-28: On a system without all three guarantees proven, `install` and `serve` refuse and no job starts.
 - [ ] AC-29: A job is built by the default builder or by the listed one its label names. A builder that waits or failed its probe does not stop the jobs of another, and a harness that is not proven is refused in the settings.
 - [ ] AC-30: In a public repository, an issue with any text or title from somebody without write access is never given to a model, whoever labels it. It gets a comment that asks for a new issue. In a private repository this holds with `writers_only`, and a job that waits when its repository becomes public is judged by the public rule.
+- [ ] AC-31: When a job is ready or needs a person, none of its chats is left in the section "Agent jobs", also when the service was restarted during a run, and every transcript is in the archive. A chat that cannot be archived changes nothing about the job.
 
 ## Test Plan
 
@@ -527,12 +536,13 @@ clients and installed services on Linux hosts.
 | AC-22 | `internal/jobs`: two services with the same worker IDs `1` and `2`, the same login and one queue of twelve issues, started together, with the claim requests interleaved in both orders. Assert that every issue is built once. Make the review client fail for a time; assert that building goes on and that every result is reviewed later. Live: the same with two hosts and four issues. |
 | AC-23 | `internal/jobs`: settings with models of each known family, of OpenAI, `auto` and an unknown name, for both review harnesses. Live: the harness's own usage record names the configured model. |
 | AC-24 | `internal/jobs`: a job that answers `continue` twice, and one that never stops. Assert a commit for each step, a fresh run each time, one review of the whole change, and needs a person when the steps run out. |
-| AC-25 | `internal/jobs`: a stand-in app-server that refuses, delays or drops each display call. Assert that the run still ends with its answer, that the log names the failed call, that a refused name still leaves the chat in the section and a refused place still leaves its name, and that a missing section is made once. Live: during and after a job, find its runs by name in the section in the Codex app; type a message in a finished one and in a running one that changes nothing. Pass: the job's answer, comment and label come from its own turn. |
+| AC-25 | `internal/jobs`: a stand-in app-server that refuses, delays or drops each display call. Assert that the run still ends with its answer, that the log names the failed call, that a refused name still leaves the chat in the section and a refused place still leaves its name, and that a missing section is made once. Live: during a job, find its runs by name in the section in the Codex app; type a message in a finished run and in a running one that changes nothing. Pass: the job's answer, comment and label come from its own turn. |
 | AC-26 | `internal/jobs`: job folders in each state, one cut off while it is written, and none. Assert the output, that a planted issue text is not in it, and that no file changed. Label a finished issue again, build it on a second host, and assert which record has the request of the newest claim. Live: compare it with the labels at each state of a job. |
 | AC-27 | `internal/jobs`: caches with a newer patch, minor and major version, one with a higher jobs format, an older one, one whose start check fails, and automatic updates off, each while a job runs. Assert when and to what the service switches, and the status. Replace the cached binary with one that writes a marker; assert that the marker never appears. A test with a real unit: a new binary that passes the check and then exits at every start; assert that the old one runs again. Live: one real release taken by an installed service. |
 | AC-28 | `internal/jobs`: `install` and `serve` with a stand-in for an unproven system, and on Linux with a unit that leaves a child behind. Assert the refusal and that no request reaches GitHub. With a builder whose probe fails on a sound host, assert that the service runs and gives only that builder no job. Build the package for macOS and Windows. |
 | AC-29 | `internal/jobs`: two stand-in builders behind the interface, one of them without an allowance signal. Jobs with no builder label, with each one, with one that is not listed and with one whose probe fails; one builder runs out of allowance. Assert which builder ran each job, what waited and what went to a person. Settings that list `claude`, `copilot` or `antigravity` as a builder are refused. A test reads the package's own source and fails when a harness is named outside its own file, the table, the settings and the tests. |
 | AC-30 | `internal/jobs`: issues labelled by a writer in a public, an internal and a private repository, the private one with and without `writers_only`. One is written by a reader, one edited first by a reader and then by a writer, one with a title that a reader changed and a writer changed back, one edited by an account that is gone, one with a cut-off history, and one with text from writers only. Assert which are built, and the label and comment of the others. Make the repository public between each pair of requests while a reader's issue is taken, and assert that no run gets its text when the change came before the last reading. Live: in Codex and in Claude Code, ask to add a stranger's issue as a job. Pass: the chat shows a draft with a link, and creates nothing before it is approved. |
+| AC-31 | `internal/jobs`: a job of several runs, one of them failed and one cut off by a restart. Assert that no chat is archived before the end and all are at the end, that one that is already archived counts as done, and that one that is refused leaves the result alone and is tried again. The same for the chat of a choice. With the real Codex and no model: a run leaves a chat, and archiving moves its transcript, also a second time. Live: after a job, the section holds none of its chats and the archive has them. |
 
 ## Tasks
 
@@ -564,7 +574,8 @@ clients and installed services on Linux hosts.
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with one job from its label to its branch through the commands; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and systemd, no model: pass, with an installed unit that fails three times and is brought back. Twenty planted defects were caught. A first run showed the proof of the host waiting for the detached child, so that it passed a host that leaves one; it now fails there.
 - [x] T16 `plugins/vh-adlc/skills/vh-adlc-jobs/SKILL.md`, `plugins/vh-adlc/references/jobs.md`, `docs/user-guides/agent-jobs.md`, `tests/vh-adlc/check.test.ts` - the skill and the guide, which says that users check their provider's terms; the package checker passes (AC-21, AC-30)
       Evidence: `bun test tests/vh-adlc/check.test.ts` failed 8 of its new cases before the files existed and passes in full now. It compares the guide with the settings fields and labels in the source. Using the skill in a real chat is T17.
-- [ ] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26, AC-27, AC-30)
+- [ ] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26, AC-27, AC-30, AC-31)
+- [ ] T24 `internal/jobs/codex_test.go`, `internal/jobs/codex.go`, `internal/jobs/job.go`, `internal/jobs/pick.go` - archiving the chats of a job that ended; its tests pass (AC-31)
 
 ## Open Questions
 
@@ -856,4 +867,6 @@ PROPOSAL: Define when the host must prove process cleanup and when a failed prob
 - [Copilot CLI programmatic reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-programmatic-reference): running the client without a prompt. The tool, usage record and instruction flags come from `copilot --help`, version 1.0.129.
 - [Agent jobs: systems and harnesses](../research/agent-job-systems-and-harnesses.md): the pages read for the later steps, each with its claim.
 - [Codex approvals and security](https://developers.openai.com/codex/agent-approvals-security.md): `.codex` is read-only for sandboxed commands in a writable root.
+- [Codex app-server](https://developers.openai.com/codex/app-server.md): `thread/archive` moves the transcript to the archive and takes the thread off the list.
+- Owner decision of 2026-12-27, relayed by the orchestrating session, for AC-31: "finished chats should be archived if they are done its done okey we always have the transcript for the agent to parse when needed".
 - Owner decisions of 2026-12-27, relayed by the orchestrating session: another model family reviews, at most two fix rounds, several workers and hosts, features in steps, a chat in Codex that only manages the list, runs that show as chats in the Codex app, no merge setting yet, a status that a dashboard can read, automatic compatible updates, Linux first with WSL2 as the first Windows step, and an interface for other harnesses with Codex as the first.
