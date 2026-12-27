@@ -88,10 +88,12 @@ failures. Each new SIGINT case passed ten consecutive runs on that version.
 | 1 | Unpublished | One blocking finding, resolved. |
 | 2 | Unpublished | Two blocking findings, resolved. |
 | 3 | Unpublished | One finding about generated files in the history, resolved. |
-| 4 | `5c67d6e605733ddbc7e44d172f546ab0bebac424` | |
+| 4 | `5c67d6e605733ddbc7e44d172f546ab0bebac424` | One finding: a Git command that the same signal interrupts was reported as an error. Resolved. |
+| 5 | `364d6cc3a3907f290e76b7c4a65e0ce1e6285365` | Clean. |
+
+The results are as the session that ran the reviews reported them.
 
 ## State
 
-The maintainer accepted the earlier behavior and requested the shared timeout
-shutdown path. The branch contains the simplified shutdown. The fixes for
-interrupted Git commands are in the worktree and await review.
+Reviewed, and read by the orchestrating session at `364d6cc3`. After it only this record changed. CI on the head decides, with
+its macOS job as the first native run of the helper case.
