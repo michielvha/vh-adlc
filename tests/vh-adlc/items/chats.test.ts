@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,9 @@ import { archived, finish } from "../../../plugins/vh-adlc/scripts/items/finish"
 import { set, take } from "../../../plugins/vh-adlc/scripts/items/set";
 import { start } from "../../../plugins/vh-adlc/scripts/items/start";
 import { commit, fixture, git, merge } from "./fixture";
+
+// Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
+setDefaultTimeout(120_000);
 
 let dir: string, p: Places, f: ReturnType<typeof fixture> | undefined;
 beforeEach(() => { dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-chats-"))); p = { claude: join(dir, "claude"), codex: join(dir, "codex") }; });

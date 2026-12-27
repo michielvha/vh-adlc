@@ -1,8 +1,11 @@
-import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { settings } from "../../../plugins/vh-adlc/scripts/items/settings";
 import { fixture, commit, git } from "./fixture";
+
+// Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
+setDefaultTimeout(120_000);
 
 let f: ReturnType<typeof fixture>;
 afterEach(() => f.end());
@@ -26,5 +29,16 @@ test("a full file is read and anything unknown or unsafe is refused by name", ()
   expect(read()).toMatchObject({ worktrees: "../trees", max_running: 3, disposable: ["node_modules/"], resources: { database: { remove: "sh scripts/db.sh remove" } } });
   for (const [text, word] of [["schema_version: 2\n", "schema_version"], ["schema_version: 1\nextra: 1\n", "extra"], ["schema_version: 1\nmax_running: 0\n", "max_running"], ["schema_version: 1\nresources: {db: {create: x}}\n", "remove"], ["schema_version: 1\nscripts: [../x]\n", "scripts"], ["schema_version: 1\ndisposable: [\"\"]\n", "disposable"]]) {
     put(text!); git(f.work, "push", "-q", "origin", "main"); expect(read).toThrow(word!);
+  }
+});
+
+test("the example files in the guide and the reference are valid", () => {
+  f = fixture();
+  const root = join(import.meta.dir, "../../..");
+  for (const page of ["plugins/vh-adlc/references/items.md", "docs/user-guides/configuring-a-repository.md"]) {
+    const examples = [...readFileSync(join(root, page), "utf8").matchAll(/```yaml\n(schema_version: 1\nmax_running[^`]+)```/g)];
+    expect(examples).toHaveLength(1);
+    put(examples[0]![1]!); git(f.work, "push", "-q", "origin", "main");
+    expect(Object.keys(read()!.resources)).toEqual(["database"]);
   }
 });

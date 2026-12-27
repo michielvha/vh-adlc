@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { adopt, decide, unregistered, type Entry } from "../../../plugins/vh-adlc/scripts/items/adopt";
@@ -8,6 +8,9 @@ import { readItem, type Context } from "../../../plugins/vh-adlc/scripts/items/i
 import { start } from "../../../plugins/vh-adlc/scripts/items/start";
 import { render, status, verdict } from "../../../plugins/vh-adlc/scripts/items/status";
 import { commit, fixture, git, merge } from "./fixture";
+
+// Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
+setDefaultTimeout(120_000);
 
 let f: ReturnType<typeof fixture>;
 afterEach(() => f.end());

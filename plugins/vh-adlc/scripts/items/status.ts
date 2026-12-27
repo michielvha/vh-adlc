@@ -5,7 +5,7 @@ import { saved, type Saved } from "./saved";
 import { items, type Context, type Item } from "./item";
 
 export interface Row { name: string; purpose: string; state: "finished" | "open"; notes: string[]; next?: string }
-export interface HostStatus { host: string; items: Row[]; unregistered: { path: string; branch?: string }[]; saved: Saved[]; unread: string[] }
+export interface HostStatus { host: string; items: Row[]; unregistered: { path: string; branch?: string }[]; saved: Saved[]; unread: string[]; hooks?: string }
 
 /** Everything about the items of one host. It writes no record, removes nothing and moves no branch. */
 export function status(c: Context, forge: Forge, host: string): HostStatus {
@@ -52,7 +52,7 @@ function row(c: Context, checkout: Checkout, item: Item, forge: Forge): Row {
 /** `clean` needs every read to have worked and nothing to be left. */
 export function verdict(hosts: HostStatus[], forge: Forge): "clean" | "left" | "incomplete" {
   if (forge.unread.length || hosts.some(h => h.unread.length)) return "incomplete";
-  return forge.decisions.length || hosts.some(h => h.items.length || h.unregistered.length || h.saved.length) ? "left" : "clean";
+  return forge.decisions.length || hosts.some(h => h.items.length || h.unregistered.length || h.saved.length || h.hooks) ? "left" : "clean";
 }
 
 /** What needs somebody comes first. `all` also lists what is otherwise only counted. */
@@ -63,12 +63,13 @@ export function render(hosts: HostStatus[], forge: Forge, all = false): string {
   const ready = forge.decisions.filter(d => d.reply), rest = forge.decisions.filter(d => !d.reply), unread = [...forge.unread, ...hosts.flatMap(h => h.unread.map(u => `${h.host}  ${u}`))];
   section("Waits for the owner", forge.decisions.length, [...ready.map(d => `#${d.number} ${d.title}: reply "${d.reply}"  ${d.url}`), ...(all ? rest.map(d => `#${d.number} ${d.title}: no reply line  ${d.url}`) : rest.length ? [`${rest.length} more without a reply line`] : [])]);
   listed("Not read", unread);
+  listed("Hooks", hosts.flatMap(h => h.hooks ? [`${h.host}  ${h.hooks}`] : []));
   listed("Finished, not cleaned", rows("finished"));
   listed("Open", rows("open"));
   listed("Saved local files", hosts.flatMap(h => [...Map.groupBy(h.saved, s => s.folder)].map(([folder, list]) => `${h.host}  ${folder}: ${list.slice(0, 5).map(s => s.path).join(", ")}${list.length > 5 ? ` and ${list.length - 5} more` : ""}; look, then delete the folder`)));
   const strangers = hosts.filter(h => h.unregistered.length);
   section("Not registered", strangers.reduce((n, h) => n + h.unregistered.length, 0), strangers.flatMap(h => all ? h.unregistered.map(t => `${h.host}  ${t.path}${t.branch ? ` [${t.branch}]` : ""}`) : [`${h.host}  ${h.unregistered.length}`]));
   if (strangers.length && !all) lines.splice(-1, 0, "  --all lists them, and adopt sorts them into groups");
-  if ((forge.decisions.length || hosts.some(h => h.saved.length)) && !unread.length && !hosts.some(h => h.items.length || h.unregistered.length)) lines.push("Everything left waits for you.");
+  if ((forge.decisions.length || hosts.some(h => h.saved.length)) && !unread.length && !hosts.some(h => h.items.length || h.unregistered.length || h.hooks)) lines.push("Everything left waits for you.");
   return [...lines, `Result: ${verdict(hosts, forge)}`].join("\n");
 }

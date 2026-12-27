@@ -14,6 +14,7 @@ import { ask, carried, fromHome, hosts, type Carried } from "./remote";
 import { set, take } from "./set";
 import { settings, settingsPath } from "./settings";
 import { defaultBranch, start } from "./start";
+import { codexHooks } from "./trust";
 import { render, status, verdict, type HostStatus } from "./status";
 
 const usage = `usage: cli.ts start NAME --purpose TEXT [--here | --base REF] [--ends merge|word] [--resource NAME]... [--replaces ITEM] [--waits URL] [--for claude:ID|codex:ID]... [--host NAME]
@@ -93,7 +94,8 @@ try {
   const other = (args: string[], names = hosts(), carry: Partial<Carried> = {}) => ask(names, [...args, "--repo", fromHome(c.repo), "--repository", c.repository, "--chat", chat], { ...(c.carry ? { settings: c.carry } : {}), ...carry });
   const answer = (value: unknown, show: () => void) => { if (v.json) say(JSON.stringify(value)); else show(); };
   if (command === "status") {
-    const facts: Forge = forge(spawn, c.repository, items(c).flatMap(item => item.waits ?? [])), all: HostStatus[] = [status(c, facts, "this host")];
+    const facts: Forge = forge(spawn, c.repository, items(c).flatMap(item => item.waits ?? [])), own = status(c, facts, "this host"), all: HostStatus[] = [own];
+    try { const hooks = await codexHooks(places().codex, Bun.which("codex") ?? undefined); if (hooks) own.hooks = hooks; } catch (error) { own.unread.push(error instanceof Error ? error.message : String(error)); }
     if (v.hosts) for (const a of await other(["status"])) {
       const got = a.value as { hosts: HostStatus[]; forge: Forge } | undefined;
       // Decisions are the same everywhere, so only this host's are used; what another host could not read still counts.

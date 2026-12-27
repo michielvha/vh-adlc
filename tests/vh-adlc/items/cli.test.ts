@@ -1,9 +1,12 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { busy } from "../../../plugins/vh-adlc/scripts/items/host";
 import { spawn } from "../../../plugins/vh-adlc/scripts/branches/branches";
 import { commit, fixture, git, merge } from "./fixture";
+
+// Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
+setDefaultTimeout(120_000);
 
 const cli = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/items/cli.ts"), fakeGh = resolve(import.meta.dir, "../branches/fake-gh.ts");
 let f: ReturnType<typeof fixture>;
