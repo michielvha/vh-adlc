@@ -171,7 +171,7 @@ job starts faster. It goes when you take the worker or the repository off.
 | You see | Do this |
 | --- | --- |
 | `install` says the services stop at logout | Run `loginctl enable-linger`. |
-| `install` says a review client does not work | Another program with that name may come first on your `PATH`, such as the `copilot` of an editor. Install Copilot CLI or Claude Code itself. |
+| `install` or `update` says a review client does not work | Another program with that name may come first on the `PATH` of your shell, such as the `copilot` of an editor. Install Copilot CLI or Claude Code itself, put its directory first and run the command again. |
 | `install` says Codex failed the test of its sandbox | Update Codex. |
 | `install` finds no review login | For Copilot, run `copilot login` once in a terminal; a login through `gh` does not count. For Claude Code, start `claude` and sign in. |
 | Finished work waits for a review for a long time | The reviewer's login ran out or it has no allowance. The service cannot renew the login of Claude Code: start `claude` on the host now and then, or use Copilot. |
