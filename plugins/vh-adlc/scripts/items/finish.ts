@@ -1,5 +1,5 @@
 import { Checkout, inspect, worktrees } from "../branches/branches";
-import { alone, items, readItem, removeItem, withScripts, writeItem, type Context, type Item } from "./item";
+import { alone, items, lockReason, readItem, removeItem, withScripts, writeItem, type Context, type Item } from "./item";
 import { defaultBranch } from "./start";
 
 export interface Result { name: string; complete: boolean; removed: string[]; kept: string[]; also: Result[]; restore?: string }
@@ -29,16 +29,32 @@ export function finish(c: Context, name: string, o: FinishOptions = {}): Result 
     if (reasons.length) { result.kept.push(...reasons); return result; }
     item = writeItem(c, o.into ? { ...item, into: o.into } : { ...item, ended });
     if (!release(c, checkout, item, result)) return result;
-    if (o.into) { writeItem(c, { ...item, worktree: undefined, resources: [] }); result.complete = true; return result; }
-    if (!dropBranch(checkout, item, ended, result)) return result;
+    item = writeItem(c, { ...item, worktree: undefined, resources: [], chats: item.chats.filter(chat => chat.harness === "claude") });
+    if (!o.into && !item.bare) {
+      if (!dropBranch(checkout, item, ended, result)) return result;
+      item = writeItem(c, { ...item, bare: true });
+    }
+    // No program can archive a Claude chat, so the record waits until the agent says it did.
+    result.kept.push(...item.chats.map(chat => `Claude chat ${chat.id} has stopped: archive it, then run finish --archived ${chat.id}`));
+    if (o.into) { result.complete = !result.kept.length; return result; }
     if (!ended.merged) result.restore = `git branch ${item.branch} ${recovery(item, ended.tip)}`;
     for (const other of items(c)) {
       if (other.into === name) result.also.push(finish(c, other.name, ended.merged ? {} : { word: `${name}: ${ended.how}`, relation: true }));
       else if (other.name === item.replaces) result.also.push(finish(c, other.name, { word: `replaced by ${name}`, relation: true }));
     }
-    result.complete = result.also.every(r => r.complete);
+    result.complete = !result.kept.length && result.also.every(r => r.complete);
     if (result.complete) removeItem(c, name);
     return result;
+  });
+}
+
+/** Records that the agent archived a Claude chat, and ends what waited only for that. */
+export function archived(c: Context, id: string): Result[] {
+  if (c.running(id)) throw new Error(`chat ${id} still runs, so it is not archived`);
+  const mine = items(c).filter(item => item.chats.some(chat => chat.id === id));
+  return mine.map(({ name }) => {
+    const item = alone(c, name, () => { const now = readItem(c, name); return now && writeItem(c, { ...now, chats: now.chats.filter(chat => chat.id !== id) }); });
+    return item?.ended ? finish(c, name) : { name, complete: true, removed: [], kept: [], also: [] };
   });
 }
 
@@ -47,7 +63,7 @@ export function finishReady(c: Context): Result[] {
   const results: Result[] = [];
   for (const { name } of items(c)) {
     const item = readItem(c, name);
-    if (!item || item.ends !== "merge" || item.into) continue;
+    if (!item || item.into || (item.ends !== "merge" && !item.ended)) continue;
     try {
       const checkout = new Checkout({ repo: item.repo, repository: c.repository, run: c.run });
       if (!item.ended && "reason" in prove(c, checkout, item, tipOf(checkout, item.branch), {})) continue;
@@ -82,21 +98,23 @@ function prove(c: Context, checkout: Checkout, item: Item, tip: string, o: Finis
 
 /** Everything that keeps the worktree. Read before anything is removed, so a kept item stays whole. */
 function holding(c: Context, checkout: Checkout, item: Item): string[] {
-  if (!item.worktree) return [];
+  const running = item.chats.filter(chat => c.running(chat.id)).map(chat => `${chat.harness} chat ${chat.id} still runs: archive it, then run finish again`);
+  if (!item.worktree) return running;
   const trees = worktrees(checkout), tree = trees.find(t => t.path === item.worktree);
-  if (!tree) return [];
+  if (!tree) return running;
   const { reasons, ignored } = inspect(checkout, tree, trees), pids = c.busy(tree.path);
   if (tree.branch !== item.branch) reasons.push(`it has ${tree.branch ?? "no branch"} checked out, not ${item.branch}`);
   reasons.push(...tree.state);
   if (pids.length) reasons.push(`in use by process ${pids.join(", ")}`);
   const unknown = ignored.map(i => i.path).filter(path => !c.settings.disposable.includes(path));
   if (unknown.length) reasons.push(`ignored files the settings do not list as disposable: ${unknown.join(", ")}`);
-  return reasons.map(reason => `${tree.path}: ${reason}`);
+  return [...running, ...reasons.map(reason => `${tree.path}: ${reason}`)];
 }
 
 function release(c: Context, checkout: Checkout, item: Item, result: Result): boolean {
-  const running = item.chats.filter(chat => c.live?.(chat));
-  if (running.length) { result.kept.push(...running.map(chat => `${chat.harness} chat ${chat.id} still runs: archive it, then run finish again`)); return false; }
+  for (const chat of item.chats) if (chat.harness === "codex") {
+    try { c.archive(chat); result.removed.push(`Codex chat ${chat.id}`); } catch (error) { result.kept.push(said(error)); return false; }
+  }
   const tree = item.worktree ? worktrees(checkout).find(t => t.path === item.worktree) : undefined;
   const freed = !item.resources.length || withScripts(c, item, run => item.resources.every(name => {
     const command = c.settings.resources[name]?.remove, done = command === undefined ? undefined : run(command);
@@ -109,7 +127,7 @@ function release(c: Context, checkout: Checkout, item: Item, result: Result): bo
   if (tree.locked) checkout.git(["worktree", "unlock", tree.path]);
   const gone = checkout.call(["worktree", "remove", tree.path]);
   if (gone.code !== 0) {
-    checkout.call(["worktree", "lock", "--reason", `vh-adlc item ${item.name}: ${item.purpose}`, tree.path]);
+    checkout.call(["worktree", "lock", "--reason", lockReason(item), tree.path]);
     result.kept.push(`${tree.path}: ${gone.stderr.trim()}`);
     return false;
   }

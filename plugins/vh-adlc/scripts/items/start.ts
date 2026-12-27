@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Checkout, worktrees } from "../branches/branches";
-import { alone, items, readItem, valid, withScripts, writeItem, type Chat, type Context, type Ending, type Item } from "./item";
+import { alone, items, lockReason, readItem, valid, withScripts, writeItem, type Chat, type Context, type Ending, type Item } from "./item";
 
 export interface StartOptions { name: string; purpose: string; base?: string; ends?: Ending; resources?: string[]; chats?: Chat[]; replaces?: string; waits?: string }
 
@@ -24,7 +24,7 @@ export function start(c: Context, o: StartOptions): Item {
     if (!worktrees(checkout).some(tree => tree.path === path)) {
       if (existsSync(path)) throw new Error(`${path} exists and is not a worktree of this repository`);
       const made = checkout.ok(["show-ref", "--verify", "--quiet", `refs/heads/${item.branch}`]);
-      checkout.git(["worktree", "add", "--quiet", "--lock", "--reason", `vh-adlc item ${item.name}: ${item.purpose}`, ...(made ? [path, item.branch] : ["--no-track", "-b", item.branch, path, item.start])]);
+      checkout.git(["worktree", "add", "--quiet", "--lock", "--reason", lockReason(item), ...(made ? [path, item.branch] : ["--no-track", "-b", item.branch, path, item.start])]);
     }
     if (item.resources.length) withScripts(c, item, run => {
       for (const name of item.resources) {
@@ -39,7 +39,7 @@ export function start(c: Context, o: StartOptions): Item {
 function create(c: Context, checkout: Checkout, o: StartOptions): Item {
   const host = c.capacity();
   if (!host.ok) throw new Error(`this host has no room for new work: ${host.detail}`);
-  const running = items(c).filter(item => item.owner === c.chat && item.chats.some(chat => c.live?.(chat)));
+  const running = items(c).filter(item => item.owner === c.chat && item.chats.some(chat => c.running(chat.id)));
   if (running.length >= c.settings.max_running) throw new Error(`max_running is ${c.settings.max_running} and these still run: ${running.map(item => item.name).join(", ")}`);
   if (checkout.ok(["show-ref", "--verify", "--quiet", `refs/heads/${o.name}`])) throw new Error(`branch ${o.name} exists already`);
   // The item's end deletes the branch on GitHub too, so it must not be somebody else's.

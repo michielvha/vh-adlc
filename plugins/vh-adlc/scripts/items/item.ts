@@ -5,16 +5,20 @@ import { join } from "node:path";
 import type { Result, Run } from "../branches/branches";
 
 export type Ending = "merge" | "chat" | "word";
-export interface Chat { harness: "claude" | "codex"; id: string; archived?: boolean }
+export interface Chat { harness: "claude" | "codex"; id: string }
 export interface Item {
   name: string; purpose: string; ends: Ending; owner: string; repo: string; start: string; branch: string;
   worktree?: string; resources: string[]; chats: Chat[]; replaces?: string; waits?: string;
+  /** Each time another chat became responsible, and on whose word. */
+  taken?: { from: string; word: string }[];
   /** Pull requests merged under this branch name before the item began; they prove nothing about it. */
   earlier: number[];
   /** The item whose branch took this one's commits; only the branch is left then. */
   into?: string;
   /** Written once the ending is proven, so an interrupted finish goes on after the branch is gone. */
   ended?: { how: string; tip: string; merged: boolean };
+  /** The branch is gone too; only chats are left to archive. */
+  bare?: true;
 }
 /** `revision` is the commit the settings were read from, and `scripts` the paths its resource commands need. */
 export interface Settings { revision: string; scripts: string[]; worktrees: string; max_running: number; disposable: string[]; resources: Record<string, { create: string; remove: string }> }
@@ -23,8 +27,10 @@ export interface Context {
   capacity: () => { ok: boolean; detail: string };
   /** The processes that work in a directory. */
   busy: (path: string) => number[];
-  /** Whether a chat still runs; without it no chat counts as running. */
-  live?: (chat: Chat) => boolean;
+  /** Whether a chat still runs. Throws when this host cannot tell. */
+  running: (id: string) => boolean;
+  /** Archives a Codex chat. Throws unless it is in the archive afterwards. */
+  archive: (chat: Chat) => void;
 }
 
 const folder = (c: Context) => join(c.state, c.repository.replace("/", "-"));
@@ -56,7 +62,8 @@ export function items(c: Context): Item[] {
   return names.filter(n => n.endsWith(".json")).sort().map(n => readItem(c, n.slice(0, -5))).filter(i => i !== undefined);
 }
 
-const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; } };
+export const lockReason = (item: Item) => `vh-adlc item ${item.name}: ${item.purpose}`;
+export const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; } };
 /** Runs `work` while no other process does so for this item. A lock whose process is gone does not count. */
 export function alone<T>(c: Context, name: string, work: () => T): T {
   mkdirSync(folder(c), { recursive: true, mode: 0o700 });

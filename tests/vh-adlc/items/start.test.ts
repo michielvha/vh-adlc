@@ -41,6 +41,6 @@ test("start refuses on a blocked host, above the limit, without a purpose and fo
   expect(go({}, { name: "../x" })).toThrow("name");
   const limited = { ...f.context, settings: { ...f.context.settings, max_running: 1 } };
   start(limited, { name: "first", purpose: "p", chats: [{ harness: "claude", id: "c1" }] });
-  expect(() => start({ ...limited, live: () => true }, { name: "second", purpose: "p" })).toThrow("max_running");
+  expect(() => start({ ...limited, running: () => true }, { name: "second", purpose: "p" })).toThrow("max_running");
   expect(f.trees()).toHaveLength(2);
 });

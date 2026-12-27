@@ -28,7 +28,7 @@ export function fixture() {
   writeFileSync(join(work, ".gitignore"), "node_modules/\n.env\n"); commit(work, "base"); git(work, "push", "-q", "origin", "HEAD:main");
   const pulls = (list: unknown[]) => writeFileSync(github, JSON.stringify({ repository: "acme/demo", repo: { default_branch: "main", delete_branch_on_merge: true }, protected: ["main"], pulls: list }));
   pulls([]);
-  const marker = join(dir, "database"), log: string[][] = [];
+  const marker = join(dir, "database"), log: string[][] = [], archived: string[] = [];
   mkdirSync(marker);
   let refuse: ((argv: string[]) => boolean) | undefined;
   const run: Run = argv => {
@@ -41,10 +41,10 @@ export function fixture() {
   const context: Context = {
     repo: work, repository: "acme/demo", state: join(dir, "state"), run, chat: "owner-chat",
     settings: { worktrees: join(dir, "trees"), max_running: 3, disposable: [], revision: "origin/main", scripts: [], resources: { database: { create: `touch "${marker}/$VH_ADLC_ITEM"`, remove: `rm -f "${marker}/$VH_ADLC_ITEM"` } } },
-    capacity: () => ({ ok: true, detail: "" }), busy: () => [],
+    capacity: () => ({ ok: true, detail: "" }), busy: () => [], running: () => false, archive: chat => { archived.push(chat.id); },
   };
   return {
-    dir, origin, work, context, pulls, log, databases: () => readdirSync(marker), refuse: (f?: (argv: string[]) => boolean) => { refuse = f; },
+    dir, origin, work, context, pulls, log, archived, databases: () => readdirSync(marker), refuse: (f?: (argv: string[]) => boolean) => { refuse = f; },
     trees: () => git(work, "worktree", "list", "--porcelain").split("\n").filter(l => l.startsWith("worktree ")).map(l => l.slice(9)),
     branches: () => git(work, "for-each-ref", "--format=%(refname:short)", "refs/heads").split("\n").filter(Boolean).sort(),
     remote: () => git(origin, `--git-dir=${origin}`, "for-each-ref", "--format=%(refname:short)", "refs/heads").split("\n").filter(Boolean).sort(),
