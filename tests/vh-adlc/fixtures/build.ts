@@ -21,6 +21,7 @@
 import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { docsSource, installLockedBinary } from "./checker-inputs";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const PLUGIN = join(ROOT, "plugins", "vh-adlc");
@@ -130,7 +131,7 @@ export const COMPANION_DOCS_PIN = "e79eaa6a0126f2e8ddca2cf14e3db3067b244cc7";
 // The docs fixture: revision A is the real vhco-pro/docs tree at the plugin pin.
 function buildDocs(home: string, dir: string): { a: string; b: string; c: string; d: string; previous: string; convergence: string; companion: string } {
   initRepo(home, dir);
-  git(home, dir, "fetch", "-q", "--depth", "1", "https://github.com/vhco-pro/docs", pin());
+  git(home, dir, "fetch", "-q", "--depth", "1", docsSource, pin());
   git(home, dir, "read-tree", "-u", "--reset", "FETCH_HEAD");
   git(home, dir, "commit", "-q", "-m", "docs revision A (vhco-pro/docs at the plugin pin)");
   const a = git(home, dir, "rev-parse", "HEAD");
@@ -161,19 +162,19 @@ function buildDocs(home: string, dir: string): { a: string; b: string; c: string
   const d = git(home, dir, "rev-parse", "HEAD");
   // The previous-pin revision is the real docs tree at PREVIOUS_DOCS_PIN, on its own root.
   git(home, dir, "checkout", "-q", "--orphan", "previous-pin");
-  git(home, dir, "fetch", "-q", "--depth", "1", "https://github.com/vhco-pro/docs", PREVIOUS_DOCS_PIN);
+  git(home, dir, "fetch", "-q", "--depth", "1", docsSource, PREVIOUS_DOCS_PIN);
   git(home, dir, "read-tree", "-u", "--reset", "FETCH_HEAD");
   git(home, dir, "commit", "-q", "-m", "docs previous pin (vhco-pro/docs before the severity definitions)");
   const previous = git(home, dir, "rev-parse", "HEAD");
   // The convergence revision is the real docs tree at CONVERGENCE_DOCS_PIN, on its own root.
   git(home, dir, "checkout", "-q", "--orphan", "convergence-pin");
-  git(home, dir, "fetch", "-q", "--depth", "1", "https://github.com/vhco-pro/docs", CONVERGENCE_DOCS_PIN);
+  git(home, dir, "fetch", "-q", "--depth", "1", docsSource, CONVERGENCE_DOCS_PIN);
   git(home, dir, "read-tree", "-u", "--reset", "FETCH_HEAD");
   git(home, dir, "commit", "-q", "-m", "docs convergence pin (vhco-pro/docs before proportional review)");
   const convergence = git(home, dir, "rev-parse", "HEAD");
   // The companion revision is the real docs tree at COMPANION_DOCS_PIN, on its own root.
   git(home, dir, "checkout", "-q", "--orphan", "companion-pin");
-  git(home, dir, "fetch", "-q", "--depth", "1", "https://github.com/vhco-pro/docs", COMPANION_DOCS_PIN);
+  git(home, dir, "fetch", "-q", "--depth", "1", docsSource, COMPANION_DOCS_PIN);
   git(home, dir, "read-tree", "-u", "--reset", "FETCH_HEAD");
   git(home, dir, "commit", "-q", "-m", "docs companion pin (vhco-pro/docs with proportional review)");
   const companion = git(home, dir, "rev-parse", "HEAD");
@@ -323,11 +324,7 @@ function fixturePlugin(dest: string, revision: string, wrapper: string, home: st
 }
 
 export function realBinary(home: string): string {
-  const r = Bun.spawnSync(["bash", join(PLUGIN, "scripts", "ensure-vh-adlc.sh")], {
-    env: { HOME: join(home, ".real-home"), XDG_CACHE_HOME: join(home, ".real-cache"), PATH: "/usr/local/bin:/usr/bin:/bin", LC_ALL: "C" },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  const r = installLockedBinary({ HOME: join(home, ".real-home"), XDG_CACHE_HOME: join(home, ".real-cache"), PATH: "/usr/local/bin:/usr/bin:/bin", LC_ALL: "C" });
   if (r.exitCode !== 0) throw new Error(`the installer could not verify the real binary: ${r.stderr.toString()}`);
   return r.stdout.toString().trim();
 }
