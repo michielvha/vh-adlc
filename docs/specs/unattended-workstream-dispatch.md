@@ -645,6 +645,7 @@ None. The owner answered Q1 on 2026-12-27: no merge setting yet. The answer is i
 | 2026-12-27 | R-5 | spec | `bb6a4dc9e4efe26afc7c7efdc2f60538b229d87f` | n/a | n/a | accepted by owner |
 | 2026-12-27 | R-5 | spec | `673af46af24c778c13fc3967d28ef0c40f6b219c` | n/a | n/a | accepted by owner |
 | 2026-12-27 | R-6 | spec | `673af46af24c778c13fc3967d28ef0c40f6b219c` | gpt-6.2-sol | procedural | 0 blocking, 4 should-fix, 0 nits |
+| 2026-12-28 | R-6 | spec | `6f2431c2f3750a96ce02b89b7feaf8d490336919` | n/a | n/a | accepted by owner |
 
 ### R-1
 
