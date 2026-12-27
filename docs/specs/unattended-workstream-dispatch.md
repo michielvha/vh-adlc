@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Accepted by the owner on 2026-12-27 at 673af46a. The service, its commands, the skill and the guide are built and tested without a model; the live procedure is open."
+status_description: "Accepted by the owner on 2026-12-27 at 673af46a. The service, its commands, the skill and the guide are built, and most of the live procedure has passed on two hosts. The live update of AC-27 follows right after the first release with jobs."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -600,6 +600,17 @@ clients and installed services on Linux hosts.
 - [x] T16 `plugins/vh-adlc/skills/vh-adlc-jobs/SKILL.md`, `plugins/vh-adlc/references/jobs.md`, `docs/user-guides/agent-jobs.md`, `tests/vh-adlc/check.test.ts` - the skill and the guide, which says that users check their provider's terms; the package checker passes (AC-21, AC-30)
       Evidence: `bun test tests/vh-adlc/check.test.ts` failed 8 of its new cases before the files existed and passes in full now. It compares the guide with the settings fields and labels in the source. Using the skill in a real chat is T17.
 - [ ] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26, AC-27, AC-30, AC-31, AC-32)
+      Hosts on 2026-12-27: A is Fedora 43 on x86_64, B is Ubuntu 24.04 on aarch64 with systemd 255, Codex 0.179.0 and Copilot CLI 1.0.129. The repository is a private one made for this proof. The coordinating session ran everything but the chats of AC-21 and AC-30 and reported what it saw.
+      Proven so far:
+      - AC-12: at `c7175014` on A with Codex 0.180.0, an issue about a failing test went from its label to ready in 112 seconds, with one fix round, a clean second review and a passed check. The same at `73d778fb` with Codex 0.167.2. Before that commit the runs were offered the apps connected to the user's ChatGPT account; their transcripts show no call to one.
+      - AC-22: A with `d0087767` and B with `ba20630a`, one worker each, both with the ID 1. Four issues labelled in the same second were each built once, three on A and one on B, and all became ready. B lost its connection to GitHub during a claim and went on without a second claim.
+      - AC-23: the result comments name `claude-opus-5.6` as the reviewer and a GPT model as the builder. The harness's own usage record was not read.
+      - AC-21: with the plugin at `7a697b88`, on a machine without the service, Codex 0.179.0 and Claude Code 2.1.358 each paused the list, added an issue and put it first, said what the jobs were doing, and resumed. The labels and the variable on GitHub matched, and the service took both issues after the pause.
+      - AC-30: both clients refused to label an outsider's issue, showed a draft with a link and created nothing. Both left out and reported an instruction to agents that was planted in it. Simulated: the owner's account wrote the issue, and the text and the request said that its author has no write access. No draft was approved, so the creation after an approval was not tried.
+      - AC-32: after issues 1 to 11 were closed, no job folder and no worktree was left on either host, with `7b40be5d`.
+      One fault came out of this: a request to GitHub on B hung for three minutes, and a finished issue kept its running label until the next try. Requests, fetches and pushes have a time limit since `7b40be5d`.
+      Not proven live yet: AC-15 (asking the review client for a file outside the export and for a command), AC-16 (a reboot during a job), the usage record of AC-23, AC-25 (the section in the app, and typing in a finished and a running chat), AC-26 (the status against the labels at each state) and the archive of AC-31.
+      AC-27 follows after the merge. The owner typed on 2026-12-27, in the coordinating session: "agent jobs: test the real update right after the first release". So this task may close without it. AC-27 then stays unticked with a residual that names its follow-up issue until an installed service has taken the first release with jobs.
 - [x] T24 `internal/jobs/codex_test.go`, `internal/jobs/codex.go`, `internal/jobs/job.go`, `internal/jobs/pick.go` - archiving the chats of a job that ended; its tests pass (AC-31)
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.180.0, no model: pass. The Codex app itself is T17.
 - [x] T25 `internal/jobs/tidy_test.go`, `internal/jobs/tidy.go`, `internal/jobs/tree.go`, `internal/jobs/command.go` - clearing up in the job's own steps, with a second check; its tests pass (AC-32)
