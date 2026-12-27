@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in-progress
 status_description: "Accepted again by the owner on 2026-12-27 at 530728ff; implementation continues on feat/seo-answer-engine-readiness with T19 to T21, T16 and T17."
 issue: null
 branch: feat/seo-answer-engine-readiness
