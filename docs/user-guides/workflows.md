@@ -260,8 +260,13 @@ posting stay outside the operation. The full procedure is in the
 
 The session reads `robots.txt` first, fetches the site's own pages with `curl` within its rules, and
 reads only the dated exports your SEO adapter lists. It needs curl 7.84.0 or newer and stops before any
-request with an older one. The vh-adlc binary and the convention pages come from their caches; when one is
-missing, the run stops and gives you the setup commands, because an assessment downloads neither.
+request with an older one.
+
+An assessment downloads neither the vh-adlc binary nor the convention pages. It starts both the installer
+and `knowledge` with `--offline`. On a new machine, or after an update that needs a newer binary or newer
+pages, it stops before any request and gives you the setup commands. Run those once, then start the
+assessment again.
+
 It writes `report.md`, `findings.json` and
 `source-coverage.json` into one new dated run directory under the adapter's output location. Each finding has affected URLs, impact,
 confidence, a validation step and its evidence. A source the run cannot use is a coverage gap, never an

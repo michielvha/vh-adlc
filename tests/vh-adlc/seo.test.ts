@@ -346,7 +346,7 @@ describe("documentation and packaging (AC-10)", () => {
     expect(workflows).not.toContain("answer-first");
     const missing = [
       "`content-type`", "`x-robots-tag`", "`link`", "first instance", "official profiles", "local profile origins", "20", "7.84.0",
-      "[redacted]", "H1 to H4", "R1", "S1 to S7", "P1 to P5", "L1 and L2", "A1 to A5",
+      "[redacted]", "`--offline`", "H1 to H4", "R1", "S1 to S7", "P1 to P5", "L1 and L2", "A1 to A5",
     ].filter((part) => !workflows.includes(part));
     expect(missing).toEqual([]);
   });
