@@ -51,7 +51,9 @@ export function chats(p: Places) {
     const last = readFileSync(log, "utf8").match(/"type":"(task_started|task_complete|turn_aborted)"/g)?.at(-1);
     return last !== undefined && last.includes("task_started");
   };
-  return { running: (id: string) => claude(id) !== undefined || codex(id), waiting: (id: string) => claude(id)?.waitingFor };
+  /** Every ID a chat goes by here. The last is the one its app knows, which an archive needs. */
+  const names = (id: string) => { const s = claude(id); return [...new Set([s?.sessionId ?? id, s?.bridgeSessionId ?? id])]; };
+  return { names, running: (id: string) => claude(id) !== undefined || codex(id), waiting: (id: string) => claude(id)?.waitingFor };
 }
 
 const rollout = (p: Places, id: string): string | undefined => {
@@ -63,10 +65,12 @@ function safe(id: string): string {
   return id;
 }
 
+/** Whether a Codex chat is in the archive. */
+export const stored = (p: Places, id: string) => list(join(p.codex, "archived_sessions")).some(name => name.endsWith(`-${safe(id)}.jsonl`));
+
 /** Codex gives the same error for an archived and an unknown chat, so its archive folder is the proof. */
 export function archiveCodex(p: Places, run: Run, id: string): void {
-  const stored = () => list(join(p.codex, "archived_sessions")).some(name => name.endsWith(`-${safe(id)}.jsonl`));
-  if (stored()) return;
+  if (stored(p, id)) return;
   const result = run(["codex", "archive", id]);
-  if (!stored()) throw new Error(`Codex chat ${id} is not in the archive${result.stderr.trim() ? `: ${result.stderr.trim()}` : ""}`);
+  if (!stored(p, id)) throw new Error(`Codex chat ${id} is not in the archive${result.stderr.trim() ? `: ${result.stderr.trim()}` : ""}`);
 }

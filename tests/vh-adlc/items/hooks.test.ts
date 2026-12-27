@@ -1,0 +1,125 @@
+import { afterEach, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { finish, finishReady } from "../../../plugins/vh-adlc/scripts/items/finish";
+import { items, readItem, writeItem, type Chat } from "../../../plugins/vh-adlc/scripts/items/item";
+import { start } from "../../../plugins/vh-adlc/scripts/items/start";
+import { commit, fixture, git, merge } from "./fixture";
+
+const plugin = resolve(import.meta.dir, "../../../plugins/vh-adlc"), fakeGh = resolve(import.meta.dir, "../branches/fake-gh.ts");
+const wired = (JSON.parse(readFileSync(join(plugin, "hooks/hooks.json"), "utf8")) as { hooks: Record<string, { hooks: { command: string }[] }[]> }).hooks;
+let f: ReturnType<typeof fixture>, count = 0;
+afterEach(async () => { await settle(); f.end(); });
+
+function setup(adopted = true) {
+  f = fixture(); f.context.state = join(f.dir, "xdg/vh-adlc/items");
+  git(f.work, "remote", "set-head", "origin", "main");
+  if (adopted) { mkdirSync(join(f.work, ".vh-adlc")); writeFileSync(join(f.work, ".vh-adlc/items.yaml"), "schema_version: 1\nworktrees: ../trees\n"); commit(f.work, "settings"); git(f.work, "push", "-q", "origin", "main"); }
+  const bin = join(f.dir, "bin"); mkdirSync(bin); writeFileSync(join(bin, "gh"), `#!/bin/sh\nexec "${process.execPath}" "${fakeGh}" "$@"\n`); chmodSync(join(bin, "gh"), 0o755);
+}
+/** Runs the command that the plugin registers for an event, as a harness does. */
+function hook(event: string, input: Record<string, unknown> = {}, chat = "owner-chat") {
+  const command = wired[event]![0]!.hooks[0]!.command, began = performance.now();
+  const r = Bun.spawnSync(["sh", "-c", command], {
+    stdin: Buffer.from(JSON.stringify({ session_id: chat, transcript_path: `/x/${chat}.jsonl`, cwd: f.work, hook_event_name: event, ...input })), stdout: "pipe", stderr: "pipe",
+    env: { ...process.env, CLAUDE_PLUGIN_ROOT: plugin, PATH: `${join(f.dir, "bin")}:${process.env.PATH}`, BRANCHES_FIXTURE: join(f.dir, "github.json"), XDG_STATE_HOME: join(f.dir, "xdg"), XDG_CONFIG_HOME: join(f.dir, "config"), CLAUDE_CONFIG_DIR: join(f.dir, "claude"), CODEX_HOME: join(f.dir, "codex") },
+  });
+  const out = r.stdout.toString();
+  return { ms: performance.now() - began, code: r.exitCode, out, json: out ? JSON.parse(out) as { decision?: string; reason?: string; hookSpecificOutput?: { additionalContext: string } } : undefined, err: r.stderr.toString() };
+}
+const until = async (done: () => boolean) => { for (let i = 0; i < 300 && !done(); i++) await Bun.sleep(100); expect(done()).toBe(true); };
+/** Waits for a background finish, so that it does not outlive its folder. */
+const settle = async () => { const folder = f.context.state; for (let i = 0; i < 300 && existsSync(folder) && readdirSync(folder).some(n => n.endsWith(".running")); i++) await Bun.sleep(100); };
+const silent = { code: 0, out: "", err: "" };
+const begin = (name: string, extra = {}) => { const item = start(f.context, { name, purpose: `why ${name}`, ...extra }); commit(item.worktree!, `${name}-${++count}`); return item; };
+
+test("the responsible chat is refused once with the exact command, and then can end", () => {
+  setup(); begin("one"); merge(f.work, "one");
+  expect(hook("Stop", {}, "stranger")).toMatchObject(silent);
+  const refused = hook("Stop"); expect(refused).toMatchObject({ code: 0, json: { decision: "block" } });
+  expect(refused.json!.reason).toContain("finish one"); expect(refused.json!.reason).toContain("scripts/items/cli.ts");
+  expect(hook("Stop", { stop_hook_active: true })).toMatchObject(silent);
+  // A reminder, not a loop: the same finished work is not brought up again on every turn.
+  expect(hook("Stop")).toMatchObject(silent);
+  expect(finish(f.context, "one").complete).toBe(true); expect(hook("Stop")).toMatchObject(silent);
+});
+
+test("a chat is not refused for work that is open, waits for a word, or that it cannot finish itself", () => {
+  setup(); begin("open"); begin("word", { ends: "word" }); merge(f.work, "word"); expect(hook("Stop")).toMatchObject(silent);
+  begin("theirs", { chats: [{ harness: "claude", id: "worker" }] }); merge(f.work, "theirs");
+  mkdirSync(join(f.dir, "claude/sessions"), { recursive: true }); writeFileSync(join(f.dir, "claude/sessions/1.json"), JSON.stringify({ pid: process.pid, sessionId: "worker" }));
+  expect(hook("Stop", {}, "worker")).toMatchObject(silent);
+  expect(hook("Stop").json!.reason).toContain("worker");
+});
+
+test("an archived chat is asked for by its ID", () => {
+  setup(); begin("one", { chats: [{ harness: "claude", id: "c1" }] }); merge(f.work, "one"); finish(f.context, "one");
+  expect(hook("Stop").json!.reason).toContain("finish --archived c1");
+});
+
+test("after a merge in the browser, an open chat cleans up when its next turn ends", async () => {
+  setup(); const one = begin("one"), other = begin("other"); writeItem(f.context, { ...readItem(f.context, "other")!, owner: "somebody-else" });
+  // Merged on GitHub: this host has not fetched it, and the chat ran only other tools.
+  const away = join(f.dir, "away"); git(f.dir, "clone", "-q", f.origin, away); git(f.work, "push", "-q", "origin", "one", "other");
+  git(away, "fetch", "-q"); git(away, "merge", "-q", "--no-ff", "-m", "m", "origin/one", "origin/other"); git(away, "push", "-q", "origin", "HEAD:main");
+  expect(hook("PostToolUse", { tool_name: "Bash", tool_input: { command: "ls" } })).toMatchObject(silent); expect(existsSync(one.worktree!)).toBe(true);
+  expect(hook("Stop")).toMatchObject(silent);
+  await until(() => !existsSync(one.worktree!) && !readItem(f.context, "one")); expect(existsSync(other.worktree!)).toBe(true);
+});
+
+test("a merge or a push by the responsible chat, and a start of one of its chats, clean up in the background", async () => {
+  setup();
+  for (const [event, input] of [["PostToolUse", { tool_name: "Bash", tool_input: { command: "cd x && gh pr merge 5 --merge" } }], ["PostToolUse", { tool_name: "Bash", tool_input: { command: "git -C /x push origin main" } }], ["SessionStart", { source: "startup" }]] as const) {
+    const one = begin("one"); merge(f.work, "one");
+    expect(hook(event, input, "stranger")).toMatchObject(silent); expect(hook(event, input)).toMatchObject(silent);
+    await until(() => !existsSync(one.worktree!) && !readItem(f.context, "one")); await settle();
+  }
+});
+
+test("a chat that starts in a worktree joins its item, or registers the worktree under its own ending", () => {
+  setup(); const one = begin("one"), told = hook("SessionStart", { cwd: one.worktree }, "worker").json!.hookSpecificOutput!.additionalContext;
+  expect(told).toContain("one"); expect(told).toContain("why one");
+  expect(readItem(f.context, "one")!.chats).toEqual([{ harness: "claude", id: "worker" }]);
+  hook("SessionStart", { cwd: one.worktree }, "worker"); expect(readItem(f.context, "one")!.chats).toHaveLength(1);
+  hook("SessionStart", { cwd: one.worktree, transcript_path: join(f.dir, "codex/sessions/2026/12/27/rollout-x-cx.jsonl") }, "cx"); expect(readItem(f.context, "one")!.chats.at(-1)).toEqual({ harness: "codex", id: "cx" });
+  mkdirSync(join(f.dir, "claude/sessions"), { recursive: true }); writeFileSync(join(f.dir, "claude/sessions/1.json"), JSON.stringify({ pid: process.pid, sessionId: "worker", bridgeSessionId: "session_w" }));
+  expect(hook("SessionStart", { cwd: one.worktree }, "third").json!.hookSpecificOutput!.additionalContext).toContain("worker");
+  const made = join(f.dir, "harness-tree"); git(f.work, "worktree", "add", "-q", "-b", "h", made, "main"); hook("SessionStart", { cwd: made }, "worker");
+  expect(readItem(f.context, "h")).toMatchObject({ ends: "chat", owner: "worker", worktree: made, chats: [{ harness: "claude", id: "session_w" }] });
+  // The app's ID can be known only later; the record then takes it over, because archiving needs it.
+  hook("Stop", { cwd: one.worktree }, "worker"); expect(readItem(f.context, "one")!.chats[0]).toEqual({ harness: "claude", id: "session_w" });
+  const before = items(f.context).length; hook("SessionStart", {}, "main-checkout"); expect(items(f.context)).toHaveLength(before);
+});
+
+test("a harness worktree ends when its chat is archived without work, and by its merge when there is work", () => {
+  setup();
+  const tree = (name: string, chats: Chat[]) => { const path = join(f.dir, name); git(f.work, "worktree", "add", "-q", "-b", name, path, "main"); start(f.context, { name, purpose: "p", ends: "chat", here: path, chats }); return path; };
+  const empty = tree("empty", [{ harness: "codex", id: "x1" }]), worked = tree("worked", [{ harness: "codex", id: "x2" }]); commit(worked, "worked");
+  expect(finishReady(f.context)).toEqual([]);
+  const later = { ...f.context, stored: () => true };
+  expect(finishReady(later).map(r => [r.name, r.complete])).toEqual([["empty", true]]); expect(existsSync(empty)).toBe(false); expect(existsSync(worked)).toBe(true);
+  merge(f.work, "worked"); expect(finishReady(later).map(r => [r.name, r.complete])).toEqual([["worked", true]]);
+});
+
+test("each hook is silent and quick for a chat without items, with 100 records on the host", () => {
+  setup(); begin("one");
+  const one = readItem(f.context, "one")!;
+  for (let i = 0; i < 99; i++) writeItem(f.context, { ...one, name: `r${i}`, branch: `r${i}`, worktree: `/none/${i}`, owner: "somebody" });
+  const slow: string[] = [];
+  for (const [event, input] of [["SessionStart", {}], ["PostToolUse", { tool_name: "Bash", tool_input: { command: "git push" } }], ["Stop", {}]] as const) {
+    const times = Array.from({ length: 20 }, () => { const r = hook(event, input, "nobody"); expect(r).toMatchObject(silent); return r.ms; });
+    if (Math.max(...times) > 200) slow.push(`${event}: ${Math.max(...times).toFixed(0)} ms`);
+    console.log(`${event}: slowest ${Math.max(...times).toFixed(0)} ms`);
+  }
+  expect(slow).toEqual([]);
+  // The responsible chat of all of them, with nothing to do.
+  for (const item of items(f.context)) writeItem(f.context, { ...item, owner: "owner-chat" });
+  const busy = hook("Stop"); expect(busy).toMatchObject(silent); console.log(`Stop for 100 own items: ${busy.ms.toFixed(0)} ms`); expect(busy.ms).toBeLessThan(200);
+});
+
+test("a repository without the settings file gets nothing, and a hook that fails says so only in its log", () => {
+  setup(false); const path = join(f.dir, "plain"); git(f.work, "worktree", "add", "-q", "-b", "plain", path, "main");
+  expect(hook("SessionStart", { cwd: path })).toMatchObject(silent); expect(items(f.context)).toEqual([]);
+  mkdirSync(join(f.context.state, "acme-demo"), { recursive: true }); writeFileSync(join(f.context.state, "acme-demo/bad.json"), "{ half");
+  expect(hook("Stop")).toMatchObject(silent); expect(readFileSync(join(f.context.state, "hook.log"), "utf8")).toContain("Stop");
+});

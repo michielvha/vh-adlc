@@ -1,6 +1,6 @@
 // The record of a work item: what only its creator knows. Git and GitHub are read each time, never copied here.
 import { closeSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Result, Run } from "../branches/branches";
 
@@ -9,7 +9,7 @@ export interface Chat { harness: "claude" | "codex"; id: string }
 export interface Item {
   /** Tells two items apart that had the same name. */
   id: string;
-  name: string; purpose: string; ends: Ending; owner: string; repo: string; start: string; branch: string;
+  name: string; purpose: string; ends: Ending; owner: string; repo: string; repository: string; start: string; branch: string;
   worktree?: string; resources: string[]; chats: Chat[]; replaces?: string; waits?: string;
   /** Each time another chat became responsible, and on whose word. */
   taken?: { from: string; word: string }[];
@@ -23,6 +23,8 @@ export interface Item {
   ended?: { how: string; tip: string; merged: boolean };
   /** The branch is gone too; only chats are left to archive. */
   bare?: true;
+  /** What the hook reminded the responsible chat of already. */
+  reminded?: string;
 }
 /** `revision` is the commit the settings were read from, and `scripts` the paths its resource commands need. */
 export interface Settings { revision: string; scripts: string[]; worktrees: string; max_running: number; disposable: string[]; resources: Record<string, { create: string; remove: string }> }
@@ -37,12 +39,23 @@ export interface Context {
   waiting?: (id: string) => string | undefined;
   /** Archives a Codex chat. Throws unless it is in the archive afterwards. */
   archive: (chat: Chat) => void;
+  /** Whether a Codex chat is in the archive already. */
+  stored?: (chat: Chat) => boolean;
 }
 
+/** Where the records of all repositories are. */
+export const stateRoot = (env: Record<string, string | undefined> = process.env) => join(env.XDG_STATE_HOME || join(homedir(), ".local/state"), "vh-adlc/items");
 const folder = (c: Context) => join(c.state, c.repository.replace("/", "-"));
 const file = (c: Context, name: string) => join(folder(c), `${valid(name)}.json`);
 export function valid(name: string): string {
   if (!/^[a-z0-9][a-z0-9._-]{0,79}$/i.test(name) || /\.(json|lock)$|\.\./.test(name)) throw new Error(`"${name}" is not a usable item name: use letters, digits, dots, dashes and underscores`);
+  return name;
+}
+/** A free item name made from a folder name. */
+export function itemName(from: string, taken: Set<string>): string {
+  const base = from.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/\.{2,}/g, ".").replace(/^[^A-Za-z0-9]+|\.(json|lock)$/g, "").slice(0, 70) || "worktree";
+  let name = base;
+  for (let n = 2; taken.has(name); n++) name = `${base}-${n}`;
   return name;
 }
 export function readItem(c: Context, name: string): Item | undefined {

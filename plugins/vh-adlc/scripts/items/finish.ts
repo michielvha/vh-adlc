@@ -60,11 +60,11 @@ export function archived(c: Context, id: string): Result[] {
 }
 
 /** Ends every item whose work is proven merged and leaves the others out of the answer. */
-export function finishReady(c: Context): Result[] {
+export function finishReady(c: Context, owner?: string): Result[] {
   const results: Result[] = [];
   for (const { name } of items(c)) {
     const item = readItem(c, name);
-    if (!item || item.into || (item.ends !== "merge" && !item.ended)) continue;
+    if (!item || item.into || (item.ends === "word" && !item.ended) || (owner !== undefined && item.owner !== owner)) continue;
     try {
       const checkout = new Checkout({ repo: item.repo, repository: c.repository, run: c.run });
       if (!item.ended && "reason" in prove(c, checkout, item, tipOf(checkout, item.branch), {})) continue;
@@ -73,6 +73,9 @@ export function finishReady(c: Context): Result[] {
   }
   return results;
 }
+
+/** The reflog tells work done here from commits the branch only started at or was moved to. */
+export const ownWork = (log: string[]) => log.some(line => /^(commit|cherry-pick|am|revert)\b|Merge made by/.test(line));
 
 export function prove(c: Context, checkout: Checkout, item: Item, tip: string, o: FinishOptions): Proof {
   if (!tip) return { reason: `branch ${item.branch} is gone and no ending is on record` };
@@ -85,12 +88,14 @@ export function prove(c: Context, checkout: Checkout, item: Item, tip: string, o
     return checkout.ok(["merge-base", "--is-ancestor", tip, `refs/heads/${parent.branch}`]) ? { how: `in ${o.into}`, tip, merged: true } : { reason: `${tip.slice(0, 12)} is not in ${o.into}` };
   }
   if (item.ends === "word") return { reason: "ends by a word: finish it with --word" };
-  // The reflog tells work done here from commits the branch only started at or was moved to.
-  const log = checkout.git(["reflog", "show", "--format=%gs", `refs/heads/${item.branch}`], true).split("\n");
-  const worked = log.some(line => /^(commit|cherry-pick|am|revert)\b|Merge made by/.test(line));
+  const worked = ownWork(checkout.git(["reflog", "show", "--format=%gs", `refs/heads/${item.branch}`], true).split("\n"));
   try {
     checkout.git(["fetch", "--quiet", "--no-tags", "origin"]);
     const main = defaultBranch(checkout);
+    if (item.ends === "chat" && !checkout.git(["log", "--format=%H", "-1", tip, "--not", item.start, `refs/remotes/origin/${main}`]).trim() && !worked) {
+      const open = item.chats.filter(chat => !(chat.harness === "codex" && c.stored?.(chat)));
+      return open.length ? { reason: `its chat ${open.map(chat => chat.id).join(", ")} is not archived` } : { how: "its chat is archived", tip, merged: true };
+    }
     if (worked && checkout.ok(["merge-base", "--is-ancestor", tip, `refs/remotes/origin/${main}`])) return { how: `on ${main}`, tip, merged: true };
     for (const pull of checkout.merged(item.branch)) if (!item.earlier.includes(pull.number) && checkout.hasCommit(pull.sha, pull.number) && checkout.ancestor(tip, pull.sha)) return { how: `in merged pull request #${pull.number}`, tip, merged: true };
     return { reason: worked ? `not proven merged into ${main}` : `branch ${item.branch} has no commit of its own` };

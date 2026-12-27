@@ -1,36 +1,38 @@
 #!/usr/bin/env bun
 import { mkdirSync, readFileSync, realpathSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Checkout, spawn, worktrees } from "../branches/branches";
-import { adopt, unregistered, type Entry } from "./adopt";
-import { archiveCodex, chats, places } from "./chats";
+import { adopt, decide, unregistered, type Entry } from "./adopt";
+import { archiveCodex, chats, places, stored } from "./chats";
 import { archived, finish, finishReady, type Result } from "./finish";
-import { forge, type Forge } from "./forge";
+import { forge, known, type Forge } from "./forge";
 import { busy, capacity } from "./host";
-import { items, readItem, type Chat, type Context, type Ending, type Settings } from "./item";
-import { ask, carried, fromHome, hosts } from "./remote";
+import { items, readItem, stateRoot, type Chat, type Context, type Ending, type Settings } from "./item";
+import { ask, carried, fromHome, hosts, type Carried } from "./remote";
 import { set, take } from "./set";
 import { settings, settingsPath } from "./settings";
 import { defaultBranch, start } from "./start";
 import { render, status, verdict, type HostStatus } from "./status";
 
 const usage = `usage: cli.ts start NAME --purpose TEXT [--here | --base REF] [--ends merge|word] [--resource NAME]... [--replaces ITEM] [--waits URL] [--for claude:ID|codex:ID]... [--host NAME]
-       cli.ts finish NAME [--into PARENT | --word TEXT]
-       cli.ts finish --ready [--hosts]
+       cli.ts finish NAME [--into PARENT]
+       cli.ts finish NAME... --word TEXT [--hosts]
+       cli.ts finish --ready [--hosts] [--owner CHAT]
        cli.ts finish --archived CHAT
        cli.ts set NAME [--purpose TEXT] [--ends merge|word] [--waits URL]
        cli.ts set --take-from CHAT --word TEXT
-       cli.ts status [--hosts]
-       cli.ts adopt --output FILE | --from FILE
+       cli.ts status [--hosts] [--all]
+       cli.ts adopt --output FILE [--hosts]
+       cli.ts adopt --from FILE [(--group GROUP | --names A,B) --ends merge|word --purpose TEXT]
 Every command also takes --repo PATH, --repository OWNER/NAME --json and --chat ID, the chat that runs it.`;
 const text = { type: "string" } as const, yes = { type: "boolean" } as const, many = { type: "string", multiple: true } as const;
 const allowed: Record<string, string[]> = {
   start: ["purpose", "here", "base", "ends", "resource", "replaces", "waits", "for", "host"],
-  finish: ["into", "word", "ready", "archived", "hosts"],
+  finish: ["into", "word", "ready", "archived", "hosts", "owner"],
   set: ["purpose", "ends", "waits", "take-from", "word"],
-  status: ["hosts"], adopt: ["output", "from"],
+  status: ["hosts", "all"], adopt: ["output", "from", "hosts", "group", "names", "ends", "purpose"],
 };
 const say = (line: string) => writeSync(1, `${line}\n`);
 
@@ -44,9 +46,9 @@ function context(repo: string, chat: string, repository: string | undefined, rea
   if (!found) throw new Error(`${checkout.repository} has no ${settingsPath} on ${branch}, so it does not use work items`);
   const at = places(), folder = resolve(main, found.worktrees);
   return {
-    ...(found === unused ? {} : { carry: found }), repo: main, repository: checkout.repository, state: join(process.env.XDG_STATE_HOME || join(homedir(), ".local/state"), "vh-adlc/items"), run: spawn, chat, settings: { ...found, worktrees: folder },
+    ...(found === unused ? {} : { carry: found }), repo: main, repository: checkout.repository, state: stateRoot(), run: spawn, chat, settings: { ...found, worktrees: folder },
     capacity: () => { mkdirSync(folder, { recursive: true }); return capacity(spawn, folder); },
-    busy: path => busy(spawn, path), running: id => chats(at).running(id), waiting: id => chats(at).waiting(id), archive: chat => archiveCodex(at, spawn, chat.id),
+    busy: path => busy(spawn, path), running: id => chats(at).running(id), waiting: id => chats(at).waiting(id), archive: chat => archiveCodex(at, spawn, chat.id), stored: chat => stored(at, chat.id),
   };
 }
 function report(results: Result[], json = false): void {
@@ -64,17 +66,20 @@ function report(results: Result[], json = false): void {
 try {
   const { values: v, positionals } = parseArgs({ args: process.argv.slice(2), allowPositionals: true, strict: true, options: {
     repo: text, repository: text, chat: text, purpose: text, here: yes, base: text, ends: text, resource: many, replaces: text, waits: text, for: many,
-    into: text, word: text, ready: yes, archived: text, "take-from": text, json: yes, hosts: yes, host: text, output: text, from: text,
+    into: text, word: text, ready: yes, archived: text, "take-from": text, json: yes, hosts: yes, host: text, owner: text, all: yes, group: text, names: text, output: text, from: text,
   } });
   const [command = "", name, ...rest] = positionals;
-  if (!Object.hasOwn(allowed, command) || rest.length) throw new Error(usage);
+  if (!Object.hasOwn(allowed, command) || (rest.length && !(command === "finish" && v.word !== undefined))) throw new Error(usage);
   const extra = Object.keys(v).filter(key => !["repo", "repository", "chat", "json", ...allowed[command]!].includes(key));
   if (extra.length) throw new Error(`${command} does not accept --${extra.join(", --")}`);
   if (v.ends !== undefined && v.ends !== "merge" && v.ends !== "word") throw new Error("--ends takes merge or word");
   const ends = v.ends as Ending | undefined, alternatives = [v.ready, v.archived, v["take-from"], v.output, v.from].filter(x => x !== undefined).length;
   if (command === "status" ? name !== undefined : alternatives + (name === undefined ? 0 : 1) !== 1) throw new Error(`${command} needs one item name${command === "start" ? "" : ", or the option that stands in for it, and not both"}`);
-  if (alternatives && (v.into ?? v.purpose ?? v.ends ?? v.waits) !== undefined) throw new Error("that option needs an item name");
-  if (v.hosts && command === "finish" && !v.ready) throw new Error("--hosts goes with --ready");
+  if (alternatives && command !== "adopt" && (v.into ?? v.purpose ?? v.ends ?? v.waits) !== undefined) throw new Error("that option needs an item name");
+  if (v.owner !== undefined && !v.ready) throw new Error("--owner goes with --ready");
+  if (v.hosts && command === "finish" && !v.ready && v.word === undefined) throw new Error("--hosts goes with --ready or --word");
+  const deciding = [v.group, v.names, v.ends, v.purpose].filter(x => x !== undefined).length;
+  if (command === "adopt" && deciding && (v.from === undefined || deciding !== 3 || !v.ends || !v.purpose?.trim())) throw new Error("a decision needs --from, --ends, --purpose and either --group or --names");
   if (v.word !== undefined && (v.into !== undefined || v.ready || v.archived !== undefined)) throw new Error("--word ends one item by itself, or goes with --take-from");
   if (command === "start" && !v.purpose?.trim()) throw new Error("start needs --purpose: say what this is for");
   const chat = v.chat ?? process.env.CODEX_THREAD_ID ?? process.env.CLAUDE_CODE_SESSION_ID;
@@ -85,23 +90,39 @@ try {
     return { harness: m[1] as Chat["harness"], id: m[2]! };
   });
   const repo = (v.repo ?? ".").replace(/^~(?=\/|$)/, homedir()), c = context(repo, chat, v.repository, command === "status" || v.output !== undefined);
-  const other = (args: string[], names = hosts()) => ask(names, [...args, "--repo", fromHome(c.repo), "--repository", c.repository, "--chat", chat], c.carry ? { settings: c.carry } : {});
+  const other = (args: string[], names = hosts(), carry: Partial<Carried> = {}) => ask(names, [...args, "--repo", fromHome(c.repo), "--repository", c.repository, "--chat", chat], { ...(c.carry ? { settings: c.carry } : {}), ...carry });
   const answer = (value: unknown, show: () => void) => { if (v.json) say(JSON.stringify(value)); else show(); };
   if (command === "status") {
-    const known: Forge = forge(spawn, c.repository, items(c).flatMap(item => item.waits ?? [])), all: HostStatus[] = [status(c, known, "this host")];
+    const facts: Forge = forge(spawn, c.repository, items(c).flatMap(item => item.waits ?? [])), all: HostStatus[] = [status(c, facts, "this host")];
     if (v.hosts) for (const a of await other(["status"])) {
       const got = a.value as { hosts: HostStatus[]; forge: Forge } | undefined;
       // Decisions are the same everywhere, so only this host's are used; what another host could not read still counts.
       all.push(got ? { ...got.hosts[0]!, host: a.host, unread: [...got.hosts[0]!.unread, ...got.forge.unread] } : { host: a.host, items: [], unregistered: [], saved: [], unread: [a.failed!] });
     }
-    answer({ hosts: all, forge: known, result: verdict(all, known) }, () => say(render(all, known)));
+    answer({ hosts: all, forge: facts, result: verdict(all, facts) }, () => say(render(all, facts, v.all)));
   } else if (command === "adopt") {
+    const here = "this host";
     if (v.output !== undefined) {
-      const list = await unregistered(c), count = (group: string) => list.filter(e => e.group === group).length;
-      writeFileSync(v.output, JSON.stringify(list, null, 2) + "\n", { mode: 0o600 });
-      answer(list, () => { for (const group of [...new Set(list.map(e => e.group))]) say(`${group}: ${count(group)}`); say(`${v.output}: fill in "ends" (merge or word) and "purpose" for what you want to register, then run adopt --from`); });
+      const github = carried()?.known ? { known: carried()!.known!, unread: [] } : known(spawn, c.repository), list = await unregistered(c, here, github.known), missing = [...github.unread];
+      if (v.hosts) for (const a of await other(["adopt", "--output", "-"], hosts(), { known: github.known })) {
+        if (a.failed !== undefined) missing.push(`${a.host}: ${a.failed}`); else list.push(...(a.value as Entry[]).map(e => ({ ...e, host: a.host })));
+      }
+      for (const e of list) for (const twin of list) if (twin.host !== e.host && twin.commit === e.commit && e.commit) { const hint = `same commit on ${twin.host}`; if (!e.hints.includes(hint)) e.hints.push(hint); }
+      if (v.output !== "-") writeFileSync(v.output, JSON.stringify(list, null, 2) + "\n", { mode: 0o600 });
+      answer(list, () => {
+        for (const [group, found] of Map.groupBy(list, e => e.group)) say(`${group}: ${found.length}`);
+        for (const why of missing) say(`not read: ${why}`);
+        say(`${v.output}: decide for a group or for names with adopt --from, or fill in "ends" and "purpose" there`);
+      });
+      if (missing.length && !v.json) process.exitCode = 1;
     } else {
-      const done = await adopt(c, JSON.parse(readFileSync(v.from!, "utf8")) as Entry[]);
+      let list = v.from === "-" ? carried()?.list ?? [] : JSON.parse(readFileSync(v.from!, "utf8")) as Entry[];
+      if (deciding) list = decide(list, { ...(v.group === undefined ? { names: v.names!.split(",") } : { group: v.group }), ends: v.ends as Ending, purpose: v.purpose! });
+      const done = await adopt(c, list.filter(e => v.from === "-" || e.host === here));
+      for (const host of new Set(list.filter(e => e.ends && e.host !== here && v.from !== "-").map(e => e.host))) {
+        const [a] = await other(["adopt", "--from", "-"], [host], { list: list.filter(e => e.host === host) }), got = a!.value as typeof done | undefined;
+        if (got) { done.registered.push(...got.registered.map(n => `${host}:${n}`)); done.refused.push(...got.refused.map(n => `${host}:${n}`)); } else done.refused.push(`${host}: ${a!.failed}`);
+      }
       answer(done, () => { say(`registered: ${done.registered.join(", ") || "nothing"}`); for (const why of done.refused) say(`refused ${why}`); });
       if (done.refused.length) process.exitCode = 1;
     }
@@ -119,13 +140,21 @@ try {
     if (v["take-from"] !== undefined) say(`now responsible for: ${take(c, v["take-from"], v.word ?? "").join(", ") || "nothing, that chat had no items"}`);
     else { if (v.word !== undefined) throw new Error("--word goes with --take-from"); const item = set(c, name!, { purpose: v.purpose, ends, waits: v.waits }); say(`${item.name}: ${item.purpose}, ends by ${item.ends}`); }
   } else if (v.ready) {
-    const mine = finishReady(c);
+    const mine = finishReady(c, v.owner);
     report(mine, v.json);
-    if (v.hosts) for (const a of await other(["finish", "--ready"])) { say(`${a.host}:`); if (a.failed !== undefined) { say(`  not reached: ${a.failed}`); process.exitCode = 1; } else report(a.value as Result[]); }
+    if (v.hosts) for (const a of await other(["finish", "--ready", ...(v.owner === undefined ? [] : ["--owner", v.owner])])) { say(`${a.host}:`); if (a.failed !== undefined) { say(`  not reached: ${a.failed}`); process.exitCode = 1; } else report(a.value as Result[]); }
   }
   else if (v.archived !== undefined) report(archived(c, v.archived), v.json);
-  else if (!readItem(c, name!)) say(`${name}: no record here, nothing changed`);
-  else report([finish(c, name!, { into: v.into, word: v.word })], v.json);
+  else {
+    const names = [name!, ...rest], mine = names.filter(n => readItem(c, n)), absent = new Set(names.filter(n => !mine.includes(n)));
+    report(mine.map(n => finish(c, n, { into: v.into, word: v.word })), v.json);
+    if (v.hosts) for (const a of await other(["finish", ...names, `--word=${v.word}`])) {
+      if (a.failed !== undefined) { say(`${a.host}: not reached: ${a.failed}`); process.exitCode = 1; continue; }
+      const got = a.value as Result[]; got.forEach(r => absent.delete(r.name));
+      if (got.length) { say(`${a.host}:`); report(got); }
+    }
+    if (!v.json) for (const n of absent) say(`${n}: no record${v.hosts ? "" : " here"}, nothing changed`);
+  }
 } catch (error) {
   writeSync(2, `${error instanceof Error ? error.message : "the command failed"}\n`);
   process.exitCode = 2;

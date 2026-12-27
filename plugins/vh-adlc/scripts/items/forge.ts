@@ -36,3 +36,16 @@ export function forge(run: Run, repository: string, waits: string[]): Forge {
   }
   return result;
 }
+
+/** What helps a person to recognise old work: pull requests by branch, and closed issues. */
+export interface Known { pulls: { number: number; branch: string; state: string }[]; closedIssues: number[] }
+export function known(run: Run, repository: string): { known: Known; unread: string[] } {
+  const unread: string[] = [], read = <T>(what: string, args: string[]): T[] => {
+    const r = run(["gh", ...args, "--repo", repository, "--limit", "1000"]);
+    if (r.code === 0) try { return JSON.parse(r.stdout) as T[]; } catch { /* named below */ }
+    unread.push(`GitHub, ${what}: ${r.stderr.trim().split("\n")[0] || "unexpected answer"}`);
+    return [];
+  };
+  const pulls = read<Raw>("pull requests", ["pr", "list", "--state", "all", "--json", "number,headRefName,state"]).map(p => ({ number: p.number, branch: p.headRefName, state: p.state.toLowerCase() }));
+  return { known: { pulls, closedIssues: read<Raw>("closed issues", ["issue", "list", "--state", "closed", "--json", "number"]).map(i => i.number) }, unread };
+}

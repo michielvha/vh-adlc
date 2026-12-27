@@ -1,10 +1,16 @@
+import { basename, dirname } from "node:path";
 import { Checkout, digest, worktrees } from "../branches/branches";
 import { said } from "./finish";
-import { items, type Context, type Ending } from "./item";
+import type { Known } from "./forge";
+import { items, itemName, type Context, type Ending } from "./item";
 import { defaultBranch, start } from "./start";
 
-/** A worktree nobody registered. A person fills in `ends` and `purpose`; an entry without `ends` is left alone. */
-export interface Entry { name: string; group: "changed files" | "on main" | "probably replaced" | "work of its own" | "not read"; ends: Ending | ""; purpose: string; path: string; branch: string; commit: string; last: string; commits: number; files: string }
+/** A worktree nobody registered. A person decides `ends` and `purpose`; an entry without `ends` is left alone. */
+export interface Entry {
+  host: string; name: string; group: "changed files" | "on main" | "probably replaced" | "work of its own" | "not read"; hints: string[]; ends: Ending | ""; purpose: string;
+  path: string; branch: string; commit: string; last: string; commits: number; files: string;
+}
+export interface Decision { group?: string; names?: string[]; ends: Ending; purpose: string }
 
 const plain = (title: string) => title.replace(/ \(#\d+\)$/, "");
 /** What `git status` says of each folder, eight at a time: on a cold disk one large worktree can take seconds. */
@@ -13,33 +19,56 @@ async function changes(paths: string[]): Promise<Map<string, string | undefined>
   await Promise.all(Array.from({ length: 8 }, async () => {
     for (let path = rest.shift(); path !== undefined; path = rest.shift()) {
       // Without optional locks Git does not refresh the index file, so reading changes nothing.
-      const child = Bun.spawn(["git", "--no-optional-locks", "-C", path, "status", "--porcelain"], { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 60_000 });
+      const child = Bun.spawn(["git", "--no-optional-locks", "-C", path, "status", "--porcelain", "-z", "--no-renames"], { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 60_000 });
       const out = await new Response(child.stdout).text();
       found.set(path, await child.exited === 0 ? out : undefined);
     }
   }));
   return found;
 }
+function describe(changed: string): string {
+  const files = changed.split("\0").filter(Boolean), names = files.map(line => line.slice(3));
+  return `${files.length} changed file${files.length > 1 ? "s" : ""}, ${files.every(line => line.startsWith("??")) ? "only new ones" : "not only new ones"}: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`;
+}
 
-export async function unregistered(c: Context): Promise<Entry[]> {
-  const checkout = new Checkout({ repo: c.repo, repository: c.repository, run: c.run }), main = `origin/${defaultBranch(checkout)}`;
-  const all = items(c), known = new Set(all.map(item => item.worktree)), names = new Set(all.map(item => item.name));
+/** Sorts the worktrees without a record. Every hint is a fact to look at; none of them proves that work can go. */
+export async function unregistered(c: Context, host: string, known: Known = { pulls: [], closedIssues: [] }): Promise<Entry[]> {
+  const checkout = new Checkout({ repo: c.repo, repository: c.repository, run: c.run }), main = `origin/${defaultBranch(checkout)}`, lines = (args: string[]) => checkout.git(args).split("\n").filter(Boolean);
+  const all = items(c), registered = new Set(all.map(item => item.worktree)), names = new Set(all.map(item => item.name)), closed = new Set(known.closedIssues);
   const titles = new Set(checkout.git(["log", "--format=%s", main]).split("\n").map(plain));
-  const trees = worktrees(checkout).slice(1).filter(tree => !known.has(tree.path)), state = await changes(trees.filter(t => !t.prunable).map(t => t.path));
+  const trees = worktrees(checkout).slice(1).filter(tree => !registered.has(tree.path)), state = await changes(trees.filter(t => !t.prunable).map(t => t.path));
   return trees.map(tree => {
-    let name = (tree.path.split("/").at(-1) ?? "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/\.{2,}/g, ".").replace(/^[^A-Za-z0-9]+|\.(json|lock)$/g, "").slice(0, 70) || "worktree";
-    for (let n = 2, base = name; names.has(name); n++) name = `${base}-${n}`;
+    const folder = basename(tree.path), name = itemName(tree.branch ?? (folder === basename(c.repo) ? basename(dirname(tree.path)) : folder), names), hints: string[] = [];
     names.add(name);
-    const entry: Entry = { name, group: "not read", ends: "", purpose: "", path: tree.path, branch: tree.branch ?? "", commit: tree.head ?? "", last: "", commits: 0, files: "" };
+    const entry: Entry = { host, name, group: "not read", hints, ends: "", purpose: "", path: tree.path, branch: tree.branch ?? "", commit: tree.head ?? "", last: "", commits: 0, files: "" };
     const changed = state.get(tree.path);
     if (changed === undefined || !tree.head) return entry;
     try {
-      const own = checkout.git(["log", "--no-merges", "--format=%s", tree.head, "--not", main]).split("\n").filter(Boolean);
-      const merged = checkout.ok(["merge-base", "--is-ancestor", tree.head, main]);
+      const own = lines(["log", "--no-merges", "--format=%s", tree.head, "--not", main]), merged = checkout.ok(["merge-base", "--is-ancestor", tree.head, main]);
+      if (changed) hints.push(describe(changed));
+      if (!merged) {
+        if (!lines(["log", "-1", "--format=%H", tree.head, "--not", "--remotes=origin"]).length) hints.push("pushed");
+        const holders = lines(["for-each-ref", "--format=%(refname:lstrip=2)", "--contains", tree.head, "refs/heads"]).filter(branch => branch !== tree.branch);
+        if (holders.length) hints.push(`contained in ${holders.slice(0, 3).join(", ")}${holders.length > 3 ? ` and ${holders.length - 3} more` : ""}`);
+      }
+      for (const pull of known.pulls) if (tree.branch && pull.branch === tree.branch) hints.push(`pull request #${pull.number} ${pull.state}`);
+      for (const [, number] of (tree.branch ?? "").matchAll(/(?<![\w.])(\d{1,6})(?![\w.])/g)) if (closed.has(Number(number))) hints.push(`issue #${number} is closed`);
       return { ...entry, last: checkout.git(["log", "-1", "--format=%cs", tree.head]).trim(), commits: own.length, files: changed ? digest(changed) : "",
         group: changed ? "changed files" : merged ? "on main" : own.length && own.every(title => titles.has(plain(title))) ? "probably replaced" : "work of its own" };
     } catch { return entry; }
   });
+}
+
+/** Fills one decision in for a group or for names. A name on several hosts is written as `host:name`. */
+export function decide(list: Entry[], d: Decision): Entry[] {
+  // What is only in a worktree's files is on no branch, so nobody decides about it without naming it.
+  if (d.group === "changed files" || d.group === "not read") throw new Error(`the group "${d.group}" needs a decision for each worktree by name`);
+  if (d.group !== undefined && !list.some(e => e.group === d.group)) throw new Error(`the list has no group "${d.group}"`);
+  for (const name of d.names ?? []) {
+    const found = list.filter(e => e.name === name || `${e.host}:${e.name}` === name).length;
+    if (found !== 1) throw new Error(found ? `"${name}" is on several hosts: write host:name` : `the list has no "${name}"`);
+  }
+  return list.map(e => e.group === d.group || d.names?.some(name => name === e.name || name === `${e.host}:${e.name}`) ? { ...e, ends: d.ends, purpose: d.purpose } : e);
 }
 
 /** Registers what a person decided in the list. An entry that changed since is refused. It removes nothing. */

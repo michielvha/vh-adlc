@@ -55,16 +55,20 @@ export function verdict(hosts: HostStatus[], forge: Forge): "clean" | "left" | "
   return forge.decisions.length || hosts.some(h => h.items.length || h.unregistered.length || h.saved.length) ? "left" : "clean";
 }
 
-export function render(hosts: HostStatus[], forge: Forge): string {
-  const lines: string[] = [], section = (title: string, rows: string[]) => { if (rows.length) lines.push(`${title} (${rows.length})`, ...rows.map(r => `  ${r}`), ""); };
+/** What needs somebody comes first. `all` also lists what is otherwise only counted. */
+export function render(hosts: HostStatus[], forge: Forge, all = false): string {
+  const lines: string[] = [], section = (title: string, count: number, rows: string[]) => { if (count) lines.push(`${title} (${count})`, ...rows.map(r => `  ${r}`), ""); };
   const rows = (state: Row["state"]) => hosts.flatMap(h => h.items.filter(i => i.state === state).map(i => `${h.host}  ${i.name}: ${[i.purpose, ...i.notes].join("; ")}${i.next ? ` -> ${i.next}` : ""}`));
-  section("Finished, not cleaned", rows("finished"));
-  section("Open", rows("open"));
-  section("Not registered", hosts.flatMap(h => h.unregistered.map(t => `${h.host}  ${t.path}${t.branch ? ` [${t.branch}]` : ""}`)));
-  section("Saved local files", hosts.flatMap(h => [...Map.groupBy(h.saved, s => s.folder)].map(([folder, list]) => `${h.host}  ${folder}: ${list.slice(0, 5).map(s => s.path).join(", ")}${list.length > 5 ? ` and ${list.length - 5} more` : ""}; look, then delete the folder`)));
-  section("Waits for the owner", [...forge.decisions].sort((a, b) => Number(!a.reply) - Number(!b.reply)).map(d => `#${d.number} ${d.title}: ${d.reply ? `reply "${d.reply}"` : "no reply line yet"}  ${d.url}`));
-  const unread = [...forge.unread, ...hosts.flatMap(h => h.unread.map(u => `${h.host}  ${u}`))];
-  section("Not read", unread);
+  const listed = (title: string, found: string[]) => section(title, found.length, found);
+  const ready = forge.decisions.filter(d => d.reply), rest = forge.decisions.filter(d => !d.reply), unread = [...forge.unread, ...hosts.flatMap(h => h.unread.map(u => `${h.host}  ${u}`))];
+  section("Waits for the owner", forge.decisions.length, [...ready.map(d => `#${d.number} ${d.title}: reply "${d.reply}"  ${d.url}`), ...(all ? rest.map(d => `#${d.number} ${d.title}: no reply line  ${d.url}`) : rest.length ? [`${rest.length} more without a reply line`] : [])]);
+  listed("Not read", unread);
+  listed("Finished, not cleaned", rows("finished"));
+  listed("Open", rows("open"));
+  listed("Saved local files", hosts.flatMap(h => [...Map.groupBy(h.saved, s => s.folder)].map(([folder, list]) => `${h.host}  ${folder}: ${list.slice(0, 5).map(s => s.path).join(", ")}${list.length > 5 ? ` and ${list.length - 5} more` : ""}; look, then delete the folder`)));
+  const strangers = hosts.filter(h => h.unregistered.length);
+  section("Not registered", strangers.reduce((n, h) => n + h.unregistered.length, 0), strangers.flatMap(h => all ? h.unregistered.map(t => `${h.host}  ${t.path}${t.branch ? ` [${t.branch}]` : ""}`) : [`${h.host}  ${h.unregistered.length}`]));
+  if (strangers.length && !all) lines.splice(-1, 0, "  --all lists them, and adopt sorts them into groups");
   if ((forge.decisions.length || hosts.some(h => h.saved.length)) && !unread.length && !hosts.some(h => h.items.length || h.unregistered.length)) lines.push("Everything left waits for you.");
   return [...lines, `Result: ${verdict(hosts, forge)}`].join("\n");
 }

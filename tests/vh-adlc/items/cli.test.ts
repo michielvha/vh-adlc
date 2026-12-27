@@ -106,7 +106,21 @@ test("one command starts, shows and finishes items on another host, and names a 
 test("status and the adopt list can be read before a repository uses work items; registering cannot", () => {
   const run = setup(); git(f.work, "rm", "-q", ".vh-adlc/items.yaml"); commit(f.work, "off"); git(f.work, "push", "-q", "origin", "main");
   git(f.work, "worktree", "add", "-q", "-b", "old", join(f.dir, "old"), "main");
-  expect(run(f.work, ["status"]).out).toContain("old [old]");
+  expect(run(f.work, ["status"]).out).toContain("this host  1"); expect(run(f.work, ["status", "--all"]).out).toContain("old [old]");
   const list = join(f.dir, "list.json"); expect(run(f.work, ["adopt", "--output", list]).out).toContain("on main: 1");
   expect(run(f.work, ["adopt", "--from", list])).toMatchObject({ code: 2 });
+});
+
+test("one list covers all hosts, one decision registers on each, and one word ends several", () => {
+  const run = setup(), work = far(), here = (args: string[]) => run(f.work, args, { CODEX_THREAD_ID: "boss", HOME: f.dir });
+  writeFileSync(join(f.dir, "config/vh-adlc/hosts"), "far\n");
+  git(f.work, "worktree", "add", "-q", "-b", "a", join(f.dir, "a"), "main"); git(work, "worktree", "add", "-q", "-b", "b", join(f.dir, "far/b"), "origin/main"); git(work, "worktree", "add", "-q", "-b", "c", join(f.dir, "far/c"), "origin/main"); writeFileSync(join(f.dir, "far/c/x"), "");
+  const list = join(f.dir, "list.json"); expect(here(["adopt", "--output", list, "--hosts"])).toMatchObject({ code: 0, err: "" });
+  const entries = JSON.parse(readFileSync(list, "utf8")) as { name: string; host: string; hints: string[] }[];
+  expect(entries.map(e => `${e.host} ${e.name}`)).toEqual(["this host a", "far b", "far c"]); expect(entries[0]!.hints).toContain("same commit on far");
+  const done = here(["adopt", "--from", list, "--group", "on main", "--ends", "word", "--purpose", "old"]);
+  expect(done).toMatchObject({ code: 0, err: "" }); expect(done.out).toContain("a"); expect(done.out).toContain("b");
+  expect(existsSync(join(f.dir, "far/state/vh-adlc/items/acme-demo/b.json"))).toBe(true); expect(existsSync(join(f.dir, "far/state/vh-adlc/items/acme-demo/c.json"))).toBe(false);
+  const ended = here(["finish", "a", "b", "--word", "the owner dropped them", "--hosts"]);
+  expect(ended).toMatchObject({ code: 0, err: "" }); expect(existsSync(join(f.dir, "a"))).toBe(false); expect(existsSync(join(f.dir, "far/b"))).toBe(false); expect(existsSync(join(f.dir, "far/c"))).toBe(true);
 });

@@ -47,7 +47,7 @@ function create(c: Context, checkout: Checkout, o: StartOptions): Item {
   if (!host.ok) throw new Error(`this host has no room for new work: ${host.detail}`);
   const running = items(c).filter(item => item.owner === c.chat && item.chats.some(chat => c.running(chat.id)));
   if (running.length >= c.settings.max_running) throw new Error(`max_running is ${c.settings.max_running} and these still run: ${running.map(item => item.name).join(", ")}`);
-  const own = { id: randomBytes(4).toString("hex"), name: o.name, purpose: o.purpose.trim(), ends: o.ends ?? "merge", owner: c.chat, repo: worktrees(checkout)[0]!.path, resources: o.resources ?? [], chats: o.chats ?? [], ...(o.replaces ? { replaces: o.replaces } : {}), ...(o.waits ? { waits: o.waits } : {}) } satisfies Partial<Item>;
+  const own = { id: randomBytes(4).toString("hex"), name: o.name, purpose: o.purpose.trim(), ends: o.ends ?? "merge", owner: c.chat, repo: worktrees(checkout)[0]!.path, repository: c.repository, resources: o.resources ?? [], chats: o.chats ?? [], ...(o.replaces ? { replaces: o.replaces } : {}), ...(o.waits ? { waits: o.waits } : {}) } satisfies Partial<Item>;
   if (o.here !== undefined) {
     const path = new Checkout({ repo: o.here, repository: c.repository, run: c.run }).root, all = worktrees(checkout), tree = all.find(t => t.path === path);
     if (!tree || tree === all[0]) throw new Error("the main checkout cannot be a work item: run this in a linked worktree");

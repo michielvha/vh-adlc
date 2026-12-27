@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { adopt, unregistered, type Entry } from "../../../plugins/vh-adlc/scripts/items/adopt";
+import { adopt, decide, unregistered, type Entry } from "../../../plugins/vh-adlc/scripts/items/adopt";
 import { finish } from "../../../plugins/vh-adlc/scripts/items/finish";
 import { forge, type Forge } from "../../../plugins/vh-adlc/scripts/items/forge";
 import { readItem, type Context } from "../../../plugins/vh-adlc/scripts/items/item";
@@ -61,13 +61,17 @@ test("what is not registered is listed, and nothing passes for clean unless ever
   expect(s.unread.join()).toContain("1.json"); expect(verdict([s], nothing)).toBe("incomplete");
 });
 
-test("owner decisions come with their reply, and the page says when only those are left", () => {
+test("the page starts with what waits for the owner and what failed, and counts the rest unless asked", () => {
   f = fixture();
   const decisions = [{ number: 9, title: "Pick a name", url: "https://github.com/acme/demo/issues/9", reply: "name A" }, { number: 10, title: "No line", url: "u" }];
   const page = render([look()], { ...nothing, decisions });
-  expect(page).toContain("Pick a name"); expect(page).toContain("name A"); expect(page).toContain("no reply line"); expect(page).toContain("Everything left waits for you.");
-  start(f.context, { name: "one", purpose: "p" });
-  expect(render([look()], { ...nothing, decisions })).not.toContain("Everything left waits for you.");
+  expect(page).toContain('Pick a name: reply "name A"'); expect(page).not.toContain("No line"); expect(page).toContain("1 more without a reply line"); expect(page).toContain("Everything left waits for you.");
+  expect(render([look()], { ...nothing, decisions }, true)).toContain("No line");
+  start(f.context, { name: "one", purpose: "p" }); git(f.work, "worktree", "add", "-q", "-b", "stranger", join(f.dir, "stranger"), "main");
+  const full = { ...nothing, decisions, unread: ["GitHub: offline"] }, busy = render([look()], full);
+  expect(busy).not.toContain("Everything left waits for you."); expect(busy).toContain("here  1"); expect(busy).not.toContain("[stranger]"); expect(render([look()], full, true)).toContain("[stranger]");
+  const order = ["Waits for the owner", "Not read", "Open", "Not registered"].map(title => busy.indexOf(title));
+  expect(order.every(n => n >= 0)).toBe(true); expect([...order].sort((x, y) => x - y)).toEqual(order);
 });
 
 test("GitHub's answers are read as they are, and each failure is named", () => {
@@ -87,15 +91,16 @@ test("GitHub's answers are read as they are, and each failure is named", () => {
   expect(forge(run, "acme/demo", ["https://example.invalid/x"]).unread).toEqual([expect.stringContaining("needs-decision issues"), expect.stringContaining("https://example.invalid/x")]);
 });
 
+const tree = (name: string, at = join(f.dir, "old", name)) => { git(f.work, "worktree", "add", "-q", "-b", name, at, "main"); return at; };
+
 test("adopt puts each unregistered worktree in one group and registers only what the list says", async () => {
   f = fixture();
-  const tree = (name: string) => { const path = join(f.dir, "old", name); git(f.work, "worktree", "add", "-q", "-b", name, path, "main"); return path; };
   tree("merged");
   const redone = tree("redone"); commit(redone, "same title"); git(f.work, "commit", "-q", "--allow-empty", "-m", "same title (#12)"); git(f.work, "push", "-q", "origin", "main");
   const own = tree("own"); commit(own, "own work");
   const dirty = tree("dirty"); writeFileSync(join(dirty, "x"), "");
   start(f.context, { name: "known", purpose: "p" });
-  const before = everything(), list = await unregistered(f.context);
+  const before = everything(), list = await unregistered(f.context, "here");
   expect(everything()).toEqual(before);
   expect(Object.fromEntries(list.map(e => [e.name, e.group]))).toEqual({ merged: "on main", redone: "probably replaced", own: "work of its own", dirty: "changed files" });
   expect(await adopt(f.context, list)).toEqual({ registered: [], refused: [] });
@@ -107,4 +112,29 @@ test("adopt puts each unregistered worktree in one group and registers only what
   expect((await adopt(f.context, [say("own", { ends: "never" as never, purpose: "p" })])).refused).toHaveLength(1);
   expect(f.trees()).toHaveLength(6); expect(f.branches()).toEqual(["dirty", "known", "main", "merged", "own", "redone"]);
   expect(finish(f.context, "merged", { word: "the owner dropped it" }).complete).toBe(true);
+});
+
+test("the list names a worktree after its branch and says what is cheap to know about it", async () => {
+  f = fixture();
+  tree("fix/712-login", join(f.dir, "a/work")); const detached = join(f.dir, "b7/work"); git(f.work, "worktree", "add", "-q", "--detach", detached, "main");
+  const base = tree("base"); commit(base, "base work"); git(f.work, "push", "-q", "origin", "base");
+  const top = join(f.dir, "old/top"); git(f.work, "worktree", "add", "-q", "-b", "top", top, "base"); commit(top, "top work");
+  writeFileSync(join(top, "scratch 1"), ""); writeFileSync(join(top, "scratch 2"), ""); writeFileSync(join(base, "base.txt"), "edited");
+  const known = { pulls: [{ number: 4, branch: "base", state: "closed" }], closedIssues: [712] }, list = await unregistered(f.context, "here", known), entry = (name: string) => list.find(e => e.name === name)!;
+  expect(list.map(e => e.name).sort()).toEqual(["b7", "base", "fix-712-login", "top"]);
+  expect(entry("fix-712-login").hints).toContain("issue #712 is closed");
+  expect(entry("base").hints).toEqual(expect.arrayContaining(["pushed", "contained in top", "pull request #4 closed", "1 changed file, not only new ones: base.txt"]));
+  expect(entry("top").hints).toContain("2 changed files, only new ones: scratch 1, scratch 2"); expect(entry("top").hints).not.toContain("pushed");
+});
+
+test("one decision can cover a group or a list of names, and never the group with changed files", () => {
+  const entry = (name: string, group: Entry["group"]) => ({ name, group, ends: "", purpose: "" }) as Entry;
+  const list = [entry("a", "on main"), entry("b", "on main"), entry("c", "changed files"), entry("d", "work of its own")];
+  const picked = (d: Parameters<typeof decide>[1]) => decide(list, d).filter(e => e.ends).map(e => `${e.name} ${e.ends} ${e.purpose}`);
+  expect(picked({ group: "on main", ends: "word", purpose: "old" })).toEqual(["a word old", "b word old"]);
+  expect(picked({ names: ["c", "d"], ends: "merge", purpose: "go on" })).toEqual(["c merge go on", "d merge go on"]);
+  expect(() => decide(list, { group: "changed files", ends: "word", purpose: "old" })).toThrow("by name");
+  expect(() => decide(list, { names: ["a", "zz"], ends: "word", purpose: "old" })).toThrow("zz");
+  expect(() => decide(list, { group: "no such", ends: "word", purpose: "old" })).toThrow("no such");
+  expect(list.every(e => e.ends === "")).toBe(true);
 });
