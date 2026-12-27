@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { expectedJson } from "./seo-answer-engine/fixtures";
 
 const root = resolve(import.meta.dir, "../..");
 const pkg = join(root, "plugins/vh-adlc");
@@ -823,6 +824,20 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
       expect(section(raw(SEO), "## Terminology").split("\n")).toContain(term);
     });
   }
+
+  test("expected.json is what the trial fixtures generate", () => {
+    expect(raw("tests/vh-adlc/seo-answer-engine/expected.json")).toBe(expectedJson());
+  });
+
+  test("the trials expect a met and a not met row for every check the procedure defines", () => {
+    const trials = JSON.parse(raw("tests/vh-adlc/seo-answer-engine/expected.json"));
+    const defined = [...raw(SEO).matchAll(/^\| ([A-Z]\d) [^|]+ \|/gm)].map((match) => match[1]).sort();
+    const rows: Array<{ check: string; verdict: string }> = [...trials.base.rows, ...trials["home-correct"].rows];
+    for (const verdict of ["met", "not met"]) {
+      const covered = new Set(rows.filter((row) => row.verdict === verdict).map((row) => row.check));
+      expect([...covered].sort()).toEqual(defined);
+    }
+  });
 
   for (const { criterion, group, rows } of CHECKS) {
     test(`${criterion}: the procedure's tables define exactly the ${group} checks`, () => {
