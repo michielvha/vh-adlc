@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-27; tasks written, waiting for the build."
+status: in-progress
+status_description: "Being built on feat/scout-operation; the shared files wait for two open branches."
 issue: https://github.com/michielvha/vh-adlc/issues/494
+branch: feat/scout-operation
 goal: "The owner shares an outside source once and gets a kept record, a verdict against the current project and at most three follow-ups to approve."
 covers:
   - AGENTS.md
