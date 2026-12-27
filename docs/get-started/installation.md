@@ -185,12 +185,33 @@ Remove **vh-adlc-cockpit** from the same marketplace to remove the optional pane
 
 ## Hooks
 
-The plugin brings three hooks that clean up [work items](../concepts/orchestration.md#work-items) after a merge and remind an agent that forgot. They need
-[Bun](https://bun.sh/) on the `PATH`, and say nothing in a repository that has no `.vh-adlc/items.yaml`.
+The plugin brings three hooks: commands that your client runs by itself. They clean up [work items](../concepts/orchestration.md#work-items) after a merge
+and remind an agent that forgot. They need [Bun](https://bun.sh/) on the `PATH` and do nothing without it.
+
+| When | What runs |
+| --- | --- |
+| A chat starts | In a linked worktree, the chat is told which work item it is in. A worktree without a record gets one, if the repository uses work items. Then the cleanup starts in the background |
+| A shell command with `gh pr merge` or `git push` has run | The cleanup starts in the background, also on the other hosts you listed. After any other shell command the hook ends at once |
+| A chat ends its turn | If finished work is left that this chat is responsible for, the chat is asked once to end it. Otherwise the cleanup starts in the background |
+
+The cleanup is `finish --ready`. It handles only items of the same responsible chat, and only when their work is proven merged. A worktree
+that the client made for a chat also ends when that chat is archived and it has no commit of its own. The cleanup then archives their
+Codex chats, runs the `remove` commands of the settings, and deletes the worktree and the branch, on GitHub too. It keeps anything with changed files,
+unmerged commits or a running process. `~/.local/state/vh-adlc/items/hook.log` holds what it did.
+
+A repository without `.vh-adlc/items.yaml` on its default branch has no work items, so the hooks change nothing there.
 
 - **Claude Code** runs them once the plugin is installed.
 - **Codex** skips them until you trust them. Open Codex, type `/hooks`, read the three commands of **vh-adlc** and press `t` to trust them. Codex asks
   again after each update of the plugin, because its files changed.
+
+To switch them off:
+
+- **For one repository**: do not add `.vh-adlc/items.yaml`. If it is there already, end the items first, then remove the file.
+- **In Claude Code**: set `"disableAllHooks": true` in `~/.claude/settings.json`. This stops the hooks of every plugin; Claude Code has no switch for one hook.
+- **In Codex**: do not trust them, or disable them in `/hooks`.
+
+Without the hooks, the agent runs `finish --ready --hosts` after a merge itself.
 
 The hooks and the work item commands were tested on Linux. They are not tested yet on macOS.
 

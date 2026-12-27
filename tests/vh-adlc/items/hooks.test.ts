@@ -148,3 +148,11 @@ test("a repository without the settings file gets nothing, and a hook that fails
   mkdirSync(join(f.context.state, "acme-demo"), { recursive: true }); writeFileSync(join(f.context.state, "acme-demo/bad.json"), "{ half");
   expect(hook("Stop")).toMatchObject(silent); expect(readFileSync(join(f.context.state, "hook.log"), "utf8")).toContain("Stop");
 });
+
+test("on a host without Bun every hook ends quietly", () => {
+  setup();
+  for (const groups of Object.values(wired)) for (const group of groups) for (const entry of group.hooks) {
+    const r = Bun.spawnSync(["/bin/sh", "-c", entry.command], { env: { PATH: "/nowhere", CLAUDE_PLUGIN_ROOT: plugin }, stdin: Buffer.from("{}"), stdout: "pipe", stderr: "pipe" });
+    expect([r.exitCode, r.stdout.toString(), r.stderr.toString()]).toEqual([0, "", ""]);
+  }
+});

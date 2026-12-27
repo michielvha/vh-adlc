@@ -174,7 +174,14 @@ needs `vhco-pro/docs` revision `bde4301` or later; on an older pin the session a
 fallback pin moves to that revision.
 
 Plugin 0.62.0 adds [work items](../concepts/orchestration.md#work-items), which end themselves after a merge, and shortens the orchestration procedure from
-83 rules to 48. If you orchestrate with an earlier version:
+83 rules to 48.
+
+From this version the plugin runs commands by itself, through three hooks: when a chat starts, after a shell command, and when a chat ends its turn. In a
+repository with `.vh-adlc/items.yaml` they start a background cleanup, which can archive Codex chats and delete test databases, worktrees and branches of
+work that is proven merged, and the empty worktree of an archived chat. In other repositories they change nothing. Claude Code runs them after the update without asking; Codex asks you to trust them
+first. [What runs, when, and how to switch it off](../get-started/installation.md#hooks)
+
+If you orchestrate with an earlier version:
 
 - Add `.vh-adlc/items.yaml` as [configuring a repository](../user-guides/configuring-a-repository.md#turn-on-work-items) describes, install Bun, and trust the
   hooks in Codex, again after each plugin update.
