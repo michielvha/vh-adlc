@@ -116,7 +116,7 @@ function cacheRoot(): string {
 // same layout the binary uses, fetching it once when it is missing.
 async function docsPage(sha: string, page: string): Promise<string> {
   const cached = join(cacheRoot(), "vh-adlc", "docs", sha, page);
-  if (existsSync(cached)) return read(cached);
+  if (process.env.VH_ADLC_TEST_INPUTS || existsSync(cached)) return read(cached);
   const res = await fetch(`https://raw.githubusercontent.com/vhco-pro/docs/${sha}/${page}`);
   if (!res.ok) throw new Error(`vhco-pro/docs ${page} at ${sha}: HTTP ${res.status}`);
   const body = await res.text();

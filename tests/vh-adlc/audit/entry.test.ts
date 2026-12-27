@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { fixture, baseSettings, git } from "./fixtures";
+import { checkerInputs } from "../fixtures/checker-inputs";
 const plugin = process.env.VH_ADLC_AUDIT_ENTRY_PLUGIN ?? resolve(import.meta.dir, "../../../plugins/vh-adlc");
 const pin = "0e52f51f01b84eda75a976763c42d8ec0a07b544";
 const pages = ["conventions/feature-documents.md", "conventions/coding.md", "conventions/documentation.md", "conventions/delivery.md", "guides/humanize-prose.md", "conventions/typescript.md"];
@@ -11,15 +12,22 @@ const made: ReturnType<typeof fixture>[] = [];
 afterEach(() => { for (const f of made.splice(0)) f.dispose(); });
 const hash = (v: string | Buffer) => createHash("sha256").update(v).digest("hex");
 const pinnedPages = new Map<string, { bytes: Buffer; blob: string }>();
-// Explicit test setup is online-capable; the entry subprocesses below are never online.
+// Local test setup may use GitHub; CI seeds the pages before the suite. Entry subprocesses are offline.
 beforeAll(async () => {
   const ensured = Bun.spawnSync(["bash", join(plugin, "scripts/ensure-vh-adlc.sh")], { stdout: "pipe", stderr: "pipe" });
   expect(ensured.exitCode).toBe(0);
   const proof = JSON.parse(readFileSync(resolve(import.meta.dir, "../evidence/shared-audit/offline-knowledge/result.json"), "utf8")) as { results: { case: string; docs_setup: { page: string; sha256: string; git_blob: string }[] }[] };
   const recorded = proof.results.find(row => row.case === "warm")!.docs_setup;
   for (const page of pages) {
-    const cached = join(process.platform === "darwin" ? join(homedir(), "Library/Caches") : process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "vh-adlc/docs", pin, page);
-    const bytes = existsSync(cached) ? readFileSync(cached) : Buffer.from(await (await fetch(`https://raw.githubusercontent.com/vhco-pro/docs/${pin}/${page}`)).arrayBuffer());
+    const cached = join(process.platform === "darwin" ? join(homedir(), "Library/Caches") : process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "vh-adlc/docs", pin, page);
+    let bytes: Buffer;
+    if (checkerInputs || existsSync(cached)) {
+      bytes = readFileSync(cached);
+    } else {
+      const response = await fetch(`https://raw.githubusercontent.com/vhco-pro/docs/${pin}/${page}`);
+      if (!response.ok) throw Error(`vhco-pro/docs ${page} at ${pin} returned HTTP ${response.status}`);
+      bytes = Buffer.from(await response.arrayBuffer());
+    }
     const expected = recorded.find(row => row.page === page)!;
     expect(hash(bytes)).toBe(expected.sha256);
     const blob = createHash("sha1").update(Buffer.from(`blob ${bytes.length}\0`)).update(bytes).digest("hex");
