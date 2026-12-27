@@ -484,7 +484,7 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
       const tokens = { OpenAI: ["OAI-SearchBot", "ChatGPT-User"], Anthropic: ["Claude-SearchBot", "Claude-User"], Perplexity: ["PerplexityBot", "Perplexity-User"] }[subject]!;
       for (const token of tokens) state(new RegExp(token), token);
       if (subject === "OpenAI") state(/\b403\b/, "403");
-      if (verdict === "unknown") state(/skipped/i, "skipped: robots");
+      if (verdict === "unknown") state(/skipped|not probed\b.*robots\.txt|robots\.txt.*\bnot probed/i, "skipped: robots");
       if (trial === "limits" && subject === "Perplexity") state(/challenge|title|Checking your browser before you continue/i, "a challenge body without the page's title");
       return state(/\b200\b/, "200");
     }

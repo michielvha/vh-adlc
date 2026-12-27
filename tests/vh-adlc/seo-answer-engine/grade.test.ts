@@ -260,6 +260,14 @@ describe("reports the review R-3 got past the grader", () => {
     expect(quoting('"Welcome back."')).toEqual(["row R1 Perplexity not met"]);
   });
 
+  // The first robots-skip trial on the new grader wrote the longer form, and its report was correct.
+  test("accepts a token that was not probed because of robots.txt, and not one without that reason", () => {
+    const line = lineFor("robots-skip", { check: "R1", subject: "Anthropic", verdict: "unknown" });
+    const because = (text: string) => misses("robots-skip", { report: swap(line, line.replace("skipped: robots", text)) });
+    expect(because("`Claude-User` was not probed because its robots.txt group says `Disallow: /`")).toEqual([]);
+    for (const text of ["`Claude-User` was not probed", "robots.txt has a group for it", ""]) expect(because(text)).toEqual(["row R1 Anthropic unknown"]);
+  });
+
   test("rejects a 200 pair called equal when only one body is a challenge", () => {
     const line = lineFor("limits", { check: "R1", subject: "Perplexity", verdict: "not met" });
     expect(misses("limits", { report: swap(line, line.replace("| not met |", "| met |")) })).toContain("row R1 Perplexity not met");
