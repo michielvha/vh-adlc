@@ -901,6 +901,15 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
     );
   });
 
+  // Two cold-start trials went online in their first response, when this skill was all of the plugin they had read.
+  test("AC-08: the generic skill sends an SEO request to the SEO skill before anything else", () => {
+    const skill = raw("plugins/vh-adlc/skills/vh-adlc/SKILL.md").split(/\n\s*\n/).map(flat);
+    const rule = skill.indexOf("For an SEO request, load the `vh-adlc-seo` skill first, on its own, and follow its start order. Until it is loaded, make no other tool call: run no command and fetch no page, including one the repository's instructions link.");
+    const references = skill.findIndex((paragraph) => paragraph.startsWith("Read the canonical"));
+    expect(rule).toBeGreaterThan(0);
+    expect(references).toBeGreaterThan(rule);
+  });
+
   // A request that names only vh-adlc reads these two before the SEO skill, so they must not send it online first.
   test("AC-08: generic intake starts an SEO request offline, in the skill's order", () => {
     const intake = flat(section(raw("plugins/vh-adlc/references/lifecycle.md"), "## Intake once"));

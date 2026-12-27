@@ -13,6 +13,10 @@ For an ambiguous documentation audit, ask for scope before opening candidate doc
 Read the lifecycle reference and use only the request, Git metadata and applicable
 repository instructions to frame that question.
 
+For an SEO request, load the `vh-adlc-seo` skill first, on its own, and follow its start order.
+Until it is loaded, make no other tool call: run no command and fetch no page, including one
+the repository's instructions link.
+
 Read the canonical [lifecycle intake](../../references/lifecycle.md),
 [authority rules](../../references/authority.md) and
 [binary and knowledge procedure](../../references/loop.md).
