@@ -15,7 +15,7 @@ Use vh-adlc to repair this regression and finish locally.
 ```
 
 Or name an operation, such as `/vh-adlc:vh-adlc-triage`. The [operations reference](../reference/operations.md)
-lists all 23. A generic request grants only the work you asked for; publication needs its own request
+lists all 24. A generic request grants only the work you asked for; publication needs its own request
 (see [authority](../concepts/authority.md)). Check [compatibility](../reference/compatibility.md) for what
 has been tested on your host.
 

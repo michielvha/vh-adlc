@@ -12,3 +12,4 @@ nav_order: 3
 | [Workflows](workflows.md) | Pick the right operation and run everyday procedures. |
 | [Managing plugins](managing-plugins.md) | Update, reinstall or uninstall the plugin. |
 | [Remote Control host](remote-control-host.md) | Keep `claude remote-control` running as a service. |
+| [Agent jobs](agent-jobs.md) | Let agents work through labelled GitHub issues in the background. |
