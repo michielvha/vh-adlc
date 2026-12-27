@@ -10,11 +10,23 @@ This skill runs in the current session: read `agents/vh-adlc-seo.agent.md` and
 follow them. Read the adopter's SEO adapter; its domains, markets and output
 location stay outside the shared package.
 
-Resolve the verified binary with `scripts/ensure-vh-adlc.sh` through Bash, then
-request `conventions/documentation.md`, `conventions/feature-documents.md` and
-`guides/humanize-prose.md` with `knowledge`, using the plugin pin in `knowledge.md`.
-When the repository's instructions link a page of the pinned docs, `AGENTS.md` included,
-request it with `knowledge` too; never fetch it with `curl`.
+Start in this order, which replaces the online start in `references/loop.md`:
+
+1. Run `curl --version` by itself before any other command that could use the network.
+   Below 7.84.0, stop there: name the version the run needs, and start neither the
+   installer nor `knowledge`.
+2. Resolve the verified binary from its cache:
+   `bash <plugin root>/scripts/ensure-vh-adlc.sh --offline`.
+3. Request `conventions/documentation.md`, `conventions/feature-documents.md` and
+   `guides/humanize-prose.md` with `knowledge --offline`, using the plugin pin in
+   `knowledge.md`. When the repository's instructions link a page of the pinned docs,
+   `AGENTS.md` included, request it with `knowledge` too; never fetch it with `curl`.
+
+An assessment contacts no host for its own binary or pages. When the binary or a page is
+not cached, stop before any site request and give the owner the setup commands: the
+installer and the same `knowledge` call, both without `--offline`. Never run them yourself
+during an assessment.
+
 Read the resolved pages and report their revision. Use the knowledge failure handling
 in `references/loop.md`. The run adds no onboarding files. Without a repository pin
 it works with the plugin pin and reports the missing pin. An SEO assessment is a

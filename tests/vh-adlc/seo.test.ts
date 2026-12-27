@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expectedJson, TRIALS } from "./seo-answer-engine/fixtures";
 
@@ -852,6 +853,43 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
     expect(flat(raw(SKILL))).toContain(
       "When the repository's instructions link a page of the pinned docs, `AGENTS.md` included, request it with `knowledge` too; never fetch it with `curl`.",
     );
+  });
+
+  // Review R-3: with a cold cache the installer called GitHub before anything had read the curl version.
+  test("AC-01, AC-08: the skill checks curl first, then starts from the caches only", () => {
+    const skill = flat(raw(SKILL));
+    const steps = [
+      "Run `curl --version` by itself before any other command that could use the network.",
+      "Below 7.84.0, stop there: name the version the run needs, and start neither the installer nor `knowledge`.",
+      "`bash <plugin root>/scripts/ensure-vh-adlc.sh --offline`",
+      "`knowledge --offline`",
+    ].map((step) => skill.indexOf(step));
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(skill).toContain("When the binary or a page is not cached, stop before any site request");
+    expect(skill).toContain("Never run them yourself during an assessment.");
+    // No sentence may still start the installer without the flag.
+    expect(skill).not.toMatch(/ensure-vh-adlc\.sh(?! --offline)/);
+    expect(flat(section(raw(SEO), "## Before any request"))).toContain(
+      "It is the first command of the run that could lead to a request, ahead of the installer and `knowledge`, which both run with `--offline`.",
+    );
+  });
+
+  test("AC-08: with an empty cache the skill's installer command sends no request", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vh-seo-cold-start-"));
+    try {
+      const log = join(dir, "curl.log"), bin = join(dir, "bin");
+      mkdirSync(bin);
+      writeFileSync(join(bin, "curl"), `#!/bin/bash\nprintf '%s\\n' "$*" >> '${log}'\nexit 6\n`, { mode: 0o755 });
+      const start = (args: string[]) => Bun.spawnSync(["bash", join(root, "plugins/vh-adlc/scripts/ensure-vh-adlc.sh"), ...args], {
+        env: { PATH: `${bin}:/usr/bin:/bin`, HOME: dir, XDG_CACHE_HOME: join(dir, "cache"), TMPDIR: dir }, stdout: "pipe", stderr: "pipe",
+      });
+      expect(start(["--offline"]).exitCode).not.toBe(0);
+      expect(existsSync(log)).toBe(false);
+      // Control: the same start without the flag does reach for the network, so the empty log means something.
+      expect(start([]).exitCode).not.toBe(0);
+      expect(readFileSync(log, "utf8")).toContain("https://github.com/");
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
   test("expected.json is what the trial fixtures generate", () => {

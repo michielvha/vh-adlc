@@ -260,7 +260,9 @@ posting stay outside the operation. The full procedure is in the
 
 The session reads `robots.txt` first, fetches the site's own pages with `curl` within its rules, and
 reads only the dated exports your SEO adapter lists. It needs curl 7.84.0 or newer and stops before any
-request with an older one. It writes `report.md`, `findings.json` and
+request with an older one. The vh-adlc binary and the convention pages come from their caches; when one is
+missing, the run stops and gives you the setup commands, because an assessment downloads neither.
+It writes `report.md`, `findings.json` and
 `source-coverage.json` into one new dated run directory under the adapter's output location. Each finding has affected URLs, impact,
 confidence, a validation step and its evidence. A source the run cannot use is a coverage gap, never an
 invented zero.

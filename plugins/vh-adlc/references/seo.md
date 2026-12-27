@@ -74,7 +74,9 @@ While `/mcp` is still loading or unavailable, the owner does not confirm. Withou
 that confirmation, or if the session sees a paid-provider tool, the run stops.
 
 Read `curl --version` once before the first request. Below 7.84.0 the run stops
-before any request and names the version it needs.
+before any request and names the version it needs. It is the first command of the run
+that could lead to a request, ahead of the installer and `knowledge`, which both run
+with `--offline`. A binary or page that is not cached stops the run, as the skill says.
 
 ## Site requests
 

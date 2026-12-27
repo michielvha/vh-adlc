@@ -322,8 +322,8 @@ tool answered for the invented hosts. No profile on a public host has been reque
 lookup command has not been tried.
 
 An assessment needs curl 7.84.0 or newer. It contacts only its site origins and the official profiles the
-adapter lists; vh-adlc's own binary and convention pages are fetched separately. The
-[workflows guide](../user-guides/workflows.md#website-seo-assessment) describes the checks, the profile
+adapter lists. The vh-adlc binary and convention pages come from their caches, and the run stops when one
+is missing. The [workflows guide](../user-guides/workflows.md#website-seo-assessment) describes the checks, the profile
 limits and the adapter keys.
 
 It is a written procedure with no packaged helper: the session makes its requests
