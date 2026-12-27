@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after review R-3 and the owner's decisions of 2026-12-27; the answer to Q1, a possible second review and acceptance are open."
+status_description: "Revised with the owner's answers of 2026-12-27: no merge setting, runs visible as chats, a status output. The review of this text and acceptance are open."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "Codex works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -37,19 +37,26 @@ No chat has to stay open. A chat in Claude or in Codex can manage the list: add,
 list filled. It never builds. When Codex's weekly allowance is used up the workers wait and go on by themselves. If you
 want to keep part of it for other work, you set a share. While the reviewer has no allowance, the workers keep building.
 
+You can open the Codex app on the host and look into every run as a chat, in a section named "Codex jobs". The chats are only
+for looking: the work does not depend on them, and the service does not read what you type there.
+
 Results stay on the machine as local branches. A repository can choose to have branches pushed or pull requests opened.
-The service never merges (Q1). An optional setting lets it pick suitable open issues itself when no job is left; it is
-off by default.
+The service never merges, and there is no setting for it. An optional setting lets it pick suitable open issues itself when
+no job is left; it is off by default.
 
 Only a label set by somebody with write access counts, for the text as it is at that moment. Comments are never given to
 a model. The commands Codex runs cannot read your GitHub, SSH or cloud logins or the Codex login. The reviewer can only
 read files in a copy of the result.
 
-This replaces the dispatcher you accepted earlier, with its claims, receipts, wake-ups and visible worker chats. That code
-never reached `main`, so there is nothing to remove there. You give up seeing each job as a chat; you see it on the issue.
-The hosts need Linux with systemd.
+The factory dashboard, or any other reader, can take the state of the jobs from GitHub and from a status command on each host.
+This feature changes nothing in the dashboard.
 
-The sandbox, the time limit, the allowance check and the hidden home directory were tried by hand on Linux. Strict settings
+This replaces the dispatcher you accepted earlier, with its claims, receipts and wake-ups. That code never reached `main`, so
+there is nothing to remove there. You give up steering a job from its own chat; you change the issue and label it again. The
+hosts need Linux with systemd.
+
+The sandbox, the time limit, the allowance check, the hidden home directory and keeping your own Codex settings out of a run
+were tried by hand on Linux. A run that shows up in the app was not tried here yet. Strict settings
 and the rules for which issue is a job are built, with unit tests. Everything else in the Test Plan is still to do.
 Accepting this allows the build to be finished on its feature branch. Merging, releasing, installing it on a host and
 turning on any setting that publishes need your approval separately.
@@ -68,9 +75,10 @@ scripts with GitHub as the queue.
 
 Native features were checked first, as `AGENTS.md` (Native harness features) asks. Codex's scheduled tasks need the
 desktop app running when they use local files, so they do not run on a headless host. Codex has the parts below, and the
-service uses them: `codex exec` for a run, permission profiles for the sandbox, `--output-schema` for the answer and
-`account/rateLimits/read` for the allowance. When Codex can take labelled issues on the user's own host without the
-app, this service can go.
+service uses them: `codex app-server` over standard input and output for a run, permission profiles for the sandbox, an
+output schema for the answer and `account/rateLimits/read` for the allowance. `codex exec` would be simpler, but the app hides
+its threads: its list shows only the sources `cli` and `vscode` by default. When Codex can take labelled issues on the
+user's own host without the app, this service can go.
 
 Tried on 2026-12-27 on Ubuntu with systemd 255, Codex 0.179.0 and Git:
 
@@ -85,6 +93,11 @@ Tried on 2026-12-27 on Ubuntu with systemd 255, Codex 0.179.0 and Git:
   in the commit. With `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` it did not.
 - In a transient unit with an empty home directory, a symlink in the tree to `~/.codex/auth.json` led nowhere. The Docker
   socket was still reachable, so `/run` has to be hidden too.
+- `codex app-server` has no option to ignore the user's settings. It loaded the `config.toml` of the Codex directory and
+  started an MCP server named there, outside the sandbox. With an empty file mounted over it, it did not.
+- It also started an MCP server from the worktree's own `.codex/config.toml`, even with the project set to untrusted, and while
+  `config/read` listed no server. With an empty directory mounted over `.codex` it did not. Without this, one step of a job
+  could write a program that the next step starts outside the sandbox.
 
 ## Scope
 
@@ -96,8 +109,10 @@ Out of scope:
 - Feature statuses, gates and acceptance. A job can build the tasks of an accepted document its issue names; the
   document's status stays with the vh-adlc operations.
 - macOS and Windows as hosts, and builders other than Codex.
-- Showing jobs as native chats, and the interface for other consumers that
+- Steering a job from its chat, and work on the factory dashboard or the wider interface that
   [#353](https://github.com/michielvha/vh-adlc/issues/353) describes.
+- Not handled: a job that has to change files in the repository's `.codex` directory. Runs and checks see it empty and cannot
+  write there.
 - Not handled: a person with write access who labels a harmful issue. The sandbox limits what such a job can reach; the label
   is their approval of the text.
 - Not handled: a host that disappears for good during a job. Its issue keeps the running label until a person removes that and
@@ -123,6 +138,7 @@ host and would sit in a directory that changes with every plugin update.
 | --- | --- |
 | `vh-adlc jobs install --repo <checkout> --worker <id>` | Copies the binary to the state directory and writes and starts a systemd user service. Both flags can be repeated; without `--worker` there is one, `1`. Running it again updates everything. |
 | `vh-adlc jobs uninstall` | Stops and removes the service. Branches and the state directory stay. |
+| `vh-adlc jobs status` | Prints the jobs of this host as JSON and changes nothing. |
 | `vh-adlc jobs serve` | The service itself, with the same flags. It can also run in a terminal. |
 
 The service uses the host's `git`, `gh` login, Codex login and the review client's login. Installation reports a missing
@@ -204,7 +220,7 @@ for its login.
    earlier attempt at the same issue. On a new branch, run `setup` before anything else touches the worktree; it is code
    from the default branch and runs outside the sandbox. A setup that was interrupted starts again in a new worktree. On a
    branch with earlier work, `setup` runs in the sandbox.
-3. Start `codex exec`. Its answer has a fixed form: done, continue or cannot, a commit message and a report. The service
+3. Start a Codex run. Its answer has a fixed form: done, continue or cannot, a commit message and a report. The service
    commits what changed; Codex cannot, because `.git` is read-only for it. After `continue`, a fresh run gets the same text and
    the reports so far, up to `max_steps`.
 4. Run `checks` in the same sandbox. A check that changes a file Git tracks or would add counts as failed, and the change stays for
@@ -229,6 +245,20 @@ The comment gives the worker, the branch, the commit, the check results, the rev
 Codex's report. An `@` in it is broken up so it notifies nobody. To try again, a person changes the text if needed and sets the
 job label again.
 
+### A run and its chat
+
+For each run the worker starts its own `codex app-server`, opens one thread, starts one turn with the output schema and waits
+until the turn is completed. The final message is the answer. Requests for approval are refused. The worker then ends the
+server. It stores no thread identity and never resumes a thread: a run that dies is repeated as a new one.
+
+The thread is saved in the user's normal Codex directory, so the app on that host lists it. The worker names it after the
+repository, the issue and the step, and puts it in the section "Codex jobs", which it creates when it is missing. When one of
+these calls fails or takes longer than ten seconds, it logs that and the run goes on.
+
+A message somebody types in such a chat starts a separate Codex turn with that person's own settings. The service does not read
+it. The guide says to look only, because such a turn can still change files in the worktree of a running job. Reviews by the
+other client are not Codex threads and do not appear there; their findings are in the comment.
+
 ### Workers and the reviewer
 
 A host has the workers it was installed with and one reviewer. A worker that has built a job hands it to the reviewer
@@ -245,10 +275,14 @@ directory, the Codex login, `/tmp` and local sockets. A `read` entry that is or 
 lies in `.ssh`, `.aws`, `.kube`, `.docker`, `.copilot`, `.claude`, `.config/gh`, `.config/gcloud`, `.netrc`, `.git-credentials`,
 the Codex directory, `/run` or `/proc`, refuses the settings.
 
-Codex starts with `--ignore-user-config` and `--ignore-rules`, so the user's settings cannot widen this. Its environment holds
-`PATH`, `HOME`, the locale, `CODEX_HOME`, cache paths and `env`, and nothing else. `HOME` for commands is the cache directory.
-Before the first job the service runs a probe in the profile. If the probe can read the Codex login, or cannot run, the
-service takes no job and says why in its log.
+Neither the user's Codex settings nor a job's own files can widen this. In the unit of every run and check, empty read-only mounts
+cover the settings, rules, hooks, skills, plugins and `AGENTS.md` that exist in the Codex directory, and the worktree's `.codex`
+directory. The profile, the model and the approval policy come from the service. The environment holds `PATH`, `HOME`, the
+locale, `CODEX_HOME`, cache paths and `env`, and nothing else. `HOME` is the cache directory.
+
+Before the first job, and again when the Codex version changes, the service runs a probe in such a unit. The probe tries to read
+the Codex login, and plants an MCP server in the settings of a scratch worktree. If it can read the login, if the server starts,
+or if the probe cannot run, the service takes no job and says why in its log.
 
 The review client is a different program without such a profile. It gets file-reading tools only, no shell, no web, no MCP
 server and none of the repository's own instruction files; the review instructions come from the default branch. It runs in a
@@ -269,7 +303,7 @@ the failure [#443](https://github.com/michielvha/vh-adlc/issues/443) describes f
 The state directory, `~/.local/state/vh-adlc/jobs`, holds the service's copies of the repositories, the worktrees, the cache
 and one folder for each job with its stored text, its current step, and the prompts and outputs. After a restart a worker
 first goes on with its own job, from the last commit and the files in its worktree. A job interrupted twice in the same step
-needs a person, so one that brings the host down cannot do so forever.
+needs a person, so one that brings the host down cannot do so forever. The folder of a finished job is removed after 30 days.
 
 Before each job a worker reads the allowance from Codex. When that fails it waits; it does not assume there is room. When
 a run fails, it reads the allowance again. If a limit is reached, the job is not failed: the worker waits and starts the
@@ -291,6 +325,24 @@ low. It does this with `gh` on labels and the variable, so it works from any mac
 writes or improves the issue's text before it sets the label. It never does a job itself, starts no workers, and never merges
 or releases because the list says a result is ready.
 
+### What a dashboard can read
+
+A reader needs no new service. GitHub has the queue and the results for all hosts: the labels give each issue's state, and the
+comments give the worker, branch, commit, checks and review. On a host, `vh-adlc jobs status` prints one JSON object with
+`schema_version` and `jobs`, read from the job folders. It works while the service is stopped.
+
+| Field of a job | Value |
+| --- | --- |
+| `repository`, `issue`, `worker` | Which job, and who has it. |
+| `state` | `building`, `checking`, `reviewing`, `waiting`, `ready` or `needs_person`. |
+| `step`, `reason` | The number of the current run, and why the job waits or needs a person. |
+| `branch`, `commit` | The branch and its last commit by the service. |
+| `builder_model`, `review_model` | The models that ran, empty until they have. |
+| `review` | `none`, `clean` or `findings`, for that commit. |
+| `updated_at` | The time of the last change. |
+
+It leaves out issue texts, prompts, reports and findings, so its output can be passed on without them.
+
 ## Acceptance Criteria
 
 - [ ] AC-12: Someone with write access labels an open issue and closes every chat. Later the issue has the ready label and a comment that names a local branch with the change, the check results and the review's outcome.
@@ -306,6 +358,8 @@ or releases because the list says a result is ready.
 - [ ] AC-22: Several workers on one host and on two hosts work at the same time, and no job is built twice. Workers go on building while the review client is unavailable, and the waiting results are reviewed when it is back.
 - [ ] AC-23: The review runs on the configured model of another family. Settings that would let the builder's family review are refused.
 - [ ] AC-24: A job that is too large for one run is built in several, each starting fresh from the committed work of the one before, and is reviewed as a whole.
+- [ ] AC-25: On the host, the Codex app lists every run of a job by name in the section "Codex jobs", during the run and afterwards. When a chat cannot be named or placed, the job still finishes. A message typed in a chat is never taken as a job's answer.
+- [ ] AC-26: `vh-adlc jobs status` gives the state, branch, models and review verdict of each job on the host, agrees with the labels on GitHub, and changes nothing.
 
 ## Test Plan
 
@@ -318,7 +372,7 @@ clients and installed services on Linux hosts.
 | AC-12 | Live procedure: install the service, label an issue that describes a failing test, end the chat. Pass: the branch holds a fix, the test passes there, and the issue has the ready label and the comment. |
 | AC-13 | `internal/jobs`: one worker and four issues, of which one has priority, one fails and one exceeds a limit of seconds. Assert the order of starts, and the labels and reasons at the end. |
 | AC-14 | `internal/jobs`: labels set by a reader, a triager, a bot and a former writer; a text and a title changed after the label; a comment holding a marker. Change the text and set the label again between each pair of requests the service makes while it takes and closes a job. Assert which text each run got, that the newest request always gets its own job, and that the marker is in no prompt. Then read the real GitHub answer for a labelled and edited issue in the live repository. |
-| AC-15 | A test with the real Codex sandbox, without a model: commands in the profile try to read planted logins at each listed path and the environment, and to write outside. The test fails when Codex is missing. A widened profile must make the probe refuse. `internal/jobs`: a job that changes a setup script and is interrupted before its commit, a `.gitattributes` that selects a filter from the user's configuration with a planted secret, and a planted hook; assert that none of them runs with host access and that the secret is in no commit. A test with a real unit: a stand-in review client tries the planted logins, a symlink to one, the Docker socket and a write to the export. Live: ask the real review client for a file outside the export and for a command. |
+| AC-15 | A test with the real Codex sandbox, without a model: commands in the profile try to read planted logins at each listed path and the environment, and to write outside. The test fails when Codex is missing. With a real `codex app-server` in a real unit, plant an MCP server, a hook and an approval policy in the user's settings and in the worktree's `.codex`; assert that no planted program starts and that the thread has the job profile. Run it once without the mounts to show that the planted server does start. A widened profile and a missing mount must each make the probe refuse. `internal/jobs`: a job that changes a setup script and is interrupted before its commit, a `.gitattributes` that selects a filter from the user's configuration with a planted secret, and a planted hook; assert that none of them runs with host access and that the secret is in no commit. A test with a real unit: a stand-in review client tries the planted logins, a symlink to one, the Docker socket and a write to the export. Live: ask the real review client for a file outside the export and for a command. |
 | AC-16 | A test with real systemd units: a stand-in run starts a detached child. Assert that it exists, then that it is gone after the time limit, after SIGTERM to the service and after SIGKILL. Stop the service before and after each request while it takes a job, and in each later step. Restart and assert that the job is built once, and that a second interruption in one step ends in needs a person. Live: reboot a host during a job. |
 | AC-17 | `internal/jobs`: an allowance of 79, 80 and 100 percent with a limit of 80 and of 100, one that cannot be read, and one that runs out during a run. Assert starts, waiting and the final label. |
 | AC-18 | `internal/jobs`: reviews that return nothing, a finding once, twice and three times; a check that fails, and one that repairs a tracked file and passes; a first run without a change; a fix run that only answers. Assert the number of runs and the label. Check out the delivered commit elsewhere and run the checks there. |
@@ -328,6 +382,8 @@ clients and installed services on Linux hosts.
 | AC-22 | `internal/jobs`: two services with two workers each and one queue of twelve issues, started together, with the claim requests interleaved in both orders. Assert that every issue is built once. Make the review client fail for a time; assert that building goes on and that every result is reviewed later. Live: the same with two hosts and four issues. |
 | AC-23 | `internal/jobs`: settings with models of each known family, of OpenAI, `auto` and an unknown name, for both clients. Live: the client's own usage record names the configured model. |
 | AC-24 | `internal/jobs`: a job that answers `continue` twice, and one that never stops. Assert a commit for each step, a fresh run each time, one review of the whole change, and needs a person when the steps run out. |
+| AC-25 | `internal/jobs`: a stand-in app-server that refuses, delays or drops each display call. Assert that the run still ends with its answer, and that a missing section is made once. Live: during and after a job, find its runs by name in the section in the Codex app; type a message in a finished one and in a running one that changes nothing. Pass: the job's answer, comment and label come from its own turn. |
+| AC-26 | `internal/jobs`: job folders in each state, one cut off while it is written, and none. Assert the output, that a planted issue text is not in it, and that no file changed. Live: compare it with the labels at each state of a job. |
 
 ## Tasks
 
@@ -336,25 +392,18 @@ clients and installed services on Linux hosts.
 - [ ] T11 `internal/jobs/unit_test.go`, `internal/jobs/unit.go` - transient units, the permission profile and the review client's unit; the process and sandbox tests pass (AC-15, AC-16)
 - [ ] T18 `internal/jobs/repo_test.go`, `internal/jobs/repo.go` - the service's own copy, worktrees, commits, exports and delivery without the user's Git configuration; its tests pass (AC-15, AC-18, AC-19)
 - [ ] T19 `internal/jobs/github_test.go`, `internal/jobs/github.go` - reading issues, taking and closing a job; its tests pass (AC-14, AC-16, AC-22)
+- [ ] T20 `internal/jobs/run_test.go`, `internal/jobs/run.go` - one run through the app-server, its answer, its name and section, and the allowance; its tests pass (AC-15, AC-17, AC-25)
 - [ ] T12 `internal/jobs/job_test.go`, `internal/jobs/job.go` - one job in steps, with checks, reviews and fix rounds; its tests pass (AC-13, AC-18, AC-24)
 - [ ] T13 `internal/jobs/serve_test.go`, `internal/jobs/serve.go` - workers, the reviewer, the allowance and restarts; its tests pass (AC-13, AC-16, AC-17, AC-22)
 - [ ] T14 `internal/jobs/pick_test.go`, `internal/jobs/pick.go` - picking an issue; its tests pass (AC-20)
+- [ ] T21 `internal/jobs/status_test.go`, `internal/jobs/status.go` - the status output; its tests pass (AC-26)
 - [ ] T15 `cmd/vh-adlc/main_test.go`, `cmd/vh-adlc/main.go`, `internal/jobs/install.go` - the commands and the service file; its tests pass (AC-12, AC-16)
 - [ ] T16 `plugins/vh-adlc/skills/vh-adlc-jobs/SKILL.md`, `plugins/vh-adlc/references/jobs.md`, `docs/user-guides/codex-jobs.md`, `tests/vh-adlc/check.test.ts` - the skill and the guide; the package checker passes (AC-21)
-- [ ] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23)
+- [ ] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26)
 
 ## Open Questions
 
-### Q1: Should there be a setting that lets the service merge?
-
-**Recommendation:** A. Leave merging out until the reviews of finished jobs have proven themselves; it can be added later as one more value.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. No merge setting** | Every change on a default branch still passes through a person or an existing merge procedure | You or a chat merges each ready branch |
-| **B. A setting, off by default** | A repository can let ready pull requests merge once GitHub's required checks pass | One wrong review can then change a default branch, and in some repositories start a release |
-
-**Why this is yours:** it decides who may change a default branch.
+None. The owner answered Q1 on 2026-12-27: no merge setting yet. The answer is in the Owner summary and Scope.
 
 ## Review Log
 
@@ -545,8 +594,8 @@ PROPOSAL: Specify which run's lack of changes determines the outcome and when it
 - [Issue #320](https://github.com/michielvha/vh-adlc/issues/320): the outcome this feature is for, work from an issue without an open chat.
 - [Issue #443](https://github.com/michielvha/vh-adlc/issues/443): a stopped controller leaves its Codex process running on Linux.
 - [Codex permissions](https://developers.openai.com/codex/permissions.md): permission profiles, deny by default outside the named paths, and that they do not combine with `--sandbox`.
-- [Codex app-server](https://developers.openai.com/codex/app-server.md): `account/rateLimits/read` and its fields.
-- [Codex non-interactive mode](https://developers.openai.com/codex/noninteractive.md): `codex exec` and `--output-schema`.
+- [Codex app-server](https://developers.openai.com/codex/app-server.md): `account/rateLimits/read`, thread names and sections, and the sources a thread list shows by default.
+- [Codex non-interactive mode](https://developers.openai.com/codex/noninteractive.md): `codex exec`, the simpler way to run that was not chosen.
 - [Codex automations](https://developers.openai.com/codex/app/automations.md): scheduled tasks need the app running when they use local files.
 - [Copilot CLI programmatic reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-programmatic-reference): running the client without a prompt. The tool, usage record and instruction flags come from `copilot --help`, version 1.0.129.
-- Owner decisions of 2026-12-27, relayed by the orchestrating session: another model family reviews, at most two fix rounds, several workers and hosts, features in steps, and a chat in Codex that only manages the list.
+- Owner decisions of 2026-12-27, relayed by the orchestrating session: another model family reviews, at most two fix rounds, several workers and hosts, features in steps, a chat in Codex that only manages the list, runs that show as chats in the Codex app, no merge setting yet, and a status that a dashboard can read.
