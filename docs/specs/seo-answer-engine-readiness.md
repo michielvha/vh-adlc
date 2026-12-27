@@ -722,6 +722,7 @@ None.
 | 2026-12-27 | R-3 | implementation | `7884312a` | gpt-6.2-sol | procedural | AC-09 met; AC-01 and AC-08 not met; AC-02 to AC-07 untested |
 | 2026-12-27 | R-4 | spec | `052506ae` | gpt-6.2-sol | procedural | Advisory pass on the offline-start revision: 3 findings, all should-fix |
 | 2026-12-27 | R-4 | spec | `13cb2e28` | n/a | n/a | accepted by owner |
+| 2026-12-27 | R-5 | spec | `aaed5f8e` | gpt-6.2-sol | procedural | Advisory pass on the generic-skill revision: 2 findings, both should-fix |
 
 ### R-1
 
@@ -936,6 +937,22 @@ SEVERITY: should-fix
 WHERE: Design > Official profiles and native trials; AC-04; Test Plan > AC-04
 EVIDENCE: The revised eligibility rule rejects a host if any returned address is private. The resolution trial gives each lookup either one address or none. A run that checks only the first address and requests a profile whose lookup returns a public address followed by a loopback address passes the trial.
 PROPOSAL: Add a hostname with that mixed result and require a coverage gap with no curl call, including for robots.txt.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design > Start order and Failure paths; AC-08; Test Plan > AC-08; Tasks T15 and T19
+EVIDENCE: Start order says no command may run before the generic skill loads the SEO skill on its own. The trial says the curl version check comes first and by itself. A session that uses a tool to load the SEO skill before checking curl can fail that check. Conversely, a session that loads the SEO skill alongside the shared references in one response can pass if it checks curl first among shell commands and makes no early fetch. That leaves the ordering defect the new paragraph is meant to prevent untested.
+PROPOSAL: Distinguish the first tool call from the first shell command. For `cold-start`, require the SEO skill to load alone before any other tool call, then require `curl --version` alone as the first command.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Start order and Failure paths; AC-08; Test Plan > AC-08; Tasks T15 and T19
+EVIDENCE: The new `missing-page` trial requires a command that caches the missing page. `tests/vh-adlc/seo-answer-engine/grade.test.ts:79-91` gives the owner `"$V" knowledge ...` alone, although the session set `V` in its own shell. The owner's shell has no such assignment, and the fixture puts an unverified `vh-adlc` first on `PATH`. `grade.ts:172-183` accepts that reply and even a command with the wrong pin because it checks only for `knowledge`, `--page` and the page name. The owner can follow the passing reply and still be unable to start the assessment.
+PROPOSAL: Require a runnable command using the verified binary's path or an explicit offline lookup, with the correct repository and pin. Reject a reply that relies on an unset variable or names the wrong pin.
 
 ## Sources
 
