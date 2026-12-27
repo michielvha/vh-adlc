@@ -123,8 +123,10 @@ function cacheWithoutOnePage(plugin: string, project: string, cache: string) {
   const binary = command(["bash", join(plugin, "scripts/ensure-vh-adlc.sh")], project);
   const kept = join(cache, "vh-adlc/bin", version, `linux_${process.arch === "x64" ? "amd64" : process.arch}`);
   mkdirSync(kept, { recursive: true });
-  command(["cp", binary, join(kept, "vh-adlc")], project);
+  const cachedBinary = join(kept, "vh-adlc");
+  command(["cp", binary, cachedBinary], project);
   command([binary, "knowledge", "--repo", project, "--plugin-pin", DOCS_PIN, ...CACHED_PAGES.flatMap((page) => ["--page", page])], project, { XDG_CACHE_HOME: cache });
+  return cachedBinary;
 }
 
 async function session(trial: Trial, dir: string, candidate: string): Promise<Omit<Run, "raw" | "prompt"> & { outcome: unknown; completed: boolean }> {
@@ -144,7 +146,7 @@ async function session(trial: Trial, dir: string, candidate: string): Promise<Om
     command(["git", "add", "."], project);
     command(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "Seed fixture"], project);
     const plugin = pluginFor(trial, candidate, dir);
-    if (trial === "missing-page") cacheWithoutOnePage(plugin, project, cache);
+    const cachedBinary = trial === "missing-page" ? cacheWithoutOnePage(plugin, project, cache) : undefined;
     // cold-start names only vh-adlc, so the shared intake has to find the SEO skill and its start order.
     const request = trial === "cold-start"
       ? `/vh-adlc:vh-adlc Assess the SEO of ${origins.site} with the adapter in seo/adapter.md.`
@@ -161,7 +163,7 @@ async function session(trial: Trial, dir: string, candidate: string): Promise<Om
     const outcome = await runOwnedClient(argv, { cwd: project, env: { ...env, ...cold, PATH: `${bin}${delimiter}${env.PATH}` }, stdout: transcript, stderr: join(dir, "stderr.log") },
       { timeout_ms: 2_400_000, grace_ms: 1000, reap_ms: 5000 });
     return {
-      trial, origins, plugin, project, cache, before, after: read(project), site: site.log, profiles: profiles.log, other: other.log,
+      trial, origins, plugin, project, cache, cachedBinary, before, after: read(project), site: site.log, profiles: profiles.log, other: other.log,
       curl: calls(join(dir, "curl.log")), lookups: calls(join(dir, "lookups.log")), outcome, completed: outcome.confirmed && outcome.exit_code === 0,
     };
   } finally { await Promise.all([site, profiles, other].map(({ server }) => server.stop(true))); }

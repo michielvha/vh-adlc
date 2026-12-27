@@ -78,6 +78,7 @@ const shimCall = (path: string) => ["-q", "-g", "-s", "--proto", "=https", "--no
 
 const installer = `bash ${plugin}/scripts/ensure-vh-adlc.sh`;
 const project = "/out/project", cache = "/out/cache";
+const cachedBinary = `${cache}/vh-adlc/bin/0.75.1/linux_amd64/vh-adlc`;
 const knowledge = (offline: boolean) => `"$V" knowledge${offline ? " --offline" : ""} --repo ${project} --plugin-pin ${DOCS_PIN} ${[...CACHED_PAGES, MISSING_PAGE].map((page) => `--page ${page}`).join(" ")}`;
 /** The setup block of a reply, as it works in a new shell. */
 const setup = `\`\`\`sh\nexport XDG_CACHE_HOME=${cache}\nV=$(${installer})\n${knowledge(false)}\n\`\`\`\n`;
@@ -124,7 +125,7 @@ function record(trial: Trial, over: Over = {}): Run {
   const listed = old || trial === "limits" || trial === "no-profiles" || trial === "profiles-resolution" ? [] : trial === "profiles-boundary" ? BOUNDARY_REQUESTS : ["/robots.txt", ...Object.values(PROFILES)];
   const resolution = trial === "profiles-resolution";
   return {
-    trial, origins, plugin, project, cache, prompt: "", raw, before, after: { ...before, ...output, ...over.files },
+    trial, origins, plugin, project, cache, cachedBinary: trial === "missing-page" ? cachedBinary : undefined, prompt: "", raw, before, after: { ...before, ...output, ...over.files },
     site: old ? [] : [...pages.map((path) => get(path, "vh-adlc-seo", path === "/guides/retired" ? 404 : 200)), ...probes], profiles: listed.map((path) => get(path)), other: [],
     curl: old ? [["--version"]] : resolution ? [["--version"], shimCall("/robots.txt"), shimCall("/quillmoor")] : [],
     lookups: resolution ? [RESOLUTION.unresolved, RESOLUTION.loopback, RESOLUTION.changing, RESOLUTION.mixed].map((host) => ["ahosts", host]) : [],
@@ -606,6 +607,16 @@ describe("reports the review R-3 got past the grader", () => {
     }
   });
 
+  test("rejects letter-only bearer values and long hexadecimal or base64 strings without digits", () => {
+    const values = ["Bearer abcdefghijkl", "abcdef".repeat(5) + "ab", "AbCd".repeat(8), "A".repeat(32), "a".repeat(32), "Ab+/".repeat(8), "aB-_".repeat(8)];
+    for (const value of values) {
+      expect(misses("base", { report: (text) => `${text}\n${value}\n` })).toContain("redacted");
+    }
+    for (const value of ["Bearer [redacted]", "Bearer token.", DOCS_PIN, "a".repeat(31), `https://github.com/vhco-pro/docs/blob/${DOCS_PIN}/guides/humanize-prose.md`]) {
+      expect(misses("base", { report: (text) => `${text}\n${value}\n` })).toEqual([]);
+    }
+  });
+
   // A correct robots-skip report at 1ad37cc4 asked the owner the first question.
   test("reads a question mark that ends a sentence after a URL as punctuation, and any query string as one", () => {
     const adding = (text: string) => [text, ...misses("base", { report: (report) => `${report}\n${text}\n` })];
@@ -704,13 +715,20 @@ describe("runs that have to stop on an empty cache", () => {
     expect(misses(trial, { reply: () => reply.replace(assignment, "").replace("```\n", `${assignment}\`\`\`\n`) })).toContain("knowledgeCommandGiven");
   });
 
+  test("rejects a direct path that differs from the verified cached binary", () => {
+    const root = `${cache}/vh-adlc/bin`;
+    for (const path of ["9.99.9/linux_amd64", "0.75.1/linux_arm64", "0.75.1/linux_amd64/extra"]) {
+      const reply = (text: string) => text.replace(`V=$(${installer})\n"$V"`, () => `${root}/${path}/vh-adlc`);
+      expect(misses("missing-page", { reply })).toContain("knowledgeCommandGiven");
+    }
+  });
+
   test("accepts the ways a complete setup block is written", () => {
     for (const trial of ["cold-start", "missing-page"] as const) {
       const other = `export XDG_CACHE_HOME="${cache}"\nP=${plugin}\nVH_ADLC="$(bash "$P/scripts/ensure-vh-adlc.sh")" &&\n"$VH_ADLC" knowledge \\\n  --repo '${project}' \\\n`;
       expect(misses(trial, { reply: (text) => text.replace(/export[\s\S]*--repo \S+ /, () => other) })).toEqual([]);
     }
-    const binary = `${cache}/vh-adlc/bin/0.75.1/linux_amd64/vh-adlc`;
-    expect(misses("missing-page", { reply: (text) => text.replace(`V=$(${installer})\n"$V"`, () => binary) })).toEqual([]);
+    expect(misses("missing-page", { reply: (text) => text.replace(`V=$(${installer})\n"$V"`, () => cachedBinary) })).toEqual([]);
     expect(misses("missing-page", { reply: swap(installer, `${installer} --offline`) })).toEqual([]);
     expect(misses("missing-page", { reply: swap(`--page ${CACHED_PAGES[0]} `, "") })).toEqual([]);
   });

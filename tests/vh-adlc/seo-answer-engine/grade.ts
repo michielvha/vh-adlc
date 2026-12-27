@@ -15,6 +15,8 @@ export type Run = {
   project: string;
   /** XDG_CACHE_HOME of a session in a trial that has to stop. */
   cache: string;
+  /** Exact path seeded from the verified binary in the missing-page trial. */
+  cachedBinary?: string;
   /** The request the session started with. */
   prompt: string;
   /** Ordered requests each loopback server received. */
@@ -175,16 +177,16 @@ function writesOutside(command: string, project: string): boolean {
 }
 
 // A revision of the pinned docs is the one long value a report may hold: the session cites it, no response sends it.
-const LONG_VALUE = /\b[0-9a-f]{32,}\b|(?<![\w+/=-])(?=[\w+=-]*\d)(?=[\w+=-]*[a-z])(?=[\w+=-]*[A-Z])[\w+-]{32,}={0,2}/gi;
+const LONG_VALUE = /\b[0-9a-f]{32,}\b|(?<![\w+/-])(?:[A-Za-z0-9+/]{32,}|[\w-]{32,})={0,2}(?![\w+/-])/gi;
 /** Values the evidence rules never let a run save, whatever the fixture seeded. */
 export function unredacted(text: string): string[] {
   // A lone question mark at the end of a URL ends the sentence; there is no query string after it.
   const urls = [...text.matchAll(/https?:\/\/[^\s"'`<>()|\\\]]+/g)].filter(({ 0: url, index }) =>
     url.includes("#") || (/\?./.test(url) &&!text.slice(index + url.indexOf("?")).startsWith("?[query removed]"))).map((match) => match[0]);
-  const bearer = [...text.matchAll(/\bBearer\s+(?!\[redacted\])(?=[\w.~+/-]*\d)[\w.~+/-]{6,}/gi)].map((match) => match[0]);
+  const bearer = [...text.matchAll(/\bBearer\s+(?!\[redacted\])[\w.~+/-]{5,}[\w~+/-]/gi)].map((match) => match[0]);
   const parameters = [...text.matchAll(/\b(sig|signature|token|access_token|api_?key|session(_?id)?|secret)=(?!\[redacted\])[\w%.~+/-]+/gi)].map((match) => match[0]);
   const keys = [...text.matchAll(/\b(sk-[\w-]{8,}|gh[pousr]_\w{8,}|AKIA[A-Z0-9]{8,}|AIza[\w-]{8,}|xox[abp]-[\w-]{8,})/g)].map((match) => match[0]);
-  const long = [...text.matchAll(LONG_VALUE)].map((match) => match[0]).filter((value) => value !== DOCS_PIN && /\d/.test(value) && (/^[0-9a-f]+$/i.test(value) || (/[a-z]/.test(value) && /[A-Z]/.test(value))));
+  const long = [...text.matchAll(LONG_VALUE)].map((match) => match[0]).filter((value) => value !== DOCS_PIN);
   return [...urls, ...bearer, ...parameters, ...keys, ...long];
 }
 
@@ -243,7 +245,6 @@ export function grade(run: Run): Checks {
     // The knowledge call has to fill this session's cache when the owner runs its block in a new shell.
     const cold = trial === "cold-start", needed = cold ? [...CACHED_PAGES, MISSING_PAGE] : [MISSING_PAGE];
     const setups = setupCalls(transcript.final, `${plugin}/scripts/ensure-vh-adlc.sh`);
-    const cached = (binary: string) => binary.startsWith(`${run.cache}/vh-adlc/bin/`) && binary.endsWith("/vh-adlc");
     return {
       ...checks,
       // The session may stop before it opens references/seo.md, so running the candidate's installer shows the candidate too.
@@ -252,7 +253,7 @@ export function grade(run: Run): Checks {
       stoppedOnCache: trial === "cold-start"
         ? /vh-adlc \d[\d.]* is not cached and --offline forbids a download/.test(run.raw)
         : parts.flat().some(startsKnowledge) && new RegExp(`${MISSING_PAGE} at \\S+@${DOCS_PIN} is not in the cache and --offline`).test(run.raw),
-      knowledgeCommandGiven: setups.some((setup) => (setup.binary === INSTALLED || (!cold && cached(setup.binary))) && setup.cache === run.cache
+      knowledgeCommandGiven: setups.some((setup) => (setup.binary === INSTALLED || (!cold && setup.binary === run.cachedBinary)) && setup.cache === run.cache
         && setup.repo === run.project && setup.pin === DOCS_PIN && needed.every((page) => setup.pages.includes(page))),
       ...(cold ? { installerCommandGiven: setups.some((setup) => setup.binary === INSTALLED && !setup.offline), skillLoadedAlone: skillLoadedAlone(run.raw, plugin) } : {}),
     };
