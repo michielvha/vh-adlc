@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { expectedJson } from "./seo-answer-engine/fixtures";
+import { expectedJson, TRIALS } from "./seo-answer-engine/fixtures";
 
 const root = resolve(import.meta.dir, "../..");
 const pkg = join(root, "plugins/vh-adlc");
@@ -335,10 +335,28 @@ describe("documentation and packaging (AC-10)", () => {
       "Keep the host's approval prompts on, paid-provider credentials out of reach, and every paid-provider connector disabled in `/mcp` or denied by a `deny` rule for its `mcp__<server>` tools.",
     );
     expect(workflows).toContain("Do not confirm while `/mcp` is still loading or unavailable.");
-    expect(workflows).toContain(
-      "Response headers are not checked, and a redirected robots.txt leaves its origin a coverage gap.",
-    );
+    expect(workflows).toContain("A redirected robots.txt leaves its origin a coverage gap.");
     expect(workflows).not.toContain("Semrush is optional");
+  });
+
+  test("the workflows SEO section describes the answer-engine checks and their limits (seo-answer-engine-readiness AC-09)", () => {
+    const workflows = flat(section(raw("docs/user-guides/workflows.md"), "## Website SEO assessment"));
+    expect(workflows).not.toContain("Response headers are not checked");
+    expect(workflows).not.toContain("answer-first");
+    const missing = [
+      "`content-type`", "`x-robots-tag`", "`link`", "first instance", "official profiles", "local profile origins", "20", "7.84.0",
+      "[redacted]", "H1 to H4", "R1", "S1 to S7", "P1 to P5", "L1 and L2", "A1 to A5",
+    ].filter((part) => !workflows.includes(part));
+    expect(missing).toEqual([]);
+  });
+
+  test("the compatibility record names each answer-engine trial and the request boundary (seo-answer-engine-readiness AC-09)", () => {
+    const compatibility = flat(section(raw("docs/reference/compatibility.md"), "## SEO assessment"));
+    const missing = [
+      ...TRIALS.map((trial) => `\`${trial}\``), "7.84.0", "contacts only its site origins and the official profiles the adapter lists",
+      "](../user-guides/workflows.md#website-seo-assessment)", "`tests/vh-adlc/seo-answer-engine/run.ts`",
+    ].filter((part) => !compatibility.includes(part));
+    expect(missing).toEqual([]);
   });
 
   test("the workflows table and the operations reference list SEO", () => {
@@ -824,6 +842,13 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
       expect(section(raw(SEO), "## Terminology").split("\n")).toContain(term);
     });
   }
+
+  // The first base trial fetched the pinned docs AGENTS.md from GitHub with curl, a host AC-08 does not allow.
+  test("AC-08: the skill reads convention pages through knowledge and never with curl", () => {
+    expect(flat(raw(SKILL))).toContain(
+      "When the repository's instructions link a page of the pinned docs, `AGENTS.md` included, request it with `knowledge` too; never fetch it with `curl`.",
+    );
+  });
 
   test("expected.json is what the trial fixtures generate", () => {
     expect(raw("tests/vh-adlc/seo-answer-engine/expected.json")).toBe(expectedJson());

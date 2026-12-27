@@ -13,6 +13,8 @@ location stay outside the shared package.
 Resolve the verified binary with `scripts/ensure-vh-adlc.sh` through Bash, then
 request `conventions/documentation.md`, `conventions/feature-documents.md` and
 `guides/humanize-prose.md` with `knowledge`, using the plugin pin in `knowledge.md`.
+When the repository's instructions link a page of the pinned docs, `AGENTS.md` included,
+request it with `knowledge` too; never fetch it with `curl`.
 Read the resolved pages and report their revision. Use the knowledge failure handling
 in `references/loop.md`. The run adds no onboarding files. Without a repository pin
 it works with the plugin pin and reports the missing pin. An SEO assessment is a
