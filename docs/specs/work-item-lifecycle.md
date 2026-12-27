@@ -1,6 +1,7 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-27 with Q1 B, which they narrowed the same day; ready for task planning. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
+status: in-progress
+status_description: "Accepted by the owner on 2026-12-27 with Q1 B, which they narrowed the same day. The commands are built and tested; the hooks, the shorter orchestrate.md and the guides are next."
+branch: feat/work-item-lifecycle
 issue: null
 goal: "Whoever starts a work item records how it ends, and one command then ends everything it owns, on every host, without an agent having to remember it."
 covers:
@@ -300,7 +301,21 @@ The tests use a temporary repository with a local bare remote, a stand-in for `g
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [x] T01 `plugins/vh-adlc/scripts/items/{item,start,finish}.ts`, `tests/vh-adlc/items/` - an item starts with its record first and finishes in repeatable steps; `bun test tests/vh-adlc/items/start.test.ts tests/vh-adlc/items/finish.test.ts` passes, including a stop at every command (AC-01, AC-02, AC-03, AC-04, AC-05, AC-12)
+  - 2026-12-27: 3 and 12 pass; the resource script and the reused branch name of R-1 F-01 and F-06 were seen failing first.
+- [x] T02 `plugins/vh-adlc/scripts/items/{chats,settings,set}.ts` - chats, settings and takeover are read from files, without a model or a sign-in; `bun test tests/vh-adlc/items/chats.test.ts tests/vh-adlc/items/settings.test.ts` passes (AC-04, AC-10)
+  - 2026-12-27: 6 and 2 pass. A Codex chat counts as running when a process holds its lock file and its last turn is open; seen with Codex 0.179.0 against a local stand-in for a model.
+- [x] T03 `plugins/vh-adlc/scripts/items/{cli,host,remote}.ts` - one command line, also for the other hosts over ssh; `bun test tests/vh-adlc/items/cli.test.ts` passes (AC-06, AC-10)
+  - 2026-12-27: 8 pass, with an `ssh` stand-in. Two real hosts are T10.
+- [x] T04 `plugins/vh-adlc/scripts/items/{status,forge,adopt}.ts` - everything is read and nothing changed; `bun test tests/vh-adlc/items/status.test.ts` passes (AC-09, AC-11)
+  - 2026-12-27: 6 pass. Read-only on a real repository with 84 unregistered worktrees: `adopt` 13 s, `status` 9 s. A worktree that cannot be read is listed as "not read" instead of in a group.
+- [x] T05 `plugins/vh-adlc/scripts/items/saved.ts` - the decision on Q1; `bun test tests/vh-adlc/items/saved.test.ts` passes (AC-01, AC-03)
+  - 2026-12-27: 8 pass, one or more for each case of the decision.
+- [ ] T06 `plugins/vh-adlc/hooks/hooks.json`, `plugins/vh-adlc/scripts/items/hook.ts` - the three hooks, silent and within 200 ms; `bun test tests/vh-adlc/items/hooks.test.ts` passes (AC-06, AC-07, AC-08)
+- [ ] T07 `plugins/vh-adlc/references/orchestrate.md`, `tests/vh-adlc/check.test.ts` - the 35 rules go and the 48 stay, read from the table in this document; `bun test tests/vh-adlc/check.test.ts` passes (AC-13)
+- [ ] T08 `plugins/vh-adlc/references/{items,authority,branches}.md`, `plugins/vh-adlc/skills/vh-adlc-{orchestrate,ship}/SKILL.md` - an agent finds the commands and what they may remove; `vh-adlc lint` and the check of T07 pass (AC-13, AC-14)
+- [ ] T09 `docs/concepts/orchestration.md`, `docs/get-started/installation.md`, `docs/reference/cli.md`, `docs/specs/workstream-check.md`, the changelog entry - the guides use the terms of Words and the replaced document is superseded; read against AC-14 and AC-15 (AC-14, AC-15)
+- [ ] T10 this document - by hand: a merged test pull request on two real hosts, each hook in each harness, `start` to `finish` from a Codex chat, the installation guide in a fresh home (AC-06, AC-07, AC-10, AC-14)
 
 ## Open Questions
 
