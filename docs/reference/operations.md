@@ -308,7 +308,7 @@ Assesses a website's technical search readiness, measured visibility and content
 | Use it when | You want an SEO audit from free sources and your saved exports. |
 | You give | The website or a brief; your SEO adapter names the domains, markets and output location. |
 | It changes | One new dated run directory with `report.md`, `findings.json` and `source-coverage.json`. |
-| It stops | Before calling any paid API, publishing, committing or editing the adapter. A source it cannot use is a coverage gap, never a zero. |
+| It stops | Before calling any paid API, publishing, committing or editing the adapter. When the vh-adlc binary or a convention page is not cached: it downloads neither and gives you the setup commands. A source it cannot use is a coverage gap, never a zero. |
 
 ## Sessions and host
 

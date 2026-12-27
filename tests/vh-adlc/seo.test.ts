@@ -379,6 +379,13 @@ describe("documentation and packaging (AC-10)", () => {
     expect(installation).toContain("feature-reviewer, prose-editor and SEO assessor definitions");
   });
 
+  test("the operations and installation pages say an assessment stops on an empty cache (seo-answer-engine-readiness AC-09)", () => {
+    const entry = flat(section(raw("docs/reference/operations.md"), "### vh-adlc-seo"));
+    expect(entry).toContain("When the vh-adlc binary or a convention page is not cached: it downloads neither and gives you the setup commands.");
+    const installer = flat(paragraphStarting(raw("docs/get-started/installation.md"), "The package's"));
+    expect(installer).toContain("An SEO assessment never downloads the binary or a convention page. When one is not cached, it stops and gives you the setup commands.");
+  });
+
   test("both manifests and the marketplace entry mention SEO assessment", () => {
     for (const path of ["plugins/vh-adlc/plugin.json", "plugins/vh-adlc/.claude-plugin/plugin.json"]) {
       expect(JSON.parse(raw(path)).description).toContain("SEO assessment");
