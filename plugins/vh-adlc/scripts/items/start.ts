@@ -5,7 +5,7 @@ import { Checkout, worktrees } from "../branches/branches";
 import { written } from "./saved";
 import { alone, items, lockReason, readItem, valid, withScripts, writeItem, type Chat, type Context, type Ending, type Item } from "./item";
 
-export interface StartOptions { name: string; purpose: string; base?: string; ends?: Ending; resources?: string[]; chats?: Chat[]; replaces?: string; waits?: string; /** Register the worktree at this path instead of making one. */ here?: string }
+export interface StartOptions { name: string; /** When it differs from the name, such as docs/one for docs-one. */ branch?: string; purpose: string; base?: string; ends?: Ending; resources?: string[]; chats?: Chat[]; replaces?: string; waits?: string; /** Register the worktree at this path instead of making one. */ here?: string }
 
 /** Records the item first and makes everything after that, so whatever exists is on record. Running it again goes on. */
 export function start(c: Context, o: StartOptions): Item {
@@ -21,6 +21,7 @@ export function start(c: Context, o: StartOptions): Item {
     const checkout = new Checkout({ repo: c.repo, repository: c.repository, run: c.run });
     const item = readItem(c, o.name) ?? create(c, checkout, o);
     if (item.purpose !== o.purpose.trim()) throw new Error(`item "${o.name}" exists already, for: ${item.purpose}`);
+    if (o.here === undefined && item.branch !== (o.branch ?? o.name)) throw new Error(`item "${o.name}" exists already, with branch ${item.branch}`);
     if (item.ended || item.into) throw new Error(`item "${o.name}" is ending already`);
     const path = item.worktree!;
     let fresh = false;
@@ -58,12 +59,16 @@ function create(c: Context, checkout: Checkout, o: StartOptions): Item {
     if (!tree.locked) checkout.git(["worktree", "lock", "--reason", lockReason(own as Item), path]);
     return writeItem(c, { ...own, start: tree.head, branch: tree.branch, worktree: path, earlier: [] });
   }
-  if (checkout.ok(["show-ref", "--verify", "--quiet", `refs/heads/${o.name}`])) throw new Error(`branch ${o.name} exists already`);
+  const branch = o.branch ?? o.name;
+  if (!checkout.ok(["check-ref-format", "--branch", branch])) throw new Error(`"${branch}" is not a usable branch name`);
+  // Git cannot hold both docs and docs/one.
+  const taken = checkout.git(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"]).split("\n").find(b => b && (b === branch || branch.startsWith(`${b}/`) || b.startsWith(`${branch}/`)));
+  if (taken) throw new Error(`branch ${taken} exists already${taken === branch ? "" : `, so Git cannot make ${branch}`}`);
   // The item's end deletes the branch on GitHub too, so it must not be somebody else's.
-  if (checkout.git(["ls-remote", "--heads", "origin", `refs/heads/${o.name}`]).trim()) throw new Error(`branch ${o.name} exists already on GitHub`);
+  if (checkout.git(["ls-remote", "--heads", "origin", `refs/heads/${branch}`]).trim()) throw new Error(`branch ${branch} exists already on GitHub`);
   checkout.git(["fetch", "--quiet", "--no-tags", "origin"]);
   const base = o.base ?? `origin/${defaultBranch(checkout)}`;
-  return writeItem(c, { ...own, start: checkout.git(["rev-parse", "--verify", `${base}^{commit}`]).trim(), branch: o.name, worktree: join(c.settings.worktrees, o.name), earlier: checkout.merged(o.name).map(pull => pull.number) });
+  return writeItem(c, { ...own, start: checkout.git(["rev-parse", "--verify", `${base}^{commit}`]).trim(), branch, worktree: join(c.settings.worktrees, o.name), earlier: checkout.merged(branch).map(pull => pull.number) });
 }
 export function defaultBranch(checkout: Checkout): string {
   const name = (checkout.api(`repos/${checkout.repository}`) as { default_branch?: unknown }).default_branch;

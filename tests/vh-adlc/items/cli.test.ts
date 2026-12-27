@@ -127,3 +127,25 @@ test("one list covers all hosts, one decision registers on each, and one word en
   const ended = here(["finish", "a", "b", "--word", "the owner dropped them", "--hosts"]);
   expect(ended).toMatchObject({ code: 0, err: "" }); expect(existsSync(join(f.dir, "a"))).toBe(false); expect(existsSync(join(f.dir, "far/b"))).toBe(false); expect(existsSync(join(f.dir, "far/c"))).toBe(true);
 });
+
+test("--help prints the commands, and so does a call without one", () => {
+  const run = setup();
+  for (const args of [["--help"], ["-h"], ["start", "--help"]]) { const r = run(f.dir, args); expect(r).toMatchObject({ code: 0, err: "" }); expect(r.out).toContain("start NAME --purpose"); }
+  expect(run(f.dir, [])).toMatchObject({ code: 2, err: expect.stringContaining("start NAME --purpose") });
+});
+
+test("a name with a type prefix makes that branch, and every command takes it", () => {
+  const run = setup();
+  expect(run(f.work, ["start", "docs/one", "--purpose", "p"])).toMatchObject({ code: 0, err: "" });
+  const tree = join(f.dir, "trees/docs-one"); expect(git(tree, "branch", "--show-current")).toBe("docs/one");
+  expect(run(f.work, ["start", "docs/one", "--purpose", "p"]).code).toBe(0);
+  expect(run(f.work, ["start", "docs-one", "--purpose", "p"]).err).toContain("docs/one");
+  expect(run(f.work, ["set", "docs/one", "--purpose", "q"]).out).toContain("docs-one: q");
+  expect(run(f.work, ["start", "fix/two", "--purpose", "again", "--replaces", "docs/one"]).code).toBe(0);
+  commit(join(f.dir, "trees/fix-two"), "two"); merge(f.work, "fix/two");
+  expect(run(f.work, ["finish", "fix/two"])).toMatchObject({ code: 0, err: "" }); expect(f.branches()).toEqual(["main"]);
+  // Refused before anything is written down, so nothing is left to clean up.
+  git(f.work, "branch", "docs");
+  for (const name of ["docs/one", "docs//x", "fix/x.lock"]) expect(run(f.work, ["start", name, "--purpose", "p"]).code).toBe(2);
+  expect(run(f.work, ["status", "--json"]).out).toContain('"items":[]');
+});

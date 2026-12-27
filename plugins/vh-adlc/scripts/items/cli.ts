@@ -9,7 +9,7 @@ import { archiveCodex, chats, places, stored } from "./chats";
 import { archived, finish, finishReady, type Result } from "./finish";
 import { forge, known, type Forge } from "./forge";
 import { busy, capacity } from "./host";
-import { items, readItem, stateRoot, type Chat, type Context, type Ending, type Settings } from "./item";
+import { items, plain, readItem, stateRoot, type Chat, type Context, type Ending, type Settings } from "./item";
 import { ask, carried, fromHome, hosts, type Carried } from "./remote";
 import { set, take } from "./set";
 import { settings, settingsPath } from "./settings";
@@ -27,7 +27,8 @@ const usage = `usage: cli.ts start NAME --purpose TEXT [--here | --base REF] [--
        cli.ts status [--hosts] [--all]
        cli.ts adopt --output FILE [--hosts]
        cli.ts adopt --from FILE [(--group GROUP | --names A,B) --ends merge|word --purpose TEXT]
-Every command also takes --repo PATH, --repository OWNER/NAME --json and --chat ID, the chat that runs it.`;
+NAME is also the branch. A name such as docs/one makes that branch, and the item docs-one.
+Every command also takes --repo PATH, --repository OWNER/NAME, --json and --chat ID, the chat that runs it.`;
 const text = { type: "string" } as const, yes = { type: "boolean" } as const, many = { type: "string", multiple: true } as const;
 const allowed: Record<string, string[]> = {
   start: ["purpose", "here", "base", "ends", "resource", "replaces", "waits", "for", "host"],
@@ -64,12 +65,13 @@ function report(results: Result[], json = false): void {
   if (!results.every(r => r.complete)) process.exitCode = 1;
 }
 
+if (process.argv.slice(2).some(a => a === "--help" || a === "-h")) { say(usage); process.exit(0); }
 try {
   const { values: v, positionals } = parseArgs({ args: process.argv.slice(2), allowPositionals: true, strict: true, options: {
     repo: text, repository: text, chat: text, purpose: text, here: yes, base: text, ends: text, resource: many, replaces: text, waits: text, for: many,
     into: text, word: text, ready: yes, archived: text, "take-from": text, json: yes, hosts: yes, host: text, owner: text, all: yes, group: text, names: text, output: text, from: text,
   } });
-  const [command = "", name, ...rest] = positionals;
+  const [command = "", given, ...others] = positionals, name = given === undefined ? undefined : plain(given), rest = others.map(plain);
   if (!Object.hasOwn(allowed, command) || (rest.length && !(command === "finish" && v.word !== undefined))) throw new Error(usage);
   const extra = Object.keys(v).filter(key => !["repo", "repository", "chat", "json", ...allowed[command]!].includes(key));
   if (extra.length) throw new Error(`${command} does not accept --${extra.join(", --")}`);
@@ -131,12 +133,12 @@ try {
   } else if (command === "start" && v.host !== undefined) {
     if (v.here) throw new Error("--here registers a worktree of this host, so it does not go with --host");
     const pass = (["purpose", "base", "ends", "replaces", "waits"] as const).flatMap(key => v[key] === undefined ? [] : [`--${key}=${v[key]}`]);
-    const [a] = await other(["start", name!, ...pass, ...(v.resource ?? []).map(r => `--resource=${r}`), ...(v.for ?? []).map(x => `--for=${x}`)], [v.host]);
+    const [a] = await other(["start", given!, ...pass, ...(v.resource ?? []).map(r => `--resource=${r}`), ...(v.for ?? []).map(x => `--for=${x}`)], [v.host]);
     if (a!.failed !== undefined) throw new Error(`${v.host}: ${a!.failed}`);
     const item = a!.value as { name: string; worktree: string };
     answer(item, () => say(`${item.name}: ${v.host}:${item.worktree}`));
   } else if (command === "start") {
-    const item = start(c, { name: name!, purpose: v.purpose!, base: v.base, ends, resources: v.resource, chats: list, replaces: v.replaces, waits: v.waits, ...(v.here ? { here: v.repo ?? "." } : {}) });
+    const item = start(c, { name: name!, branch: given!, purpose: v.purpose!, base: v.base, ends, resources: v.resource, chats: list, replaces: v.replaces === undefined ? undefined : plain(v.replaces), waits: v.waits, ...(v.here ? { here: v.repo ?? "." } : {}) });
     answer(item, () => say(`${item.name}: ${item.worktree}`));
   } else if (command === "set") {
     if (v["take-from"] !== undefined) say(`now responsible for: ${take(c, v["take-from"], v.word ?? "").join(", ") || "nothing, that chat had no items"}`);
@@ -149,7 +151,7 @@ try {
   else if (v.archived !== undefined) report(archived(c, v.archived), v.json);
   else {
     const names = [name!, ...rest], mine = names.filter(n => readItem(c, n)), absent = new Set(names.filter(n => !mine.includes(n)));
-    report(mine.map(n => finish(c, n, { into: v.into, word: v.word })), v.json);
+    report(mine.map(n => finish(c, n, { into: v.into === undefined ? undefined : plain(v.into), word: v.word })), v.json);
     if (v.hosts) for (const a of await other(["finish", ...names, `--word=${v.word}`])) {
       if (a.failed !== undefined) { say(`${a.host}: not reached: ${a.failed}`); process.exitCode = 1; continue; }
       const got = a.value as Result[]; got.forEach(r => absent.delete(r.name));

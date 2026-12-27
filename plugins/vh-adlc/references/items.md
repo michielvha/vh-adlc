@@ -33,6 +33,9 @@ The chat that started an item is responsible for it. Only that chat can end it b
 | `adopt --output <file> --hosts` | Once, to sort the worktrees that exist already into groups |
 | `adopt --from <file>` | To register what a person decided about that list |
 
+The name is also the branch. Give the type prefix your repository uses, as in `start docs/setup-guide`: the branch is `docs/setup-guide` and the item
+`docs-setup-guide`. Every command takes either form, and `--help` lists all options.
+
 More for `start`: `--ends word`, `--replaces <item>` for a new attempt, `--waits <url>` for the issue or pull request it waits for, `--host <name>`
 to make it on another host, and `--for claude:<id>` or `--for codex:<id>` for the chat that will do the work. Where the plugin's hooks run, a
 chat that starts in the worktree is added by itself.

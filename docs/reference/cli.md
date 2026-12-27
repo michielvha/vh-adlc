@@ -159,7 +159,8 @@ These start, show and end [work items](../concepts/orchestration.md#work-items).
 | `status` | Shows everything and changes nothing |
 | `adopt --output <file>`, `adopt --from <file>` | Lists unregistered worktrees in groups, and registers what you decided |
 
-`finish --ready`, `finish --word`, `status` and `adopt --output` take `--hosts` for all your hosts. Every command takes `--repo` and `--json`.
+`finish --ready`, `finish --word`, `status` and `adopt --output` take `--hosts` for all your hosts. Every command takes `--repo` and `--json`, and `--help` lists all
+options. A name may have a type prefix: `start docs/setup-guide` makes that branch, for the item `docs-setup-guide`.
 
 | Exit code | Meaning |
 | --- | --- |

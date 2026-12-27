@@ -48,9 +48,11 @@ export const stateRoot = (env: Record<string, string | undefined> = process.env)
 const folder = (c: Context) => join(c.state, c.repository.replace("/", "-"));
 const file = (c: Context, name: string) => join(folder(c), `${valid(name)}.json`);
 export function valid(name: string): string {
-  if (!/^[a-z0-9][a-z0-9._-]{0,79}$/i.test(name) || /\.(json|lock)$|\.\./.test(name)) throw new Error(`"${name}" is not a usable item name: use letters, digits, dots, dashes and underscores`);
+  if (!/^[a-z0-9][a-z0-9._-]{0,79}$/i.test(name) || /\.(json|lock)$|\.\./.test(name)) throw new Error(`"${name}" is not a usable item name: use letters, digits, dots, dashes and underscores, and a slash after a prefix as in docs/${name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "guide"}`);
   return name;
 }
+/** The item name for a branch such as docs/one: record files and folders cannot hold the slash. */
+export const plain = (name: string) => name.replaceAll("/", "-");
 /** A free item name made from a folder name. */
 export function itemName(from: string, taken: Set<string>): string {
   const base = from.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/\.{2,}/g, ".").replace(/^[^A-Za-z0-9]+|\.(json|lock)$/g, "").slice(0, 70) || "worktree";
