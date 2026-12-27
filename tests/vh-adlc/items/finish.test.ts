@@ -197,3 +197,15 @@ test("an item in a parent keeps only its branch until the parent ends, and a rep
   expect(finishReady(f.context).every(r => r.complete)).toBe(true);
   clean(); expect(git(f.work, "rev-parse", `refs/vh-adlc/ended/old/${lost.slice(0, 12)}`)).toBe(lost);
 });
+
+test("finish drops this host's copy of a branch that GitHub deleted at the merge, but not one with other commits", () => {
+  f = fixture();
+  const listed = () => git(f.work, "for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin").split("\n");
+  for (const name of ["one", "two"]) {
+    const item = begin(name); commit(item.worktree!, name); git(f.work, "push", "-q", "origin", name); merge(f.work, name);
+    git(f.origin, "update-ref", "-d", `refs/heads/${name}`);
+  }
+  git(f.work, "update-ref", "refs/remotes/origin/two", git(f.work, "commit-tree", "-p", "two", "-m", "more", "two^{tree}"));
+  expect(finish(f.context, "one").complete).toBe(true); expect(finish(f.context, "two").complete).toBe(true);
+  expect(listed()).not.toContain("one"); expect(listed()).toContain("two");
+});

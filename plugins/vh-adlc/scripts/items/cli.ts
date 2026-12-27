@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { Checkout, spawn, worktrees } from "../branches/branches";
 import { adopt, decide, unregistered, type Entry } from "./adopt";
 import { archiveCodex, chats, places, stored } from "./chats";
-import { archived, finish, finishReady, type Result } from "./finish";
+import { archived, dropped, finish, finishReady, forget, type Result } from "./finish";
 import { forge, known, type Forge } from "./forge";
 import { busy, capacity } from "./host";
 import { items, plain, readItem, stateRoot, type Chat, type Context, type Ending, type Settings } from "./item";
@@ -95,6 +95,13 @@ try {
   const repo = (v.repo ?? ".").replace(/^~(?=\/|$)/, homedir()), c = context(repo, chat, v.repository, command === "status" || v.output !== undefined);
   const other = (args: string[], names = hosts(), carry: Partial<Carried> = {}) => ask(names, [...args, "--repo", fromHome(c.repo), "--repository", c.repository, "--chat", chat], { ...(c.carry ? { settings: c.carry } : {}), ...carry });
   const answer = (value: unknown, show: () => void) => { if (v.json) say(JSON.stringify(value)); else show(); };
+  /** Tells every host that answered which branches are gone, so that none still lists one another host ended. */
+  const tidy = async (results: Result[], reached: string[]) => {
+    const gone = dropped(results), checkout = new Checkout({ repo: c.repo, repository: c.repository });
+    if (!gone.length) return;
+    for (const one of gone) forget(checkout, one);
+    for (const a of reached.length ? await other(["finish", "--ready"], reached, { dropped: gone }) : []) if (a.failed !== undefined) { say(`${a.host}: may still list ended branches: ${a.failed}`); process.exitCode = 1; }
+  };
   if (command === "status") {
     const facts: Forge = forge(spawn, c.repository, items(c).flatMap(item => item.waits ?? [])), own = status(c, facts, "this host"), all: HostStatus[] = [own];
     try { const hooks = await codexHooks(places().codex, Bun.which("codex") ?? undefined); if (hooks) own.hooks = hooks; } catch (error) { own.unread.push(error instanceof Error ? error.message : String(error)); }
@@ -143,20 +150,27 @@ try {
   } else if (command === "set") {
     if (v["take-from"] !== undefined) say(`now responsible for: ${take(c, v["take-from"], v.word ?? "").join(", ") || "nothing, that chat had no items"}`);
     else { if (v.word !== undefined) throw new Error("--word goes with --take-from"); const item = set(c, name!, { purpose: v.purpose, ends, waits: v.waits }); say(`${item.name}: ${item.purpose}, ends by ${item.ends}`); }
+  } else if (v.ready && carried()?.dropped) {
+    const checkout = new Checkout({ repo: c.repo, repository: c.repository });
+    for (const one of carried()!.dropped!) forget(checkout, one);
+    report([], v.json);
   } else if (v.ready) {
-    const mine = finishReady(c, v.owner);
+    const mine = finishReady(c, v.owner), every = [...mine], reached: string[] = [];
     report(mine, v.json);
-    if (v.hosts) for (const a of await other(["finish", "--ready", ...(v.owner === undefined ? [] : ["--owner", v.owner])])) { say(`${a.host}:`); if (a.failed !== undefined) { say(`  not reached: ${a.failed}`); process.exitCode = 1; } else report(a.value as Result[]); }
+    if (v.hosts) for (const a of await other(["finish", "--ready", ...(v.owner === undefined ? [] : ["--owner", v.owner])])) { say(`${a.host}:`); if (a.failed !== undefined) { say(`  not reached: ${a.failed}`); process.exitCode = 1; } else { reached.push(a.host); every.push(...a.value as Result[]); report(a.value as Result[]); } }
+    if (v.hosts) await tidy(every, reached);
   }
   else if (v.archived !== undefined) report(archived(c, v.archived), v.json);
   else {
     const names = [name!, ...rest], mine = names.filter(n => readItem(c, n)), absent = new Set(names.filter(n => !mine.includes(n)));
-    report(mine.map(n => finish(c, n, { into: v.into === undefined ? undefined : plain(v.into), word: v.word })), v.json);
+    const every = mine.map(n => finish(c, n, { into: v.into === undefined ? undefined : plain(v.into), word: v.word })), reached: string[] = [];
+    report(every, v.json);
     if (v.hosts) for (const a of await other(["finish", ...names, `--word=${v.word}`])) {
       if (a.failed !== undefined) { say(`${a.host}: not reached: ${a.failed}`); process.exitCode = 1; continue; }
-      const got = a.value as Result[]; got.forEach(r => absent.delete(r.name));
+      const got = a.value as Result[]; reached.push(a.host); every.push(...got); got.forEach(r => absent.delete(r.name));
       if (got.length) { say(`${a.host}:`); report(got); }
     }
+    if (v.hosts) await tidy(every, reached);
     if (!v.json) for (const n of absent) say(`${n}: no record${v.hosts ? "" : " here"}, nothing changed`);
   }
 } catch (error) {

@@ -3,12 +3,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import type { Entry } from "./adopt";
+import type { Dropped } from "./finish";
 import type { Known } from "./forge";
 import type { Settings } from "./item";
 
 /** What the script cannot read on another host, put in front of it: this host's settings and
  * capacity check, what GitHub said, and the entries of a list that are for that host. */
-export interface Carried { settings?: Settings; capacity: string; known?: Known; list?: Entry[] }
+export interface Carried { settings?: Settings; capacity: string; known?: Known; list?: Entry[]; dropped?: Dropped[] }
 export const carried = (): Carried | undefined => (globalThis as { vhAdlcItems?: Carried }).vhAdlcItems;
 export interface Answer { host: string; value?: unknown; failed?: string }
 

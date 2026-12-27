@@ -97,6 +97,20 @@ test("one command starts, shows and finishes items on another host, and names a 
   expect(done.code).toBe(1); expect(done.out).toContain("two: finished"); expect(done.out).toContain("not reached"); expect(existsSync(tree)).toBe(false); expect(existsSync(join(home, "two.db"))).toBe(false);
 });
 
+test("after a merge that held branches of two hosts, neither host still lists a branch of the other", () => {
+  const run = setup(), work = far(f), here = (args: string[]) => run(f.work, args, { CODEX_THREAD_ID: "boss", HOME: f.dir }), refs = (repo: string) => git(repo, "for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin").split("\n").filter(r => r !== "HEAD");
+  writeFileSync(join(f.dir, "config/vh-adlc/hosts"), "far\n");
+  expect(here(["start", "one", "--purpose", "p"]).code).toBe(0); expect(here(["start", "two", "--purpose", "p", "--host", "far"]).code).toBe(0);
+  const one = join(f.dir, "trees/one"), two = join(f.dir, "far/trees/two"); commit(one, "one"); commit(two, "two");
+  git(one, "push", "-q", "origin", "one"); git(two, "push", "-q", "origin", "two");
+  // Somebody else's branch, deleted on GitHub with commits only this host still has.
+  git(f.work, "push", "-q", "origin", "one:refs/heads/stranger"); git(work, "fetch", "-q"); git(f.origin, "update-ref", "-d", "refs/heads/stranger");
+  git(f.work, "fetch", "-q"); git(one, "merge", "-q", "--no-edit", "origin/two"); merge(f.work, "one");
+  expect(refs(f.work)).toContain("two"); expect(refs(work)).toContain("one");
+  expect(here(["finish", "--ready", "--hosts"])).toMatchObject({ code: 0, err: "" });
+  expect(refs(f.work)).toEqual(["main", "stranger"]); expect(refs(work)).toEqual(["main", "stranger"]);
+});
+
 test("status and the adopt list can be read before a repository uses work items; registering cannot", () => {
   const run = setup(); git(f.work, "rm", "-q", ".vh-adlc/items.yaml"); commit(f.work, "off"); git(f.work, "push", "-q", "origin", "main");
   git(f.work, "worktree", "add", "-q", "-b", "old", join(f.dir, "old"), "main");

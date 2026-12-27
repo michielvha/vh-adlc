@@ -53,6 +53,8 @@ test("a host where Codex does not have the plugin says nothing, and a failed rea
 test("status shows it and is not clean", () => {
   const nothing = { open: [], closed: [], decisions: [], cleared: [], unread: [] }, host: HostStatus = { host: "here", items: [], unregistered: [], saved: [], unread: [], hooks: "Codex skips them" };
   expect(render([host], nothing)).toContain("Hooks (1)\n  here  Codex skips them"); expect(verdict([host], nothing)).toBe("left");
+  expect(render([host], nothing)).toEndWith("Result: left: no work; only the hooks need a step in Codex, named above");
+  expect(render([{ ...host, unregistered: [{ path: "/x" }] }], nothing)).toEndWith("Result: left: 1 not registered, and the hooks need a step in Codex");
 });
 
 test("the manifest names the hooks, because Codex does not look for them in a plugin whose manifest has a schema", () => {

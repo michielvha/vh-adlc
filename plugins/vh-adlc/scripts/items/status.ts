@@ -55,6 +55,14 @@ export function verdict(hosts: HostStatus[], forge: Forge): "clean" | "left" | "
   return forge.decisions.length || hosts.some(h => h.items.length || h.unregistered.length || h.saved.length || h.hooks) ? "left" : "clean";
 }
 
+/** Names what is left, so that nobody has to work out why the result is not clean. */
+function remains(hosts: HostStatus[], forge: Forge): string {
+  const total = (of: (h: HostStatus) => number) => hosts.reduce((n, h) => n + of(h), 0), state = (s: Row["state"]) => total(h => h.items.filter(i => i.state === s).length);
+  const work = ([[forge.decisions.length, "for the owner"], [state("finished"), "finished, not cleaned"], [state("open"), "open"], [total(h => new Set(h.saved.map(s => s.folder)).size), "saved local files"], [total(h => h.unregistered.length), "not registered"]] as const).filter(([n]) => n).map(([n, what]) => `${n} ${what}`);
+  if (!hosts.some(h => h.hooks)) return work.join(", ");
+  return work.length ? `${work.join(", ")}, and the hooks need a step in Codex` : "no work; only the hooks need a step in Codex, named above";
+}
+
 /** What needs somebody comes first. `short` counts the worktrees without a record and the decisions without a reply line. */
 export function render(hosts: HostStatus[], forge: Forge, short = false): string {
   const lines: string[] = [], section = (title: string, count: number, rows: string[]) => { if (count) lines.push(`${title} (${count})`, ...rows.map(r => `  ${r}`), ""); };
@@ -71,5 +79,6 @@ export function render(hosts: HostStatus[], forge: Forge, short = false): string
   section("Not registered", strangers.reduce((n, h) => n + h.unregistered.length, 0), strangers.flatMap(h => !short ? h.unregistered.map(t => `${h.host}  ${t.path}${t.branch ? ` [${t.branch}]` : ""}`) : [`${h.host}  ${h.unregistered.length}`]));
   if (strangers.length) lines.splice(-1, 0, "  adopt sorts them into groups");
   if ((forge.decisions.length || hosts.some(h => h.saved.length)) && !unread.length && !hosts.some(h => h.items.length || h.unregistered.length || h.hooks)) lines.push("Everything left waits for you.");
-  return [...lines, `Result: ${verdict(hosts, forge)}`].join("\n");
+  const result = verdict(hosts, forge);
+  return [...lines, `Result: ${result}${result === "left" ? `: ${remains(hosts, forge)}` : ""}`].join("\n");
 }

@@ -3,7 +3,8 @@ import { alone, items, lockReason, ownWork, readItem, removeItem, withScripts, w
 import { save } from "./saved";
 import { defaultBranch } from "./start";
 
-export interface Result { name: string; complete: boolean; removed: string[]; kept: string[]; also: Result[]; restore?: string }
+export interface Result { name: string; complete: boolean; removed: string[]; kept: string[]; also: Result[]; restore?: string; /** The branch this run ended, which other hosts may still list as origin's. */ dropped?: Dropped }
+export interface Dropped { branch: string; tip: string }
 /** `relation` marks an ending that follows from another item's, which needs no word of this item's chat. */
 export interface FinishOptions { into?: string; word?: string; relation?: boolean }
 type Proof = { how: string; tip: string; merged: boolean } | { reason: string };
@@ -99,6 +100,13 @@ export function prove(c: Context, checkout: Checkout, item: Item, tip: string, o
   } catch (error) { return { reason: said(error) }; }
 }
 
+/** Drops this host's copy of a branch on GitHub that a finish ended, here or on another host. One with other commits stays. */
+export function forget(checkout: Checkout, { branch, tip }: Dropped): void {
+  const ref = `refs/remotes/origin/${branch}`, now = checkout.git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], true).trim();
+  if (now && (now === tip || checkout.ok(["merge-base", "--is-ancestor", now, tip]))) checkout.git(["update-ref", "-d", ref, now]);
+}
+export const dropped = (results: Result[]): Dropped[] => results.flatMap(r => [...(r.dropped ? [r.dropped] : []), ...dropped(r.also)]);
+
 /** Everything that keeps the worktree. Read before anything is removed, so a kept item stays whole. */
 export function holding(c: Context, checkout: Checkout, item: Item): string[] {
   const running = item.chats.filter(chat => c.running(chat.id)).map(chat => `${chat.harness} chat ${chat.id} still runs: archive it, then run finish again`);
@@ -160,6 +168,9 @@ function dropBranch(checkout: Checkout, item: Item, ended: NonNullable<Item["end
       checkout.git(["config", "--remove-section", `branch.${item.branch}`], true);
       result.removed.push(item.branch);
     }
+    // GitHub may have deleted the branch at the merge, and then no push cleared this.
+    result.dropped = { branch: item.branch, tip: ended.tip };
+    forget(checkout, result.dropped);
     return true;
   } catch (error) { result.kept.push(said(error)); return false; }
 }
