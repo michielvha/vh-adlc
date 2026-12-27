@@ -21,9 +21,10 @@ type Issue struct {
 	Assigned       bool
 	HasPullRequest bool
 	LastEditedAt   time.Time // zero when the text was never edited
-	Editor         string    // who edited last; empty when the account is gone
+	Editors        []string  // everyone who edited the text; empty for an account that is gone
 	Events         []Event   // label and rename events, oldest first
-	Truncated      bool      // there are older events than Events holds
+	Truncated      bool      // there are more events or edits than these
+	Public         bool      // people without access to the repository can see it
 }
 
 // Event is a label that was set or, with Renamed, a title that changed.
@@ -90,9 +91,40 @@ func newestLabel(i Issue, label string) *Event {
 	return set
 }
 
+// outsider reports whether somebody without write access had a hand in the
+// title or the text of an issue, or whether that cannot be told.
+func outsider(i Issue, permission Permission) (bool, error) {
+	if i.Truncated {
+		return true, nil
+	}
+	people := append([]string{i.Author}, i.Editors...)
+	for _, e := range i.Events {
+		if e.Renamed {
+			people = append(people, e.Actor)
+		}
+	}
+	slices.Sort(people)
+	for _, login := range slices.Compact(people) {
+		if ok, err := mayWrite(login, permission); err != nil || !ok {
+			return !ok, err
+		}
+	}
+	return false, nil
+}
+
 // Distrust returns why an issue may not be given to a builder, or "" when a person
-// with write access set the job label and the text has not changed since.
-func Distrust(i Issue, job string, permission Permission) (string, error) {
+// with write access set the job label and the text has not changed since. With
+// strict, all of the text must also come from people with write access: an issue
+// can hold text that the person who labels it does not see.
+func Distrust(i Issue, job string, strict bool, permission Permission) (string, error) {
+	if strict {
+		if outside, err := outsider(i, permission); err != nil {
+			return "", err
+		} else if outside {
+			return "not all of its title and text comes from people with write access. " +
+				"Write the job as a new issue in your own words and link this one", nil
+		}
+	}
 	set := newestLabel(i, job)
 	switch {
 	case set == nil:
@@ -180,23 +212,10 @@ func claimed(comments []Comment, request string, permission Permission) (string,
 // with write access stands behind all of its text, it was never a job before,
 // and nobody else is on it.
 func Pickable(i Issue, p Pick, l Labels, permission Permission) (bool, error) {
-	if i.Closed || i.Truncated || newestLabel(i, l.Job) != nil || i.Assigned || i.HasPullRequest || !slices.ContainsFunc(p.Labels, i.Has) ||
+	if i.Closed || newestLabel(i, l.Job) != nil || i.Assigned || i.HasPullRequest || !slices.ContainsFunc(p.Labels, i.Has) ||
 		slices.ContainsFunc(p.Exclude, i.Has) || slices.ContainsFunc(l.all(), i.Has) {
 		return false, nil
 	}
-	people := []string{i.Author}
-	if !i.LastEditedAt.IsZero() {
-		people = append(people, i.Editor)
-	}
-	for _, e := range i.Events {
-		if e.Renamed {
-			people = append(people, e.Actor)
-		}
-	}
-	for _, login := range people {
-		if ok, err := mayWrite(login, permission); err != nil || !ok {
-			return false, err
-		}
-	}
-	return true, nil
+	outside, err := outsider(i, permission)
+	return !outside && err == nil, err
 }

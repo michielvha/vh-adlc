@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -74,7 +75,7 @@ func TestTrust(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			i := labelled(1, "agent-job")
 			c.change(&i)
-			reason, err := Distrust(i, labels.Job, permission)
+			reason, err := Distrust(i, labels.Job, false, permission)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -85,9 +86,50 @@ func TestTrust(t *testing.T) {
 	}
 }
 
+// In a public repository a writer's label is not enough: nobody without write
+// access may have had a hand in the text, now or earlier.
+func TestTrustOfTheText(t *testing.T) {
+	permission := func(login string) (string, error) {
+		return map[string]string{"writer": "write", "stranger": "read"}[login], nil
+	}
+	renamed := func(actor string) Event { return Event{Renamed: true, Actor: actor, At: t0.Add(-time.Hour)} }
+	cases := map[string]struct {
+		change func(*Issue)
+		ok     bool // under the strict rule; without it all of these are trusted
+	}{
+		"a writer's own":                      {func(*Issue) {}, true},
+		"edited and renamed by writers":       {func(i *Issue) { i.Editors, i.Events = []string{"writer"}, append(i.Events, renamed("writer")) }, true},
+		"a stranger's":                        {func(i *Issue) { i.Author = "stranger" }, false},
+		"a deleted author":                    {func(i *Issue) { i.Author = "" }, false},
+		"a stranger's edit before a writer's": {func(i *Issue) { i.Editors = []string{"stranger", "writer"} }, false},
+		"an edit by a deleted account":        {func(i *Issue) { i.Editors = []string{""} }, false},
+		"a stranger's title changed back":     {func(i *Issue) { i.Events = append(i.Events, renamed("stranger"), renamed("writer")) }, false},
+		"more history than was read":          {func(i *Issue) { i.Truncated = true }, false},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			i := labelled(1, "agent-job")
+			i.Author = "writer"
+			c.change(&i)
+			for _, strict := range []bool{true, false} {
+				reason, err := Distrust(i, labels.Job, strict, permission)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if ok := c.ok || !strict; (reason == "") != ok {
+					t.Errorf("strict %v: reason %q, want trusted %v", strict, reason, ok)
+				}
+				if reason != "" && !strings.Contains(reason, "new issue") {
+					t.Errorf("reason %q does not say what to do", reason)
+				}
+			}
+		})
+	}
+}
+
 // A permission that cannot be read is an error to retry, never a verdict.
 func TestTrustPermissionError(t *testing.T) {
-	_, err := Distrust(labelled(1, "agent-job"), labels.Job, func(string) (string, error) { return "", errTest })
+	_, err := Distrust(labelled(1, "agent-job"), labels.Job, false, func(string) (string, error) { return "", errTest })
 	if err == nil {
 		t.Error("an unreadable permission was treated as an answer")
 	}
@@ -150,9 +192,10 @@ func TestPickable(t *testing.T) {
 		{"a linked pull request", func(i *Issue) { i.HasPullRequest = true }, false},
 		{"a stranger's", func(i *Issue) { i.Author = "stranger" }, false},
 		{"a deleted author", func(i *Issue) { i.Author = "" }, false},
-		{"last edited by the writer", func(i *Issue) { i.LastEditedAt, i.Editor = t0, "writer" }, true},
-		{"last edited by a triager", func(i *Issue) { i.LastEditedAt, i.Editor = t0, "triager" }, false},
-		{"edited by a deleted account", func(i *Issue) { i.LastEditedAt = t0 }, false},
+		{"last edited by the writer", func(i *Issue) { i.Editors = []string{"writer"} }, true},
+		{"last edited by a triager", func(i *Issue) { i.Editors = []string{"writer", "triager"} }, false},
+		{"first edited by a triager", func(i *Issue) { i.Editors = []string{"triager", "writer"} }, false},
+		{"edited by a deleted account", func(i *Issue) { i.Editors = []string{"", "writer"} }, false},
 		{"a title changed by a triager", func(i *Issue) {
 			i.Events = []Event{{Renamed: true, Actor: "triager", At: t0}, {Renamed: true, Actor: "writer", At: t0.Add(time.Hour)}}
 		}, false},

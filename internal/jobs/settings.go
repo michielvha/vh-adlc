@@ -99,6 +99,7 @@ type Settings struct {
 	Read               []string          `json:"read"`
 	Network            bool              `json:"network"`
 	Deliver            string            `json:"deliver"`
+	WritersOnly        bool              `json:"writers_only"`
 	Pick               *Pick             `json:"pick"`
 }
 

@@ -23,15 +23,17 @@ type fakeGitHub struct {
 	login    string // the account behind gh
 	access   map[string]string
 	paused   string
+	seen     string // the repository's visibility
 	requests int
 	before   func(request int) error // runs before a request is applied
 	after    func(request int) error // runs after it was applied
+	graph    func()                  // runs when the issue is read
 }
 
 func newFake(t *testing.T) *fakeGitHub {
 	t.Helper()
 	f := &fakeGitHub{
-		t: t, now: t0, login: "service", access: map[string]string{"service": "write", "writer": "write", "stranger": "read"},
+		t: t, now: t0, seen: "PRIVATE", login: "service", access: map[string]string{"service": "write", "writer": "write", "stranger": "read"},
 		issue: Issue{Number: 7, Title: "title", Body: "first text", Author: "stranger"},
 	}
 	f.label("writer", "agent-job")
@@ -59,7 +61,11 @@ func (f *fakeGitHub) unlabel(name string) {
 }
 
 func (f *fakeGitHub) edit(text string) {
-	f.issue.Body, f.issue.LastEditedAt, f.issue.Editor = text, f.now, "writer"
+	f.editAs("writer", text)
+}
+
+func (f *fakeGitHub) editAs(login, text string) {
+	f.issue.Body, f.issue.LastEditedAt, f.issue.Editors = text, f.now, append(f.issue.Editors, login)
 }
 
 func (f *fakeGitHub) say(author, body string) {
@@ -148,13 +154,16 @@ func (f *fakeGitHub) apply(stdin []byte, args []string) ([]byte, error) {
 }
 
 func (f *fakeGitHub) graphql() []byte {
+	if f.graph != nil {
+		f.graph()
+	}
 	who := func(login string) any {
 		if login == "" {
 			return nil
 		}
 		return map[string]string{"login": login, "__typename": "User"}
 	}
-	var events, names []any
+	var events, names, edits []any
 	for _, e := range f.issue.Events {
 		event := map[string]any{"createdAt": e.At, "actor": who(e.Actor), "__typename": "LabeledEvent", "label": map[string]string{"name": e.Label}}
 		if e.Renamed {
@@ -162,19 +171,23 @@ func (f *fakeGitHub) graphql() []byte {
 		}
 		events = append(events, event)
 	}
+	for _, login := range f.issue.Editors {
+		edits = append(edits, map[string]any{"editor": who(login)})
+	}
 	for _, l := range f.issue.Labels {
 		names = append(names, map[string]string{"name": l})
 	}
 	node := map[string]any{
-		"number": f.issue.Number, "title": f.issue.Title, "body": f.issue.Body, "state": "OPEN", "author": who(f.issue.Author), "editor": who(f.issue.Editor),
+		"number": f.issue.Number, "title": f.issue.Title, "body": f.issue.Body, "state": "OPEN", "author": who(f.issue.Author),
 		"lastEditedAt": nil, "assignees": map[string]int{"totalCount": 0}, "closedByPullRequestsReferences": map[string]int{"totalCount": 0},
-		"labels":        map[string]any{"nodes": names},
-		"timelineItems": map[string]any{"pageInfo": map[string]bool{"hasPreviousPage": false}, "nodes": events},
+		"labels":           map[string]any{"nodes": names},
+		"userContentEdits": map[string]any{"pageInfo": map[string]bool{"hasNextPage": false}, "nodes": edits},
+		"timelineItems":    map[string]any{"pageInfo": map[string]bool{"hasPreviousPage": false}, "nodes": events},
 	}
 	if !f.issue.LastEditedAt.IsZero() {
 		node["lastEditedAt"] = f.issue.LastEditedAt
 	}
-	b, err := json.Marshal(map[string]any{"data": map[string]any{"repository": map[string]any{"issue": node}}})
+	b, err := json.Marshal(map[string]any{"data": map[string]any{"repository": map[string]any{"visibility": f.seen, "issue": node}}})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -457,8 +470,7 @@ func TestTakePicked(t *testing.T) {
 		f.pickable()
 		f.after = func(n int) error {
 			if n == at {
-				f.edit("changed by a stranger")
-				f.issue.Editor = "stranger"
+				f.editAs("stranger", "changed by a stranger")
 			}
 			return nil
 		}
@@ -486,6 +498,73 @@ func TestLabelDuringAPickedJob(t *testing.T) {
 	if got := take(t, f.client(), "b-1"); !got.OK {
 		t.Errorf("take = %+v, labels %v; want the waiting request", got, f.issue.Labels)
 	}
+}
+
+// newFake's issue is a stranger's, with a writer's label.
+func TestTakeInAPublicRepository(t *testing.T) {
+	cases := map[string]struct {
+		seen        string
+		writersOnly bool
+		author      string
+		trusted     bool
+	}{
+		"public":                       {"PUBLIC", false, "stranger", false},
+		"internal":                     {"INTERNAL", false, "stranger", false},
+		"not told":                     {"", false, "stranger", false},
+		"private":                      {"PRIVATE", false, "stranger", true},
+		"private with writers_only":    {"PRIVATE", true, "stranger", false},
+		"public, a writer's own":       {"PUBLIC", false, "writer", true},
+		"writers_only, a writer's own": {"PRIVATE", true, "writer", true},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newFake(t)
+			f.seen, f.issue.Author = c.seen, c.author
+			g := f.client()
+			g.WritersOnly = c.writersOnly
+			if got := take(t, g, "a-1"); !got.OK || (got.Reason == "") != c.trusted {
+				t.Errorf("take = %+v, want trusted %v", got, c.trusted)
+			}
+		})
+	}
+}
+
+// What GitHub does not tell about the edits counts against the issue.
+func TestEditsThatAreNotTold(t *testing.T) {
+	for name, node := range map[string]string{
+		"more edits than one answer holds": `{"userContentEdits":{"pageInfo":{"hasNextPage":true},"nodes":[{"editor":{"login":"writer"}}]}}`,
+		"an edit without an entry":         `{"lastEditedAt":"2026-12-27T09:00:00Z","userContentEdits":{"nodes":[]}}`,
+		"an account that is gone":          `{"userContentEdits":{"nodes":[{"editor":{"login":"writer"}},{"editor":null}]}}`,
+	} {
+		var n issueNode
+		if err := json.Unmarshal([]byte(node), &n); err != nil {
+			t.Fatal(err)
+		}
+		n.Author = &account{Login: "writer"}
+		outside, err := outsider(n.issue("PUBLIC"), func(login string) (string, error) { return map[string]string{"writer": "write"}[login], nil })
+		if err != nil || !outside {
+			t.Errorf("%s: outsider = %v, %v; want true", name, outside, err)
+		}
+	}
+}
+
+// The repository becomes public at any moment while a stranger's issue is
+// taken: only a change after the last reading comes too late.
+func TestTakeWhileMadePublic(t *testing.T) {
+	plain := func(f *fakeGitHub) { take(t, f.client(), "a-1") }
+	eachRequest(t, plain, func(t *testing.T, f *fakeGitHub, at int) {
+		judged := ""
+		f.before = func(n int) error {
+			if n == at {
+				f.seen = "PUBLIC"
+			}
+			return nil
+		}
+		f.graph = func() { judged = f.seen }
+		if got := take(t, f.client(), "a-1"); !got.OK || (got.Reason == "") != (judged == "PRIVATE") {
+			t.Errorf("take = %+v although the last reading said %s", got, judged)
+		}
+	})
 }
 
 // A new request that comes in around the end of a job is never shown with the

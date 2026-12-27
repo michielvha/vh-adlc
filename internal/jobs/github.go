@@ -18,7 +18,10 @@ import (
 type GitHub struct {
 	Repo   string // owner/name
 	Labels Labels
-	run    func(ctx context.Context, stdin []byte, args ...string) ([]byte, error)
+	// WritersOnly asks of a private repository what always holds for others: that
+	// the whole text of a job comes from people with write access.
+	WritersOnly bool
+	run         func(ctx context.Context, stdin []byte, args ...string) ([]byte, error)
 }
 
 // NewGitHub returns a client for a repository, named as owner/name.
@@ -97,7 +100,8 @@ func (g *GitHub) permission(ctx context.Context) Permission {
 	}
 }
 
-const issueFields = `number title body state lastEditedAt author{login} editor{login}
+const issueFields = `number title body state lastEditedAt author{login}
+userContentEdits(first:100){pageInfo{hasNextPage} nodes{editor{login}}}
 assignees(first:1){totalCount} closedByPullRequestsReferences(first:1){totalCount} labels(first:100){nodes{name}}
 timelineItems(last:100,itemTypes:[LABELED_EVENT,RENAMED_TITLE_EVENT]){pageInfo{hasPreviousPage} nodes{__typename
 ... on LabeledEvent{createdAt actor{login __typename} label{name}} ... on RenamedTitleEvent{createdAt actor{login __typename}}}}`
@@ -115,16 +119,20 @@ func (a *account) login() string {
 }
 
 type issueNode struct {
-	Number         int
-	Title          string
-	Body           string
-	State          string
-	LastEditedAt   *time.Time
-	Author, Editor *account
-	Assignees      struct{ TotalCount int }
-	PullRequests   struct{ TotalCount int } `json:"closedByPullRequestsReferences"`
-	Labels         struct{ Nodes []struct{ Name string } }
-	TimelineItems  struct {
+	Number       int
+	Title        string
+	Body         string
+	State        string
+	LastEditedAt *time.Time
+	Author       *account
+	Edits        struct {
+		PageInfo struct{ HasNextPage bool }
+		Nodes    []struct{ Editor *account }
+	} `json:"userContentEdits"`
+	Assignees     struct{ TotalCount int }
+	PullRequests  struct{ TotalCount int } `json:"closedByPullRequestsReferences"`
+	Labels        struct{ Nodes []struct{ Name string } }
+	TimelineItems struct {
 		PageInfo struct{ HasPreviousPage bool }
 		Nodes    []struct {
 			Type      string `json:"__typename"`
@@ -135,13 +143,19 @@ type issueNode struct {
 	}
 }
 
-func (n issueNode) issue() Issue {
+func (n issueNode) issue(visibility string) Issue {
 	i := Issue{
-		Number: n.Number, Title: n.Title, Body: n.Body, Closed: n.State != "OPEN", Author: n.Author.login(), Editor: n.Editor.login(),
-		Assigned: n.Assignees.TotalCount > 0, HasPullRequest: n.PullRequests.TotalCount > 0, Truncated: n.TimelineItems.PageInfo.HasPreviousPage,
+		Number: n.Number, Title: n.Title, Body: n.Body, Closed: n.State != "OPEN", Author: n.Author.login(), Public: visibility != "PRIVATE",
+		Assigned: n.Assignees.TotalCount > 0, HasPullRequest: n.PullRequests.TotalCount > 0, Truncated: n.TimelineItems.PageInfo.HasPreviousPage || n.Edits.PageInfo.HasNextPage,
 	}
 	if n.LastEditedAt != nil {
 		i.LastEditedAt = *n.LastEditedAt
+		if len(n.Edits.Nodes) == 0 {
+			i.Editors = []string{""} // edited, but GitHub does not say by whom
+		}
+	}
+	for _, e := range n.Edits.Nodes {
+		i.Editors = append(i.Editors, e.Editor.login())
 	}
 	for _, l := range n.Labels.Nodes {
 		i.Labels = append(i.Labels, l.Name)
@@ -172,29 +186,33 @@ func (g *GitHub) graphql(ctx context.Context, query string, variables map[string
 func (g *GitHub) Issue(ctx context.Context, number int) (Issue, error) {
 	var a struct {
 		Data struct {
-			Repository struct{ Issue *issueNode }
+			Repository struct {
+				Visibility string
+				Issue      *issueNode
+			}
 		}
 	}
-	const query = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){` + issueFields + `}}}`
+	const query = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){visibility issue(number:$number){` + issueFields + `}}}`
 	if err := g.graphql(ctx, query, map[string]any{"number": number}, &a); err != nil {
 		return Issue{}, err
 	}
 	if a.Data.Repository.Issue == nil {
 		return Issue{}, fmt.Errorf("reading issue %d: GitHub returned none", number)
 	}
-	return a.Data.Repository.Issue.issue(), nil
+	return a.Data.Repository.Issue.issue(a.Data.Repository.Visibility), nil
 }
 
 // Issues lists the open issues that have at least one of the labels.
 func (g *GitHub) Issues(ctx context.Context, labels ...string) ([]Issue, error) {
-	const query = `query($owner:String!,$name:String!,$labels:[String!],$after:String){repository(owner:$owner,name:$name){
+	const query = `query($owner:String!,$name:String!,$labels:[String!],$after:String){repository(owner:$owner,name:$name){visibility
 issues(first:50,after:$after,states:OPEN,labels:$labels,orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor} nodes{` + issueFields + `}}}}`
 	var out []Issue
 	for after := any(nil); ; {
 		var a struct {
 			Data struct {
 				Repository struct {
-					Issues *struct {
+					Visibility string
+					Issues     *struct {
 						PageInfo struct {
 							HasNextPage bool
 							EndCursor   string
@@ -212,7 +230,7 @@ issues(first:50,after:$after,states:OPEN,labels:$labels,orderBy:{field:CREATED_A
 			return nil, errors.New("listing issues: GitHub returned no list")
 		}
 		for _, n := range page.Nodes {
-			out = append(out, n.issue())
+			out = append(out, n.issue(a.Data.Repository.Visibility))
 		}
 		if !page.PageInfo.HasNextPage {
 			return out, nil
@@ -364,7 +382,7 @@ func (g *GitHub) judge(i Issue, want string, pick *Pick, may Permission) (string
 		return "the issue was closed", nil
 	}
 	if want != picked {
-		return Distrust(i, g.Labels.Job, may)
+		return Distrust(i, g.Labels.Job, g.WritersOnly || i.Public, may)
 	}
 	i.Labels = slices.DeleteFunc(slices.Clone(i.Labels), func(l string) bool { return strings.EqualFold(l, g.Labels.Running) })
 	if pick != nil {

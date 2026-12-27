@@ -152,3 +152,12 @@ func TestEnvFor(t *testing.T) {
 		t.Errorf("env = %v, settings = %v", got, s.Env)
 	}
 }
+
+func TestWritersOnly(t *testing.T) {
+	const base = "schema_version: 1\nbuilders: [{harness: codex}]\nreview: {harness: copilot, model: claude-opus-5.6}\n"
+	for text, want := range map[string]bool{base: false, base + "writers_only: true\n": true} {
+		if s, err := ParseSettings([]byte(text), "/home/u"); err != nil || s.WritersOnly != want {
+			t.Errorf("%q: %+v, %v; want writers_only %v", text, s, err, want)
+		}
+	}
+}
