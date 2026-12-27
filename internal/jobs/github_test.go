@@ -468,6 +468,26 @@ func TestTakePicked(t *testing.T) {
 	})
 }
 
+// A label set while a picked job runs is a request that waits for its end.
+func TestLabelDuringAPickedJob(t *testing.T) {
+	f := newFake(t)
+	f.pickable()
+	if got, err := f.client().Take(t.Context(), 7, "a-1", &Pick{Labels: []string{"bug"}}); err != nil || !got.OK {
+		t.Fatalf("pick = %+v, %v", got, err)
+	}
+	f.now = f.now.Add(time.Minute)
+	f.label("writer", "agent-job")
+	if got := take(t, f.client(), "b-1"); got.OK {
+		t.Fatal("a second host started while the picked job ran")
+	}
+	if err := f.client().Finish(t.Context(), 7, picked, true, "x"); err != nil {
+		t.Fatal(err)
+	}
+	if got := take(t, f.client(), "b-1"); !got.OK {
+		t.Errorf("take = %+v, labels %v; want the waiting request", got, f.issue.Labels)
+	}
+}
+
 // A new request that comes in around the end of a job is never shown with the
 // old job's outcome.
 func TestFinishWithANewRequest(t *testing.T) {
