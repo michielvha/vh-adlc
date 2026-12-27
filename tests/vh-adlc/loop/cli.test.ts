@@ -1,10 +1,11 @@
 // The loop entry: route lookup and a command-route review run end to end through the CLI.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { pagesStub, pathWithYamlReader } from "./pages-stub";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
+import { markedProcesses, OWNER_MARKER_VARIABLE } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 
 const CLI = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts");
 const made: string[] = [];
@@ -31,6 +32,9 @@ function repo(files: Record<string, string>) {
   return { root, commit: git(root, "rev-parse", "HEAD") };
 }
 function cli(...args: string[]) { return cliWith({}, ...args); }
+function readStartedReviewer(path: string): { pid: number; marker: string; cwd: string; prompt: string } {
+  return JSON.parse(readFileSync(path, "utf8"));
+}
 function cliWith(env: Record<string, string>, ...args: string[]) {
   const run = Bun.spawnSync([process.execPath, CLI, ...args], {
     stdout: "pipe", stderr: "pipe", timeout: 60_000,
@@ -87,6 +91,147 @@ describe("review", () => {
     expect(run.json.records_sha256).toBe(createHash("sha256").update("NO FINDINGS\n").digest("hex"));
     expect(statSync(run.json.records_file).mode & 0o777).toBe(0o400);
   });
+
+  test.each(["initial", "final"] as const)("SIGTERM during the %s snapshot discards the review", phase => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-snapshot-")));
+    made.push(dir);
+    const reviewer = join(dir, "reviewer.sh"), scratch = join(dir, "tmp"), started = join(dir, "started"), preload = join(dir, "spawn.ts");
+    mkdirSync(scratch);
+    const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1
+roles:
+  spec_reviewer:
+    route: command
+    model: fixture
+    argv: [${JSON.stringify(reviewer)}, "{prompt_file}"]
+` });
+    writeFileSync(reviewer, `#!/bin/bash\nprintf 'MODEL: fixture\\nTARGET: ${commit}\\n\\nNO FINDINGS\\n'\n`, { mode: 0o700 });
+    // Record the launch even if the reviewer is stopped before it can run any script code.
+    writeFileSync(preload, `
+import { writeFileSync } from "node:fs";
+const spawn = Bun.spawn;
+Bun.spawn = (argv, options) => {
+  if (options?.detached && argv.includes(${JSON.stringify(reviewer)})) writeFileSync(${JSON.stringify(started)}, "");
+  return spawn(argv, options);
+};`);
+    // Signal the controller while it is blocked on the selected Git index read in the owning worktree.
+    writeFileSync(join(dir, "git"), `#!/bin/bash
+set -euo pipefail
+if [[ "$PWD" == "$VH_TEST_REPO" && "\${*: -4}" == "ls-files --stage -v -z" ]]; then
+  if [[ ${phase === "initial" ? "! " : ""}-f "$VH_TEST_SNAPSHOT" ]]; then
+    touch "$VH_TEST_SNAPSHOT.signalled"
+    kill -TERM "$PPID"
+  fi
+  touch "$VH_TEST_SNAPSHOT"
+fi
+exec "$VH_TEST_GIT" "$@"
+`, { mode: 0o700 });
+    const realGit = Bun.which("git");
+    if (!realGit) throw Error("The test needs Git on PATH");
+    const snapshot = join(dir, "snapshot");
+    const { code, json, stderr } = cliWith({ ...STUB.env, TMPDIR: scratch, PATH: `${dir}:${cliPath}`, BUN_OPTIONS: `--preload=${preload}`,
+      VH_TEST_REPO: root, VH_TEST_SNAPSHOT: snapshot, VH_TEST_GIT: realGit },
+    "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
+    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
+    expect(existsSync(`${snapshot}.signalled`)).toBe(true);
+    expect({ started: existsSync(started), code, json, scratch: readdirSync(scratch) }, stderr).toEqual({
+      started: phase === "final", code: 3,
+      json: { role: "spec_reviewer", status: "pending", reason: expect.stringContaining("SIGTERM") }, scratch: [],
+    });
+  });
+
+  for (const [signal, kind] of [["SIGTERM", "implementation"], ["SIGINT", "spec"]] as const) {
+    test(`${signal} stops only the marked reviewer and discards its ${kind} review`, async () => {
+      const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-stop-")));
+      made.push(dir);
+      const scratch = join(dir, "tmp"), ready = join(dir, "ready"), audit = join(dir, "signals");
+      const reviewer = join(dir, "reviewer.ts"), preload = join(dir, "audit.ts");
+      const command = kind === "spec" ? basename(reviewer) : reviewer;
+      const ownedReviewers = ({ pid, marker }: ReturnType<typeof readStartedReviewer>) => {
+        if (process.platform !== "darwin") return markedProcesses(marker);
+        const ps = Bun.spawnSync(["ps", "-ww", "-p", String(pid), "-o", "command="], { stderr: "ignore" });
+        return ps.exitCode === 0 && ps.stdout.toString().includes(reviewer) ? [pid] : [];
+      };
+      mkdirSync(scratch);
+      // Record the actual targets. A group signal fails even if the group disappears immediately.
+      writeFileSync(preload, `
+import { appendFileSync } from "node:fs";
+const kill = process.kill;
+process.kill = (pid, signal) => {
+  if (signal !== 0) appendFileSync(${JSON.stringify(audit)}, pid + "\\n");
+  return kill(pid, signal);
+};
+const spawn = Bun.spawn;
+Bun.spawn = (argv, options) => {
+  const child = spawn(argv, options);
+  if (options?.detached) {
+    const killChild = child.kill.bind(child);
+    child.kill = signal => {
+      appendFileSync(${JSON.stringify(audit)}, child.pid + "\\n");
+      return killChild(signal);
+    };
+  }
+  return child;
+};`);
+      const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1
+roles:
+  ${kind}_reviewer:
+    route: command
+    model: fixture
+    argv: [${JSON.stringify(command)}, "{prompt_file}"]
+` });
+      writeFileSync(reviewer, `#!${process.execPath}
+import { renameSync, writeFileSync, writeSync } from "node:fs";
+process.on("SIGTERM", () => {});
+writeSync(1, ${JSON.stringify(`MODEL: fixture\nTARGET: ${commit}\n\nNO FINDINGS\n`)});
+const ready = ${JSON.stringify(ready)};
+writeFileSync(ready + ".tmp", JSON.stringify({ pid: process.pid, marker: process.env.${OWNER_MARKER_VARIABLE}, cwd: process.cwd(), prompt: process.argv[2] }));
+renameSync(ready + ".tmp", ready);
+setTimeout(() => process.exit(0), 15_000);
+`, { mode: 0o700 });
+      const controller = Bun.spawn([process.execPath, "--preload", preload, CLI, "review", "--repo", root, "--document", "docs/specs/f.md",
+        "--commit", commit, "--kind", kind, "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", "--timeout-ms", "12000"],
+        { env: { PATH: `${dir}:${cliPath}`, ...STUB.env, TMPDIR: scratch, XDG_CONFIG_HOME: dir },
+          stdout: "pipe", stderr: "pipe", timeout: 20_000, killSignal: "SIGKILL" });
+      const stdout = new Response(controller.stdout).text(), stderr = new Response(controller.stderr).text();
+      const other = Bun.spawn(["/bin/sleep", "15"], { env: { [OWNER_MARKER_VARIABLE]: crypto.randomUUID() } });
+      try {
+        while (!existsSync(ready) && controller.exitCode === null && controller.signalCode === null) await Bun.sleep(20);
+        if (!existsSync(ready)) throw Error(`The stub reviewer did not start.\n${await stdout}${await stderr}`);
+        const started = readStartedReviewer(ready);
+        expect(started.marker).toBeTruthy();
+        expect(started.cwd).toStartWith(`${realpathSync(scratch)}/`);
+        expect(started.prompt).toStartWith(`${realpathSync(scratch)}/`);
+        expect(existsSync(started.cwd)).toBe(true);
+        expect(existsSync(started.prompt)).toBe(true);
+        const owned = ownedReviewers(started);
+        expect(owned.length).toBeGreaterThan(0);
+        controller.kill(signal);
+        const code = await controller.exited;
+        const output = await stdout, errors = await stderr;
+        expect({
+          reviewer: ownedReviewers(started), scratch: readdirSync(scratch),
+          otherAlive: other.exitCode === null && other.signalCode === null,
+        }, errors).toEqual({ reviewer: [], scratch: [], otherAlive: true });
+        const targets = readFileSync(audit, "utf8").trim().split("\n").map(Number);
+        expect(targets.length).toBeGreaterThan(0);
+        expect(targets.filter(pid => !owned.includes(pid))).toEqual([]);
+        expect({ code, outcome: JSON.parse(output) }, errors).toEqual({
+          code: 3, outcome: { role: `${kind}_reviewer`, status: "pending", reason: expect.stringContaining(signal) },
+        });
+      } finally {
+        if (controller.exitCode === null && controller.signalCode === null) controller.kill("SIGKILL");
+        await controller.exited;
+        other.kill("SIGKILL");
+        await other.exited;
+        if (existsSync(ready)) {
+          for (const pid of ownedReviewers(readStartedReviewer(ready))) {
+            try { process.kill(pid, "SIGKILL"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error; }
+          }
+        }
+        await Promise.all([stdout, stderr]);
+      }
+    }, 25_000);
+  }
 
   test("a failed write leaves no directory behind", async () => {
     const { savedRecords } = await import("../../../plugins/vh-adlc/scripts/loop/cli");

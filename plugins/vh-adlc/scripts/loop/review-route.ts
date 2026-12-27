@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { pidNamespaceAvailable, resolvedPath, runOwnedClient, seatbeltAvailable } from "../triage/owned-process";
 import { byteRecords, nulRecords, statusEntries } from "./git-paths";
 import { linkTargets, treeEntries, TreeIndex, writeEntries } from "./tree-export";
@@ -23,7 +24,7 @@ export type Cleanup = (result: { survivors: number[]; confirmed: boolean }) => P
 export type ReviewRequest = {
   repo: string; commit: string; since?: string; kind: ReviewKind; document: string;
   route: { model: string; argv: string[]; model_attestation?: "codex-session" }; prompt: string;
-  scratch?: string[]; timeoutMs?: number; env?: Record<string, string>;
+  scratch?: string[]; timeoutMs?: number; env?: Record<string, string>; signal?: AbortSignal;
   /** Test seam: replaces the confirmation of process cleanup. */
   cleanup?: Cleanup;
   /** Test seam: `unavailable` simulates a host with neither a PID namespace nor a sandbox-exec write boundary. */
@@ -502,6 +503,11 @@ export function prepareReviewClone(repo: string, cloneDir: string, commit: strin
   if (checkedOut.exitCode !== 0) return `Git checkout of ${commit} failed (${detail(checkedOut)})`;
 }
 
+function cancellationReason(signal: AbortSignal): string {
+  const reason: unknown = signal.reason;
+  return reason === "SIGTERM" || reason === "SIGINT" ? `the review was stopped by ${reason}` : "the review was cancelled";
+}
+
 export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutcome> {
   const repo = realpathSync(request.repo), scratch = (request.scratch ?? []).map(dir => dir.replace(/\/+$/, ""));
   const directories = gitDirectories(repo);
@@ -558,21 +564,33 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     const stdout = join(work, "stdout"), stderr = join(work, "stderr");
     mkdirSync(dirname(stdout), { recursive: true });
     const env = reviewerEnvironment(request.env);
+    if (request.signal) {
+      // The clone or export and first snapshots are synchronous. Deliver any queued signal before spawning.
+      await setImmediate();
+      if (request.signal.aborted) return { status: "pending", reason: cancellationReason(request.signal) };
+    }
     let result;
     try {
       const writeDeny = { deny, allow: allows.map(allow => allow.resolved), resolved: true, credentials };
-      result = await runOwnedClient(argv, { cwd: exportDir ?? cloneDir ?? repo, env, stdout, stderr, pidNamespace: namespace, writeDeny },
+      result = await runOwnedClient(argv, { cwd: exportDir ?? cloneDir ?? repo, env, stdout, stderr, pidNamespace: namespace, writeDeny,
+        signal: request.signal, markerOnlyOnShutdown: true },
         { timeout_ms: request.timeoutMs ?? 15 * 60_000, grace_ms: 500, reap_ms: 2_000 });
     } catch (error) { return { status: "pending", reason: `the reviewer command could not start: ${(error as Error).message}` }; }
     const cleanup = request.cleanup ? await request.cleanup(result) : result;
+    const cleanupReason = () => {
+      const unattributed = result.unattributed === "unavailable" ? "this host's processes can't be listed"
+        : result.unattributed && `processes that may be the reviewer's: ${result.unattributed.map(({ pid, program, why }) => `${program} (pid ${pid}, ${why})`).join(", ")}`;
+      const remaining = cleanup.survivors.length ? `surviving PIDs: ${cleanup.survivors.join(", ")}` : unattributed || "group";
+      return `process cleanup could not confirm every reviewer process stopped (${remaining})`;
+    };
+    if (request.signal?.aborted) {
+      const reason = cancellationReason(request.signal);
+      return { status: "pending", reason: cleanup.confirmed ? reason : `${reason}. ${cleanupReason()}.` };
+    }
     const raw = readFileSync(stdout, "utf8");
     const reply = attested ? codexStream(raw).reply : raw;
     if (result.boundary === "marker") return { status: "pending", reason: NO_BOUNDARY, reply: readFileSync(stdout, "utf8") };
-    if (!cleanup.confirmed) {
-      const unattributed = result.unattributed === "unavailable" ? "this host's processes can't be listed"
-        : result.unattributed && `processes that may be the reviewer's: ${result.unattributed.map(({ pid, program, why }) => `${program} (pid ${pid}, ${why})`).join(", ")}`;
-      return { status: "pending", reason: `process cleanup could not confirm every reviewer process stopped (${cleanup.survivors.join(", ") || unattributed || "group"})`, reply };
-    }
+    if (!cleanup.confirmed) return { status: "pending", reason: cleanupReason(), reply };
     const after = snapshot(repo, scratch, "owning"), cloneAfter = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;
     const changed = [...Object.keys(before).filter(key => before[key] !== after[key]),
       ...(cloneBefore && cloneAfter ? Object.keys(cloneBefore).filter(key => cloneBefore[key] !== cloneAfter[key]).map(key => `private clone ${key}`) : [])];

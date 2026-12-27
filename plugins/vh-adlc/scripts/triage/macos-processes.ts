@@ -1,5 +1,5 @@
 // Which running processes may be left over from an owned client on macOS, for its cleanup (owned-process.ts).
-// This only reports. Nothing here proves that a process belongs to the client, so none of it may be signalled.
+// Suspects are for reporting. Shutdown uses the direct child handle separately.
 //
 // The kernel hides the environment of Apple's own binaries, such as /bin/sh and /bin/sleep, so a missing
 // owner marker proves nothing there. Two other facts survive a detach, an exec and a cleared environment:
@@ -126,15 +126,20 @@ function programOf(pid: number): string {
   const path = Buffer.alloc(4096), length = system().proc_pidpath(pid, ptr(path), path.length);
   return length > 0 ? path.toString("utf8", 0, length) : "unknown program";
 }
-/** The same for this host; undefined when its processes can't be listed. */
-export function suspectProcesses(marker: string, since: bigint): Suspect[] | undefined {
+function processArguments() {
   const buffer = Buffer.alloc(ARGUMENTS_LIMIT), size = new BigUint64Array(1);
-  // The reply holds the arguments and the environment. Both count, because a process can overwrite its arguments.
-  const found = scanProcesses(withMarker(pid => {
+  return (pid: number) => {
     const name = new Int32Array([CTL_KERN, KERN_PROCARGS2, pid]);
     size[0] = BigInt(buffer.length);
-    return system().sysctl(ptr(name), name.length, ptr(buffer), ptr(size), null, 0) === 0
-      && buffer.subarray(0, Number(size[0])).includes(marker);
-  }, facts));
+    if (system().sysctl(ptr(name), name.length, ptr(buffer), ptr(size), null, 0) === 0)
+      return buffer.subarray(0, Number(size[0]));
+  };
+}
+
+/** The same for this host; undefined when its processes can't be listed. */
+export function suspectProcesses(marker: string, since: bigint): Suspect[] | undefined {
+  const read = processArguments();
+  // A marker anywhere in the reply is enough to report a suspect.
+  const found = scanProcesses(withMarker(pid => read(pid)?.includes(marker) ?? false, facts));
   return found && suspectsAmong(found.scan, found.self, since).map(({ pid, why }) => ({ pid, program: programOf(pid), why }));
 }
