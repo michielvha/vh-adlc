@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised on feat/seo-answer-engine-readiness to bring the generic vh-adlc skill into scope, because the cold-start trial went online before it read the shared references; spec review R-5 is applied and the revision waits for the owner's renewed acceptance."
+status: planned
+status_description: "Accepted again by the owner on 2026-12-27 at 530728ff; implementation continues on feat/seo-answer-engine-readiness with T19 to T21, T16 and T17."
 issue: null
 branch: feat/seo-answer-engine-readiness
 goal: "A vh-adlc-seo assessment reports whether a site describes its product clearly enough for an answer engine to identify it: its entity markup, its official profiles on other hosts, its machine-readable files and three of their response headers, its user-fetcher access and its answer content, each as a named check with evidence."
@@ -740,6 +740,7 @@ None.
 | 2026-12-27 | R-4 | spec | `052506ae` | gpt-6.2-sol | procedural | Advisory pass on the offline-start revision: 3 findings, all should-fix |
 | 2026-12-27 | R-4 | spec | `13cb2e28` | n/a | n/a | accepted by owner |
 | 2026-12-27 | R-5 | spec | `aaed5f8e` | gpt-6.2-sol | procedural | Advisory pass on the generic-skill revision: 2 findings, both should-fix |
+| 2026-12-27 | R-5 | spec | `530728ff` | n/a | n/a | accepted by owner |
 
 ### R-1
 
