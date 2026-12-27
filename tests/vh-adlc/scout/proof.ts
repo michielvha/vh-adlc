@@ -95,7 +95,7 @@ function turn(state: State, text: string): void {
     writeFileSync(raw, result.raw, { mode: 0o600 });
     ({ result: reply, isError: failed } = result); state.session = result.sessionId || state.session; usageNote = { turns: result.turns, cost_usd: result.costUsd, model: result.model };
   } else {
-    const options = ["--json", "--color", "never", "--approve-for-me", "--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true", "--add-dir", state.output, ...(state.model ? ["--model", state.model] : []), "--cd", state.clone];
+    const options = ["--json", "--color", "never", "--approve-for-me", "-c", "sandbox_workspace_write.network_access=true", "--add-dir", state.output, ...(state.model ? ["--model", state.model] : []), "--cd", state.clone];
     const result = Bun.spawnSync(["codex", "exec", ...options, ...(state.session ? ["resume", state.session] : []), text], { cwd: state.clone, env: environment(state), stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 900_000 });
     writeFileSync(raw, result.stdout.toString() + result.stderr.toString(), { mode: 0o600 });
     const events = result.stdout.toString().split("\n").flatMap(line => { try { return [JSON.parse(line)]; } catch { return []; } });
