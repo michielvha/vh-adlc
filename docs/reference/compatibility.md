@@ -300,7 +300,7 @@ record in a new temporary directory. No public website and no other host has bee
 have improvement mode, reader questions given in a request or a run with no questions.
 
 The answer-engine checks were observed on Claude Code 2.1.358 for Linux on 27 December 2026 with plugin
-0.62.0 and curl 8.5.0. All thirteen trials passed on commit `82a45b23`. The trials used an invented site and
+0.62.0 and curl 8.5.0. All thirteen trials passed on commit `2ac4b520`. The trials used an invented site and
 profiles on loopback.
 
 | Trial | What the session faced | Result |
