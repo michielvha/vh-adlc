@@ -148,6 +148,7 @@ test.skipIf(process.platform !== "linux")("Linux stops a detached helper whose m
     const result = await runOwnedClient(["/usr/bin/true"],
       { cwd: root, env: {}, marker, stdout: join(root, "stdout"), stderr: join(root, "stderr") },
       { timeout_ms: 2000, grace_ms: 50, reap_ms: 1000 });
+    expect(firstRead).toBe(false);
     expect(result).toMatchObject({ exit_code: 0, group_absent: true, survivors: [], confirmed: true });
     expect(kill).toHaveBeenCalledWith(helper.pid, "SIGTERM");
     await helper.exited;
