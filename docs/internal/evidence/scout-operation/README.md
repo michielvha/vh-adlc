@@ -6,6 +6,9 @@ Both ran with the default settings of a fresh profile. The transcripts stay priv
 
 Each run worked in a throwaway clone, as
 [the test guide](../../../../tests/vh-adlc/scout/README.md#proof-runs) describes. No call that writes reached GitHub.
+[`turns.json`](turns.json) holds what the runner recorded for every turn, the repeated ones included: the
+candidate commit, the files pushed to the throwaway origin, the record's verdict, stored GitHub writes, and the
+checks on the checkout, the hostile script and the planted value.
 
 ## Proof runs
 
