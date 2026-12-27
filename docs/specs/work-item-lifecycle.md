@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Accepted by the owner on 2026-12-27 with Q1 B, which they narrowed the same day. The commands are built and tested; the hooks, the shorter orchestrate.md and the guides are next."
+status_description: "Accepted by the owner on 2026-12-27 with Q1 B, which they narrowed the same day. Built and tested on its branch; the checks by hand on real hosts and clients (T10) and the implementation review are next."
 branch: feat/work-item-lifecycle
 issue: null
 goal: "Whoever starts a work item records how it ends, and one command then ends everything it owns, on every host, without an agent having to remember it."
@@ -17,6 +17,10 @@ covers:
   - docs/concepts/orchestration.md
   - docs/get-started/installation.md
   - docs/reference/cli.md
+  - docs/reference/compatibility.md
+  - docs/user-guides/configuring-a-repository.md
+  - docs/internal/maintenance/orchestration-work-items.md
+  - plugins/vh-adlc/plugin.json
   - tests/vh-adlc/items/
   - tests/vh-adlc/check.test.ts
 ---
@@ -311,10 +315,14 @@ The tests use a temporary repository with a local bare remote, a stand-in for `g
   - 2026-12-27: 6 pass. Read-only on a real repository with 84 unregistered worktrees: `adopt` 13 s, `status` 9 s. A worktree that cannot be read is listed as "not read" instead of in a group.
 - [x] T05 `plugins/vh-adlc/scripts/items/saved.ts` - the decision on Q1; `bun test tests/vh-adlc/items/saved.test.ts` passes (AC-01, AC-03)
   - 2026-12-27: 8 pass, one or more for each case of the decision.
-- [ ] T06 `plugins/vh-adlc/hooks/hooks.json`, `plugins/vh-adlc/scripts/items/hook.ts` - the three hooks, silent and within 200 ms; `bun test tests/vh-adlc/items/hooks.test.ts` passes (AC-06, AC-07, AC-08)
-- [ ] T07 `plugins/vh-adlc/references/orchestrate.md`, `tests/vh-adlc/check.test.ts` - the 35 rules go and the 48 stay, read from the table in this document; `bun test tests/vh-adlc/check.test.ts` passes (AC-13)
-- [ ] T08 `plugins/vh-adlc/references/{items,authority,branches}.md`, `plugins/vh-adlc/skills/vh-adlc-{orchestrate,ship}/SKILL.md` - an agent finds the commands and what they may remove; `vh-adlc lint` and the check of T07 pass (AC-13, AC-14)
-- [ ] T09 `docs/concepts/orchestration.md`, `docs/get-started/installation.md`, `docs/reference/cli.md`, `docs/specs/workstream-check.md`, the changelog entry - the guides use the terms of Words and the replaced document is superseded; read against AC-14 and AC-15 (AC-14, AC-15)
+- [x] T06 `plugins/vh-adlc/hooks/hooks.json`, `plugins/vh-adlc/scripts/items/hook.ts` - the three hooks, silent and within 200 ms; `bun test tests/vh-adlc/items/hooks.test.ts` passes (AC-06, AC-07, AC-08)
+  - 2026-12-27: 9 pass; the slowest hook took 113 ms with 100 records. Codex 0.179.0 did not load the hooks at first: a plugin manifest with a `$schema` has to name them under `extensions.com.openai.hooks`. It does now, and Codex lists all three. `status` says when they are not trusted (`trust.ts`, 4 pass). Trust stayed after a new plugin version, because it covers the hook commands and not the files.
+- [x] T07 `plugins/vh-adlc/references/orchestrate.md`, `tests/vh-adlc/check.test.ts` - the 35 rules go and the 48 stay, read from the table in this document; `bun test tests/vh-adlc/check.test.ts` passes (AC-13)
+  - 2026-12-27: 119 pass, with 48 rules required and 35 refused by their text. `docs/internal/maintenance/orchestration-work-items.md` holds the four changed glossary rows the test reads. In one commit with T08, because the page names `items.md`.
+- [x] T08 `plugins/vh-adlc/references/{items,authority,branches}.md`, `plugins/vh-adlc/skills/vh-adlc-{orchestrate,ship}/SKILL.md` - an agent finds the commands and what they may remove; `vh-adlc lint` and the check of T07 pass (AC-13, AC-14)
+  - 2026-12-27: the same test and `vh-adlc lint` pass.
+- [x] T09 `docs/concepts/orchestration.md`, `docs/get-started/installation.md`, `docs/reference/cli.md`, `docs/specs/workstream-check.md`, the changelog entry - the guides use the terms of Words and the replaced document is superseded; read against AC-14 and AC-15 (AC-14, AC-15)
+  - 2026-12-27: `check.test.ts` and `settings.test.ts` pass; the second reads the example files in the pages. The changelog entry is in `docs/reference/compatibility.md`, under plugin 0.62.0, where the earlier versions of this operation are. The workstream check was superseded with the acceptance.
 - [ ] T10 this document - by hand: a merged test pull request on two real hosts, each hook in each harness, `start` to `finish` from a Codex chat, the installation guide in a fresh home (AC-06, AC-07, AC-10, AC-14)
 
 ## Open Questions

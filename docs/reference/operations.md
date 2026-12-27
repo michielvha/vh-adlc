@@ -319,9 +319,9 @@ Turns a session into the orchestrator for a workstream of sub-sessions.
 | | |
 | --- | --- |
 | Use it when | Several issues or features should run in parallel sessions. |
-| You give | The workstream and the tracking issue that holds its ledger. |
-| It changes | The ledger, dated answer comments on work-item issues, and archived sub-sessions under the close-out rules. No feature status. |
-| It stops | When the capacity check is blocked, and for every scope, acceptance, rule, merge or release decision. |
+| You give | The workstream and its tracking issue. |
+| It changes | Work items: it starts them, and ends finished ones with their chats, resources, worktrees and branches. Dated comments on issues. No feature status. |
+| It stops | When the host has no room or `max_running` is reached, and for every scope, acceptance, rule, merge or release decision. |
 
 See [orchestration](../concepts/orchestration.md).
 

@@ -183,6 +183,18 @@ The cockpit starts in Observe. The desktop adapters show telemetry and manual co
 
 Remove **vh-adlc-cockpit** from the same marketplace to remove the optional pane. Stop any open Codex launcher and remove the cockpit recorder entries you added to the project. The core **vh-adlc** plugin has a separate installation.
 
+## Hooks
+
+The plugin brings three hooks that clean up [work items](../concepts/orchestration.md#work-items) after a merge and remind an agent that forgot. They need
+[Bun](https://bun.sh/) on the `PATH`, and say nothing in a repository that has no `.vh-adlc/items.yaml`.
+
+- **Claude Code** runs them once the plugin is installed.
+- **Codex** skips them until you trust them. Open Codex, type `/hooks`, read the three commands of **vh-adlc** and trust them. Codex asks again only when a
+  later version changes the commands themselves.
+
+To check, ask `Use vh-adlc-orchestrate to show the status`. It says when Codex skips the hooks. Other clients have no hooks from this plugin, so
+there the agent runs the cleanup itself after a merge.
+
 ## Host cleanup
 
 `vh-adlc-clean` calls `vh-adlc` from the shell's `PATH`, which the installer does not
