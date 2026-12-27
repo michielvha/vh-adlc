@@ -92,14 +92,18 @@ describe("review", () => {
     expect(statSync(run.json.records_file).mode & 0o777).toBe(0o400);
   });
 
-  test.each(["initial", "final"] as const)("SIGTERM during the %s snapshot discards the review", phase => {
+  test.each([
+    ["SIGTERM", "initial snapshot"], ["SIGTERM", "final snapshot"],
+    ["SIGINT", "initial snapshot"], ["SIGINT", "final snapshot"], ["SIGINT", "private clone"],
+  ] as const)("%s during the %s discards the review", (signal, phase) => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-snapshot-")));
     made.push(dir);
     const reviewer = join(dir, "reviewer.sh"), scratch = join(dir, "tmp"), started = join(dir, "started"), preload = join(dir, "spawn.ts");
     mkdirSync(scratch);
+    const kind = phase === "private clone" ? "implementation" : "spec";
     const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1
 roles:
-  spec_reviewer:
+  ${kind}_reviewer:
     route: command
     model: fixture
     argv: [${JSON.stringify(reviewer)}, "{prompt_file}"]
@@ -113,13 +117,15 @@ Bun.spawn = (argv, options) => {
   if (options?.detached && argv.includes(${JSON.stringify(reviewer)})) writeFileSync(${JSON.stringify(started)}, "");
   return spawn(argv, options);
 };`);
-    // Signal the controller while it is blocked on the selected Git index read in the owning worktree.
+    const command = phase === "private clone" ? '"$1" == clone' : '"$PWD" == "$VH_TEST_REPO" && "${*: -4}" == "ls-files --stage -v -z"';
+    // SIGINT also stops Git, as when a terminal signals the foreground process group.
     writeFileSync(join(dir, "git"), `#!/bin/bash
 set -euo pipefail
-if [[ "$PWD" == "$VH_TEST_REPO" && "\${*: -4}" == "ls-files --stage -v -z" ]]; then
-  if [[ ${phase === "initial" ? "! " : ""}-f "$VH_TEST_SNAPSHOT" ]]; then
+if [[ ${command} ]]; then
+  if [[ ${phase === "final snapshot" ? "" : "! "}-f "$VH_TEST_SNAPSHOT" ]]; then
     touch "$VH_TEST_SNAPSHOT.signalled"
-    kill -TERM "$PPID"
+    kill -s ${signal} "$PPID"
+    ${signal === "SIGINT" ? 'kill -s INT "$$"\n    exit 130' : ":"}
   fi
   touch "$VH_TEST_SNAPSHOT"
 fi
@@ -130,12 +136,12 @@ exec "$VH_TEST_GIT" "$@"
     const snapshot = join(dir, "snapshot");
     const { code, json, stderr } = cliWith({ ...STUB.env, TMPDIR: scratch, PATH: `${dir}:${cliPath}`, BUN_OPTIONS: `--preload=${preload}`,
       VH_TEST_REPO: root, VH_TEST_SNAPSHOT: snapshot, VH_TEST_GIT: realGit },
-    "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
+    "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", kind,
     "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
     expect(existsSync(`${snapshot}.signalled`)).toBe(true);
     expect({ started: existsSync(started), code, json, scratch: readdirSync(scratch) }, stderr).toEqual({
-      started: phase === "final", code: 3,
-      json: { role: "spec_reviewer", status: "pending", reason: expect.stringContaining("SIGTERM") }, scratch: [],
+      started: phase === "final snapshot", code: 3,
+      json: { role: `${kind}_reviewer`, status: "pending", reason: `the review was stopped by ${signal}` }, scratch: [],
     });
   });
 

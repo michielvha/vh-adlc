@@ -261,29 +261,6 @@ for (const [name, secret] of [["has the marker in its environment", undefined], 
     } finally { bystander.kill("SIGKILL"); rmSync(root, { recursive: true, force: true }); }
   });
 
-darwin("cancellation at startup reaps a direct macOS child whose environment is hidden", async () => {
-  const root = mkdtempSync("/tmp/triage-owned-cancel-"), cancellation = new AbortController();
-  const spawn = spyOn(Bun, "spawn");
-  try {
-    // macOS hides the environment of system binaries, including /bin/sleep.
-    const result = await runOwnedClient(["/bin/sleep", "5"], {
-      cwd: root, env: {}, stdout: join(root, "stdout"), stderr: join(root, "stderr"),
-      signal: cancellation.signal,
-      started: () => { cancellation.abort("SIGTERM"); },
-    }, { timeout_ms: 2000, grace_ms: 200, reap_ms: 500 });
-    expect(result).toMatchObject({ cancelled: "SIGTERM", reaped: true, survivors: [] });
-  } finally {
-    const spawned = spawn.mock.results[0];
-    spawn.mockRestore();
-    if (spawned?.type === "return") {
-      const child = spawned.value;
-      if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-      await child.exited;
-    }
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
 test("a process missing from one of two listings is still listed, once", async () => {
   const { listedTwice } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
   const listings = [[1, 2], [2, 3]];

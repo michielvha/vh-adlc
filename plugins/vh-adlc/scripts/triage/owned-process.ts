@@ -290,7 +290,7 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
   const timeout = setTimeout(() => { timedOut = true; requestStop(); }, limits.timeout_ms);
   const abort = () => {
     const reason: unknown = options.signal?.reason;
-    cancelled = reason === "SIGINT" || reason === "SIGTERM" || reason === "SIGHUP" ? reason : "aborted";
+    cancelled = reason === "SIGINT" || reason === "SIGTERM" ? reason : "aborted";
     requestStop();
   };
   options.signal?.addEventListener("abort", abort, { once: true });

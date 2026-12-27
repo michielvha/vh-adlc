@@ -21,20 +21,16 @@ The task base is `7c54393ccacb148d2e67fd93c5538cf2ab3fac0e`.
 ### Affected paths
 
 - `plugins/vh-adlc/scripts/loop/cli.ts` turns controller signals into cancellation
-  and lets queued signals run after the final snapshot and scratch cleanup, before
-  saving or reporting a ready review.
+  and lets queued signals run before reporting an outcome or saving records.
 - `plugins/vh-adlc/scripts/loop/review-route.ts` lets queued signals run before
-  spawning the reviewer. It discards a cancelled reply, reports known surviving
-  PIDs, and removes the review's scratch files.
-- `plugins/vh-adlc/scripts/triage/owned-process.ts` handles cancellation through
-  its existing timeout shutdown path.
+  spawning the reviewer and passes cancellation to the shared process runner.
+  It discards a cancelled reply, reports known surviving PIDs, and removes the
+  review's scratch files.
 - `tests/vh-adlc/loop/cli.test.ts` checks all three signals, stops a helper in the
   reviewer's group, checks that a process with a different marker survives, and
-  sends SIGTERM during the initial and final snapshots.
+  checks interruption during both snapshots and private clone setup.
   `tests/vh-adlc/loop/review-route.test.ts` cancels a review during cleanup after
   the reviewer has returned a valid reply and checks the surviving PID is reported.
-- `tests/vh-adlc/triage/owned-process.test.ts` checks that cancellation at startup
-  reaps a direct macOS child whose environment is hidden.
 
 Verification inputs include the command-route settings and the native process
 boundary selected by the review route.
@@ -58,15 +54,27 @@ behind. With the shared shutdown path, all three cases signal the owned group,
 return `pending`, and leave the scratch directory empty. The SIGINT case also
 checks that the reviewer's same-group helper stops.
 
-On Linux with Bun 1.4.3, the five affected test files reported 240 passes,
-31 macOS skips, and zero failures. Each of the three active-review signal cases
-passed ten consecutive runs. The same-group helper case still needs a native
-macOS run.
+In an earlier local run on Linux with Bun 1.4.3, the five affected test files
+reported 240 passes, 31 macOS skips, and zero failures. Each of the three
+active-review signal cases passed ten consecutive runs. The same-group helper
+case still needs a native macOS run.
+
+On Linux with Bun 1.4.3, SIGINT that also stopped Git returned exit 2 during
+both snapshots before the fix. During clone setup it returned `pending` with
+a Git error. All three cases now return `pending` with the signal as the reason,
+exit 3, and an empty scratch directory.
+
+A local Linux run with the CI-pinned Bun 1.5.0 covered the CLI, review route,
+and shared process tests. It reported 225 passes, 30 macOS skips, and zero
+failures. Each new SIGINT case passed ten consecutive runs on that version.
 
 ## Known limits
 
 - SIGKILL bypasses controller cleanup. Reviewer processes and temporary files
   can remain.
+- On Linux with Bun 1.4.3 and 1.5.0, registering the SIGHUP handler overrides the
+  ignored signal inherited from `nohup`. A review started with `nohup` can still
+  be cancelled by SIGHUP.
 - On Linux, a process that clears its marker can survive outside the reviewer's
   PID namespace. The OS can also reuse a PID between the marker scan and the
   signal. Linux tears down the reviewer's namespace when its init exits.
@@ -80,9 +88,10 @@ macOS run.
 | 1 | Unpublished | One blocking finding, resolved. |
 | 2 | Unpublished | Two blocking findings, resolved. |
 | 3 | Unpublished | One finding about generated files in the history, resolved. |
-| 4 | Worktree | |
+| 4 | `5c67d6e605733ddbc7e44d172f546ab0bebac424` | |
 
 ## State
 
 The maintainer accepted the earlier behavior and requested the shared timeout
-shutdown path. The simplified change is in the worktree and awaits review.
+shutdown path. The branch contains the simplified shutdown. The fixes for
+interrupted Git commands are in the worktree and await review.
