@@ -74,3 +74,25 @@ after `4c0c6038`.
 Codex's sandbox refuses the write to `.git`, so `publish` first answers `failed` and Codex asks its approval
 review to run it outside the sandbox. With the authority row in place, that review allowed the unprompted push
 in six runs and refused it in one.
+
+## Test suites
+
+On the Linux host of the runs, with bun 1.4.3:
+
+- At `4f7f1ecc` the plugin suite ran in two parts. Without `tests/vh-adlc/docs-drift`, 3117 tests passed and 8
+  failed. In `docs-drift`, 2417 passed and 96 failed, most of them because that checkout's files were
+  group-writable. With the permissions corrected, the five files that held failures gave 138 passes and 7 failures.
+- `5a0cb55f` merges `main` with a change to the review route. The loop, scout, package, discovery and
+  personal-data tests gave 776 passes and no failure. The Go tests and `go vet` passed. The linter and
+  `go mod tidy -diff` passed at `4f7f1ecc`, and no Go file changed after it.
+
+Eleven tests did not pass on this host:
+
+| Tests | Cause |
+| --- | --- |
+| 7 in `tests/vh-adlc/diagram` | `xmllint` is not installed. |
+| `the real boundary process denies ...` in `triage/acceptance.test.ts` | Stops at its 15-second limit, also on unchanged `main`. |
+| `bound evidence preserves literal nested artifact paths and bytes` | Cannot find a file with an unusual name, also on unchanged `main`. |
+| `the installed synthetic entry publishes and resumes ...` and `persistent explanation and closure proof ...` | Reach their time limits even alone, also on unchanged `main`. |
+
+They have to pass in CI. The scout tests have not run on macOS; the macOS job now includes them.
