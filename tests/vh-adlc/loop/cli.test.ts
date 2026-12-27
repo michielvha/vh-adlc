@@ -1,8 +1,8 @@
 // The loop entry: route lookup and a command-route review run end to end through the CLI.
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { pagesStub } from "./pages-stub";
+import { pagesStub, pathWithYamlReader } from "./pages-stub";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -11,6 +11,9 @@ const made: string[] = [];
 const STUB = pagesStub();
 made.push(STUB.dir);
 afterAll(() => { for (const dir of made) { Bun.spawnSync(["chmod", "-R", "u+w", dir]); rmSync(dir, { recursive: true, force: true }); } });
+
+let cliPath: string;
+beforeAll(() => { cliPath = pathWithYamlReader(); });
 
 function git(root: string, ...args: string[]) {
   const run = Bun.spawnSync(["git", ...args], { cwd: root, stdout: "pipe", stderr: "pipe",
@@ -24,15 +27,22 @@ function repo(files: Record<string, string>) {
   for (const [path, text] of Object.entries({ "docs/specs/f.md": "# F\n", ...files })) {
     mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text);
   }
-  git(root, "init", "-q", "-b", "main"); git(root, "config", "user.name", "t"); git(root, "config", "user.email", "t@example.invalid"); git(root, "add", "-A"); git(root, "commit", "-q", "-m", "f");
+  git(root, "init", "-q", "-b", "main"); git(root, "config", "user.name", "t"); git(root, "config", "user.email", "t@example.invalid"); git(root, "config", "maintenance.auto", "false"); git(root, "add", "-A"); git(root, "commit", "-q", "-m", "f");
   return { root, commit: git(root, "rev-parse", "HEAD") };
 }
 function cli(...args: string[]) { return cliWith({}, ...args); }
 function cliWith(env: Record<string, string>, ...args: string[]) {
-  const run = Bun.spawnSync([process.execPath, CLI, ...args], { stdout: "pipe", stderr: "pipe", env: { ...process.env, XDG_CONFIG_HOME: join(tmpdir(), "vh-loop-cli-no-override"), ...env }, timeout: 60_000 });
-  const json = JSON.parse(run.stdout.toString() || "{}");
+  const run = Bun.spawnSync([process.execPath, CLI, ...args], {
+    stdout: "pipe", stderr: "pipe", timeout: 60_000,
+    env: { ...process.env, PATH: cliPath, XDG_CONFIG_HOME: join(tmpdir(), "vh-loop-cli-no-override"), ...env },
+  });
+  const stdout = run.stdout.toString(), stderr = run.stderr.toString();
+  let json;
+  try { json = JSON.parse(stdout || "{}"); } catch (error) {
+    throw Error(`The loop CLI returned invalid JSON (exit ${run.exitCode}).\nstdout: ${stdout}\nstderr: ${stderr}`, { cause: error });
+  }
   if (json.records_file) made.push(dirname(json.records_file));
-  return { code: run.exitCode, json };
+  return { code: run.exitCode, json, stderr };
 }
 
 describe("route", () => {
@@ -55,9 +65,9 @@ describe("route", () => {
 describe("review", () => {
   test("a host route prints the route and runs nothing", () => {
     const { root, commit } = repo({});
-    const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
+    const { code, json, stderr } = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
-    expect(run).toEqual({ code: 0, json: { status: "host", role: "spec_reviewer", route: "host" } });
+    expect({ code, json }, stderr).toEqual({ code: 0, json: { status: "host", role: "spec_reviewer", route: "host" } });
   });
 
   test("a command route runs the reviewer with the dispatch identity and returns a ready outcome", () => {
@@ -69,8 +79,9 @@ describe("review", () => {
     const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n  spec_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n` });
     const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
-    expect(run.code).toBe(0);
-    expect(run.json).toMatchObject({ role: "spec_reviewer", status: "ready", model: "gpt-6.1-sol", target: commit, records: "NO FINDINGS\n" });
+    expect(run, run.stderr).toMatchObject({
+      code: 0, json: { role: "spec_reviewer", status: "ready", model: "gpt-6.1-sol", target: commit, records: "NO FINDINGS\n" },
+    });
     // review check compares the document with this file, which the command wrote and not the agent that stores the review.
     expect(readFileSync(run.json.records_file, "utf8")).toBe(run.json.records);
     expect(run.json.records_sha256).toBe(createHash("sha256").update("NO FINDINGS\n").digest("hex"));
@@ -98,8 +109,7 @@ test("a review of a repository whose HEAD is missing is pending for a retry, not
   rmSync(join(root, ".git/HEAD"));
   const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
     "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
-  expect([run.code, run.json.status]).toEqual([3, "pending"]);
-  expect(run.json.reason).toContain("Git metadata can't be read");
+  expect(run, run.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining("Git metadata can't be read") } });
 });
 
 describe("review pages", () => {
@@ -120,7 +130,7 @@ describe("review pages", () => {
     const { root, commit } = repo(routed(stub));
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
-    expect(run.json).toMatchObject({ status: "ready" });
+    expect(run, run.stderr).toMatchObject({ code: 0, json: { status: "ready" } });
     // AGENTS.md at the docs revision too: after a merge moves the pin, it is not cached yet, and it routes further pages.
     for (const page of ["AGENTS.md", "conventions/feature-documents.md", "conventions/frontend-testing.md", "guides/humanize-prose.md"])
       expect([page, existsSync(join(pages.cache, "vh-adlc", "docs", "abc", page))]).toEqual([page, true]);
@@ -135,13 +145,14 @@ describe("review pages", () => {
     const { root, commit } = repo({ ...routed(stub), "AGENTS.md": "Specs live in [docs/specs](docs/specs/f.md). Read conventions/testing.md.\n" });
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
+    expect(run, run.stderr).toMatchObject({ code: 0, json: { status: "ready" } });
+    expect(existsSync(join(pages.cache, "vh-adlc", "bin")), "binary cache in the review fixture").toBe(false);
     for (const page of ["AGENTS.md", "README.md", "conventions/feature-documents.md", "conventions/go.md", "conventions/testing.md", "examples/static/README.md"])
       expect([page, existsSync(join(pages.cache, "vh-adlc", "docs", "abc", page))]).toEqual([page, true]);
     // A link in the reviewed repository's own AGENTS.md names that repository's file, and a URL is not a docs page.
     const requested = readFileSync(pages.log, "utf8");
     expect(requested).not.toContain("docs/specs/f.md");
     expect(requested).not.toContain("example.com");
-    expect(run.json).toMatchObject({ status: "ready" });
     expect(existsSync(ran)).toBe(true);
   });
 
@@ -151,8 +162,7 @@ describe("review pages", () => {
     const { root, commit } = repo(routed(stub));
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
-    expect([run.code, run.json.status]).toEqual([3, "pending"]);
-    expect(run.json.reason).toContain("conventions/frontend-testing.md");
+    expect(run, run.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining("conventions/frontend-testing.md") } });
     expect(existsSync(ran)).toBe(false);
   });
 
@@ -163,8 +173,7 @@ describe("review pages", () => {
     const { root, commit } = repo(routed(stub));
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
-    expect([run.code, run.json.status]).toEqual([3, "pending"]);
-    expect(run.json.reason).toContain("could not be cached: conventions/feature-documents.md");
+    expect(run, run.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining("could not be cached: conventions/feature-documents.md") } });
     expect(existsSync(ran)).toBe(false);
   });
 
@@ -176,8 +185,7 @@ describe("review pages", () => {
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
     const path = join(pages.cache, "vh-adlc", "docs", "abc", "conventions/feature-documents.md");
-    expect([run.code, run.json.status]).toEqual([3, "pending"]);
-    expect(run.json.reason).toContain(`the route can read ${path}; claim rejected`);
+    expect(run, run.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining(`the route can read ${path}; claim rejected`) } });
     expect(readFileSync(seen, "utf8")).toContain(`Your first action is a command that reads \`${path}\`.`);
   });
 });
@@ -292,7 +300,7 @@ describe("implementation dispatch", () => {
     chmodSync(stub, 0o700);
     const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n  implementation_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n` });
     const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "implementation", "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
-    expect(run.json).toMatchObject({ status: "ready" });
+    expect(run, run.stderr).toMatchObject({ code: 0, json: { status: "ready" } });
   });
 });
 
@@ -311,16 +319,33 @@ describe("implementation re-check", () => {
     expect(reviewPrompt(input)).not.toContain("- Re-check:");
   });
 
-  test("the review command passes --recheck and --since to the reviewer", () => {
+  test("the reviewer can diff the re-check base after an amend", () => {
     const stubDir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-recheck-")));
     made.push(stubDir);
     const stub = join(stubDir, "reviewer.sh"), seen = join(stubDir, "prompt.txt");
-    writeFileSync(stub, `#!/bin/bash\nprintf '%s' "$2" > ${seen}\ncommit=$(grep -o 'Commit: [0-9a-f]*' <<<"$2" | cut -d' ' -f2)\nprintf 'MODEL: %s\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$1" "$commit"\n`);
+    writeFileSync(stub, `#!/bin/bash
+set -e
+commit=$(sed -n 's/^- Commit: //p' <<<"$2")
+since=$(sed -n 's/^- Re-check: AC-03, changed since //p' <<<"$2")
+test -n "$since"
+git diff "$since" "$commit" -- docs/specs/f.md > "${seen}"
+printf 'MODEL: %s\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$1" "$commit"
+`);
     chmodSync(stub, 0o700);
-    const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n  implementation_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n` });
-    const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "implementation", "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", "--recheck", "AC-03", "--since", commit);
-    expect(run.json).toMatchObject({ status: "ready" });
-    expect(readFileSync(seen, "utf8")).toContain(`- Re-check: AC-03, changed since ${commit}`);
+    const { root, commit: since } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n  implementation_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n` });
+    writeFileSync(join(root, "docs/specs/f.md"), "# Revised feature\n");
+    git(root, "commit", "-qam", "amended", "--amend");
+    const commit = git(root, "rev-parse", "HEAD");
+    const args = ["review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "implementation",
+      "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", "--recheck", "AC-03", "--since"];
+    const run = cliWith(STUB.env, ...args, since.slice(0, 12));
+    expect(run, run.stderr).toMatchObject({ code: 0, json: { status: "ready" } });
+    expect(readFileSync(seen, "utf8")).toContain("+# Revised feature");
+
+    rmSync(seen);
+    const missing = cliWith(STUB.env, ...args, "0".repeat(since.length));
+    expect(missing, missing.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining("re-check base") } });
+    expect(existsSync(seen)).toBe(false);
   });
 });
 
