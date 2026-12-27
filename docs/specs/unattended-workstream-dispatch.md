@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised with the owner's answers of 2026-12-27: no merge setting, runs as chats, a status output, updates, builders behind one interface, and other systems and harnesses as later steps. R-5 is answered. After it the owner asked for stricter intake on public repositories. Acceptance is open."
+status: planned
+status_description: "Accepted by the owner on 2026-12-27 at bb6a4dc9 after advisory review R-5; the code is on the feature branch and its live proof is open."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -567,6 +567,7 @@ None. The owner answered Q1 on 2026-12-27: no merge setting yet. The answer is i
 | 2026-12-27 | R-3 | spec | `858d02f58f6344e88d4a58d161117bc367c9eb1b` | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 0 nits |
 | 2026-12-27 | R-4 | spec | `f3cce8dab80b5ec45d862497e2c3fae9f8a08eba` | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 0 nits |
 | 2026-12-27 | R-5 | spec | `2ea886ac0b1dbe163e730233714f3cea12b92024` | gpt-6.2-sol | procedural | 0 blocking, 5 should-fix, 0 nits |
+| 2026-12-27 | R-5 | spec | `bb6a4dc9e4efe26afc7c7efdc2f60538b229d87f` | n/a | n/a | accepted by owner |
 
 ### R-1
 
