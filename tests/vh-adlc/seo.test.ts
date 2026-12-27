@@ -675,6 +675,8 @@ const READINESS_RULES: Array<{ criterion: string; heading: string; rules: string
       "with the columns `| Check | Subject | Verdict | Evidence |`.",
       "The check cell starts with the ID, and the subject is the full URL of the page, file or profile.",
       "R1's subject is the provider, and A3's is the query or question as supplied.",
+      // The no-profiles trial named llms.txt as A2's subject because the conflicting text was in that file.
+      "The subject is what the check judges, even when the evidence comes from another page or file: the home page for S2 to S4, A1 and A2, and the profile for P1 to P5.",
     ],
   },
   {

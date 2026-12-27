@@ -241,7 +241,9 @@ a finding in `findings.json`, whose `observation` starts with the check ID. Writ
 each group's rows as one table under `## Findings` of `report.md`, with the columns
 `| Check | Subject | Verdict | Evidence |`. The check cell starts with the ID, and the
 subject is the full URL of the page, file or profile. R1's subject is the provider, and
-A3's is the query or question as supplied. Report `met` rows too.
+A3's is the query or question as supplied. The subject is what the check judges, even
+when the evidence comes from another page or file: the home page for S2 to S4, A1 and A2,
+and the profile for P1 to P5. Report `met` rows too.
 
 ### Technical readiness
 
