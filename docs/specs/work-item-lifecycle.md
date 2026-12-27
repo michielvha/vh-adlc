@@ -262,28 +262,34 @@ chats in the records. The plan and digest of `references/branches.md` stay for e
 
 ## Acceptance Criteria
 
-- [ ] AC-01: After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps nothing else, and `finish --archived` removes that record.
+- [x] AC-01: After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps nothing else, and `finish --archived` removes that record.
+      Evidence: R-2 at `69029e6e`: met.
 - [ ] AC-02: A `start` or `finish` that is cut off after any step and run again ends in the same state as one that was not. A commit made in between is never lost.
-      Evidence: R-2 at `69029e6e`: untested.
-- [ ] AC-03: `finish` keeps, and names with the reason, a worktree with changed or untracked files or with a process inside; a branch without a proven merge; and a new branch without its own commits, also when its name was merged before. A read that fails before the first removal keeps everything.
+      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `start.test.ts` and `finish.test.ts` now cut off before and after every command, each time in a new repository, and commit in between. Not reviewed again yet.
+- [x] AC-03: `finish` keeps, and names with the reason, a worktree with changed or untracked files or with a process inside; a branch without a proven merge; and a new branch without its own commits, also when its name was merged before. A read that fails before the first removal keeps everything.
+      Evidence: R-2 at `69029e6e`: met.
 - [ ] AC-04: An item that ends by a word, and a worktree nobody registered, are never removed by a merge, a hook, a relation to another item or `finish --ready`. A chat that is not responsible for an item cannot end it by a word, and cannot take it over while the responsible chat runs or without a recorded word.
-      Evidence: R-2 at `69029e6e`: untested.
+      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `hooks.test.ts` now merges an item that ends by a word and an unregistered worktree, and both survive the background finish of all three hooks. Not reviewed again yet.
 - [ ] AC-05: `finish --into` ends chat, resources and worktree, with the same wait for a Claude chat as AC-01, and keeps the branch until the parent ends. The end of an item also ends the item it replaces, and a dropped or replaced branch can be brought back with its commits, also when its name was used twice.
-      Evidence: R-2 at `69029e6e`: untested.
+      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `finish.test.ts` now gives the child a Codex and a Claude chat. Not reviewed again yet.
 - [ ] AC-06: After a merge, the items on every reachable host end without a further command from the agent: at once when the merging chat is responsible for them, otherwise when a chat with the same responsible chat next starts or ends a turn on that host. A host that does not answer is reported.
-      Evidence: R-2 at `69029e6e`: untested.
+      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `hooks.test.ts` now runs the merge hook with a second host and one that is off. Not reviewed again yet.
 - [ ] AC-07: A responsible chat that ends its turn while a finished item is open is refused once with the exact command, in Claude Code and in Codex, and then can end.
       Evidence: R-2 at `69029e6e`: not verified.
 - [ ] AC-08: A chat without items gets no output from the hooks, and each hook ends within 200 ms with 100 records on the host.
-      Evidence: R-2 at `69029e6e`: not met.
+      Evidence: R-2 at `69029e6e`: not met. Since `1d7c7dfe`: the hooks load slow modules only when needed; in `hooks.test.ts` the slowest of 20 runs with 100 records took 53 ms on a host with load 12. Not reviewed again yet.
 - [ ] AC-09: `status --hosts` shows every item, every worktree without a record and every open owner decision with its reply, and is `clean` only when everything was read and nothing is left.
-      Evidence: R-2 at `69029e6e`: not met.
+      Evidence: R-2 at `69029e6e`: not met. Since `1d7c7dfe`: `status` lists everything again and `--short` counts. Not reviewed again yet.
 - [ ] AC-10: The whole of `start`, `finish` and `status` works from a Codex chat when Claude has no allowance left, and on a host without Claude Code. Only the archiving of Claude chats waits.
       Evidence: R-2 at `69029e6e`: not verified.
-- [ ] AC-11: `adopt` puts every unregistered worktree in exactly one of the groups "on main", "probably replaced", "work of its own" and "changed files", registers only what the person's list says, and removes nothing.
-- [ ] AC-12: `start` refuses on a blocked capacity check and above `max_running`.
-- [ ] AC-13: `references/orchestrate.md` no longer holds the 35 rules named above, and still holds the other 48.
-- [ ] AC-15: The changelog names the retired rules, the replaced workstream check and what an orchestrator does instead.
+- [x] AC-11: `adopt` puts every unregistered worktree in exactly one of the groups "on main", "probably replaced", "work of its own" and "changed files", registers only what the person's list says, and removes nothing.
+      Evidence: R-2 at `69029e6e`: met.
+- [x] AC-12: `start` refuses on a blocked capacity check and above `max_running`.
+      Evidence: R-2 at `69029e6e`: met.
+- [x] AC-13: `references/orchestrate.md` no longer holds the 35 rules named above, and still holds the other 48.
+      Evidence: R-2 at `69029e6e`: met.
+- [x] AC-15: The changelog names the retired rules, the replaced workstream check and what an orchestrator does instead.
+      Evidence: R-2 at `69029e6e`: met.
 - [ ] AC-14: A new adopter gets this by installing the plugin, adding the settings file and, in Codex, trusting the hooks; the guides use the terms of Words with the same meaning.
       Evidence: R-2 at `69029e6e`: not verified.
 
