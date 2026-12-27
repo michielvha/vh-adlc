@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Accepted by the owner on 2026-12-27 at bb6a4dc9. The service, its commands, the skill and the guide are built and tested without a model; the live procedure is open."
+status_description: "Accepted by the owner on 2026-12-27 at 673af46a. The service, its commands, the skill and the guide are built and tested without a model; the live procedure is open."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -621,6 +621,7 @@ None. The owner answered Q1 on 2026-12-27: no merge setting yet. The answer is i
 | 2026-12-27 | R-4 | spec | `f3cce8dab80b5ec45d862497e2c3fae9f8a08eba` | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 0 nits |
 | 2026-12-27 | R-5 | spec | `2ea886ac0b1dbe163e730233714f3cea12b92024` | gpt-6.2-sol | procedural | 0 blocking, 5 should-fix, 0 nits |
 | 2026-12-27 | R-5 | spec | `bb6a4dc9e4efe26afc7c7efdc2f60538b229d87f` | n/a | n/a | accepted by owner |
+| 2026-12-27 | R-5 | spec | `673af46af24c778c13fc3967d28ef0c40f6b219c` | n/a | n/a | accepted by owner |
 
 ### R-1
 
