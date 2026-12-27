@@ -295,6 +295,8 @@ identifies the product unambiguously for any reader.
 Apply it to the home page and to the first page inspected of each other page type the
 site has: article, documentation, and product or comparison. Report each row per page with
 a verdict and the quoted markup, and omit a check that does not apply to the page type.
+Every row quotes markup, a `met` row too: the node's `@type` or the value that decided the
+verdict. When there is no markup to quote, the row names what is absent.
 
 | Check | Applies to | Met when |
 | --- | --- | --- |
@@ -315,7 +317,9 @@ rich result only for government and health sites.
 Fill this table from the pages the run already inspects; it adds no request. Flag pages
 that rely on client-side JavaScript to render core copy. Visible text is the text of the
 page's initial HTML `<body>` with `<script>`, `<style>`, `<nav>`, `<header>`, `<footer>`
-and `<aside>` removed, in document order.
+and `<aside>` removed, in document order. Every row quotes the passage its verdict rests
+on or names the missing evidence. An A3 row also gives the page, the word the passage
+starts at and the number of words in the page's visible text.
 
 | Check | Met when |
 | --- | --- |
@@ -494,7 +498,9 @@ in every file of the run directory:
 Only A1 may quote more: the first 150 words when no sentence qualifies.
 
 If a write fails after the directory exists, the run reports what it saved and
-where. A run never changes an earlier run directory.
+where. A run never changes an earlier run directory. Create no file outside the run
+directory, a temporary or scratch file included; pass a script to its interpreter on
+standard input.
 
 ## Improvement mode
 

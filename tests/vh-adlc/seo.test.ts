@@ -628,6 +628,25 @@ function readsOnlyAllowlist(command: string): boolean {
 }
 
 const READINESS_RULES: Array<{ criterion: string; heading: string; rules: string[] }> = [
+  // Review R-3 and the kept trial reports: rows without a quote, and scratch files left in /tmp.
+  {
+    criterion: "AC-03",
+    heading: "### Technical readiness",
+    rules: ["Every row quotes markup, a `met` row too: the node's `@type` or the value that decided the verdict. When there is no markup to quote, the row names what is absent."],
+  },
+  {
+    criterion: "AC-06",
+    heading: "### Technical readiness",
+    rules: [
+      "Every row quotes the passage its verdict rests on or names the missing evidence.",
+      "An A3 row also gives the page, the word the passage starts at and the number of words in the page's visible text.",
+    ],
+  },
+  {
+    criterion: "AC-08",
+    heading: "## Run output",
+    rules: ["Create no file outside the run directory, a temporary or scratch file included; pass a script to its interpreter on standard input."],
+  },
   {
     criterion: "AC-01",
     heading: "## Before any request",
