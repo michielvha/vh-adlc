@@ -1,17 +1,18 @@
 ---
-title: "Codex jobs on macOS and Windows"
+title: "Agent jobs: systems and harnesses"
 status: draft
 issue: https://github.com/michielvha/vh-adlc/issues/320
 ---
 
-# Codex jobs on macOS and Windows
+# Agent jobs: systems and harnesses
 
-The jobs service in [Codex jobs from GitHub issues](../specs/unattended-workstream-dispatch.md) starts on Linux. This page collects
+The jobs service in [Agent jobs from GitHub issues](../specs/unattended-workstream-dispatch.md) starts on Linux. This page collects
 what the other systems offer for its three guarantees: a job cannot read the user's logins and files, its whole process tree
-ends with the time limit or the service, and the service comes back after a crash and a reboot. The pages were read on
+ends with the time limit or the service, and the service comes back after a crash and a reboot. The second part does the same for
+the harnesses that could build after Codex. The pages were read on
 2026-12-27. Nothing here was tried on a Windows or macOS machine.
 
-## Result
+## Result for the systems
 
 | Guarantee | Linux | WSL2 | Native Windows | macOS |
 | --- | --- | --- | --- | --- |
@@ -95,3 +96,73 @@ the Codex sandbox does not cover it.
 
 **Missing.** No documented equivalent of a control group or job object was found. A separate macOS account for the jobs, or a Linux virtual
 machine, are candidates; both ask more of the user at installation. Private mounts are missing as on Windows.
+
+## Harnesses as builders
+
+What each harness's own documentation says about a headless run. None was tried as a builder here except Codex.
+
+| | Codex | Claude Code | Copilot CLI | Antigravity CLI |
+| --- | --- | --- | --- | --- |
+| Command | `codex app-server`, `codex exec` | `claude -p` | `copilot -p` | `agy -p` |
+| Fixed answer form | Output schema | `--json-schema` | JSON lines; no schema found | `--json-schema` |
+| Sandbox for commands | On, per profile | Off until configured | Off until configured | On in `auto` mode, otherwise a setting or `--sandbox` |
+| Built-in file tools | Not looked up | Outside the sandbox; permission rules only | Check the same rules in software, without the system | Follow the permission rules |
+| Logins hidden from commands | Everything the profile does not name | A list of known places; `gh`, Git, npm, Docker and Kubernetes logins stay readable | Everything not granted; developer tool access grants some files with registry logins | `~/.ssh`, `.env`, `~/.git-credentials`, `~/.config` and what is not mounted |
+| Native Windows sandbox | Yes | No, WSL2 only | Yes, with limits | Yes on recent Windows 11 |
+| Allowance before a run | `account/rateLimits/read` | Not found before a run; an event during one can carry the used share | Not found | `agy usage --json` |
+| Allowance used up | Error code `usageLimitExceeded` | Error category `rate_limit`; a message with the reset time | Not found | Exit code is not documented |
+| Own view of the runs | The app, through the app-server | Agent view, only for `--bg`, which `-p` refuses | Session list for resuming; not found whether `-p` runs are in it | Not found for `-p` runs |
+
+### Codex
+
+- Commands in a permission profile, the app-server and the allowance: [permissions](https://developers.openai.com/codex/permissions.md),
+  [app-server](https://developers.openai.com/codex/app-server.md). Both were tried; the feature document has the results.
+- `codex exec` loads a project's MCP servers only for trusted projects, and these can run commands outside the sandbox.
+  [Non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode.md)
+- **Unattended use.** API keys are the recommended login for automation. Using a ChatGPT login is described as an advanced way for trusted
+  private machines. The page on keeping that login in CI says not to use that workflow for public or open-source repositories.
+  [Account login in CI](https://learn.chatgpt.com/docs/auth/ci-cd-auth.md) That page is about copying the login to a CI runner. It does not
+  mention a service on the user's own machine, so whether the advice covers this service is a reading, not a fact.
+
+### Claude Code
+
+- `claude -p` gives JSON and a validated answer with `--json-schema`. Without `--bare` it runs a project's hooks and connects the MCP
+  servers in its `.mcp.json`, also in a folder that was never trusted. `--bare` skips them, but does not use the subscription login.
+  [Headless](https://code.claude.com/docs/en/headless.md)
+- The sandbox covers shell commands. File tools, hooks and local MCP servers run outside it, and a command may be run again outside it
+  unless strict mode is on. The page says it is not a security boundary and advises a container or virtual machine for that.
+  [Sandboxing](https://code.claude.com/docs/en/sandboxing.md), [reference](https://code.claude.com/docs/en/sandbox-reference.md),
+  [setup](https://code.claude.com/docs/en/sandbox-setup.md)
+- A run's event stream has a `rate_limit_event` with a status, the reset time and sometimes the used share.
+  [Agent SDK](https://code.claude.com/docs/en/agent-sdk/typescript.md)
+- **Unattended use.** `claude setup-token` makes a one-year token of the subscription for CI and scripts.
+  [Authentication](https://code.claude.com/docs/en/authentication.md) The advertised limits assume ordinary, individual use, and products
+  for others should use API keys. [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance.md) No sentence about a
+  service that runs day and night was found.
+
+### Copilot CLI
+
+- `copilot -p` with `--allow-tool`, `--deny-tool`, `--available-tools`, `--no-ask-user` and `--output-format json`.
+  [Programmatic reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-programmatic-reference)
+- The local sandbox denies what is not granted. By default it grants the repository with its `.git` directory, so commands could commit.
+  [Local sandboxing](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/understanding-local-sandboxing),
+  [settings](https://docs.github.com/en/copilot/how-tos/cloud-and-local-sandboxes/configuring-local-sandbox-settings)
+- **Unattended use.** GitHub documents scripts with the CLI. [Running the CLI in scripts](https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/run-cli-programmatically)
+  Its general policy forbids excessive automated bulk activity, without a number.
+  [Acceptable use](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies) No sentence about
+  unattended use of a personal subscription was found.
+
+### Antigravity CLI
+
+- `agy -p` gives JSON and uses the login of an earlier interactive session. An action that would need approval is refused, and the run still
+  exits with 0. A run has no time limit unless `--print-timeout` sets one. [Headless mode](https://antigravity.google/docs/cli/headless/),
+  [unattended runs](https://antigravity.google/docs/learn/permissions-and-unattended-runs/)
+- The sandbox uses namespaces on Linux and Seatbelt on macOS. In some modes the agent may ask to run a command outside it.
+  [Terminal sandbox](https://antigravity.google/docs/sandbox/)
+- `agy usage --json` prints what is left of the weekly and five-hour limits and when they reset.
+  [Usage](https://antigravity.google/docs/cli/commands/usage/) In practice, as the orchestrating session reports, the exit code and message
+  name the reset time when the allowance is used up.
+- **Unattended use.** The documentation offers `agy -p` for scripts and automated checks. The terms forbid using the login outside the official
+  program, or using the program as a bare model for another agent loop. [Terms](https://antigravity.google/terms) Whether a service that starts
+  the official program for each job counts as such a loop is not said.
+- Its models come from several families, so a builder entry has to name the model.
