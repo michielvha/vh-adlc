@@ -583,7 +583,7 @@ func TestServeLeavesACutOffClaim(t *testing.T) {
 	if h.start(t.Context(), "a-2", c, false) || len(q.taken) != 0 {
 		t.Error("a second worker of the host took it over")
 	}
-	if j, err := loadJob(h.folder("o/r", 1)); err != nil || j.Worker != "a-1" || j.Stage != stageTake {
+	if j, err := loadJob(h.folder("o/r", 1)); err != nil || j.Worker != "a-1" || j.Stage != stageTake || j.Waiting != "no connection" {
 		t.Errorf("folder = %+v, %v; want the first worker's claim", j, err)
 	}
 }

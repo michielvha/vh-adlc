@@ -289,8 +289,13 @@ func (s *Service) take(ctx context.Context, q Queue, dir string, j *Job) error {
 	}
 	got, err := q.Take(ctx, j.Number, j.Worker, pick)
 	if err != nil {
+		if ctx.Err() == nil {
+			j.Waiting = err.Error()
+			err = errors.Join(err, j.save(dir))
+		}
 		return err
 	}
+	j.Waiting = ""
 	if !got.OK {
 		j.next(stageDone)
 		return os.RemoveAll(dir)

@@ -43,8 +43,9 @@ type Tree interface {
 	// Open makes the worktree, or finds the one that is already there. It is
 	// fresh when the branch holds nothing but the default branch.
 	Open(ctx context.Context) (dir string, fresh bool, err error)
-	// Commit commits everything that changed, if anything did.
-	Commit(ctx context.Context, message string) error
+	// Commit commits everything that changed, if anything did, and returns the
+	// branch's last commit.
+	Commit(ctx context.Context, message string) (commit string, err error)
 	// Dirty reports whether a file that Git tracks or would add has changed.
 	Dirty(ctx context.Context) (bool, error)
 	// Changed reports whether the branch differs from the default branch.
@@ -124,6 +125,8 @@ type Job struct {
 	Findings    []Finding `json:"findings"`
 	BuiltBy     string    `json:"built_by"`
 	ReviewedBy  string    `json:"reviewed_by"`
+	Reviewed    string    `json:"reviewed"` // the commit of the last review
+	Waiting     string    `json:"waiting"`  // why the stage has to run again later
 
 	Ready    bool     `json:"ready"`
 	Reason   string   `json:"reason"` // why a person must look
@@ -206,6 +209,7 @@ type runner struct {
 // comment instead.
 func (r *runner) step(ctx context.Context) error {
 	j := r.job
+	j.Waiting = ""
 	// Only these run a model or the repository's commands, so only these can
 	// bring the host down.
 	risky := j.Stage == stageSetup || j.Stage == stageBuild || j.Stage == stageCheck || j.Stage == stageReview || j.Stage == stageFix
@@ -250,7 +254,7 @@ func (r *runner) step(ctx context.Context) error {
 		return ctx.Err()
 	}
 	if err != nil {
-		j.Started = false
+		j.Started, j.Waiting = false, err.Error()
 	}
 	return errors.Join(err, j.save(r.dir))
 }
@@ -270,7 +274,7 @@ func (r *runner) setup(ctx context.Context) error {
 		j.person("Making the worktree failed: " + err.Error())
 		return nil
 	}
-	j.Dir = dir
+	j.Dir, j.Delivery.Branch = dir, fmt.Sprintf("%s%d", j.Settings.BranchPrefix, j.Number)
 	for _, c := range r.commands(ctx, j.Settings.Setup, j.Settings.Network || fresh) {
 		if c.Problem != "" {
 			j.person(fmt.Sprintf("The setup command `%s` failed: %s\n\n%s", c.Line, c.Problem, fence(c.Output)))
@@ -374,10 +378,12 @@ func (r *runner) run(ctx context.Context, title, name, prompt string, answers ..
 	if message == "" {
 		message = j.Title
 	}
-	if err := r.tree.Commit(ctx, message); err != nil {
+	commit, err := r.tree.Commit(ctx, message)
+	if err != nil {
 		j.person("Committing the work failed: " + err.Error())
 		return answer{}, false, nil
 	}
+	j.Delivery.Commit = commit
 	return a, true, nil
 }
 
@@ -467,7 +473,7 @@ func (r *runner) review(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("reviewing %s #%d: %w", j.Repo, j.Number, err)
 	}
-	j.Findings, j.ReviewedBy = got.Findings, got.Model
+	j.Findings, j.ReviewedBy, j.Reviewed = got.Findings, got.Model, j.Delivery.Commit
 	failed := j.failedChecks()
 	switch {
 	case len(got.Findings) == 0 && len(failed) == 0:
@@ -502,7 +508,7 @@ func (r *runner) deliver(ctx context.Context) error {
 	// Without a worktree there is nothing to deliver.
 	if j.Dir != "" {
 		if !j.Ready {
-			if err := r.tree.Commit(ctx, "Unfinished: "+j.Title); err != nil {
+			if _, err := r.tree.Commit(ctx, "Unfinished: "+j.Title); err != nil {
 				problem("Committing the unfinished work failed", err)
 			}
 		}

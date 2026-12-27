@@ -32,22 +32,24 @@ func (f *fakeTree) Open(context.Context) (string, bool, error) {
 	return "/work", len(f.commits) == 0, f.open
 }
 
-func (f *fakeTree) Commit(_ context.Context, message string) error {
+func (f *fakeTree) Commit(_ context.Context, message string) (string, error) {
 	if f.commit != nil {
-		return f.commit
+		return "", f.commit
 	}
 	if f.dirty {
 		f.commits, f.dirty = append(f.commits, message), false
 	}
-	return nil
+	return f.head(), nil
 }
+func (f *fakeTree) head() string { return fmt.Sprintf("commit-%d", len(f.commits)) }
+
 func (f *fakeTree) Dirty(context.Context) (bool, error)    { return f.dirty, nil }
 func (f *fakeTree) Changed(context.Context) (bool, error)  { return len(f.commits) > 0, nil }
 func (f *fakeTree) Export(context.Context) (string, error) { return "/export", nil }
 
 func (f *fakeTree) Deliver(context.Context) (Delivery, error) {
 	f.delivered++
-	return Delivery{Branch: "job/7", Commit: fmt.Sprintf("commit-%d", len(f.commits))}, f.deliver
+	return Delivery{Branch: "job/7", Commit: f.head()}, f.deliver
 }
 
 func (f *fakeTree) Close(context.Context) (string, error) {
