@@ -21,7 +21,7 @@ export type ReviewOutcome =
 export type Cleanup = (result: { survivors: number[]; confirmed: boolean }) => Promise<{ confirmed: boolean; survivors: number[] }>;
 
 export type ReviewRequest = {
-  repo: string; commit: string; kind: ReviewKind; document: string;
+  repo: string; commit: string; since?: string; kind: ReviewKind; document: string;
   route: { model: string; argv: string[]; model_attestation?: "codex-session" }; prompt: string;
   scratch?: string[]; timeoutMs?: number; env?: Record<string, string>;
   /** Test seam: replaces the confirmation of process cleanup. */
@@ -476,6 +476,32 @@ function reviewerEnvironment(extra: Record<string, string> | undefined): Record<
   return { ...env, ...extra };
 }
 
+/** Prepare a private checkout from resolved commit IDs, or return the Git error. */
+export function prepareReviewClone(repo: string, cloneDir: string, commit: string, since?: string): string | undefined {
+  const run = (...args: string[]) => Bun.spawnSync(["git", ...args], { stdout: "pipe", stderr: "pipe", env: gitEnvironment() });
+  const detail = (result: ReturnType<typeof run>) => result.stderr.toString().trim() || `Git exited with status ${result.exitCode}`;
+  const promisors = run("-C", repo, "config", "--type=bool", "--get-regexp", "^remote\\..*\\.promisor$");
+  const partial = /^.* true$/mu.test(promisors.stdout.toString())
+    || run("-C", repo, "config", "--get", "extensions.partialClone").exitCode === 0;
+  // Transport avoids copying maintenance files. A partial source may lack old blobs, so copy its
+  // available objects and retry once if a file disappears during the copy.
+  const clone = () => run("clone", "-q", "--no-checkout", partial ? "--no-hardlinks" : "--no-local", "--", repo, cloneDir);
+  let cloned = clone();
+  if (partial && cloned.exitCode !== 0) cloned = clone();
+  if (cloned.exitCode !== 0) return `Git clone failed (${detail(cloned)})`;
+
+  const cloneGit = (...args: string[]) => run("-C", cloneDir, ...args);
+  // A commit named only in a reflog needs a protocol v2 fetch by object ID.
+  for (const [label, oid] of [["reviewed commit", commit], ["re-check base", since]] as const) {
+    if (!oid || cloneGit("cat-file", "-e", `${oid}^{commit}`).exitCode === 0) continue;
+    const fetched = cloneGit("-c", "protocol.version=2", "fetch", "-q", "--no-tags", "--no-recurse-submodules",
+      "--no-auto-maintenance", "--no-write-fetch-head", "--", repo, oid);
+    if (fetched.exitCode !== 0) return `Git could not fetch the ${label} ${oid} (${detail(fetched)})`;
+  }
+  const checkedOut = cloneGit("checkout", "-q", "--detach", commit);
+  if (checkedOut.exitCode !== 0) return `Git checkout of ${commit} failed (${detail(checkedOut)})`;
+}
+
 export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutcome> {
   const repo = realpathSync(request.repo), scratch = (request.scratch ?? []).map(dir => dir.replace(/\/+$/, ""));
   const directories = gitDirectories(repo);
@@ -507,9 +533,8 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     } else {
       // An implementation review runs in a private clone of the reviewed commit, with refs of its own.
       cloneDir = join(work, "clone");
-      const clone = Bun.spawnSync(["git", "clone", "-q", "--no-hardlinks", repo, cloneDir], { stdout: "pipe", stderr: "pipe" });
-      const checkout = clone.exitCode === 0 ? Bun.spawnSync(["git", "-C", cloneDir, "checkout", "-q", "--detach", commit], { stdout: "pipe", stderr: "pipe" }) : clone;
-      if (checkout.exitCode !== 0) return { status: "pending", reason: "the private review clone could not be prepared" };
+      const error = prepareReviewClone(repo, cloneDir, commit, request.since);
+      if (error) return { status: "pending", reason: `the private review clone could not be prepared (${error})` };
     }
     // Under the macOS boundary no reviewer process may write what the before-and-after check judges. The
     // profile is built from these resolved paths, after no scratch allow is shown to open a protected one.

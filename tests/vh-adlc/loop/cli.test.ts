@@ -27,7 +27,7 @@ function repo(files: Record<string, string>) {
   for (const [path, text] of Object.entries({ "docs/specs/f.md": "# F\n", ...files })) {
     mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text);
   }
-  git(root, "init", "-q", "-b", "main"); git(root, "config", "user.name", "t"); git(root, "config", "user.email", "t@example.invalid"); git(root, "add", "-A"); git(root, "commit", "-q", "-m", "f");
+  git(root, "init", "-q", "-b", "main"); git(root, "config", "user.name", "t"); git(root, "config", "user.email", "t@example.invalid"); git(root, "config", "maintenance.auto", "false"); git(root, "add", "-A"); git(root, "commit", "-q", "-m", "f");
   return { root, commit: git(root, "rev-parse", "HEAD") };
 }
 function cli(...args: string[]) { return cliWith({}, ...args); }
@@ -319,16 +319,33 @@ describe("implementation re-check", () => {
     expect(reviewPrompt(input)).not.toContain("- Re-check:");
   });
 
-  test("the review command passes --recheck and --since to the reviewer", () => {
+  test("the reviewer can diff the re-check base after an amend", () => {
     const stubDir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-recheck-")));
     made.push(stubDir);
     const stub = join(stubDir, "reviewer.sh"), seen = join(stubDir, "prompt.txt");
-    writeFileSync(stub, `#!/bin/bash\nprintf '%s' "$2" > ${seen}\ncommit=$(grep -o 'Commit: [0-9a-f]*' <<<"$2" | cut -d' ' -f2)\nprintf 'MODEL: %s\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$1" "$commit"\n`);
+    writeFileSync(stub, `#!/bin/bash
+set -e
+commit=$(sed -n 's/^- Commit: //p' <<<"$2")
+since=$(sed -n 's/^- Re-check: AC-03, changed since //p' <<<"$2")
+test -n "$since"
+git diff "$since" "$commit" -- docs/specs/f.md > "${seen}"
+printf 'MODEL: %s\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$1" "$commit"
+`);
     chmodSync(stub, 0o700);
-    const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n  implementation_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n` });
-    const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "implementation", "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", "--recheck", "AC-03", "--since", commit);
+    const { root, commit: since } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n  implementation_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n` });
+    writeFileSync(join(root, "docs/specs/f.md"), "# Revised feature\n");
+    git(root, "commit", "-qam", "amended", "--amend");
+    const commit = git(root, "rev-parse", "HEAD");
+    const args = ["review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "implementation",
+      "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", "--recheck", "AC-03", "--since"];
+    const run = cliWith(STUB.env, ...args, since.slice(0, 12));
     expect(run, run.stderr).toMatchObject({ code: 0, json: { status: "ready" } });
-    expect(readFileSync(seen, "utf8")).toContain(`- Re-check: AC-03, changed since ${commit}`);
+    expect(readFileSync(seen, "utf8")).toContain("+# Revised feature");
+
+    rmSync(seen);
+    const missing = cliWith(STUB.env, ...args, "0".repeat(since.length));
+    expect(missing, missing.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining("re-check base") } });
+    expect(existsSync(seen)).toBe(false);
   });
 });
 
