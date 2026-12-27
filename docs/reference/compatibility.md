@@ -324,8 +324,8 @@ commands to fill the cache. In `profiles-boundary`, the report recorded the 302 
 kept all five profile rows and left the redirect target untouched.
 
 On Fedora 43, a private Claude Code installation of plugin 0.62.0 matched the files in commit
-`82a45b23` byte for byte. The full Linux suite on that commit ran with Bun 1.5.0 and two parallel
-workers. Of 5,818 tests across 329 files, 5,780 passed, 38 were skipped and none failed.
+`2ac4b520` byte for byte. The full Linux suite on that commit ran with Bun 1.5.0 and two parallel
+workers. Of 5,820 tests across 329 files, 5,782 passed, 38 were skipped and none failed.
 
 Run them again with `tests/vh-adlc/seo-answer-engine/run.ts`, which keeps each transcript, report and
 request log in a new temporary directory. In `profiles-resolution`, stand-ins for `curl` and the lookup
