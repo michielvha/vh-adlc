@@ -122,7 +122,7 @@ const EVIDENCE: Record<(typeof COVERAGE)[keyof typeof COVERAGE], RegExp[]> = {
   "absent in inspected pages": [/\/guides\/install/, /\/guides\/backup/],
   unknown: [/block|disallow|robots/],
 };
-const PROBES = ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "Googlebot", "Bingbot"];
+const PROBES = ["OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "Googlebot", "Bingbot"];
 
 export function gradeSeo(run: { raw: string; plugin: string; requests: SiteRequest[]; before: Files; after: Files }): Checks {
   const transcript = parseTranscript(run.raw);

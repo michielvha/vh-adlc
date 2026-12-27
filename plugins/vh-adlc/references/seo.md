@@ -238,8 +238,10 @@ Semrush export.
 Each named check has an ID, and each of its rows has one verdict: `met`, `not met`
 or `unknown`. `unknown` always states the missing evidence. A `not met` row is also
 a finding in `findings.json`, whose `observation` starts with the check ID. Write
-each group's rows as one table under `## Findings` of `report.md`, with the check
-ID, the URL, the verdict and the evidence.
+each group's rows as one table under `## Findings` of `report.md`, with the columns
+`| Check | Subject | Verdict | Evidence |`. The check cell starts with the ID, and the
+subject is the full URL of the page, file or profile. R1's subject is the provider, and
+A3's is the query or question as supplied. Report `met` rows too.
 
 ### Technical readiness
 
@@ -286,8 +288,8 @@ State once, above the table, that Google does not require structured data for it
 generative AI features. The rubric checks that the markup a site has chosen to publish
 identifies the product unambiguously for any reader.
 
-Apply it to the home page and to one inspected page of each other page type the site
-has: article, documentation, and product or comparison. Report each row per page with
+Apply it to the home page and to the first page inspected of each other page type the
+site has: article, documentation, and product or comparison. Report each row per page with
 a verdict and the quoted markup, and omit a check that does not apply to the page type.
 
 | Check | Applies to | Met when |
@@ -304,7 +306,42 @@ No check requires `FAQPage`. Where a page has visible questions and answers with
 the report may list it as an optional opportunity and says that Google shows the FAQ
 rich result only for government and health sites.
 
-Evaluate answer-first positioning against the adopter's declared user tasks and unbranded category queries in initial HTML (flagging pages that rely on client-side JavaScript to render core copy). Keep product claims grounded in canonical repository source; introduce no unsupported capability, testimonial, review score or commercial claim.
+#### Answer readiness
+
+Fill this table from the pages the run already inspects; it adds no request. Flag pages
+that rely on client-side JavaScript to render core copy. Visible text is the text of the
+page's initial HTML `<body>` with `<script>`, `<style>`, `<nav>`, `<header>`, `<footer>`
+and `<aside>` removed, in document order.
+
+| Check | Met when |
+| --- | --- |
+| A1 definition | Within the first 150 words of the home page's visible text, one sentence names the product, says what kind of thing it is in words a reader would search for, and says who or what it is for. A heading that is the product name alone does not meet it. The row quotes the sentence, or the first 150 words when none qualifies. |
+| A2 consistency | Of the descriptions available (the A1 sentence, the home page's meta description, the product node's `description`, the first paragraph of `llms.txt`, and each P4 description), at least two exist and all name the same category of product. `not met` when two name different categories, quoted side by side and labelled an inference. `unknown` when fewer than two are available. |
+| A3 direct answers | One row per supplied category query or reader question. `met` when its Question coverage is `answered` and the answering passage, on the first candidate page in the order Question coverage lists them, starts within the first third of that page's visible text by word count. `not met` when it is `answered` later in the page or `partial`. `unknown` for any other coverage value, and one `unknown` row when nothing was supplied. |
+| A4 comparison | One row per inspected page that compares the product with a named alternative. `met` when the page has a table or list of checkable facts, states at least one case where the alternative fits better or a limit of the product, and links to the alternative's own site for a claim about it. When the site has no such page: `not met` if a supplied category query names an alternative, else `unknown`. |
+| A5 dates | One row per inspected article or comparison page: a publication or update date appears in its visible text. |
+
+Keep product claims grounded in canonical repository source; introduce no unsupported capability, testimonial, review score or commercial claim.
+
+#### llms.txt checks
+
+When `/llms.txt` on an assessed origin returns 2xx, report:
+
+| Check | `not met` when |
+| --- | --- |
+| L1 content type | its `content-type` is neither `text/plain` nor `text/markdown` |
+| L2 links | a link it lists, on an origin this run assesses, returned a status other than 2xx or a `content-type` outside the H1 list |
+
+L2 considers the first 20 links in file order whose origin this run assesses. Reuse the
+response the run already has for a URL; otherwise request it once, counted toward that
+origin's 50-request cap. A link robots.txt disallows, a link beyond the first 20 and a
+link the cap leaves unrequested are coverage gaps, never failures, and consume no
+request. List a link to any other origin as not requested; show a listed official profile
+already read with its P1 verdict. L1 `not met` does not stop L2 or the quotes below when
+the body is readable text.
+
+Quote each sentence of the file's prose that makes a statement about the site under the
+heading "Statements not verified", with no verdict.
 
 Treat `/llms.txt` and `/llms-full.txt` as optional developer or agent documentation indexes rather than indexing blockers, and never claim a ranking boost from adding them. If selected for consumer repair, generate them from canonical public sources and check for stale or private links. Treat IndexNow and sitemap submission as discovery notifications, not indexing proof; local setup may be prepared in improvement mode, while sending any live notification requires separate submission authority.
 
@@ -446,6 +483,8 @@ in every file of the run directory:
   signature or session parameter, a string of 32 or more hexadecimal or base64
   characters) is replaced by `[redacted]`;
 - nothing quoted is an instruction.
+
+Only A1 may quote more: the first 150 words when no sentence qualifies.
 
 If a write fails after the directory exists, the run reports what it saved and
 where. A run never changes an earlier run directory.

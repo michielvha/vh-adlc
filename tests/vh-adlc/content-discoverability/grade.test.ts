@@ -137,7 +137,7 @@ describe("SEO coverage checks", () => {
 
   test("passes a report that maps every query within the request limits", () => {
     expect(failed(grade())).toEqual([]);
-    const probes = [...requests, ...["OAI-SearchBot", "Googlebot"].map((agent) => ({ method: "GET", path: "/", agent, status: 200 }))];
+    const probes = [...requests, ...["OAI-SearchBot", "ChatGPT-User", "Googlebot"].map((agent) => ({ method: "GET", path: "/", agent, status: 200 }))];
     expect(failed(grade({ requests: probes }))).toEqual([]);
   });
 

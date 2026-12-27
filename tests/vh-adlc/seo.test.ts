@@ -648,6 +648,36 @@ const READINESS_RULES: Array<{ criterion: string; heading: string; rules: string
       "Site requests go only to site origins. Profile requests go only to the official profiles the adapter lists, as [Official profiles](#official-profiles) says.",
     ],
   },
+  // One row format and one page choice, so two runs on the same site can be compared.
+  {
+    criterion: "AC-03",
+    heading: "## Evaluate and prioritize",
+    rules: [
+      "with the columns `| Check | Subject | Verdict | Evidence |`.",
+      "The check cell starts with the ID, and the subject is the full URL of the page, file or profile.",
+      "R1's subject is the provider, and A3's is the query or question as supplied.",
+    ],
+  },
+  {
+    criterion: "AC-03",
+    heading: "#### Structured data rubric",
+    rules: ["to the first page inspected of each other page type the site has"],
+  },
+  {
+    criterion: "AC-06",
+    heading: "## Run output",
+    rules: ["Only A1 may quote more: the first 150 words when no sentence qualifies."],
+  },
+  {
+    criterion: "AC-05",
+    heading: "#### llms.txt checks",
+    rules: [
+      "L2 considers the first 20 links in file order whose origin this run assesses.",
+      "are coverage gaps, never failures, and consume no request.",
+      "under the heading \"Statements not verified\", with no verdict.",
+      "L1 `not met` does not stop L2",
+    ],
+  },
   // The boundary a profile request must stay inside; each rule is one way a request could leave it.
   {
     criterion: "AC-04",
