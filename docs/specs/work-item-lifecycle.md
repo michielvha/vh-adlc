@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Written on 2026-12-27; one spec review and the owner's answer to Q1 are open. Nothing is built."
+status_description: "Written on 2026-12-27; one spec review and the owner's answer to Q1 are open. A first version of start and finish exists with tests; the rest is not built."
 issue: null
 goal: "Whoever starts a work item records how it ends, and one command then ends everything it owns, on every host, without an agent having to remember it."
 covers:
@@ -40,11 +40,11 @@ When a merge happens, one command ends everything that merge contained, on all y
 chat, database and worktree end at once and only the branch waits for the release. If a new attempt replaces an old one, the
 old one ends with it.
 
-If the agent forgets, the plugin's hooks catch it. The next chat activity on that host does the cleanup. An orchestrator that tries to stop
+If the agent forgets, the plugin's hooks catch it. The next activity on that host of a chat from the same orchestrator does the cleanup. An orchestrator that tries to stop
 while its own finished work is still open is told once which command to run. That is a reminder; the status command is the proof.
 It shows all hosts, what is left and why, and what waits for your decision.
 
-Nothing is forced. Changed files, unknown files and work in use are kept, with the reason. A branch that is dropped or
+Nothing is forced. Changed files and work in use are kept, with the reason. A branch that is dropped or
 replaced can be brought back. Things nobody registered are reported and never removed.
 
 Finished Codex chats are archived by the program. For Claude chats I found no public command for that, so the program gives the
@@ -57,8 +57,8 @@ Of the 83 fixed rules an orchestrator follows from memory now, 35 go away. The r
 one of them: a start is refused when the host is full or the limit of running chats is reached. This also replaces
 the workstream check you accepted on 2026-12-25.
 
-One choice is yours: which ignored files may disappear without asking (Q1). The hooks and archiving were tried in
-small tests; nothing of the feature is built. Accepting this allows building it on its branch. Merging, releasing and installing need
+One choice is yours: what happens to a local file, such as `.env`, in a finished worktree (Q1). The hooks and archiving were tried in
+small tests. A first version of `start` and `finish` exists with tests; the hooks, `status`, `adopt` and the guides do not. Accepting this allows building it on its branch. Merging, releasing and installing need
 your word separately.
 
 ### Background
@@ -116,6 +116,7 @@ Limits:
 - Not handled: a forge other than GitHub. There only ancestry on the default branch proves a merge.
 - Not handled: proof that a Claude chat is archived. The program sees only that it no longer runs on its host.
 - Not handled: a branch rewritten before its merge that nobody recorded as replaced. `status` shows it as open.
+- Not handled: a hand-edited file inside a path the repository lists as disposable. Listing the path says that everything in it can be made again.
 - Not handled: a second store for owner questions. A question without an issue goes as a comment on the workstream's tracking issue, which gets the label.
 
 ## Design
@@ -126,13 +127,13 @@ Limits:
 | --- | --- |
 | Work item | One piece of work and everything made for it: chats, resources, a worktree and a branch |
 | Ending | How an item ends: `merge`, `chat` or `word` |
-| Owner of an item | The chat that started it, usually the orchestrator |
+| Responsible chat | The chat that started the item, usually the orchestrator, or the one that took it over |
 | Resource | Something a repository's own command makes for an item, such as a test database |
 
 ### The record
 
 Each item has one JSON file on its host, in `${XDG_STATE_HOME:-~/.local/state}/vh-adlc/items/<owner>-<repository>/`. It holds the name,
-purpose, ending, owner, checkout, worktree, branch, starting commit, chats, resources, and where set the parent, the item it
+purpose, ending, responsible chat, checkout, worktree, branch, starting commit, chats, resources, and where set the parent, the item it
 replaces, the pull request or issue it waits for, and the recorded word. Everything Git or GitHub knows is read each time and never written
 there. The file is outside the repository, because it names hosts and paths.
 
@@ -143,13 +144,13 @@ is merged and the checks that keep a worktree come from `scripts/branches/branch
 
 | Command | What it does |
 | --- | --- |
-| `start <name> --purpose <text>` | Refuses when `capacity.sh` says blocked or the owner already has `max_running` items with a live chat. Writes the file, then makes the worktree and branch from the fetched default branch, locks the worktree with the purpose as reason, and runs the resource commands. `--here` registers the present worktree. Also: `--base`, `--ends merge\|word`, `--resource`, `--replaces <item>`, `--waits <url>`, `--host` |
-| `finish <name>` | Ends one item whose work is proven merged |
-| `finish --merged` | Ends every item on this host whose work is proven merged. `--hosts` does it on all hosts |
+| `start <name> --purpose <text>` | Refuses when `capacity.sh` says blocked or the responsible chat already has `max_running` items with a live chat. Writes the file, then makes the worktree and branch from the fetched default branch, locks the worktree with the purpose as reason, and runs the resource commands. `--here` registers the present worktree. Also: `--base`, `--ends merge\|word`, `--resource`, `--replaces <item>`, `--waits <url>`, `--host` |
+| `finish <name>` | Ends one item whose ending is proven |
+| `finish --ready` | Ends every item on this host whose ending is proven. `--hosts` does it on all hosts |
 | `finish <name> --into <parent>` | When the parent's branch contains the item's last commit: ends all but the branch, which ends with the parent |
-| `finish <name> --word <text>` | Ends an item by a recorded word: done, or dropped by the owner |
+| `finish <name> --word <text>` | Ends an item by a recorded word: done, or dropped. Only the responsible chat can |
 | `finish --archived <chat>` | Records that the agent archived a Claude chat. Refused while the chat still runs |
-| `set <name>` | Changes the purpose, ending, owner, parent, what it replaces or what it waits for. `set --owner-from <chat>` takes over the items of a former orchestrator |
+| `set <name>` | Changes the purpose, the ending or what it waits for. Only the responsible chat can. `set --take-from <chat>` takes over the items of a former orchestrator, and the record says so |
 | `status` | Reads everything and changes nothing. `--hosts` includes all hosts |
 | `adopt` | Lists the unregistered worktrees in groups and writes the list to a file. `adopt --from <file>` registers what a person decided there. It removes nothing |
 
@@ -159,33 +160,39 @@ after 10 seconds and holds up nothing.
 
 ### What finish does
 
-An item with the ending `merge` is proven when its last commit is in a merged pull request of its branch or on the default branch. The
-branch must also have a commit of its own, made after the starting commit according to its reflog. So a fresh branch is never taken
-for a finished one, and the 7 days that `branches.ts` waits are not needed.
+An item with the ending `merge` is proven when its last commit is in a merged pull request of its branch or on the default branch. On the
+default branch counts only when the branch's reflog shows a commit made there. So a fresh branch is never taken for a finished one,
+and the 7 days that `branches.ts` waits are not needed. A merged pull request also counts when the commits were pushed from another host.
 
-`finish` then goes through these steps. Each checks first whether it is already done.
+`finish` reads everything it needs before it removes anything: the proof, the state of the worktree, and the chats. A failed read keeps
+the whole item. Then it writes the proven ending and its commit into the record, so a run that was cut off goes on without the branch. After that
+it goes through these steps, and each can be repeated. A failure stops there, and the record keeps the rest.
 
 1. **Chats.** A Codex chat without a running turn is archived with `codex archive`, and its place in the archive is checked. A Claude chat is named
    with the exact ID for the archive tool. While a chat runs, the item stops here.
-2. **Resources.** The repository's `remove` command of each resource, in the worktree.
-3. **Worktree.** Kept when it has changed or untracked files, a process inside, or any other reason in `branches.ts`. Ignored files: see
-   Q1. Otherwise it is unlocked and removed with plain `git worktree remove`; a refusal locks it again.
+2. **Resources.** The repository's `remove` command of each resource. It is always run, also when an earlier run did it already.
+3. **Worktree.** Kept when it has changed or untracked files, a process inside, or any other reason in `branches.ts`. Ignored files the
+   repository lists go with it; for the others see Q1. Otherwise it is unlocked and removed with plain `git worktree remove`; a refusal locks it again.
 4. **Branch.** A merged branch is deleted locally and on GitHub under the present rules. A dropped or replaced one is first kept under
-   `refs/vh-adlc/ended/<name>`, so `git branch <name> refs/vh-adlc/ended/<name>` brings it back. These refs are never removed.
+   `refs/vh-adlc/ended/<name>/<commit>`. `finish` prints the `git branch` command that brings it back. These refs are never removed.
 5. **Record.** The file goes when nothing is left. While a Claude chat is not recorded as archived, only that remains.
 
 When an item ends, `finish` also ends the item it replaces and the items that went into it. It prints what it removed, kept and could not
-read, and exits 1 when something is left. A failed read is never a proof. Two runs at once exclude each other per item.
+read, and exits 1 when something is left. Two runs at once exclude each other per item. A name without a record is reported as unknown and changes nothing.
 
 An item with the ending `chat` is the worktree a harness made for a chat. It ends when that chat is archived and the branch has no commit of its own;
-with own commits its ending becomes `merge`. An item with the ending `word` never ends by itself.
+with own commits its ending becomes `merge`. `finish --ready` includes it. An item with the ending `word` never ends by itself: `start --replaces` and
+`finish --into` refuse it.
 
 ### Settings
 
 `.vh-adlc/items.yaml`, read from the default branch on `origin`, so a branch cannot change what runs. The file is what turns the feature on in a
-repository. Fields: `schema_version`; `resources`, each with a name and a `create` and a `remove` command that run with
-`VH_ADLC_ITEM` set and must be safe to repeat; `disposable`, the ignored paths that may go; `max_running`, default 3; and `worktrees`, the folder for
+repository. Fields: `schema_version`; `resources`, each with a name and a `create` and a `remove` command that must be
+safe to repeat; `disposable`, the ignored paths that may go; `max_running`, default 3; and `worktrees`, the folder for
 new ones.
+
+The resource commands run in the repository's main checkout, never in the item's worktree, so a branch under review cannot bring its own version of
+a script. They get `VH_ADLC_ITEM` and `VH_ADLC_WORKTREE`.
 
 ### Hooks
 
@@ -194,11 +201,11 @@ new ones.
 | Hook | What it does |
 | --- | --- |
 | `SessionStart` | In a worktree of an adopted repository: adds the chat to the item, or registers the worktree with the ending `chat`. Tells the chat its item and purpose, and whether another live chat works there |
-| `PostToolUse`, after `gh pr merge` or `git push` | If this chat owns items, starts `finish --merged --hosts` in the background |
-| `Stop` | If this chat owns or belongs to items: when a finished one is still open and the chat can do something about it, refuses once and names the exact command. It never refuses twice in one turn |
+| `PostToolUse`, after `gh pr merge` or `git push` | If this chat is responsible for items, starts `finish --ready --hosts` in the background |
+| `Stop` | If this chat is responsible for items or belongs to one: when a finished one is still open and the chat can do something about it, refuses once and names the exact command. It never refuses twice in one turn |
 
-`SessionStart` and `Stop` also start `finish --merged` in the background for the items of the same owner. That covers a merge in the
-browser and a forgotten command. In a repository without the settings file, or a chat without items, a hook says nothing and ends.
+`SessionStart` and `Stop` also start `finish --ready` in the background for the items of the same responsible chat. That covers a merge in the
+browser and a forgotten command. Items of a chat that is gone wait in `status` until another chat takes them over. In a repository without the settings file, or a chat without items, a hook says nothing and ends.
 The hooks read only local files and refs, and any fetch happens in the background. A failure in a hook is written to a log beside the records and
 never holds up a chat. In Codex the user trusts the hooks once with `/hooks`; `status` says when they are not trusted.
 
@@ -209,10 +216,14 @@ never holds up a chat. In Codex the user trusts the hooks once with `/hooks`; `s
 - **Finished, not cleaned**: with the reason and the next command.
 - **Open**: with the purpose, whether a chat is live or waits on a permission prompt, and from the forge: conflict, failing checks, a pull
   request closed without a merge, and a cleared `--waits`. Unpushed commits and changed files of an item without a live chat are counted.
-- **Without an owner**: worktrees nobody registered.
+- **Not registered**: worktrees without a record.
 - **Waits for the owner**: open issues and pull requests with the `needs-decision` label (`scripts/labels/vocabulary.json`), with the line that starts
   with `Reply:` in the newest comment that has one. When nothing else is left, it says so: "Everything left waits for you."
-- **Not read**: hosts, chats, hooks or forge reads that failed. Then the result is `incomplete`, never `clean`.
+- **Not read**: hosts, chats, hooks or forge reads that failed. Then the result is `incomplete`, never `clean`. A host without the `claude` command and
+  without its session folder has no Claude chats; with the folder alone, its chats are not read.
+
+`adopt` puts a worktree in the first group that fits: changed files, on main, probably replaced, work of its own. Its list holds each last commit, and
+`adopt --from` refuses an entry whose commit or files changed since.
 
 ### Workstream check
 
@@ -241,25 +252,26 @@ An orchestrator may still keep notes where it likes. No rule depends on them.
 
 ### Authority
 
-Starting an item authorises ending it: `references/authority.md` gets a row that lets `finish` remove what the record names, under the proofs above. A
-word that drops work is the owner's, and the record holds it. For `adopt` the person's edited list is the word. Archiving stays limited to the
+Starting an item authorises ending it: `references/authority.md` gets a row that lets `finish` remove what the record names, under the proofs above. Dropping
+work needs the project owner's word. The record holds that text with the chat and the time; the program cannot prove who said it. For `adopt` the person's edited list is the word. Archiving stays limited to the
 chats in the records. The plan and digest of `references/branches.md` stay for everything that is not an item.
 
 ## Acceptance Criteria
 
 - [ ] AC-01: After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host, except a Claude chat, which it names by ID.
 - [ ] AC-02: A `start` or `finish` that is cut off after any step and run again ends in the same state as one that was not.
-- [ ] AC-03: `finish` keeps, and names with the reason, a worktree with changed, untracked or not disposable ignored files or with a process inside; a branch without a proven merge; and a new branch without its own commits. A failed read keeps everything.
-- [ ] AC-04: An item that ends by a word, and a worktree nobody registered, are never removed by a merge, a hook or `finish --merged`.
-- [ ] AC-05: `finish --into` ends chat, resources and worktree and keeps the branch until the parent ends. The end of an item also ends the item it replaces, and a dropped or replaced branch can be brought back with its commits.
-- [ ] AC-06: After a merge, the items on every reachable host end without a further command from the agent: at once where the merging chat owns them, otherwise at the next chat activity on that host. A host that does not answer is reported.
-- [ ] AC-07: An owning chat that ends its turn while a finished item is open is refused once with the exact command, in Claude Code and in Codex, and then can end.
+- [ ] AC-03: `finish` keeps, and names with the reason, a worktree with changed or untracked files or with a process inside; a branch without a proven merge; and a new branch without its own commits. A read that fails before the first removal keeps everything.
+- [ ] AC-04: An item that ends by a word, and a worktree nobody registered, are never removed by a merge, a hook, a relation to another item or `finish --ready`.
+- [ ] AC-05: `finish --into` ends chat, resources and worktree and keeps the branch until the parent ends. The end of an item also ends the item it replaces, and a dropped or replaced branch can be brought back with its commits, also when its name was used twice.
+- [ ] AC-06: After a merge, the items on every reachable host end without a further command from the agent: at once when the merging chat is responsible for them, otherwise at the next activity on that host of a chat with the same responsible chat. A host that does not answer is reported.
+- [ ] AC-07: A responsible chat that ends its turn while a finished item is open is refused once with the exact command, in Claude Code and in Codex, and then can end.
 - [ ] AC-08: A chat without items gets no output from the hooks, and each hook ends within 200 ms with 100 records on the host.
-- [ ] AC-09: `status --hosts` shows every item, every worktree without an owner and every open owner decision with its reply, and is `clean` only when everything was read and nothing is left.
-- [ ] AC-10: The whole of `start`, `finish` and `status` works from a Codex chat on a host where Claude Code cannot run.
+- [ ] AC-09: `status --hosts` shows every item, every worktree without a record and every open owner decision with its reply, and is `clean` only when everything was read and nothing is left.
+- [ ] AC-10: The whole of `start`, `finish` and `status` works from a Codex chat when Claude has no allowance left, and on a host without Claude Code. Only the archiving of Claude chats waits.
 - [ ] AC-11: `adopt` puts every unregistered worktree in exactly one of the groups "on main", "probably replaced", "work of its own" and "changed files", registers only what the person's list says, and removes nothing.
 - [ ] AC-12: `start` refuses on a blocked capacity check and above `max_running`.
 - [ ] AC-13: `references/orchestrate.md` no longer holds the 35 rules named above, and still holds the other 48.
+- [ ] AC-15: The changelog names the retired rules, the replaced workstream check and what an orchestrator does instead.
 - [ ] AC-14: A new adopter gets this by installing the plugin, adding the settings file and, in Codex, trusting the hooks; the guides use the terms of Words with the same meaning.
 
 ## Test Plan
@@ -269,17 +281,18 @@ The tests use a temporary repository with a local bare remote, a stand-in for `g
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | `tests/vh-adlc/items/finish.test.ts`: merge commit, fast-forward and squash through a pull request; then compare worktrees, refs, the resource's marker file, the archive calls and the records with the state before `start` |
-| AC-02 | The same file: stop the process after each step in turn, run again, compare the end state |
-| AC-03, AC-04 | The same file: one case for each kept reason, a `word` item and an unregistered worktree whose commits are on main, and a `gh` that fails; expect all of them untouched and named |
-| AC-05 | The same file: a child in a parent, the parent merged later; a replaced item; restore the branch and compare its commit |
-| AC-06 | `tests/vh-adlc/items/hooks.test.ts` with two hosts and one that hangs. Once by hand on two real hosts with a merged test pull request |
+| AC-01 | `tests/vh-adlc/items/finish.test.ts`: merge commit, fast-forward, squash through a pull request, and a pull request pushed from another host whose remote branch is gone; then compare worktrees, refs, the resource's marker file, the archive calls and the records with the state before `start` |
+| AC-02 | The same file: stop before and after each command in turn, run again, compare the end state |
+| AC-03, AC-04 | The same file: one case for each kept reason, a `word` item, also in both relations, an unregistered worktree whose commits are on main, a failing `gh` and a failing worktree read after the proof; expect all of them untouched and named. A branch with its own version of the resource script: that version never runs |
+| AC-05 | The same file: a child in a parent, the parent merged later; a replaced item; two drops under one name; restore each branch and compare its commit |
+| AC-06 | `tests/vh-adlc/items/hooks.test.ts` with two hosts and one that hangs, and with an archived harness worktree without commits. Once by hand on two real hosts with a merged test pull request |
 | AC-07 | The same file for the hook's answers. Once by hand in each harness, as in Background |
 | AC-08 | The same file: 100 records, 20 runs of each hook, the slowest within 200 ms; empty output for a chat without items and for a repository without the settings file |
 | AC-09, AC-12 | `tests/vh-adlc/items/status.test.ts` and `start.test.ts`: one case for each line of Status and each refusal; a run changes no ref, file or record |
-| AC-10 | The tests of AC-01 with no `claude` on `PATH`, and once by hand in a Codex chat |
-| AC-11 | `tests/vh-adlc/items/adopt.test.ts`: one worktree of each group, an edited list, and equal worktrees and refs before and after |
+| AC-10 | The tests of AC-01 and `status` with no `claude` on `PATH`, with and without its session folder, and once by hand in a Codex chat |
+| AC-11 | `tests/vh-adlc/items/adopt.test.ts`: one worktree of each group, one that fits two, a checkout changed after the list was written, an edited list, and equal worktrees and refs before and after |
 | AC-13 | `tests/vh-adlc/check.test.ts` reads the table above: retired rules must be absent, the others present |
+| AC-15 | Read the entry against The rules in orchestrate.md and Workstream check |
 | AC-14 | Follow the installation guide in a fresh home directory for each harness; read the guides against Words |
 
 ## Tasks
@@ -288,17 +301,18 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: Which ignored files may disappear with a finished worktree, without asking you?
+### Q1: What happens to an ignored file that the repository does not list as disposable?
 
-**Recommendation:** A. It cleans up nearly everything once the list is right, and a file nobody thought of is kept.
+A repository lists what can always go, such as `node_modules`. This is about the rest, for example a `.env` file.
+
+**Recommendation:** B. Every finished worktree really goes, and nothing is lost.
 
 | Option | You get | It costs |
 | --- | --- | --- |
-| **A. Only those the repository lists** | `node_modules`, build output and scratch go. A forgotten `.env` or key file is kept, and you see its name | You keep a short list per repository; a new kind of build output keeps worktrees until it is added |
-| **B. All of them** | Every finished worktree goes, no list | A local file that exists nowhere else can be lost for good |
+| **A. Keep the worktree** | The file stays where it was, and `status` names it | A finished worktree stays until somebody looks at it |
+| **B. Move the file to one folder** | The worktree goes. The file waits in `~/.local/state/vh-adlc/saved/<item>/`, and `status` shows how much is there | Copies of local settings and keys stay in that folder until you empty it |
 
-**Why this is yours:** it weighs a clean host against losing a file that only you know the value of. 66 of the 86 worktrees hold ignored
-files.
+**Why this is yours:** it decides where your local settings and keys may stay. 66 of the 86 worktrees hold ignored files.
 
 ## Review Log
 
