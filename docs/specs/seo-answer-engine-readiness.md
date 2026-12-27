@@ -675,6 +675,7 @@ None.
 | 2026-12-26 | R-2 | spec | `3e52823a` | gpt-6.2-sol | procedural | Advisory pass on the packaging revision: 6 findings, all should-fix |
 | 2026-12-26 | R-2 | spec | `cc25a998` | n/a | n/a | accepted by owner |
 | 2026-12-27 | R-3 | implementation | `7884312a` | gpt-6.2-sol | procedural | AC-09 met; AC-01 and AC-08 not met; AC-02 to AC-07 untested |
+| 2026-12-27 | R-4 | spec | `052506ae` | gpt-6.2-sol | procedural | Advisory pass on the offline-start revision: 3 findings, all should-fix |
 
 ### R-1
 
@@ -866,6 +867,29 @@ EVIDENCE: The skill requires `scripts/ensure-vh-adlc.sh` before assessment. With
 CRITERION: AC-09 All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide describes the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement and the check groups, the compatibility record names each trial, the request boundary and the curl requirement, and the changelog entry names the curl requirement and the profile requests.
 VERDICT: met
 EVIDENCE: In a temporary clone I fetched `origin/main` at `0cc6904e58162c20ecaade44338fbeaa36435f78`. All three manifests there were 0.61.0. The candidate's three were 0.62.0 and `scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main HEAD` exited 0. Claude Code 2.1.332 installed `vh-adlc@vhco-tools` from the local marketplace into a temporary profile and recorded the target SHA and 0.62.0. `cmp` and comparisons with `git show HEAD` matched the installed procedure, agent and skill byte for byte. `bun test tests/vh-adlc/seo.test.ts` passed the check-ID, version and documentation assertions. I read the SEO sections of both guides and found the required topics and all ten trial names. `git log --format=%s origin/main..HEAD` contained the exact Packaging subject once. This verifies the candidate installation and documentation, not the recorded trial outcomes or publication.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Scope; Design > Start order and Failure paths; AC-08; Test Plan > AC-08; Tasks T15 and T16
+EVIDENCE: The cold-start trial empties the Linux cache, but `plugins/vh-adlc/scripts/ensure-vh-adlc.sh:93-114` accepts a verified binary on PATH before checking that cache. `tests/vh-adlc/seo-answer-engine/run.ts:139-141` preserves the caller's PATH. On a machine with the locked binary installed there, a correct session can reach `knowledge --offline` and stop for missing pages without asking the owner to install the binary. The trial requires both setup commands. Conversely, a session that starts site requests whenever the binary is present, even with missing pages, can pass every planned trial.
+PROPOSAL: Isolate PATH for the missing-binary trial. Add a separate trial with a verified binary and one required page missing, and check that the session stops before any request or write and gives the owner the command to cache that page.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Evidence from pages and headers and Answer readiness; AC-06; Test Plan > AC-06; Tasks T6
+EVIDENCE: Design limits quotes to 300 characters, while the revised AC-06 proof requires the first 150 words for a failed A1. Even 150 three-letter words separated by spaces take 599 characters. `plugins/vh-adlc/references/seo.md:497` and T6 already name an A1 exception. A run that obeys the spec's character limit can fail the proof.
+PROPOSAL: State the A1 exception in Design and apply the same redaction rules to the longer quote.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Official profiles and native trials; AC-04; Test Plan > AC-04
+EVIDENCE: The revised eligibility rule rejects a host if any returned address is private. The resolution trial gives each lookup either one address or none. A run that checks only the first address and requests a profile whose lookup returns a public address followed by a loopback address passes the trial.
+PROPOSAL: Add a hostname with that mixed result and require a coverage gap with no curl call, including for robots.txt.
 
 ## Sources
 
