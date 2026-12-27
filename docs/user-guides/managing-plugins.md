@@ -1,7 +1,7 @@
 ---
 title: "Managing plugins"
 description: "Update, reinstall and uninstall vh-adlc and the other vhco-tools plugins."
-nav_order: 3
+nav_order: 8
 ---
 
 # Managing plugins

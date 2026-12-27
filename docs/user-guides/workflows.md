@@ -28,11 +28,14 @@ without a new CLI or plugin release.
 | --- | --- |
 | A question | The agent inspects the source and answers. A saved artifact needs a request. |
 | Visual learning | Explicitly request a [deep dive](#visual-deep-dive). Explore a system through visuals at your own pace. |
-| Diagnosis | [Investigate](../reference/operations.md#vh-adlc-investigate) and report. A report-only request never becomes a fix. |
+| Diagnosis | [Investigate](investigating-a-problem.md) and report. A report-only request never becomes a fix. |
 | Documentation edit | The agent edits the document and checks it. No feature document is needed to store prose. |
 | Small maintenance | The agent keeps the public contract, writes a short task record, runs the checks and gets an independent review. |
 | New capability or wider change | A [feature document](../concepts/feature-documents.md) with acceptance, tests, reviews and binary gates. |
-| Backlog triage | Issues are verified against source and ranked; tracker changes wait for your approval of the exact batch. |
+| Backlog triage | [Triage](triaging-a-backlog.md): issues are verified against source and ranked; tracker changes wait for your approval of the exact batch. |
+| Several features at once | [Orchestrate](orchestrating-sessions.md) one sub-session per issue. |
+| Work across repositories | [GitHub Projects](planning-with-github-projects.md) shows one board and recommends what is next. |
+| Learning from a session | [A retrospective](running-a-retrospective.md) proposes better instructions, checks and tools. |
 | Dependency and security sweep | [Maintenance](#dependency-and-security-maintenance) reports first, then repairs what you select. |
 | Persistent code audit | [Audit](#persistent-codebase-audit) keeps a finding ledger and repairs what you select. |
 | Documentation checks | [Impact](#documentation-impact) for a change, [truth](#documentation-truth-review) for claims, [drift](#documentation-drift) for the whole corpus. |

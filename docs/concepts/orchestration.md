@@ -11,6 +11,8 @@ session into the orchestrator: it admits work the host can carry, keeps a ledger
 and closes sessions without losing their work. Each sub-session still runs its own operations and gates.
 The orchestrator changes no feature status itself.
 
+To start one, follow [orchestrate many sessions](../user-guides/orchestrating-sessions.md).
+
 ```mermaid
 flowchart TB
   owner([You]) <-->|batched questions,<br/>your answers| orch[Orchestrator session]
