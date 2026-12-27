@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised on feat/seo-answer-engine-readiness to bring the offline start and two shared references into scope, with the findings of spec review R-4 applied; waits for the owner's renewed acceptance."
+status: planned
+status_description: "Accepted again by the owner on 2026-12-27 at 13cb2e28; implementation continues on feat/seo-answer-engine-readiness with T12 to T18."
 issue: null
 branch: feat/seo-answer-engine-readiness
 goal: "A vh-adlc-seo assessment reports whether a site describes its product clearly enough for an answer engine to identify it: its entity markup, its official profiles on other hosts, its machine-readable files and three of their response headers, its user-fetcher access and its answer content, each as a named check with evidence."
@@ -683,6 +683,7 @@ None.
 | 2026-12-26 | R-2 | spec | `cc25a998` | n/a | n/a | accepted by owner |
 | 2026-12-27 | R-3 | implementation | `7884312a` | gpt-6.2-sol | procedural | AC-09 met; AC-01 and AC-08 not met; AC-02 to AC-07 untested |
 | 2026-12-27 | R-4 | spec | `052506ae` | gpt-6.2-sol | procedural | Advisory pass on the offline-start revision: 3 findings, all should-fix |
+| 2026-12-27 | R-4 | spec | `13cb2e28` | n/a | n/a | accepted by owner |
 
 ### R-1
 
