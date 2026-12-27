@@ -302,6 +302,22 @@ describe("reviewer processes", () => {
       cleanup: async () => ({ confirmed: false, survivors: [4242] }) });
     pending(outcome, "cleanup");
   });
+
+  routed("cancellation during cleanup discards a successful reply and names surviving reviewers", async () => {
+    const { root, commit } = repository();
+    const cancellation = new AbortController();
+    const request = { repo: root, commit, kind: "implementation" as const, document: "docs/specs/feature.md",
+      route: { model: "gpt-6.1-sol", argv: [stub("", ok(commit)), "{prompt_file}"] }, prompt: "p", timeoutMs: 5_000,
+      signal: cancellation.signal,
+      cleanup: async () => {
+        cancellation.abort("SIGTERM");
+        return { confirmed: false, survivors: [4242] };
+      } };
+    const outcome = await runReviewRoute(request);
+    pending(outcome, "SIGTERM");
+    pending(outcome, "4242");
+    expect(outcome).not.toHaveProperty("reply");
+  });
 });
 
 describe("file-only spec reviews read the committed export", () => {
