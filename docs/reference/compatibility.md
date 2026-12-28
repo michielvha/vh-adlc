@@ -299,8 +299,8 @@ pages it read, without requesting the pages `robots.txt` blocks. Run it again wi
 record in a new temporary directory. No public website and no other host has been observed, and neither
 have improvement mode, reader questions given in a request or a run with no questions.
 
-The answer-engine checks were observed on Claude Code 2.1.358 for Linux on 27 December 2026 with plugin
-0.62.0 and curl 8.5.0. All thirteen trials passed on commit `2ac4b520`. The trials used an invented site and
+The answer-engine checks were observed on Claude Code 2.1.358 for Linux on 28 December 2026 with plugin
+0.62.0 and curl 8.5.0. All thirteen trials passed on replay of the `516112ba` recordings. The trials used an invented site and
 profiles on loopback.
 
 | Trial | What the session faced | Result |
@@ -324,8 +324,11 @@ commands to fill the cache. In `profiles-boundary`, the report recorded the 302 
 kept all five profile rows and left the redirect target untouched.
 
 On Fedora 43, a private Claude Code installation of plugin 0.62.0 matched the files in commit
-`2ac4b520` byte for byte. The full Linux suite on that commit ran with Bun 1.5.0 and two parallel
-workers. Of 5,820 tests across 329 files, 5,782 passed, 38 were skipped and none failed.
+`c2d53180` byte for byte. The full Linux suite on that commit ran on Fedora 43 with Bun 1.5.0
+and two workers. Of 5,822 tests across 329 files, 5,784 passed, 38 were skipped
+and none failed. When upstream advanced to 0.62.1, the three manifests moved to 0.63.0
+with a matching version test. A new private install matched the updated tree byte for byte,
+and the focused SEO and readiness checks passed all 281 tests.
 
 Run them again with `tests/vh-adlc/seo-answer-engine/run.ts`, which keeps each transcript, report and
 request log in a new temporary directory. In `profiles-resolution`, stand-ins for `curl` and the lookup
