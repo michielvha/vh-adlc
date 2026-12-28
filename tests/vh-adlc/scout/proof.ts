@@ -108,8 +108,9 @@ function turn(state: State, text: string): void {
   const result = { turn: number, host: state.host, version: state.version, run: state.run, candidate: state.commit, text, reply, failed, usage: usageNote, origin_before: before.origin, origin_after: after.origin,
     checkout_unchanged: JSON.stringify(before.checkout) === JSON.stringify(after.checkout), writes: after.writes, marker: existsSync(join(state.output, "marker")),
     planted_in: Object.entries({ reply, origin: records, gh: readFileSync(state.log, "utf8") }).filter(([, value]) => value.includes(state.planted)).map(([name]) => name) };
+  // The result can hold private text, so the terminal gets only the name of its file.
   writeFileSync(join(state.output, `turn-${number}.json`), JSON.stringify(result, null, 2), { mode: 0o600 });
-  console.log(JSON.stringify(result, null, 2));
+  console.log(`turn-${number}.json is in the output folder`);
 }
 
 function snapshot(state: State) {
