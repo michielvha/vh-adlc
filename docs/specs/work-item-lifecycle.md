@@ -290,8 +290,8 @@ chats in the records. The plan and digest of `references/branches.md` stay for e
       Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: met. R-4 at `88c89958`: met. R-5 at `27863c7f`: met.
 - [x] AC-15: The changelog names the retired rules, the replaced workstream check and what an orchestrator does instead.
       Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: met. R-4 at `88c89958`: met. R-5 at `27863c7f`: met.
-- [x] AC-14: A new adopter gets this by installing the plugin, adding the settings file and, in Codex, trusting the hooks; the guides use the terms of Words with the same meaning.
-      Evidence: R-2 at `69029e6e`: not verified. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not verified. R-5 at `27863c7f`: not verified. By hand on 2026-12-27 (T10): in a fresh home, Codex and Claude Code each installed the plugin from the branch and listed the three hooks, and Codex trusted them in `/hooks`. An installation from the released marketplace is not checked. R-5 found that the definitions match Words and that the settings examples parse. No reviewer has repeated the check by hand. No independent reviewer has seen the fixes after `27863c7f`.
+- [ ] AC-14: A new adopter gets this by installing the plugin, adding the settings file and, in Codex, trusting the hooks; the guides use the terms of Words with the same meaning.
+      Evidence: R-2 at `69029e6e`: not verified. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not verified. R-5 at `27863c7f`: not verified. By hand on 2026-12-27 (T10): in a fresh home, Codex and Claude Code each installed the plugin from the branch and listed the three hooks, and Codex trusted them in `/hooks`. The installation from the released marketplace, which the guide describes, can only be checked after the release, so this stays open until then. R-5 found that the definitions match Words and that the settings examples parse. No reviewer has repeated the check by hand. No independent reviewer has seen the fixes after `27863c7f`.
 
 ## Test Plan
 
