@@ -10,7 +10,7 @@ test("generic framework discovery resolves the existing canonical lifecycle and 
   expect(metadata.name).toBe("vh-adlc");expect(typeof metadata.description).toBe("string");expect(metadata).not.toHaveProperty("model");expect(metadata).not.toHaveProperty("allowed-tools");
   const links=[...skill.matchAll(/\]\(([^)]+)\)/g)].map(match=>resolve(dirname(path),match[1]));
   for(const name of["lifecycle.md","authority.md","loop.md"]){const target=resolve(plugin,"references",name);expect(links).toContain(target);expect(readFileSync(target,"utf8").length).toBeGreaterThan(0);}
-  expect(readdirSync(resolve(plugin,"skills"))).toHaveLength(23);
+  expect(readdirSync(resolve(plugin,"skills"))).toHaveLength(24);
 });
 
 test("native skill discovery exposes triage with one harness-neutral canonical procedure", () => {
@@ -19,7 +19,7 @@ test("native skill discovery exposes triage with one harness-neutral canonical p
   const metadata = Bun.YAML.parse(match![1]) as Record<string, unknown>;
   expect(metadata.name).toBe("vh-adlc-triage"); expect(metadata).not.toHaveProperty("model"); expect(metadata).not.toHaveProperty("allowed-tools");
   expect(skill).toContain("references/triage.md"); expect(skill).toContain("references/lifecycle.md");
-  const nonEngineering = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff", "seo", "deep-dive", "clean", "orchestrate"].map((name) => `vh-adlc-${name}`);
+  const nonEngineering = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff", "seo", "deep-dive", "clean", "orchestrate", "jobs"].map((name) => `vh-adlc-${name}`);
   const names = readdirSync(resolve(plugin, "skills")).filter((path) => path.startsWith("vh-adlc-") && !nonEngineering.includes(path));
   expect(names).toHaveLength(11);
 
@@ -52,13 +52,13 @@ test("public guides agree on engineering and content operations, runtime needs a
   // The operations reference now carries the full list the workflows guide used to hold: every
   // packaged skill gets its own section there, and the count matches the package.
   const skills = readdirSync(resolve(plugin, "skills"));
-  expect(skills).toHaveLength(23);
-  expect(operations).toContain("vh-adlc ships 23 operations as skills");
+  expect(skills).toHaveLength(24);
+  expect(operations).toContain("vh-adlc ships 24 operations as skills");
   for (const name of skills) expect(operations).toContain(`\n### ${name}\n`);
-  expect(guide).toContain("lists all 23");
+  expect(guide).toContain("lists all 24");
   expect(guide).toMatch(/exact.*batch/i);
 
-  expect(install).toContain("twenty-three skills");
+  expect(install).toContain("twenty-four skills");
   expect(install).toContain("`vh-adlc-retro`");
   expect(install).toContain("eleven engineering operations");
   expect(install).toContain("one coordination operation");

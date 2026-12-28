@@ -6,7 +6,7 @@ nav_order: 1
 
 # Operations
 
-vh-adlc ships 23 operations as skills. You can name one, or describe the work and let the generic
+vh-adlc ships 24 operations as skills. You can name one, or describe the work and let the generic
 `vh-adlc` entry choose. In Claude Code an operation is a slash command such as `/vh-adlc:vh-adlc-spec`;
 in Codex you pick it from the plugin's skills. [Installation](../get-started/installation.md) covers
 each client.
@@ -31,6 +31,7 @@ flowchart LR
   docs -->|drift across the corpus| drift[vh-adlc-docs-drift]
   docs -->|are these claims true| truth[vh-adlc-docs-truth]
   q -->|coordinate many sessions| orch[vh-adlc-orchestrate]
+  q -->|work through issues in the background| jobs[vh-adlc-jobs]
 ```
 
 | Group | Operations |
@@ -39,7 +40,7 @@ flowchart LR
 | Feature loop | [spec](#vh-adlc-spec), [tasks](#vh-adlc-tasks), [implement](#vh-adlc-implement), [review](#vh-adlc-review), [ship](#vh-adlc-ship), [resume](#vh-adlc-resume), [investigate](#vh-adlc-investigate) |
 | Codebase care | [triage](#vh-adlc-triage), [maintenance](#vh-adlc-maintenance), [audit](#vh-adlc-audit), [projects](#vh-adlc-projects) |
 | Documentation and content | [docs-impact](#vh-adlc-docs-impact), [docs-drift](#vh-adlc-docs-drift), [docs-truth](#vh-adlc-docs-truth), [blog](#vh-adlc-blog), [diagram](#vh-adlc-diagram), [deep-dive](#vh-adlc-deep-dive), [seo](#vh-adlc-seo) |
-| Sessions and host | [orchestrate](#vh-adlc-orchestrate), [handoff](#vh-adlc-handoff), [retro](#vh-adlc-retro), [clean](#vh-adlc-clean) |
+| Sessions and host | [orchestrate](#vh-adlc-orchestrate), [jobs](#vh-adlc-jobs), [handoff](#vh-adlc-handoff), [retro](#vh-adlc-retro), [clean](#vh-adlc-clean) |
 
 The loop and codebase-care operations start the same way: they install the verified binary, resolve the
 pinned conventions and open their report with the revision they used. None of the operations grants
@@ -324,6 +325,19 @@ Turns a session into the orchestrator for a workstream of sub-sessions.
 | It stops | When the capacity check is blocked, and for every scope, acceptance, rule, merge or release decision. |
 
 See [orchestration](../concepts/orchestration.md).
+
+### vh-adlc-jobs
+
+Manages the list of issues that agents build in the background on your own hosts.
+
+| | |
+| --- | --- |
+| Use it when | You want to add, order, pause or look at agent jobs, or set up the service. |
+| You give | The issue, or what you want done. |
+| It changes | Labels, the pause variable and issue texts on GitHub. The service on this host only when you ask. |
+| It stops | Before it creates an issue from somebody else's report: you approve the draft first. It never does a job itself, merges or releases. |
+
+See [agent jobs](../user-guides/agent-jobs.md).
 
 ### vh-adlc-handoff
 
