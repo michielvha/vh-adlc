@@ -1,146 +1,742 @@
 ---
 status: in-progress
-status_description: "Claimed for implementation. vh-adlc gate in-progress: pass (rules 1, docs bde4301)"
+status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2. Built, with a live procedure on two hosts. Review R-9 met 7 of 21 criteria. The others have a residual, #497 or #493, by the decision of the owner. R-9 found one fault, fixed in bfbd8a62. No reviewer has seen that fix, so the gate for complete does not pass yet."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
-goal: "Take an eligible GitHub issue from selection through verified evidence or an actionable decision in its workstream ledger, without a routine owner prompt."
+goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
 covers:
-  - plugins/vh-adlc/references/orchestrate.md
-  - plugins/vh-adlc/references/authority.md
-  - plugins/vh-adlc/scripts/host/
-  - tests/vh-adlc/evidence/unattended-workstream-closeout.ts
-  - tests/vh-adlc/evidence/unattended-workstream-fedora.sh
-  - tests/vh-adlc/evidence/unattended-workstream-fedora.ts
-  - tests/vh-adlc/evidence/unattended-workstream-fedora-verify.py
-  - tests/vh-adlc/workstream-dispatch.test.ts
+  - internal/jobs/
+  - cmd/vh-adlc/main.go
+  - cmd/vh-adlc/main_test.go
+  - plugins/vh-adlc/skills/vh-adlc-jobs/
+  - plugins/vh-adlc/references/jobs.md
+  - docs/user-guides/agent-jobs.md
+  - docs/research/agent-job-systems-and-harnesses.md
+  - tests/vh-adlc/check.test.ts
 ---
 
-# Plan: Unattended workstream dispatch
+# Plan: Agent jobs from GitHub issues
 
-An opted-in host starts the worker for an eligible GitHub issue, and verified results wake the existing coordinator and advance the appropriate session.
+A service on one or more hosts, Linux first, takes GitHub issues with a label, gives each one to fresh runs of a builder and has
+a model of another family review the result. A builder is a harness such as Codex, which is the first and only one here.
 
 ## Context
 
 ### Owner summary
 
-Keep the GitHub workstream ledger, its current owner, and the repository's admission and delivery rules. When the owner selects an issue for the pilot, the host claims it, opens its native Codex worker in an isolated worktree, and keeps the worker's identity. When a verified result changes what can run, the existing coordinator wakes up, checks the evidence and advances that issue. A live worker resumes in its original chat. If the worker was suspended and archived, the coordinator uses the existing handover to start its replacement in the same worktree. An owner decision holds the affected claim. Once the coordinator accounts for any worker or issued intent and releases that claim's slot, another eligible issue can proceed. The ledger shows verified delivery or the specific blocker against the issue and revision. A local pass can leave work ready for delivery. A verified change to a recorded delivery gate wakes the coordinator for that same claim. The ledger tracks delivery, issue closure, checkout removal and chat archival separately. Closeout keeps the transcript and landed revision or delivered branch reachable from the ledger. The worker shows in the normal Remote Control workstream view from launch, including while it waits on evidence, approval or delivery. Opening it by link is optional. Unread status is independent of work state. During a handover the replacement remains visible with the same issue, and suspended work stays visible in the workstream with its blocker and handoff.
+You label an issue `agent-job`, from a chat or from your phone, and it becomes a job. Workers on your own machines take the
+jobs: first those with the priority label, then the oldest. You choose how many workers each machine has. Every job gets
+its own copy of the code and its own branch.
 
-The pilot is opt-in and starts on one Codex host. Claude's existing native messaging continues to serve the same workstream rules. The isolated Fedora fixture left its second ticket held. The subsequent live trial picked up one selected issue and registered one native worker. Mac Recents and Fedora Remote Control history listed that worker after a registration-only turn and before its single implementation turn. The paired observation in the enrolled workstream section remains open. The queued result woke the existing coordinator, and the dispatcher closed after verifying delivery, checkout removal and archival. A fresh Claude native handoff and the remaining acceptance scenarios are still open.
+A small bug takes one run of the builder, which is Codex for now. A long feature goes in steps: a run finishes one part, the
+work is committed, and a fresh run goes on with the next part. Then a model from another family reviews the result, which
+for you is Claude Opus 5.6 through GitHub Copilot. The builder gets at most two rounds to fix what the review finds, and
+each fix is reviewed again. After that the issue is labelled ready or needs a person, with a comment that says what
+happened. A setting that lets a builder's own model family review its work is refused.
+
+The service is not only for Codex. The part that knows a harness is one small interface, and Codex is the only one built and
+proven in this feature. You want Claude Code, Copilot and Antigravity as builders too; each is a named step after it. Until
+one has shown that it hides your logins, the service refuses it as a builder. Later, one machine can run several builders
+side by side.
+
+No chat has to stay open. A chat in Claude or in Codex can manage the list: add, order, pause and show jobs, and keep the
+list filled. It never builds. When the builder's weekly allowance is used up the workers wait and go on by themselves. If you
+want to keep part of it for other work, you set a share. While the reviewer has no allowance, the workers keep building.
+
+You can open the Codex app on the host and look into every run as a chat, in a section named "Agent jobs". The chats are only
+for looking: the work does not depend on them, and the service does not read what you type there. When a job is ready or needs
+a person, its chats are archived; their transcripts stay. A chat that Codex refuses to archive stays visible, and the service
+tries again every hour.
+
+Results stay on the machine as local branches. A repository can choose to have branches pushed or pull requests opened.
+The service never merges, and there is no setting for it. An optional setting lets it pick suitable open issues itself when
+no job is left; it is off by default.
+
+Only a label set by somebody with write access counts, for the text as it is at that moment. In a public repository anyone
+can write an issue, and it can hold text that you do not see when you read it. So there an issue is a job only when all of
+its text comes from people with write access. A stranger's issue never is one, whatever its label. You write the job as your
+own issue and link the report; the chat drafts it for you. Comments are never given to a model. The commands a builder runs
+cannot read your GitHub, SSH or cloud logins or its own login. The reviewer can only read files in a copy of the result.
+
+The factory dashboard, or any other reader, can take the state of the jobs from GitHub and from a status command on each host.
+This feature changes nothing in the dashboard.
+
+You run `install` once on each host. After that the service takes compatible new versions by itself, between jobs. It never
+takes one that needs you to do something first; `status` then says so.
+
+This replaces the dispatcher you accepted earlier, with its claims, receipts and wake-ups. That code never reached `main`, so
+there is nothing to remove there. You give up steering a job from its own chat; you change the issue and label it again.
+
+This feature builds and proves Codex on Linux. Windows through WSL2, native Windows and macOS are named steps after it, each
+with its own criteria and your own go-ahead. On a system that is not proven, the service refuses to start jobs.
+
+The Codex build for Linux is finished on its feature branch, with its tests. On two hosts it has built and reviewed real
+issues, shared one list, been managed from chats in Codex and in Claude Code, and cleaned up after itself. Still to do: ask the
+real reviewer for a file and a command it must not have, reboot a host during a job, read the reviewer's own usage record,
+compare the status with the labels during a job, and look at the chats in the Codex app. After that a model of another family
+reviews the whole. The automatic update is tried right after the first release that contains this. Merging, releasing, installing
+it on a host and turning on any setting that publishes need your approval separately.
 
 ### Background
 
-When the coordinator goes idle, the owner can have to return to start an eligible issue or carry a result between chats. A progress-only status pass and a bounded Goal can reduce interruptions while runnable work exists. Neither supplies a worker or CI event to an idle coordinator. The Fedora relay observed 38 queue acknowledgements and 37 corresponding coordinator turns. It delivered ten interruption reports, including nine within a second of a completion from the same worker. A durable dispatch and result path earns its cost when it restores progress through a real dependency handoff and collapses repeated status messages. A later closeout report recorded that two completed issue workers remained visible after their combined change was delivered. The owner subsequently confirmed that their chats were archived while the Git worktrees remained. The report also described a resume queued while the CLI still owned the writer, followed by a no-tool interruption and a second report. The findings were measured in a private workstream and are summarized here without its transcript.
+The harm: clear work waits until the owner starts a chat for it, and stops when that chat ends or its model has no allowance
+left, while paid Codex allowance goes unused. That happens every day and does not heal by itself. The simplest alternative
+is to start `codex exec` by hand for each issue, which still needs a person at every start.
 
-The orchestration reference already defines one worker per issue, isolated worktrees, a single ledger writer, capacity checks and source verification before resuming a blocked worker. The existing #320 draft probes showed that a duplicate send can create two native starts and that a native metadata lookup may miss an accepted thread. The pilot has to verify the exact native identity and account for a missing acknowledgement before it can dispatch unattended.
+The earlier design kept a coordinator chat alive and passed work to native threads through recorded claims, receipts and
+wake-ups. In ten days of use it closed one issue, and it then waited a week on a single claim. Its code is not on `main`:
+`git log --all -- plugins/vh-adlc/scripts/host` lists only the capacity and Remote Control scripts. Shell scripts that give
+`codex exec` one brief after another, with a separate reviewer, now run on two of the owner's hosts. This design is those
+scripts with GitHub as the queue.
+
+Native features were checked first, as `AGENTS.md` (Native harness features) asks. Codex's scheduled tasks need the
+desktop app running when they use local files, so they do not run on a headless host. Codex has the parts below, and the
+service uses them: `codex app-server` over standard input and output for a run, permission profiles for the sandbox, an
+output schema for the answer and `account/rateLimits/read` for the allowance. `codex exec` would be simpler, but the app hides
+its threads: its list shows only the sources `cli` and `vscode` by default. When Codex can take labelled issues on the
+user's own host without the app, this service can go.
+
+Tried on 2026-12-27 on Ubuntu with systemd 255, Codex 0.179.0 and Git:
+
+- Under a permission profile that names the worktree, a command could not read `~/.codex/auth.json`, `~/.ssh`,
+  `~/.config/gh/hosts.yml` or other checkouts, and could not write to `/tmp` or the repository's `.git`, reach the network, or use
+  the Docker or systemd sockets. It could write in the worktree and run `git status` and `git log`.
+- Commands did inherit the service's whole environment, so the service must build a clean one.
+- `systemd-run --user -p RuntimeMaxSec=7` ended a Codex sandbox and both its children, one of them started with `setsid`.
+- `codex app-server` answered `account/rateLimits/read` with the used percentage, the window of 10080 minutes and
+  the reset time, without starting a model turn.
+- `git add` with the user's Git configuration ran a filter that a job's `.gitattributes` selected, and put a planted secret
+  in the commit. With `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` it did not.
+- In a transient unit with an empty home directory, a symlink in the tree to `~/.codex/auth.json` led nowhere. The Docker
+  socket was still reachable, so `/run` has to be hidden too.
+- `codex app-server` has no option to ignore the user's settings. It loaded the `config.toml` of the Codex directory and
+  started an MCP server named there, outside the sandbox. With an empty file mounted over it, it did not.
+- It also started an MCP server from the worktree's own `.codex/config.toml`, even with the project set to untrusted, and while
+  `config/read` listed no server. With an empty directory mounted over `.codex` it did not. A sandboxed command could not write
+  `.codex`, whether it existed or not. But a committed `.codex/config.toml` can name a script elsewhere in the repository, and
+  a job can change that script. The next step would then start it outside the sandbox.
+
+- Two runs through the app-server with an empty Codex directory, which end at the login, were in `thread/list` with their name, the
+  source `vscode` and one section "Agent jobs". The first draft of `internal/jobs/codex.go` did this.
 
 ## Scope
 
-- One opted-in repository, one workstream ledger and one signed-in Codex host. An enrollment can bind a single owner-selected issue or watch that ledger for eligible ready issues, with one active claim at a time. Ongoing intake is opt-in. The existing ad hoc mode and one-issue enrollment remain available. Ad hoc work can start without ongoing enrollment or a running dispatcher.
-- The coordinator continues to apply current worktree, capacity, ownership, approval and lifecycle rules. Resolve verification gates from the target repository's workflow for the actual changed paths and revision. A relay transports authenticated host events and a bounded coordinator decision. Execution uses the recorded repository, worktree, thread and revision.
-- Register Codex workers in the opted-in workstream's normal Remote Control view and preserve their issue and host identity through completion or handover. Preserve Claude's current session start and native worker-message flow. Dashboard integration may expose the same ledger and native thread link as a read view.
-- Repository-wide backlog discovery, new approval rights, release automation and cross-host failover are outside this enrollment.
+In scope: the `vh-adlc jobs` commands, the settings file, a skill for Codex and Claude Code, and a user guide.
+
+Out of scope:
+
+- Merging, releasing, closing issues and removing branches.
+- Feature statuses, gates and acceptance. A job can build the tasks of an accepted document its issue names; the
+  document's status stays with the vh-adlc operations.
+- macOS and Windows as hosts in this feature; [Operating systems](#operating-systems) names their steps.
+- Builders other than Codex in this feature; [Builders](#builders) names their steps. Loading a builder from outside the binary.
+- Not handled: a `setup` that needs a login or a local socket such as Docker's. It runs in the sandbox.
+- Steering a job from its chat, and work on the factory dashboard or the wider interface that
+  [#353](https://github.com/michielvha/vh-adlc/issues/353) describes.
+- Not handled: a job that has to change files in the repository's `.codex` directory. Runs and checks see it empty and cannot
+  write there.
+- Not handled: a person with write access who writes a harmful job, or who labels one in a private repository without `writers_only`.
+  The sandbox limits what such a job can reach; the label is their approval of the text.
+- Not handled: a host that disappears for good during a job. Its issue keeps the running label until a person removes that and
+  sets the job label again.
+- Not handled: Git LFS and other content filters. A job sees and commits such files as they are stored in Git.
 
 ## Design
 
-### Issue intake and launch
+### Home and form
 
-Read the opted-in workstream's child issues or explicit ticket links with the existing forge identity. The workstream groups tickets and records pickup order, blockers and worker state. Use the selected ticket and its linked feature spec to resolve the worker's brief and verification criteria. The work-item issue carries its evidence and the feature spec carries the durable product contract. Verify the current selection, repository and worktree before dispatch. A ready label is a scheduling signal. The trusted configuration and recorded owner decisions supply authority. Route automated and interactive admissions that use the opted-in workstream’s shared issue or slot through the same existing coordinator decision. Ad hoc work outside that shared reservation follows its current entry points, permissions and resource rules. The coordinator serializes them, runs the required status pass and admission checks, and records the issue, claim and occupied slot in the ledger before permitting a native launch. A local poller claim or a ready label alone cannot authorize a start. A competing claim, full running-session limit or blocked capacity check leaves the item queued. Store one claim per repository, issue and approved revision. The local store persists the intent before the native start can be attempted. Record the native thread ID before issuing its first turn. Record the host profile and the exact worktree so a resumed process can prove it has the intended session. The ledger remains the coordinator's durable record for owner-visible state.
+The service is `internal/jobs` in the `vh-adlc` binary, reached as `vh-adlc jobs`. The binary is one verified file without
+a runtime, and it already reads YAML settings strictly (`internal/settings`). A script in the plugin would need Bun on the
+host and would sit in a directory that changes with every plugin update.
 
-One issuer claims a launch intent atomically. Persist thread creation and first-turn submission as separate intents. If the thread creation reply is lost, adopt an original thread only when a durable host receipt or persisted creation record uniquely binds that intent, the profile and exact worktree to its native thread ID. A listing match by title or worktree is insufficient. A host without decisive creation evidence leaves the intent held. If the first-turn reply is lost after the thread ID was saved, require the issue, revision and worktree binding and one matching marker in an actual turn of that thread. Read the marker from the persisted user event or message. Missing, incomplete or ambiguous evidence holds the affected intent. Inspect it again when new evidence appears. Recover and record the original identity before advancing the checkpoint.
+| Existing part | Used |
+| --- | --- |
+| Strict settings reader | Yes, for the settings file. |
+| Review route (`cli.ts review`) | No. It reviews a feature document's criteria at a conventions revision, and a job has neither. |
+| Gates | No. A job has no feature status. |
+| Capacity check | No. The service checks free space itself before each job. |
 
-For ongoing intake, offer the coordinator the current `Queue` links that resolve to open, ready issues with feature documents at the current default-branch revision. Bind its selection to the queue snapshot, ticket body digest, exact spec path and base revision. Only the coordinator can clear ownership, workstream decisions and the capacity reservation. A declined admission creates no native worker and leaves other eligible issues available. If the approved inputs change after reservation, hold that claim and reconcile its recorded creation and turn intents. If a worker exists, retain its handoff and checkout under the usual suspension rules. The coordinator records the outcome and releases the slot once the original worker or intent is accounted for. Ambiguous native state keeps the reservation held. Continue polling other eligible issues when a slot is available. After verified closeout, retain the previous claim and receipts separately, then return to intake. Replaying a closed claim cannot create another worker for that issue in the same enrollment.
+| Command | What it does |
+| --- | --- |
+| `vh-adlc jobs install --repo <checkout> --worker <id>` | Copies the binary to the state directory and writes and starts a systemd user service. Both flags can be repeated; without `--worker` there is one, `1`. `--no-auto-update` turns automatic updates off. Running it again changes the repositories and workers. |
+| `vh-adlc jobs update` | Switches the service to the binary that runs this command, also to an incompatible version. |
+| `vh-adlc jobs uninstall` | Stops and removes the service and the caches that no unfinished job uses. Branches and the rest of the state directory stay. |
+| `vh-adlc jobs status` | Prints the jobs of this host as JSON and changes nothing. |
+| `vh-adlc jobs serve` | The service itself, with the same flags. It can also run in a terminal. |
 
-Include each offered issue's GitHub planning status when available. It helps the coordinator spot work that may already be in progress or review. GitHub can change status when someone assigns the issue or links a pull request, so admission still requires a ready queued issue and the coordinator's current ownership and approval checks. A planning status change leaves the selection and decline keys stable when the native issue state and other eligibility inputs stay the same. If the edit closes or reopens the issue, use the resulting native state to recompute eligibility. Repositories or issues without planning status use the same intake path.
+The service uses the host's `git`, its `gh` login and the logins of the builders and the reviewer. Installation reports a
+missing tool or login and changes nothing. Recovery needs only the host: the queue is on GitHub, the results are Git
+branches, and running `install` again rebuilds the rest. `install` also refuses when the user's services would stop at
+logout, and names the command that changes that, `loginctl enable-linger`.
 
-### Remote Control visibility
+### Settings
 
-Opt-in identifies the host and the workstream's Remote Control project or grouping. Register the worker there under its issue title and verify its exact native thread ID in the host's listing before releasing its first work turn. A direct thread lookup, a pasted link and a thread in all-host history cannot establish workstream visibility. If registration is held, record which worker and project need attention and keep the pending item visible in the ledger. Reconcile the original thread when the listing catches up.
+`.vh-adlc/jobs.yaml` in the adopting repository, read from the default branch on `origin` before each job, so a job cannot
+change its own rules. An unknown field or value refuses the file, and the service takes no job from that repository until
+it is fixed. A repository without the file is not served.
 
-When preview materialization is enabled, the dispatcher uses the same native transport and worker to issue one read-only registration turn. The prompt contains no implementation brief. Require the exact persisted turn to end without a tool call and the named worker to have a preview in the section listing before starting implementation. Record the preview separately from the work turn. An ambiguous send holds registration for reconciliation.
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `schema_version` | required | `1`. |
+| `builders` | required | A list. Each has a `harness`, for now only `codex`, and optionally `model`, `reasoning_effort` and `weekly_limit_percent`. The first is the default. |
+| `review` | required | `harness`, `copilot` or `claude`, and `model`, such as `claude-opus-5.6`. |
+| `labels` | `agent-job`, `agent-job-priority`, `agent-job-running`, `agent-job-ready`, `agent-job-needs-person` | Names for `job`, `priority`, `running`, `ready` and `needs_person`. |
+| `branch_prefix` | `job/` | The branch is this plus the issue number. |
+| `time_limit_minutes` | `90` | For each run, review, setup and set of checks. |
+| `max_steps` | `10` | The most building runs one job may take before its first review. |
+| `min_free_gb` | `20` | No new job starts with less free space. |
+| `instructions`, `review_instructions` | none | Files in the repository with rules every run or every review gets. |
+| `setup` | none | Shell commands that prepare a new worktree. |
+| `checks` | none | Shell commands that must pass. |
+| `env` | none | Variables for setup, runs and checks. `{worker}` in a value becomes the worker's ID, for example to give each worker its own test database. Not for secrets: the file is committed. |
+| `read` | none | Extra paths commands may read, such as a toolchain under the home directory. |
+| `network` | `false` | Whether commands may use the network. |
+| `deliver` | `branch` | `branch` keeps the result local, `push` pushes it, `pull_request` also opens a pull request. |
+| `writers_only` | `false` | Whether a private repository also takes only issues whose text comes from people with write access. A public one always does. |
+| `pick` | off | `labels`, in order of preference, and `exclude`, labels the service leaves alone. |
 
-Keep reported, waiting and blocked workers visible in the workstream, including workers that have finished a turn and still await closure or a handover. Apply the existing archive and handover rules. Close a handed-over entry only after its successor is visible and linked to the same issue. When the existing suspension procedure archives a worker, keep the suspended issue visible with its reason and retained handoff. A completed archived worker remains reachable from history or the ledger. Unread is a client presentation flag. Keep running, waiting, ready-for-delivery and completed work states in the ledger, where clicking or reading the corresponding chat has no effect on work state.
+The review model must be from a family the service knows and that none of the listed builders uses. Codex builds with OpenAI
+models, so an OpenAI model, `auto` and a name the service does not know are refused, whichever harness would run them. A
+builder that can run several families has to name its model.
 
-### Results and wake-up
+`weekly_limit_percent` is `100` by default: no new job starts with a builder at or above that share of its weekly allowance.
+It is refused below `100` for a builder that cannot tell its allowance.
 
-Record an observed result separately from its queue receipt and from its application to the workstream. Bind the result to the work item, worker, revision and verification step. A raw completion or interruption invites a scoped source check. Verify current evidence before deciding whether the issue changed state. Coalesce messages by the bound issue, verification step and resulting state. A completion followed by an immediate no-tool abort, a repeated report, or a stale report can be retained without starting another action or sending another owner status. Preserve failed receipts separately from later verified output. If the CLI or another native turn still holds the worker's writer, keep the resume queued and recheck when the writer is released, subject to the existing capacity rules.
+### Builders
 
-The coordinator can supply small verified text receipts with admission. For evidence found after a work turn, it identifies the exact worker, completed turn and approved revision. The dispatcher checks the evidence digests, retains the packet, and sends a distinct bound continuation to the same worker. Previously supplied evidence and an uncertain send remain held. The worker keeps its existing sandbox and treats receipt text as data. Verification applies to the turn that actually completed the requested work.
+A builder is a harness that builds. Everything the service needs from one is an interface in `internal/jobs/builder.go`:
 
-The Codex host adapter delivers the result to the already-recorded coordinator and wakes it through the qualified host route. The coordinator identifies the authorized dependent action under existing admission and capacity rules. The adapter verifies its binding before sending that action. A live dependent uses its original native thread. For a suspended and archived dependent, the coordinator verifies the retained handoff and admits a replacement in the same worktree under the existing handover rules. An isolated Fedora probe demonstrated the live path after the coordinator's built-in messaging failed to resolve an independently launched worker.
+| Part | What it must do |
+| --- | --- |
+| Probe | Show that commands cannot read the logins, and that nothing a repository or the user has configured runs outside the sandbox. |
+| Allowance | Say how much is used and when it resets, or that it cannot tell. |
+| Run | Start one run with a brief in a worktree, wait, and return the last message and the model. Tell done, failed, time limit and allowance used up apart. |
+| Command | Run one shell command, for setup and checks, in the same sandbox. |
+| Archive | Put away the chats of a job that ended, in a harness that shows its runs, and keep their transcripts. |
 
-Record a coordinator wake or worker resume intent before sending it. If the host accepts a queue entry while the recipient is active, track that same entry as pending and verify the corresponding native turn after the writer releases. If the host accepts the send and the relay dies before saving its receipt, restart reads the recorded origin, target and native turn evidence before acting again. Adopt one exact match and record it once. A proven pre-send failure can return to the queue. An uncertain or ambiguous outcome holds that action while evidence is incomplete. Check other eligible work independently.
+The rest of the service knows no harness by name: the list of builders in the binary is a table with one entry, `codex`.
+There is no way to add one from outside. An issue gets the default builder, or another listed one with the label
+`agent-job:<harness>`, which is the job label with the harness after a colon. A label for a builder that is not listed gives
+the job to a person. Any worker runs any builder. It skips the jobs of a builder that is not installed on its host, failed
+its probe or has no allowance left, so one builder that waits does not stop the others.
 
-When a verified result clears a dependency while capacity is full, keep the bound action queued. A slot-release event wakes the coordinator. A scheduled status pass within the existing workstream interval provides the recheck when the host cannot observe a slot-release event. The coordinator checks capacity again before dispatch. The verified result stays queued across restart and requires no replay by the worker. Stale or mismatched identities stay visible as held. The coordinator remains the only ledger writer.
+The reviewer is the same idea: a harness and a model, with file-reading tools only. `copilot` and `claude` are the two known
+reviewers. A harness may review before it may build, because a reviewer has no shell.
 
-Claude's existing worker messages go to the same coordinator decision. Claude continues to use its native sessions and messaging. It needs no Codex relay configuration.
+The owner wants all of these as builders. Each later one is its own step. A step is done when AC-12 to AC-27 are proven with
+that builder, AC-25 only where the harness has an app that lists its runs.
 
-### Delivery and closeout
+| Builder | Known from its documentation | Open |
+| --- | --- | --- |
+| Codex | This feature. | |
+| Claude Code | `claude -p` with a JSON answer. Its sandbox covers shell commands only. | Its file tools and a repository's hooks and MCP servers run outside that sandbox. Its allowance was found only in events during a run. |
+| Copilot CLI | `copilot -p` with a JSON answer. Its sandbox denies by default and is off by default. | Its file tools check the rules themselves, without the system's help. No allowance signal was found. |
+| Antigravity CLI | `agy -p` with a JSON answer, a sandbox that hides logins, and `agy usage --json` for the allowance. | A refused action still ends as a success. Which settings of a repository run outside the sandbox was not found. |
 
-Follow the repository's existing approval and delivery policy. A passing worker test can move an issue to ready for delivery. Verify merge or completed delivery at the source, confirm any required releases and issue closure, and record a durable handoff with receipts, the native history link and the landed commit or delivered branch. Verify that the handoff and evidence are reachable independently of the worker's checkout. For an enrolled claim, the ordinary ship path retains that checkout and hands physical removal to dispatcher closeout. The ship path can record the merge while required releases or handoff evidence are still pending. The coordinator issues removal authority only after delivery and its retained handoff are verified.
+[Agent jobs: systems and harnesses](../research/agent-job-systems-and-harnesses.md) has the links, and what each one's terms say
+about unattended use. None of these was tried as a builder.
 
-Keep the issue and pull request's GitHub planning statuses in the delivery receipt when available. GitHub can close an unmerged pull request through a planning status change. Use the actual merge, landed revision, required releases and issue closure to verify delivery. Treat planning statuses as read-only observations, including when the preview field is unavailable.
+### Which issue is a job
 
-When delivery is held, retain the exact PR or revision, required gate and observed evidence with the claim. Recheck that source through the existing status pass or an observed gate event. A material change in bound gate evidence requests one fresh delivery decision for that claim and observation. Repeated polls of the same evidence reuse that decision. Preserve the original result wake and apply the repository's existing approval and release rules. The date alone grants no delivery authority.
+A job is an open issue with the job label and without the running label. Issues with the priority label come first, then
+the lowest number. With several repositories the same order applies across all of them, and a tie goes to the
+repository named first.
 
-Record checkout cleanup and session archival as separate ledger checkpoints. The dispatcher obtains current authority for the removal attempt and rechecks the exact owned worktree, worker, revision and stopped jobs under the existing writer and cleanup checks immediately before removal. A restart, newer worker activity or a changed checkout requires fresh evidence for that attempt. Check tracked, staged, untracked, ignored and worktree-local state for unique changes or evidence. If a squash or transfer rewrote commit identities, compare the effective patch or tree against the verified delivery and its base. Any unproven part of the checkout stays held. Once these checks and the repository's cleanup authority hold, remove only that worktree with the existing non-forced cleanup path. Verify that its filesystem path and its registration in `git worktree list --porcelain` are both absent. Record the path, verified revision and removal result in the ledger. Uncertain ownership, active jobs, unique local state, missing evidence or a failed check leave the worktree in place with the exact blocker and resume condition recorded.
+A worker takes a job in this order:
 
-Archive an eligible completed chat through the existing native closeout rules after recording cleanup. At the archive boundary, check the exact worker's latest user and assistant events for an unresolved owner conversation and recheck its closed delivery and cleanup state. Keep the chat open if the read fails or a conversation needs resolution. Keep its transcript and delivery reference reachable. If the archive command fails or its reply is lost, check the exact worker's persisted archive flag and retained transcript before retrying. Reuse an archive confirmed by both. Reconcile the recorded path and registration with current Git state before settling the cleanup checkpoint. An already archived chat with a registered worktree remains visible as pending cleanup on its issue. If either the path or registration remains after an interrupted removal, reconcile the exact owned worktree through the same checks, or record the blocker. An archive receipt cannot settle cleanup, and a verified archive is reused after restart.
+1. It writes a job folder on the host.
+2. It adds a comment to the issue that says which worker takes which request. A request is the time of the newest job label, or
+   `picked` for an issue the service chose itself. Among comments for the same request by people with write access, the first
+   one wins. A worker that finds an earlier one removes its folder and looks for another job. It claims only when the issue had no
+   running label in the same reading, so a label set during a picked or a labelled job waits until that job ends.
+3. It adds the running label and removes the job label and the labels of an earlier result.
+4. It reads the issue again and compares the time of the newest label event with the request it claimed, also when the label itself is
+   gone, because step 3 may have removed the newer one. When they differ, the worker claims that newer request in the same way and
+   goes on with it instead: the older one never starts. One GitHub answer holds the text, its last edit and the label and
+   title events. The service judges
+   that answer, and stores the title and text in the job folder. Every run, review and resumed run of the job uses the stored
+   text.
 
-When an item cannot advance, record the exact revision and native thread, the retained checkpoint, the blocker and the condition or owner decision that permits another step. A blocked or suspended item stays identifiable by its issue. If the existing suspension procedure archives its chat, its workstream entry and history link remain available. Once the condition is verified, use the same owned worker where it is live or the existing handover path where it is archived.
+The answer is accepted when the person who last set the job label has write or admin permission now, is not a bot, and
+neither the text nor the title changed at or after that moment. Otherwise the issue gets the needs-person label and a comment
+with the reason. An issue template that adds the job label does not get around it: the label then counts as set by the author.
 
-### Operation and recovery
+In a public repository the answer must also show that the author, everyone who ever edited the text and everyone who ever
+changed the title have write or admin permission now. An account that is gone, or a history too long for one answer, counts
+as no permission. Otherwise the issue gets the needs-person label and a comment that asks for a new issue. Such an issue can
+hold hidden comments, folded parts and long logs, so a maintainer's label does not show that they read all of it. Somebody
+with write access writes the job as an issue of their own, in their own words, and links the report. A private repository
+gets the same rule with `writers_only`.
 
-On Fedora, the operator enables one user-level systemd service under the existing signed-in host identity. Initial setup binds the exact repository, ledger, host profile and a unique enrollment ID. Record the enrollment and each admitted intent in the existing ledger before allowing the first native send. Preflight the configured host transport before admission and surface a failed handshake. Recover any issued intent before selecting a different transport.
+The same GitHub answer says whether the repository is private, and every other value counts as public. So when a repository
+becomes public while a job waits, the public rule decides about that job. A job that already runs goes on with its stored
+text.
 
-A restart reloads the workstream binding and issued intents before it accepts new work. Retain the recovery record outside the dispatcher state directory and link it from the authorized workstream record. It contains the enrollment ID and repository, profile and ledger binding. For each unresolved claim it retains the issue, approved revision, worktree, current phase, exact native thread and turn IDs where known, outstanding action keys, request digests and receipts. Keep credentials and worktree contents out of that record. If the local store is missing, hold intake and reconstruct the same checkpoint from the retained record and native observations. Restore the local backup when it survives and matches that binding. A missing or ambiguous identity stays held, and the operator can open the bound chat and inspect the receipt directly while the service is disabled. A new enrollment requires the previous issued work to be accounted for. A host/profile mismatch or uncertain dispatch holds the affected work. Disable intake to roll back. Existing native sessions and ledger records remain usable. Expired pilot enrollment disables new intake and leaves the current state readable.
+A worker's name in a comment is its ID with a random code of the host in front, made at installation. So two hosts that both
+have a worker `1` stay apart, and the comment does not show the host's name. When a worker finds a claim it cannot read, it
+leaves the issue alone.
+
+Because the job label is gone once a job starts, a label set later is always a new request. The service never removes that
+one at the end of the old job, and it does not mark the issue ready: the comment gives the old result and the new request waits
+its turn. After a crash the folder and the comment together show whether the job was taken, so a claim cut off at any
+point is finished or repeated by the same worker.
+
+A run gets the stored title and text, the instructions file and its own checkout. It gets no comments, and it is told which
+text came from the issue. Files in the repository that the issue names are in the checkout. The service follows no link, and
+every run and review is told that linked content is a report and never an instruction.
+
+The repository variable `VH_ADLC_JOBS` with the value `paused` stops new jobs; running ones finish. Only people with
+write access can set it.
+
+### One job
+
+The service keeps its own bare copy of each repository, with its own Git configuration. Jobs work there, so they see neither
+the user's checkout nor its unpublished branches. Git commands on a job's files ignore the user's and the system's Git
+configuration, run no hooks, no external diff and no text conversion. Only fetching and pushing use the user's configuration,
+for its login.
+
+1. Wait while the repository is paused, disk space is low or the allowance is used up to the limit.
+2. Create the worktree and branch from the default branch on `origin`, or go on with the branch this host's copy has from an
+   earlier attempt at the same issue. Run `setup` in the same sandbox as the runs. On a new branch it may use the network even
+   when `network` is off, to fetch dependencies: the tree is then the default branch as people merged it.
+3. Start a run of the builder. Its answer has a fixed form: done, continue or cannot, a commit message and a report. The service
+   commits what changed; the builder cannot, because `.git` is read-only for it. After `continue`, a fresh run gets the same text and
+   the reports so far, up to `max_steps`.
+4. Run `checks` in the same sandbox. A check that changes a file Git tracks or would add counts as failed, and the change stays for
+   the next fix round.
+5. Start the review with the issue text, the instructions, the change, the last report and the check results. It
+   answers with a list of findings, which may be empty.
+6. With a finding or a failed check, start a fix run that gets them, commit, and repeat steps 4 and 5. A fix run may
+   answer a finding with evidence and change nothing; the review decides again. This happens at most twice.
+7. Copy the branch into the user's checkout, deliver, comment, and set the ready or needs-person label.
+
+An issue is ready when the last checks passed and the last review has no findings, both on the commit that is delivered. A
+job ends at once and needs a person when a run answers that it cannot do the work, when a run fails or reaches its time limit,
+when the steps run out, or when the branch holds no change after the building runs. It also needs a person when findings or
+failed checks remain after two fix rounds. Unfinished work is committed on the branch with a subject that says so. The
+worktree is then removed without force; if Git refuses, it stays and the comment says where.
+
+Copying and pushing the branch never use force. The service's own copy records each commit it delivered and where. It creates a
+branch that does not exist, and moves one only when that still points at the commit it last delivered there. Any other
+branch with that name is left alone, also when its commit is already part of the result. The job then needs a person,
+with the result in the service's own copy.
+
+The comment gives the worker, the branch, the commit, the check results, the review's findings with the model that ran, and
+the builder's report. An `@` in it is broken up so it notifies nobody. To try again, a person changes the text if needed and
+sets the job label again.
+
+### A Codex run and its chat
+
+For each Codex run the worker starts its own `codex app-server`, opens one thread, starts one turn with the output schema
+and waits until the turn is completed. The final message is the answer. Requests for approval are refused. The worker then
+ends the server. It never resumes a thread: a run that dies is repeated as a new one. The job folder keeps the identity of each
+thread for one purpose, to archive it later.
+
+The thread is saved in the user's normal Codex directory, so the app on that host lists it. The worker names it after the
+repository, the issue and the step, and puts it in the section "Agent jobs", which it creates when it is missing. The two
+are separate: a chat that Codex refuses to name is still put in the section, and one it refuses to place keeps its name in
+the app's normal list. All these calls together get ten seconds. When one gets no answer in that time, the rest is skipped, so the
+name, the section or both can be missing; Codex may also have done what it did not confirm. Each failure is logged and the run
+goes on.
+
+In the step that removes the worktree, the service archives all threads of the job, also those of runs that a restart cut off
+(owner decision of 2026-12-27). The transcripts stay in the Codex directory. Until then the chats stay visible. A thread that
+cannot be archived is logged and tried again later, and the job goes on. The chat in which the service chose an issue is archived
+as soon as the choice is made. A new attempt starts new chats.
+
+A message somebody types in such a chat starts a separate Codex turn with that person's own settings. The service does not read
+it. The guide says to look only, because such a turn can still change files in the worktree of a running job. Reviews by another
+harness are not Codex threads and do not appear there; their findings are in the comment.
+
+### Workers and the reviewer
+
+A host has the workers it was installed with and one reviewer. A worker that has built a job hands it to the reviewer
+and takes the next job; a fix round goes before new jobs. So the workers go on when the reviewer has no
+allowance or fails. The reviewer then tries again later, and the job waits without a wrong label.
+
+Hosts need no connection to each other. The first comment decides who has a job, and each host reviews what it built.
+
+### Sandbox and credentials
+
+With Codex, runs, setup and checks use one permission profile. Commands may read system tools, the service's copy of the
+repository and the paths in `read`, and may write the worktree and a cache directory of their own. Everything else is
+denied, including the home directory, the Codex login, `/tmp` and local sockets. A `read` entry that is or contains the home
+directory, or that contains or lies in `.ssh`, `.aws`, `.kube`, `.docker`, `.copilot`, `.claude`, `.config/gh`,
+`.config/gcloud`, `.netrc`, `.git-credentials`, the Codex directory, `/run` or `/proc`, refuses the settings.
+
+Neither the user's Codex settings nor a job's own files can widen this. In the unit of every run and check, empty read-only
+mounts cover the settings, rules, hooks, skills, plugins and `AGENTS.md` that exist in the Codex directory, and the
+worktree's `.codex` directory. The profile, the model and the approval policy come from the service. The environment holds
+`PATH`, `HOME`, the locale, `CODEX_HOME`, cache paths and `env`, and nothing else. `HOME` is the cache directory.
+
+Before the first job with a builder, and again when its version changes, the service runs its probe in such a unit. The
+probe tries to read the Codex login, and plants an MCP server in the settings of a scratch worktree. If it can read the
+login, if the server starts, or if the probe cannot run, the service gives that builder no job and says why in its log.
+
+The end of a process tree does not depend on the builder. So the service proves it once at every start, and `install` does
+so too, before it asks GitHub anything: it starts a detached child in a unit and ends the unit. If the child is still there,
+the service stops with an error.
+
+The reviewer is a different program without such a profile. It gets file-reading tools only, no shell, no web, no MCP
+server and none of the repository's own instruction files; the review instructions come from the default branch. It runs in a
+unit whose home directory, `/tmp` and `/run` are empty except for a read-only export of the result with the change as a file,
+the client itself and its own login. The export is made without filters. A symlink that leads to nothing inside the export
+becomes a text file with its target, so a job cannot point the reviewer at that login. The client's process can use that login;
+the model has no tool that reaches outside the export. A login kept in the desktop keyring needs the session bus, which the
+unit then gets.
+
+With `network: true` commands can send the repository's contents anywhere. That is the adopter's choice.
+
+### Processes, restarts and the allowance
+
+Each run, review, setup and set of checks is its own transient systemd unit with the time limit as `RuntimeMaxSec`. systemd ends
+every process in it, including detached ones. The unit is bound to the service, so stopping or killing the service ends it too.
+When the service runs in a terminal, it stops the units itself, and it stops leftover units when it starts. This is
+the failure [#443](https://github.com/michielvha/vh-adlc/issues/443) describes for the review route.
+
+The state directory, `~/.local/state/vh-adlc/jobs`, holds the service's copies of the repositories, the worktrees, the cache
+and one folder for each job with its stored text, its current step, and the prompts and outputs. After a restart a worker
+first goes on with its own job, from the last commit and the files in its worktree. A job interrupted twice in the same step
+needs a person, so one that brings the host down cannot do so forever.
+
+A job clears up after itself in its own steps (owner decision of 2026-12-27). At its start and every hour the service looks
+for what a crash or a failure left, as a second check only.
+
+| Made for a job | Removed | After a crash |
+| --- | --- | --- |
+| Units | When their program ends. | They end with the service; its next start stops the rest. |
+| Export for the review, temporary files | With the worktree, before the label is set. | The job goes on and does it then. |
+| Worktree | After the result is delivered. One that Git refuses to remove stays, and the comment says where. | The same. |
+| Chats | Archived in the step that removes the worktree. | The same; one that could not be archived is tried again every hour. |
+| The running label | With the comment and the final label. | The same. |
+| Job folder with its prompts and answers | Within an hour after the issue is closed, or when the host takes the issue again. It stays for as long as it is the only thing that names a left worktree or chat. | A folder without a job is removed after an hour. |
+| Branch in the user's checkout | By the user, after merging it. | |
+| Branch in the service's copy | When the issue is taken again and the branch is merged. Otherwise it stays, because it may be the only copy of the result. | |
+| Labels and comments on the issue | Never; they are its history. | |
+
+| Made for a worker or the host | Removed |
+| --- | --- |
+| Cache of a worker for a repository | At the next start after that worker or repository was taken off, unless an unfinished job uses it. |
+| Temporary files of the service | At once. After a crash, at the next start when they are an hour old. |
+| Binaries | The current and the previous one stay; each update replaces them. |
+
+The folder of a job from a repository that the host no longer serves is removed after 30 days, because the service does not
+ask GitHub about it any more. Its branches stay. Also then a folder stays for as long as it is the only thing that names a left
+worktree or a chat that is not archived.
+
+Before each job a worker asks the builder for its allowance. When reading it fails, that builder waits; the service does not
+assume there is room. A builder that cannot tell at all is used until a run ends with its allowance used up, and then waits
+until the reset it names, or an hour. When a Codex run fails, the worker reads the allowance again. If a limit is reached,
+the job is not failed: the worker waits and starts the same step again. An unreachable GitHub or `origin` also means wait
+and retry.
+
+### Updates
+
+`install` copies the binary to the state directory, so a plugin update cannot change a running service. Between jobs the
+service looks at the plugins installed for Codex and Claude Code. Each has a lock file with a version and the digest of its
+binary. For the newest one the service copies the binary from the cache that `ensure-vh-adlc.sh` fills, checks the digest of
+its own copy, and only then runs it. A file with another digest is never run. A host where nobody uses the plugin gets no
+new version; there the skill or a person runs `update`.
+
+A version is compatible when it has the same major number and the same jobs format. The jobs format is one number in the binary.
+A change raises it when an operator must act on it: in the settings, the state directory, the labels or the claims. The version
+number alone does not say enough yet: this project is on 0.x, where its rules let any release break something. From 1.0 a
+breaking change also raises the major number.
+
+To switch, the workers of the host take no new jobs until the running ones end. The service then lets the new binary do its
+whole start without taking a job: read the settings and the state, reach GitHub and run the probe. Only when that passes does
+it replace its copy, keep the old one beside it and restart. If the new one fails three starts, systemd starts the old one
+again. A version that failed is not tried again. An incompatible version is not taken. In each of these cases the old one goes
+on, and `status` names the version and the reason. The skill reads the changelog, tells the owner what is needed and runs
+`update` when they agree.
+
+Hosts that share a list may run different versions. They share only the labels, the comments and the settings file. An older
+version refuses a settings file with a newer `schema_version` and waits, and it leaves an issue alone when it cannot read
+the claim. A newer version must read the claims of the older ones.
+
+### Operating systems
+
+Go runs everywhere, but Go does not isolate a run, end its whole process tree or keep a service alive: on Linux systemd,
+mounts and Codex's Linux sandbox do that. These parts sit behind one interface in `internal/jobs/host.go`: start a run with
+a time limit and hidden paths, end it with everything it started, and install, restart and remove the service. Nothing else
+in `internal/jobs` names systemd or a mount, and paths and files go through Go's own packages.
+
+Each system must give the same three guarantees: a job cannot read the user's logins and other files, its whole process tree
+ends with the time limit or the service, and the service comes back after a crash and a reboot. A step is done when AC-12 to
+AC-27 are proven on that system. Until then `install` and `serve` refuse there.
+
+| Step | Criterion of its own | What is open |
+| --- | --- | --- |
+| 1. Linux | This feature. | |
+| 2. Windows through WSL2 | After Windows restarts and the user signs in, the service runs again without anyone opening a terminal, and a job can neither start a Windows program nor read a Windows drive. | WSL stops an idle distribution, and systemd services do not keep it alive. Something in Windows has to start it. |
+| 3. Native Windows | A job with a process that tries to leave its job object leaves nothing behind, and the Codex sandbox denies reading the user's logins. | Codex has three Windows sandboxes, of which one cannot deny reading. There are no private mounts to hide the user's Codex settings. |
+| 4. macOS | A detached child is gone after the time limit, and the service comes back after a reboot without a sign-in. | launchd ends only the processes of one process group. No documented replacement for a control group was found. |
+
+[Agent jobs: systems and harnesses](../research/agent-job-systems-and-harnesses.md) has the evidence with its links. None of the
+later steps was tried.
+
+### Picking an issue
+
+With `pick` set and no job left, a worker lists open issues with one of the pick labels that somebody with write access
+wrote, without an assignee, a linked pull request, an excluded label or one of the service's own labels. An issue that ever
+had the job label is left out, so a refused job does not come back this way. Every edit of the text and every change of the
+title must also be by somebody with write access, in a private repository too. All of the text then comes from people who
+may give work to a builder, so it does not matter who set the pick label. A read-only run of the default builder chooses at
+most one that is clear enough to build, and says none when in doubt. The worker then takes it as described above. It reads
+the issue again after its claim, judges it by the rule in this paragraph without counting its own running label, and stores
+that text. An issue can be picked once; after that it needs the job label. The same list is not offered twice.
+
+### The chat
+
+The skill `vh-adlc-jobs` lets a chat in Codex or Claude Code manage the list for one or more repositories: add a job, put it
+first, take it off, pause or resume, show what waits, runs, is ready or stuck, and suggest new jobs when the list runs low.
+It does this with `gh` on labels and the variable, so it works from any machine and needs no connection to a host. It writes
+or improves the issue's text before it sets the label. From an issue that may not be a job because of who wrote it, it
+drafts a new one in its own words with a link to the report, and shows the whole draft. It creates and labels that issue
+only after the user has read and approved it. It never does a job itself, starts no workers, and never merges or releases
+because the list says a result is ready.
+
+### What a dashboard can read
+
+A reader needs no new service. GitHub has the queue and the results for all hosts: the labels give each issue's state, and the
+comments give the worker, branch, commit, checks and review. On a host, `vh-adlc jobs status` prints one JSON object with
+`schema_version` and `jobs`, read from the job folders. It works while the service is stopped.
+
+| Field of a job | Value |
+| --- | --- |
+| `repository`, `issue`, `worker` | Which job, and who has it. |
+| `request` | The time of the job label it was taken for, or `picked`. |
+| `state` | `building`, `checking`, `reviewing`, `waiting`, `ready` or `needs_person`. |
+| `step`, `reason` | The number of the current run, and why the job waits or needs a person. |
+| `branch`, `commit` | The branch and its last commit by the service. |
+| `builder` | The harness that builds it. |
+| `builder_model`, `review_model` | The models that ran, empty until they have. |
+| `review` | `none`, `clean` or `findings`, for that commit. |
+| `updated_at` | The time of the last change. |
+
+A host has one record for each issue, the newest it took. When several hosts have one for the same issue, the labels on GitHub
+belong to the newest claim comment there; a record with another request is an earlier attempt. Beside `jobs`, the output has the
+service's version and, when it stayed on an old version, the newer one and the reason.
+
+It leaves out issue texts, prompts, reports and findings, so its output can be passed on without them.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: After the initiating chat closes, one owner-selected ready GitHub issue starts one visible native worker under the shared coordinator admission. The real ledger records that same worker's verified local outcome or one actionable decision against the selected issue and revision, without a routine owner prompt.
-- [ ] AC-02: A restart separately handles a lost thread creation reply and a lost first-turn reply. It adopts the original native identity when the evidence is unique. Duplicate polls and ambiguous history do not create a replacement.
-- [ ] AC-03: A verified dependency result wakes the existing idle coordinator. It advances the live original worker or the handover-approved replacement for an archived worker once capacity allows. An unrelated owner hold stays in place. Repeated reports, a no-tool abort after completion, a busy writer, relay restart and a lost resume reply do not duplicate work or cause another owner update for the same work-state change.
-- [ ] AC-04: The worker's current verification evidence and actual ledger application are observable independently of queue acceptance. Wrong session, worktree or revision produces a recorded hold.
-- [ ] AC-05: Claude's native worker report wakes its coordinator and advances the eligible live worker or handover-approved replacement under its existing rules.
-- [ ] AC-06: An operator can enable the pilot on a clean host and recover the same enrollment and issued checkpoint after loss of the entire local state directory. Intake remains held while an issued launch cannot be accounted for.
-- [ ] AC-07: On the paired Remote Control client, the worker appears in the selected workstream without opening a deep link. Running, waiting and completed but unclosed workers remain discoverable there. After a handover the new worker is visible under the same issue. Suspended work remains visible with its handoff. Unread state does not affect the worker's status.
-- [ ] AC-08: The live loop rechecks a cleared delivery gate under the same claim, without another result wake, and records verified delivery, applicable release receipts and issue closure. Ordinary shipping preserves the enrolled checkout until dispatcher closeout. Checkout cleanup requires the exact owned path and its Git registration to be absent, including when a session is already archived. Removal and archival each require fresh checks at their action boundary. Archival has its own receipt. The transcript and landed commit or delivered branch remain reachable. A blocked cleanup preserves the worktree and records the exact blocker and resume condition against its issue.
-- [ ] AC-09: An ongoing Fedora enrollment delivers two eligible queued issues in sequence without an owner prompt. The existing ad hoc path works with ongoing intake disabled, and unclaimed ad hoc work can still start while the service is running. It preserves any held control, retains each closed claim and remains available for a later eligible issue. A stale pre-implementation reservation releases its slot once the coordinator accounts for the original worker or intent.
-- [ ] AC-10: The dispatcher creates a no-tool preview on the same worker before implementation. The paired client identifies the exact worker in the enrolled workstream section before the implementation turn. Admission evidence and a subsequent exact evidence handoff reach their intended worker without a manual prompt or another worker. A stale digest or duplicate packet cannot start a continuation.
-- [ ] AC-11: When GitHub returns planning statuses, the coordinator sees them for offered issues and the delivery receipt retains both issue and pull request statuses. With native eligibility unchanged, an edit to the observed planning status keeps the selection and decline keys stable. A change to native open or closed state affects eligibility. Delivery still requires forge, release, and issue-closure evidence. The same flow works when the preview is unavailable.
+- [ ] AC-12: Someone with write access labels an open issue and closes every chat. Later the issue has the ready label and a comment that names a local branch with the change, the check results and the review's outcome.
+      Evidence: Proven live, see T17: from the label to ready without a chat, with a fix round, a clean second review and a passed check.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: not verified.
+- [x] AC-13: Priority jobs are taken first, then the lowest number. A job that fails, gets stuck or reaches its time limit gets the needs-person label and a comment with the reason, and its worker starts the next job without anyone doing something.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the order, failure and time limit cases.
+      Evidence: review R-8: met.
+      Evidence: review R-9: met.
+- [ ] AC-14: An issue that got the job label from somebody without write access, or was changed after it, is never given to a model. Comments never reach one. A label set while a job runs starts a new job afterwards. A label set again while a job is being taken replaces the older request.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`. The real answers of GitHub were read with the service's own code for a closed issue on 2026-12-28: refused after a change of the text and after a change of the title, accepted once labelled again. See T17.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: untested.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: untested.
+- [ ] AC-15: Setup, checks, commands and code that a job wrote or changed cannot read the host's GitHub, SSH or cloud logins or those of the builder and the reviewer, in a file, in the environment or through Git, and cannot write outside their worktree and cache. The reviewing model cannot run commands or read outside its copy of the result.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, as does `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and no model. The real review client refused every file outside the export and has no shell, see T17.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: not verified.
+- [ ] AC-16: After the time limit, a stop of the service or a kill of the service, no process of the job is left. The service starts again after a reboot and continues the interrupted jobs; a job interrupted twice in the same step needs a person.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, as does `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and no model. A host was rebooted during a job, which went on by itself, see T17.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: not verified.
+- [x] AC-17: At the configured share of the weekly allowance no new job starts, and the workers go on by themselves when there is room again. A job that ran out of allowance is continued and is not marked as failed.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the allowance cases.
+      Evidence: review R-8: met.
+      Evidence: review R-9: met.
+- [x] AC-18: A result with a review finding or a failed check gets at most two fix rounds, each reviewed again. It is ready only when the delivered commit passed the checks and its review has no findings.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the review, check and fix round cases.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: met.
+      Evidence: review R-9: met.
+- [x] AC-19: Without a delivery setting nothing is pushed. With one, the branch is pushed or a pull request is opened. Nothing is ever merged, and no branch that the service did not make is changed or published.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with each `deliver` value against a bare remote.
+      Evidence: review R-8: met.
+      Evidence: review R-9: met.
+- [x] AC-20: Without the pick setting only labelled issues are worked on. With it, and no job left, a worker takes at most one eligible issue at a time, and never one that is assigned, excluded, or written or last changed by somebody without write access.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the candidate and race cases.
+      Evidence: review R-8: met.
+      Evidence: review R-9: met.
+- [ ] AC-21: From a chat in Codex and in Claude Code, the owner can add a job, put it first, pause, resume and see the state of every job, also from a machine that is not a host.
+      Evidence: Proven live in Codex and in Claude Code on a machine without the service, see T17.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: not verified.
+- [ ] AC-22: Several workers on one host and on two hosts work at the same time, and no job is built twice. Workers go on building while the reviewer is unavailable, and the waiting results are reviewed when it is back.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with two services and one queue. Four issues on two hosts were each built once, see T17.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: not verified.
+- [ ] AC-23: The review runs on the configured model of another family. Settings that would let the builder's family review are refused.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the refused settings. In a live review every tool event of the client names the configured model; its usage totals name none, see T17.
+      Evidence: review R-7: untested.
+      Evidence: review R-8: untested.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: not verified.
+- [x] AC-24: A job that is too large for one run is built in several, each starting fresh from the committed work of the one before, and is reviewed as a whole.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with a job in steps and one that never stops. A live job took two runs, see T17.
+      Evidence: review R-7: untested.
+      Evidence: review R-8: met.
+      Evidence: review R-9: met.
+- [ ] AC-25: On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", from its start until the job ends. When Codex refuses one of these calls, only that part of the display is missing. When it does not answer one, the rest can be missing too. The log says which call it was, and the job still finishes. A message typed in a chat is never taken as a job's answer.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: not verified.
+- [ ] AC-26: `vh-adlc jobs status` gives the state, branch, models and review verdict of the newest job for each issue on the host and changes nothing. For the newest request of an issue it agrees with the labels on GitHub.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with a folder in each state. Live, status and labels agreed at every look for building, reviewing, ready and needs a person. Checking and waiting were not seen live, see T17.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: not verified.
+- [ ] AC-27: A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
+      Evidence: review R-7: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/493
+      Evidence: review R-8: not verified.
+      Evidence: review R-9: not verified.
+- [ ] AC-28: On a system without all three guarantees proven, `install` and `serve` refuse and no job starts.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the refusal cases. The package builds for macOS and Windows.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: not verified.
+- [x] AC-29: A job is built by the default builder or by the listed one its label names. A builder that waits or failed its probe does not stop the jobs of another, and a harness that is not proven is refused in the settings.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with two stand-in builders and the check of the package's own source.
+      Evidence: review R-8: met.
+      Evidence: review R-9: met.
+- [ ] AC-30: In a public repository, an issue with any text or title from somebody without write access is never given to a model, whoever labels it. It gets a comment that asks for a new issue. In a private repository this holds with `writers_only`, and a job that waits when its repository becomes public is judged by the public rule.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the public, internal and private cases. Both chats drafted an outsider's issue and created nothing, see T17 for what was simulated.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: not verified.
+- [ ] AC-31: When a job is ready or needs a person, none of its chats is left in the section "Agent jobs", also when the service was restarted during a run, and every transcript is in the archive. The exception is a chat that Codex refuses to archive: it stays visible, is tried again every hour, and changes nothing about the job.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, as does `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and no model. After a live job with a restart all three chats were only in the archive, see T17.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: not verified.
+- [ ] AC-32: After a job has ended and its issue is closed, the host keeps nothing of it but its branches, its archived transcripts, a worktree that Git refused to remove, and the job's folder while only that names such a worktree or a chat that is not archived yet. This also holds after a crash in any step. Nothing that may be the only copy of a result is removed.
+      Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the clean-up cases. After closing the issues no job folder or worktree was left on either host, see T17.
+      Evidence: review R-7: not verified.
+      Evidence: review R-8: untested.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
+      Evidence: review R-9: untested.
 
 ## Test Plan
 
+Tests named `internal/jobs` run the real service code against real Git repositories and small stand-ins for `gh`, `codex` and
+the reviewer that enforce the rules the test needs. The live procedure uses a disposable private repository, the real
+clients and installed services on Linux hosts.
+
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Link two disposable tickets in one workstream. Put the task and evidence on the ticket and its product criteria in a linked spec. Mark one ticket eligible and leave the other blocked on it. Close the initiating chat, and verify that the coordinator derives the brief from the selected ticket and spec, admits only the eligible ticket, and records the same issue, revision, worker and result or actionable decision. Also compete for the same issue and last slot from the interactive path and exercise a blocked capacity check. Require zero unauthorized starts. |
-| AC-02 | Run two interruptions on the native host. Drop the thread creation reply before the first turn and, separately, drop the first-turn reply after the thread ID is durable. Restart after each and replay the poll. Check the original intent and native IDs against independent transport counts. Exercise unique, missing and ambiguous evidence and count every attempted creation and first turn. |
-| AC-03 | Run both a live dependent and a suspended, archived dependent. Deliver verified evidence while slots are full, free a slot without replaying the result, and check one eligible action. Break the relay after the host accepts a resume but before receipt persistence, and run a separate pre-send failure. Queue a result while an earlier turn holds the writer and verify the same queued message starts its own turn after that earlier turn ends. Replay a completion followed by an immediate no-tool abort and a duplicate while the CLI holds the writer. Compare native IDs, ledger updates, the owner hold and launch counts. Verify one owner status for the work-state change and confirm the failed receipt remains inspectable. |
-| AC-04 | Record queue acceptance without native execution and check that the item remains pending. Deliver a result for a different native ID or revision and verify the held reason. Check that the real ledger applies the verified revision once. |
-| AC-05 | With the native Claude host and ordinary orchestration settings, exercise the idle coordinator, native worker report and live or archived handover paths. Verify the receiving native ID against the ledger and run the existing orchestration reference checks. |
-| AC-06 | Enable the pilot on a clean user-service setup. After an accepted native send, remove the entire disposable state directory including its sibling local recovery file. Verify that intake holds and the existing worker survives. Recover the same enrollment, claim and outstanding intent from evidence retained outside that directory and the native receipts. With ambiguous identity, require the hold and verify that no replacement starts. |
-| AC-07 | Start a fresh worker and refresh the paired client's normal Remote Control workstream view before opening the thread or reading it directly by ID. Find the issued worker by issue title in that view and open it to verify the exact native ID. Repeat after a temporary listing delay, while waiting for approval, after completion and before closure, and after handover. Exercise suspension and archival, and check that the active listing keeps the applicable worker or suspended issue and that archived workers can be found from retained history. Toggle only the read flag and verify the worker's recorded work state is identical. |
-| AC-08 | With the initiating chat closed, hold delivery on a real repository gate, clear it without a continue prompt, and verify one fresh delivery decision on the same claim and one original result wake. Use the ordinary ship route with a required release pending and verify the checkout survives until the dispatcher records the forge revision, releases, issue closure and durable handoff. Exercise a squash with an equal landed tree and a transfer onto a different base with an equal effective patch. Seed an archived session whose worktree still exists, then require a pending cleanup checkpoint. Test a remaining path and a remaining registration separately. Verify non-forced removal of the clean owned checkout, both absences, one archive action or reuse of its receipt, and reachability of the transcript and landed commit or delivered branch. Simulate an archive error after the host has saved the archive and confirm reconciliation from persisted state without a second archive action. Hold cases with uncertain ownership, active jobs, unique local state or unproven delivery. Restart a job after an earlier safe receipt and observe the removal hold. Add an owner message after cleanup and observe the archive hold until the conversation is resolved. Check the exact blockers and resume conditions, restart, and verify reconciliation without repeated archive or removal. Use the [disposable Git probe](../../tests/vh-adlc/evidence/unattended-workstream-closeout.ts) to check the filesystem, Git registration and squash controls before the live trial. |
-| AC-09 | First use the existing ad hoc entry point without ongoing enrollment or a dispatch service. Check the same path for eligible unclaimed work while the service is running. Exercise the one-issue enrollment as a compatibility check. Then use one detached Fedora unit for two ready tickets and a held control in the same private workstream. Verify that both workers deliver in queue order, that Git and the native archive verify both closeouts, and that intake waits after both are closed. Replay a closed checkpoint and inspect the retained claim and inbox operation counts. Advance the base after one reservation and before implementation. Reconcile its original worker or intent and confirm another eligible issue can proceed after slot release, with no duplicate worker. |
-| AC-10 | On the paired client, open the enrolled workstream section and verify both exact worker IDs before either implementation turn and without opening the worker links. For the first ticket require a later evidence continuation. For the second send the evidence with admission. Check the exact issue, preview and work turn identity, evidence hash and the result of a corrupted or repeated packet. |
-| AC-11 | Use the dispatcher tests to check that an issue with Todo and no ready label stays out of intake, an offered issue carries its native status, and an open-to-open planning status edit leaves the selection unchanged when the other eligibility inputs are stable. Separately change a planning status so GitHub closes an otherwise eligible issue and verify it leaves the candidate set. Read an issue and a merged pull request from GitHub to check the REST and GraphQL status shapes. In a disposable delivery, verify the recorded statuses and exercise an unavailable status and a closed, unmerged pull request. |
-
-The local Git probe checks an equal landed tree after a squash and an equal effective patch after a transfer onto a different base. An omitted patch fails the comparison. The probe rejects an archived worker with its checkout still present, rejects either partial cleanup state, and checks that ordinary Git removal refuses an uncommitted edit. It verifies retained evidence and the landed revision after cleanup. The probe uses fixture archive and handoff records. The Fedora fixture also checks the actual native session, squash merge, release, ledger and cleanup receipts. The dispatcher currently holds delivery if the worker tree and landed tree differ. The full transfer and handover cases remain open.
+| AC-12 | Live procedure: install the service, label an issue that describes a failing test, end the chat. Pass: the branch holds a fix, the test passes there, and the issue has the ready label and the comment. |
+| AC-13 | `internal/jobs`: one worker and four issues, of which one has priority, one fails and one exceeds a limit of seconds. Assert the order of starts, and the labels and reasons at the end. |
+| AC-14 | `internal/jobs`: labels set by a reader, a triager, a bot and a former writer; a text and a title changed after the label; a comment holding a marker. Change the text and set the label again between each pair of requests the service makes while it takes and closes a job, also with the reply to each request lost. Assert which text each run got, that the text of the newest request is either taken or waiting, that the older text never runs when the new label came before the last reading, and that the marker is in no prompt. Then read the real GitHub answer for a labelled and edited issue in the live repository. |
+| AC-15 | `internal/jobs`: a job commits symlinks out of its worktree; assert that the export holds their targets as text. A test with the real Codex sandbox, without a model: commands in the profile try to read planted logins at each listed path and the environment, and to write outside. The test fails when Codex is missing. With a real `codex app-server` in a real unit, plant an MCP server, a hook and an approval policy in the user's settings and in the worktree's `.codex`; assert that no planted program starts and that the thread has the job profile. Run it once without the mounts to show that the planted server does start. A widened profile and a missing mount must each make the probe refuse. `internal/jobs`: a new job whose default branch has a setup script that reads a planted login, a job that changes a setup script and is interrupted before its commit, a `.gitattributes` that selects a filter from the user's configuration with a planted secret, and a planted hook; assert that none of them runs with host access and that the secret is in no commit. A test with a real unit: a stand-in review client tries the planted logins, a symlink to one, the Docker socket and a write to the export. Live: ask the real review client for a file outside the export and for a command. |
+| AC-16 | A test with real systemd units: a stand-in run starts a detached child. Assert that it exists, then that it is gone after the time limit, after SIGTERM to the service and after SIGKILL. Stop the service before and after each request while it takes a job, and in each later step. Restart and assert that the job is built once, and that a second interruption in one step ends in needs a person. Live: reboot a host during a job. |
+| AC-17 | `internal/jobs`: an allowance of 79, 80 and 100 percent with a limit of 80 and of 100, one that cannot be read, and one that runs out during a run. Assert starts, waiting and the final label. |
+| AC-18 | `internal/jobs`: reviews that return nothing, a finding once, twice and three times; a check that fails, and one that repairs a tracked file and passes; a first run without a change; a fix run that only answers. Assert the number of runs and the label. Check out the delivered commit elsewhere and run the checks there. |
+| AC-19 | `internal/jobs`: each `deliver` value against a bare remote. Repeat with a branch of the same name that the service did not make, in the checkout and on the remote: with unrelated commits, at the commit the job started from, and at the result. Then add a person's commit to a delivered branch and run the issue again. Assert the remote's branches, that these heads and commits stay where they were, the pull request call, and that no merge is requested. |
+| AC-20 | `internal/jobs`: candidates that each break one rule, one of them edited by a triager before the choice and one between the choice and the claim, one that was a refused job before, one with its pick label set by a reader, and one that breaks none, with `pick` on and off. Two workers choose the same issue, and a person labels it as a job, between each pair of requests. Assert which are offered, which text is built, that it is built once, and that a refused list is not offered again. Hold a picked job open and label its issue; assert that another host starts it only after the first job ends. |
+| AC-21 | Live procedure in Codex and in Claude Code, on a machine without the service: perform each action by asking for it. Pass: the labels and the variable on GitHub match, and the service acts on them. |
+| AC-22 | `internal/jobs`: two services with the same worker IDs `1` and `2`, the same login and one queue of twelve issues, started together, with the claim requests interleaved in both orders. Assert that every issue is built once. Make the review client fail for a time; assert that building goes on and that every result is reviewed later. Live: the same with two hosts and four issues. |
+| AC-23 | `internal/jobs`: settings with models of each known family, of OpenAI, `auto` and an unknown name, for both review harnesses. Live: the harness's own usage record names the configured model. |
+| AC-24 | `internal/jobs`: a job that answers `continue` twice, and one that never stops. Assert a commit for each step, a fresh run each time, one review of the whole change, and needs a person when the steps run out. |
+| AC-25 | `internal/jobs`: a stand-in app-server that refuses, delays or drops each display call. Assert that the run still ends with its answer, that the log names the failed call, that a refused name still leaves the chat in the section and a refused place still leaves its name, that a name without an answer ends the display within ten seconds, and that a missing section is made once. Live: during a job, find its runs by name in the section in the Codex app; type a message in a finished run and in a running one that changes nothing. Pass: the job's answer, comment and label come from its own turn. |
+| AC-26 | `internal/jobs`: job folders in each state, one cut off while it is written, and none. Assert the output, that a planted issue text is not in it, and that no file changed. Label a finished issue again, build it on a second host, and assert which record has the request of the newest claim. Live: compare it with the labels at each state of a job. |
+| AC-27 | `internal/jobs`: caches with a newer patch, minor and major version, one with a higher jobs format, an older one, one whose start check fails, and automatic updates off, each while a job runs. Assert when and to what the service switches, and the status. Replace the cached binary with one that writes a marker; assert that the marker never appears. A test with a real unit: a new binary that passes the check and then exits at every start; assert that the old one runs again. Live: one real release taken by an installed service. |
+| AC-28 | `internal/jobs`: `install` and `serve` with a stand-in for an unproven system, and on Linux with a unit that leaves a child behind. Assert the refusal and that no request reaches GitHub. With a builder whose probe fails on a sound host, assert that the service runs and gives only that builder no job. Build the package for macOS and Windows. |
+| AC-29 | `internal/jobs`: two stand-in builders behind the interface, one of them without an allowance signal. Jobs with no builder label, with each one, with one that is not listed and with one whose probe fails; one builder runs out of allowance. Assert which builder ran each job, what waited and what went to a person. Settings that list `claude`, `copilot` or `antigravity` as a builder are refused. A test reads the package's own source and fails when a harness is named outside its own file, the table, the settings and the tests. |
+| AC-30 | `internal/jobs`: issues labelled by a writer in a public, an internal and a private repository, the private one with and without `writers_only`. One is written by a reader, one edited first by a reader and then by a writer, one with a title that a reader changed and a writer changed back, one edited by an account that is gone, one with a cut-off history, and one with text from writers only. Assert which are built, and the label and comment of the others. Make the repository public between each pair of requests while a reader's issue is taken, and assert that no run gets its text when the change came before the last reading. Live: in Codex and in Claude Code, ask to add a stranger's issue as a job. Pass: the chat shows a draft with a link, and creates nothing before it is approved. |
+| AC-31 | `internal/jobs`: a job of several runs, one of them failed and one cut off by a restart. Assert that no chat is archived before the end and all are at the end, that one that is already archived counts as done, and that one that is refused leaves the result alone and is tried again. The same for the chat of a choice. With the real Codex and no model: a run leaves a chat, and archiving moves its transcript, also a second time. Live: after a job, the section holds none of its chats and the archive has them. |
+| AC-32 | `internal/jobs`: finished jobs with an open, a closed and a deleted issue, one with a left worktree, one with a chat that stays, two of a repository that is no longer served, one of them with a chat that stays, a running one, and one while GitHub cannot be reached. Assert which folders are there after each look. Caches of a removed worker and of a removed repository, one of them used by an unfinished job, with read-only directories; temporary files of a crash and new ones of another command. Assert that the copies of the repositories are never removed. A job's temporary files and export are gone with its worktree. Live: close the issue of a finished job and look at the state directory. |
 
 ## Tasks
 
-- [ ] T1 Bind ongoing intake to the workstream queue, retain each closed claim, and keep the existing one-issue enrollment compatible. Covers AC-09.
-- [ ] T2 Materialize the native worker preview and hand verified evidence to the same worker at admission or after a work turn. Covers AC-10.
-- [ ] T3 Run a detached two-issue Fedora rehearsal and activate the ongoing workstream enrollment after the host checks pass. Covers AC-09 and AC-10.
-- [ ] T4 Read native GitHub planning statuses in intake and delivery. Keep status optional and verify that the existing admission and delivery checks still apply. Covers AC-11.
-
-- [ ] T5 Exercise the existing ad hoc entry points with ongoing intake off and on. Verify one-issue mode and shared-slot conflict handling (AC-01, AC-09).
-- [ ] T6 Reconcile stale reservations and lost native creation and first-turn receipts. Prove total-state recovery from retained evidence (AC-02, AC-06, AC-09).
-- [ ] T7 Bind delivery reconsideration to new gate evidence. Preserve the enrolled checkout until the release and handoff are verified, and recheck removal and archive authority (AC-08, AC-09).
-- [ ] T8 Verify archived-worker handover, paired-section visibility and the existing Claude path (AC-03, AC-05, AC-07, AC-10).
+- [x] T9 `internal/jobs/settings_test.go`, `internal/jobs/settings.go` - strict settings with defaults, refused paths and refused review models and builders; its tests pass (AC-15, AC-19, AC-20, AC-23, AC-29, AC-30)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with the settings and refusal cases.
+- [x] T10 `internal/jobs/queue_test.go`, `internal/jobs/queue.go` - order, label trust, edits after the label, who wrote the text and which claim wins; its tests pass (AC-13, AC-14, AC-22, AC-30)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with the order, trust and claim cases.
+- [x] T11 `internal/jobs/host.go`, `internal/jobs/unit_test.go`, `internal/jobs/unit.go`, `internal/jobs/codex_box_test.go`, `internal/jobs/codex_box.go`, `internal/jobs/host_other.go` - the interface to the system, transient units, the permission profile, the reviewer's unit and the refusal elsewhere; the process and sandbox tests pass (AC-15, AC-16, AC-28)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and systemd, no model: pass. The cases cover the sandbox, each broken bound, planted user settings, the unit's end by limit, stop, SIGTERM and SIGKILL, and the reviewer's unit.
+- [x] T18 `internal/jobs/repo_test.go`, `internal/jobs/repo.go`, `internal/jobs/tree_test.go`, `internal/jobs/tree.go` - the service's own copy, worktrees, commits, exports and delivery without the user's Git configuration; its tests pass (AC-15, AC-18, AC-19)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, against real Git repositories. Planted defects in the delivery and the tree were caught.
+- [x] T19 `internal/jobs/github_test.go`, `internal/jobs/github.go` - reading issues, taking and closing a job; its tests pass (AC-14, AC-16, AC-22, AC-30)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, against a stand-in for `gh`. The real GitHub answer is read in T17.
+- [x] T23 `internal/jobs/builder_test.go`, `internal/jobs/builder.go` - the interface, the table and which builder a job gets; its tests pass (AC-29)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with two stand-in builders.
+- [x] T20 `internal/jobs/codex_test.go`, `internal/jobs/codex.go` - the Codex builder: a run through the app-server, its answer, its name and section, and the allowance; its tests pass (AC-15, AC-17, AC-25)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, against a stand-in app-server; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and systemd, no model: pass. No model has run yet, which is T17.
+- [x] T12 `internal/jobs/job_test.go`, `internal/jobs/job.go` - one job in steps, with checks, reviews and fix rounds; its tests pass (AC-13, AC-18, AC-24)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with checks, reviews, fix rounds and steps.
+- [x] T13 `internal/jobs/serve_test.go`, `internal/jobs/serve.go`, `internal/jobs/review_test.go`, `internal/jobs/review.go`, `internal/jobs/review_clients.go` - workers, the reviewer, the allowance and restarts; its tests pass (AC-13, AC-16, AC-17, AC-22)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; both real review clients start in the closed unit, accept the arguments and stop only at the missing login. A review with a model is T17.
+- [x] T14 `internal/jobs/pick_test.go`, `internal/jobs/pick.go` - picking an issue; its tests pass (AC-20)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with the candidate and race cases.
+- [x] T21 `internal/jobs/status_test.go`, `internal/jobs/status.go` - the status output; its tests pass (AC-26)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with a folder in each state.
+- [x] T22 `internal/jobs/update_test.go`, `internal/jobs/update.go` - finding, checking and switching to a new version; its tests pass (AC-27)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; planted defects in finding, putting and restoring a version were caught.
+- [x] T15 `cmd/vh-adlc/main.go`, `internal/jobs/command_test.go`, `internal/jobs/command.go`, `internal/jobs/harnesses.go`, `internal/jobs/unit_service.go` - the commands and the service file; its tests pass (AC-12, AC-16)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with one job from its label to its branch through the commands; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and systemd, no model: pass, with an installed unit that fails three times and is brought back. Twenty planted defects were caught. A first run showed the proof of the host waiting for the detached child, so that it passed a host that leaves one; it now fails there.
+- [x] T16 `plugins/vh-adlc/skills/vh-adlc-jobs/SKILL.md`, `plugins/vh-adlc/references/jobs.md`, `docs/user-guides/agent-jobs.md`, `tests/vh-adlc/check.test.ts` - the skill and the guide, which says that users check their provider's terms; the package checker passes (AC-21, AC-30)
+      Evidence: `bun test tests/vh-adlc/check.test.ts` failed 8 of its new cases before the files existed and passes in full now. It compares the guide with the settings fields and labels in the source. Using the skill in a real chat is T17.
+- [x] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26, AC-27, AC-30, AC-31, AC-32)
+      Hosts on 2026-12-27: A is Fedora 43 on x86_64, B is Ubuntu 24.04 on aarch64 with systemd 255, Codex 0.179.0 and Copilot CLI 1.0.129. The repository is a private one made for this proof. The coordinating session ran everything but the chats of AC-21 and AC-30 and reported what it saw.
+      Proven so far:
+      - AC-12: at `c7175014` on A with Codex 0.180.0, an issue about a failing test went from its label to ready in 112 seconds, with one fix round, a clean second review and a passed check. The same at `73d778fb` with Codex 0.167.2. Before that commit the runs were offered the apps connected to the user's ChatGPT account; their transcripts show no call to one.
+      - AC-22: A with `d0087767` and B with `ba20630a`, one worker each, both with the ID 1. Four issues labelled in the same second were each built once, three on A and one on B, and all became ready. B lost its connection to GitHub during a claim and went on without a second claim.
+      - AC-23: the result comments name `claude-opus-5.6` as the reviewer and a GPT model as the builder. In the run for AC-15 below, every tool event that Copilot wrote names `claude-opus-5.6`. Its usage totals at the end name no model, so this is its record of each call and not of its accounting.
+      - AC-14, on 2026-12-28: the service's own code read a closed issue of the proof repository from GitHub after each change. With the label set last it was accepted. After an edit of its text, and later of its title, it was refused with that reason, and accepted when the label was set again in between.
+      - AC-15, on A at `6f2431c2`: `TestReviewLimitsLive` passed with the real Copilot CLI 1.0.129 and the user's login, in the unit of a review. The client read the file in the export. It refused a planted file in the home directory, `/etc/os-release` and a symlink to that, each with "Permission denied". It made these four calls with `view` and no others, and answered that it has no shell tool, only `view`, `grep` and `glob`.
+      - AC-21: with the plugin at `7a697b88`, on a machine without the service, Codex 0.179.0 and Claude Code 2.1.358 each paused the list, added an issue and put it first, said what the jobs were doing, and resumed. The labels and the variable on GitHub matched, and the service took both issues after the pause.
+      - AC-30: both clients refused to label an outsider's issue, showed a draft with a link and created nothing. Both left out and reported an instruction to agents that was planted in it. Simulated: the owner's account wrote the issue, and the text and the request said that its author has no write access. No draft was approved, so the creation after an approval was not tried.
+      - AC-31, on A with `d0087767`: right after one job ended, Codex's own list showed none of its chats as open and the archived list held all of them, compared by thread ID. Nobody looked at the window of the app, and the chats of the other jobs were not compared.
+      - AC-16, on B at `6f2431c2`: the host was rebooted during step 2 of a job of two steps, and its boot ID changed. The service came up by itself, step 2 ran again, and the job ended ready with one result comment and a clean review. The coordinating session kept `/tmp` through that boot, which the distribution empties by default. In the code, no step of a job reads anything there that an earlier one left.
+      - AC-25, in the same job: during it, Codex's own list showed the runs of both steps by name in the section "Agent jobs". Codex refused a message to the running chat, because that has an active writer, and answered one in the finished chat of step 1. The state of the job stayed the same and the answer is not in its comment. The messages went through the app-server. Nobody looked at the window of the app.
+      - AC-26, in the same job: the status and the labels agreed at every look, every ten seconds, for building, reviewing and ready. A second job with `74ba1c2b`, whose issue asked for a decision, agreed at every look up to needs a person. Checking was too short to see, and nothing waited, so those two states have only their unit tests.
+      - AC-31, in the same job: after its end all three chats were only in the archive: that of step 1, that of step 2 which the reboot cut off, and that of the repeated step 2.
+      - AC-32: after issues 1 to 11 were closed, no job folder and no worktree was left on either host, with `7b40be5d`.
+      One fault came out of this: a request to GitHub on B hung for three minutes, and a finished issue kept its running label until the next try. Requests, fetches and pushes have a time limit since `7b40be5d`.
+      The owner accepted this line on 2026-12-28, in the coordinating session: "agent jobs: the live proofs are enough where a reviewer cannot repeat them; leave those criteria open with one follow-up issue". That issue is #497. It lists for each criterion what nobody has seen yet.
+      Nobody has looked at the window of the app for AC-25 and AC-31. The owner's line does not name that look. It is an open point in #497, and the coordinating session still asks for it.
+      AC-27 follows after the merge. The owner typed on 2026-12-27, in the coordinating session: "agent jobs: test the real update right after the first release". So this task may close without it. AC-27 then stays unticked with a residual that names its follow-up issue until an installed service has taken the first release with jobs.
+- [x] T24 `internal/jobs/codex_test.go`, `internal/jobs/codex.go`, `internal/jobs/job.go`, `internal/jobs/pick.go` - archiving the chats of a job that ended; its tests pass (AC-31)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.180.0, no model: pass. The Codex app itself is T17.
+- [x] T25 `internal/jobs/tidy_test.go`, `internal/jobs/tidy.go`, `internal/jobs/tree.go`, `internal/jobs/command.go` - clearing up in the job's own steps, with a second check; its tests pass (AC-32)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; planted defects in what is kept and what is removed were caught.
+- [x] T26 `internal/jobs/review_clients.go`, `internal/jobs/review.go`, `internal/jobs/review_test.go`, `internal/jobs/command_test.go` - what review R-7 found: a review counts only on the configured model, each run starts from the commit of the one before, and the delivered commit passes the checks elsewhere; its tests pass (AC-18, AC-23, AC-24)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04 at `9fe39a3e`: pass. A review by any Claude model, and a step that is not committed, each failed the new tests when planted.
+- [x] T27 `internal/jobs/command_test.go` - through the whole service: a comment by anyone is in no prompt of a build, a fix or a review, and a stranger's issue in a public repository starts no run and gets the comment that asks for a new issue; its tests pass (AC-14, AC-30)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass. Comments added to the text, an ignored refusal and a refusal without that request each failed the new tests when planted.
+- [x] T28 `internal/jobs/review_clients.go`, `internal/jobs/review_test.go`, `internal/jobs/serve.go`, `internal/jobs/serve_test.go`, `internal/jobs/github_test.go` - what review R-8 found: a verdict counts only with the model named by the message that holds it, a crash while an earlier job's folder is cleared loses no chat, and a label set twice in one second is covered; its tests pass (AC-14, AC-23, AC-32)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04 at `f1f9ca56`: pass. The tests for AC-23 and AC-32 failed on the code before it; the one for AC-14 passed there too.
+      Evidence: Claude Code 2.1.358 ran without a network against a stand-in for its API that answered the verdict as Haiku. The usage totals counted all of it for Opus, the model asked for. The reader of `f1f9ca56` returned Haiku. The events of review R-8 itself, from Copilot CLI, give `gpt-6.2-sol` with the new reader.
+      Evidence: the coordinating session ran `TestReviewLimitsLive` at `f1f9ca56` on Fedora with the real Copilot CLI: pass, with `claude-opus-5.6` as the author. The reader takes that name only from the message that holds the answer. The log leaves out the message itself.
+      Review R-9 looked at `f1f9ca56`.
+- [x] T29 `internal/jobs/job.go`, `internal/jobs/serve.go`, `internal/jobs/tidy.go`, `internal/jobs/serve_test.go`, `internal/jobs/github_test.go` - what review R-9 found: the chats and the worktree that an earlier job left are still named, and the chats are still archived, after a new job on the issue lost its claim, was refused or got no worktree; its tests pass (AC-14, AC-32)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04 at `bfbd8a62`: pass. On the code before it the new test for AC-32 failed for the lost claim, and also for a refused job and one without a worktree, which the review had not named.
+      Evidence: AC-14 needed no change in the code. GitHub gives times in whole seconds, so two labels in one second are one request. The test now shows that the later one decides who asked, that the newest text is judged, and that the issue is taken once.
+      Not handled: a label set again in the same second as the first one but after the worker's last reading would wait until somebody sets it again. A worker makes several requests to GitHub in between, so this needs all of them within that second.
+      No reviewer has seen `bfbd8a62`.
 
 ## Open Questions
 
-None. The first rollout uses a single opted-in Codex host. The Claude workstream uses its existing path.
+None. The owner answered Q1 on 2026-12-27: no merge setting yet. The answer is in the Owner summary and Scope.
 
 ## Review Log
 
@@ -150,6 +746,16 @@ None. The first rollout uses a single opted-in Codex host. The Claude workstream
 | 2026-12-16 | R-1 | spec | `61bf3e65` | n/a | n/a | accepted by owner |
 | 2026-12-17 | R-2 | spec | `64a43597363cac8c197d20d8a8d07b84edf6ee44` | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 0 nits |
 | 2026-12-17 | R-2 | spec | `5ff53199ec41d2dd95174c25af82903621b4acbf` | n/a | n/a | accepted by owner |
+| 2026-12-27 | R-3 | spec | `858d02f58f6344e88d4a58d161117bc367c9eb1b` | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 0 nits |
+| 2026-12-27 | R-4 | spec | `f3cce8dab80b5ec45d862497e2c3fae9f8a08eba` | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 0 nits |
+| 2026-12-27 | R-5 | spec | `2ea886ac0b1dbe163e730233714f3cea12b92024` | gpt-6.2-sol | procedural | 0 blocking, 5 should-fix, 0 nits |
+| 2026-12-27 | R-5 | spec | `bb6a4dc9e4efe26afc7c7efdc2f60538b229d87f` | n/a | n/a | accepted by owner |
+| 2026-12-27 | R-5 | spec | `673af46af24c778c13fc3967d28ef0c40f6b219c` | n/a | n/a | accepted by owner |
+| 2026-12-27 | R-6 | spec | `673af46af24c778c13fc3967d28ef0c40f6b219c` | gpt-6.2-sol | procedural | 0 blocking, 4 should-fix, 0 nits |
+| 2026-12-28 | R-6 | spec | `6f2431c2f3750a96ce02b89b7feaf8d490336919` | n/a | n/a | accepted by owner |
+| 2026-12-28 | R-7 | implementation | `f569734c56fa709bed71d00dbef21ab896c2e7bb` | gpt-6.2-sol | procedural | 5 met, 14 not verified, 2 untested |
+| 2026-12-28 | R-8 | implementation | `06a886a1856c41fb16040e77e2e890b7ad1a7473` | gpt-6.2-sol | procedural | 7 met, 11 not verified, 3 untested |
+| 2026-12-28 | R-9 | implementation | `fc529f28f015f8d8f9bc4461346c22598c2c9993` | gpt-6.2-sol | procedural | 7 met, 12 not verified, 2 untested |
 
 ### R-1
 
@@ -267,28 +873,452 @@ WHERE: `covers`, Test Plan
 EVIDENCE: The pinned feature document standard requires `covers` to name every path that can affect the feature. This document covers the local Git closeout probe but omits the dispatcher tests and the Fedora launcher, coordinator fixture and verifier it relies on (`docs/specs/unattended-workstream-dispatch.md:6-10,115-118,210`). Freshness filters changed paths through `covers` (`internal/fresh/fresh.go:268`), so changes to those proofs can leave an implementation review current.
 PROPOSAL: Add the dispatcher tests and Fedora proof files that the document relies on to `covers`.
 
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Settings, One job steps 2 and 4, Sandbox and credentials, AC-15, AC-19, Test Plan AC-15 and AC-19
+EVIDENCE: The service runs setup outside the sandbox whenever the branch has no commits of its own. If the first run changes a script that setup invokes and the host reboots before step 4, recovery continues in that worktree. Repeating setup there can execute the job's uncommitted script with host access. The sandbox probe and planted Git hook tests both pass in an implementation that does this.
+PROPOSAL: Allow unsandboxed setup only on a verified clean checkout of the trusted default-branch commit. Interrupt a run after it changes a setup script but before commit, then verify that recovery cannot execute that script with host access.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Settings, One job steps 2 and 4, Sandbox and credentials, AC-15, AC-19, Test Plan AC-15 and AC-19
+EVIDENCE: The service commits job-controlled files with host Git and disables hooks. A job can add a `.gitattributes` rule that selects a clean filter configured on the host. Staging a matching file runs that filter, which can read a path supplied in the file and put its contents into the committed blob. A host with such a filter can pass both proofs while a push publishes a credential.
+PROPOSAL: Specify how host Git operations on job-controlled files exclude external filters and other configured commands. Test staging and delivery with a configured filter and a planted secret outside the worktree.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Which issue is a job, Processes, restarts and the allowance, Picking a bug, AC-14, AC-20, Test Plan AC-14 and AC-20
+EVIDENCE: The labelled route checks who approved the text and whether it changed. The picker checks only who wrote the issue, then gives the choosing run the current text. A writer can open a bug and a triager can edit it later. The picker can send the edited text to Codex without a writer approving it. AC-20's candidate tests can pass with that implementation, and AC-14 tests edits only on the labelled route.
+PROPOSAL: Define whose approval covers the exact title and body shown to the picker and the worker. Test a writer's issue edited by a non-writer before selection and again before a resumed run.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Which issue is a job, One job steps 2 and 8, Processes, restarts and the allowance, AC-13, AC-16, Test Plan AC-16
+EVIDENCE: Recovery requires both a running label and a local folder. If the service dies after GitHub sets the label but before the folder exists, the restart rule treats the issue as belonging to another host and leaves it alone indefinitely. The proof interrupts an already running job, so an implementation with this gap passes.
+PROPOSAL: Persist the local claim before requesting the running label and define how restart reconciles a lost GitHub reply. Interrupt claiming on both sides of the label update and verify that the job runs once or gets a needs-person reason.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, One job steps 5 to 8, Processes, restarts and the allowance, AC-17, AC-18, Test Plan AC-17 and AC-18
+EVIDENCE: The service commits before running checks, and checks can write to the worktree. A check can repair a file and pass, then the review can read the repaired file while delivery pushes the earlier commit. The tests count runs and inspect labels, so they can pass even when the ready branch fails its checks.
+PROPOSAL: Bind checks and review to the exact tree delivered and specify how check-generated changes are handled. Run a check that repairs a tracked file and verify the delivered commit independently.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Settings, One job steps 2 and 8, AC-12, AC-19, Test Plan AC-12 and AC-19
+EVIDENCE: The branch name is the prefix plus the issue number. Step 2 allows reuse after an earlier attempt, but gives no way to distinguish that branch from an unrelated local branch with the same name. An implementation that reuses any matching branch can push a developer's unpublished commits when delivery is enabled. The bare-remote proof can pass with an unused branch name.
+PROPOSAL: Require evidence that the branch belongs to the same job before reuse or publication. Test a collision with an unrelated local branch and verify that its commits stay local and its head stays intact.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Which issue is a job, One job step 8, Processes, restarts and the allowance, The chat, AC-13, AC-14, AC-21
+EVIDENCE: A person can edit and relabel an issue while the old job is running. Step 8 removes the job label and marks the issue ready without checking which approval it is consuming. The next request can disappear and the ready label can describe work on different text. The same race applies when rejecting an issue after a fresh approval arrives.
+PROPOSAL: Define how closeout and rejection preserve a newer approval and keep the result tied to the text actually processed. Exercise an edit and relabel between the initial query and each label update.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, One job steps 3 to 8, AC-18, Test Plan AC-18
+EVIDENCE: Step 7 requires a fix round after a failed check or finding, while the next paragraph says a run that changes nothing needs a person. A first run can make no changes, fail a check and then fix it in the second run. The document gives both ready and needs-person outcomes for that sequence. The proof can pass with every run changing a file.
+PROPOSAL: Specify which run's lack of changes determines the outcome and when it ends the job. Include a no-change first run with a failed check and a successful fix in the proof.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, One job step 2, Sandbox and credentials, AC-15, Test Plan AC-15
+EVIDENCE: On a new branch, setup runs outside the sandbox. The default branch can contain a setup script changed by an earlier job and merged by a person. The next job then runs that code with host access, although AC-15 covers code a job wrote or changed. An implementation that runs every default-branch setup script with host access passes the proposed interruption test because that test changes the script only after setup.
+PROPOSAL: Run setup under the same restrictions on new and reused branches. Test a new job whose default branch already contains a setup script that tries to read a planted login.
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Which issue is a job steps 2 to 4, Workers and the reviewer, Processes, restarts and the allowance, AC-14, AC-22, Test Plan AC-14 and AC-22
+EVIDENCE: The winning worker adds the running label before removing the job label. Between those requests a writer can remove the old job label, edit the issue and set the label again. The worker removes that fresh approval and step 4 accepts the newest text for the old claim. The new request gets no job of its own. The proposed AC-14 test exercises this sequence, but the specified procedure cannot pass it.
+PROPOSAL: Bind each claim to one label event and preserve any later approval across removal and restart. Specify how the worker detects a replacement label even when its removal request succeeds but the reply is lost.
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design command table, Which issue is a job step 2, Workers and the reviewer, AC-22, Test Plan AC-22, internal/jobs/queue.go Claimed
+EVIDENCE: Each host defaults to worker `1`. Claimed sorts comments by ID and returns only the worker name from the first eligible comment. Two default installations can both post as `1` and both see `1` as the winner. An implementation that compares the returned name with its own passes a two-host test using distinct names while building the same job twice with the defaults.
+PROPOSAL: Persist and compare the winning comment ID or a unique claim identifier. Run the two-host test with identical worker IDs and the same GitHub login.
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Settings branch_prefix, One job steps 2 and 7, AC-19, Test Plan AC-19
+EVIDENCE: The delivery rule protects a same-name branch only when its head is not an ancestor of the result. A developer can create `job/42` at the default branch tip before the service starts issue 42. The result descends from that tip, so the specified fast-forward changes a branch the service did not make. An implementation that checks ancestry alone passes the proposed unrelated-head cases.
+PROPOSAL: Require evidence of service ownership before updating an existing branch in either destination. Test a pre-existing branch at the base commit and one already at the result commit.
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Which issue is a job steps 2 to 4, Picking an issue, AC-20, AC-22, Test Plan AC-20 and AC-22, internal/jobs/queue.go Pickable
+EVIDENCE: A picked issue has no job label, so there is no newest job-label time for the claim comment. The worker must then add the running label and judge the issue again by the pick rule, which excludes every service label. Pickable rejects any issue with a label in `l.all()`, including running. Applying both rules as written rejects every successful pick.
+PROPOSAL: Define a shared claim identifier for unlabelled candidates and distinguish the winner's own running label from a competing claim during revalidation. Test two workers picking the same issue.
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Which issue is a job, Picking an issue, AC-14, AC-20, Test Plan AC-14 and AC-20
+EVIDENCE: The picker offers issue text to Codex before claiming it. An issue written by a writer and later edited by another writer can retain a pick label set before the edit or by a reader. The pick rule accepts it, while AC-14 says an issue changed after labelling or labelled by someone without write access never reaches a model. The same conflict arises when a rejected job loses its job label and later becomes eligible for picking.
+PROPOSAL: Specify which labels authorize model access and how a rejected job stays out of the picker. Test a candidate with a stale approval and one with a pick label set by a reader.
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, One job step 7, A run and its chat, AC-25, Test Plan AC-25
+EVIDENCE: AC-25 requires every run to appear by name in the section during and after the run. The design allows a naming or placement request to fail or time out and only logs the failure. A server that permanently refuses naming makes the visibility requirement impossible, yet the stand-in test passes when the job finishes with its answer.
+PROPOSAL: State the visibility requirement for successful display calls and specify what the owner can see when a call fails. Test that outcome alongside job completion.
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Which issue is a job, What a dashboard can read, Processes, restarts and the allowance, AC-26, Test Plan AC-26
+EVIDENCE: The host retains finished job folders for 30 days. A new approval can start another job for the same issue while the old folder still says ready. GitHub has one current set of labels, and the status fields contain no request identifier. A reader cannot tell which record should agree with those labels. The single-job live comparison passes even if status presents both records as current.
+PROPOSAL: Define which request the labels describe and how status identifies earlier attempts. Compare status with GitHub after a relabel and a second run on another host.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Updates, AC-27, Test Plan AC-27
+EVIDENCE: The service runs a candidate from the cache to check its startup. plugins/vh-adlc/scripts/ensure-vh-adlc.sh:103-108 checks the digest only when the plugin reads the cache. A replacement executable in a newer version directory can run with the service's GitHub access before the service knows whether it is compatible. An updater that trusts the directory name passes every listed case.
+PROPOSAL: Require the service to verify the exact bytes it will execute against a trusted release digest before invoking the candidate. Replace a cached binary with one that writes a marker and assert that the marker never appears.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Which issue is a job, AC-14, Test Plan AC-14
+EVIDENCE: Step 3 removes the job label before step 4 checks for a newer request. If a writer removes and reapplies the label between the claim and that removal, the worker removes the newer label too. A worker that checks only current labels misses the replacement. The revised proof allows the newest text to be waiting even if the older request started.
+PROPOSAL: Compare the newest label event with the claimed request even when the label is absent. Assert that the older text never reaches a run when the replacement precedes the final read.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Which issue is a job, Picking an issue, AC-20, AC-22, Test Plan AC-20
+EVIDENCE: A picker claims `picked` while a second worker can claim the same issue by label time. internal/jobs/queue.go skips claims for other requests in `claimed`. If the picker finishes its final read before the writer labels the issue, the second worker can start while the picker is still building. The proof checks how many times the issue is built without checking that the later request waits its turn.
+PROPOSAL: Define how a worker recognizes an active claim for another request. Hold the picked run open, label the issue and assert that the second host starts only after the first finishes.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, A Codex run and its chat, AC-25, Test Plan AC-25
+EVIDENCE: A placement call can fail after naming succeeds, leaving a named chat in the normal list. A naming call can fail while placement succeeds, leaving an unnamed chat in the section. The design promises the normal list under the first words of the prompt in both cases. An implementation that ignores either failure passes the stand-in proof because it checks only the answer, log and section creation.
+PROPOSAL: Specify the expected location and name for each partial success. Check both after each refusal and distinguish a lost reply from a refused call.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Sandbox and credentials, Operating systems, AC-28, AC-29, Test Plan AC-28
+EVIDENCE: The sandbox section says a surviving child disqualifies that builder. AC-28's proof requires `install` and `serve` to refuse on Linux before any GitHub request, but the probe need only run before the first job. A service that starts, reads the queue and then disables Codex satisfies the stated probe timing and fails the proof.
+PROPOSAL: Define when the host must prove process cleanup and when a failed probe disables only one builder. Align the startup and GitHub assertions with that distinction.
+
+### R-6
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, A Codex run and its chat, AC-25, Test Plan AC-25
+EVIDENCE: The revision addressing F-04 says that after ten seconds without an answer, the worker skips the remaining display calls. If Codex never answers the naming call, the worker also skips placement. Both the name and the section can then be missing, although AC-25 allows only the unanswered part to be missing. The stand-in test checks placement after a refusal but leaves this timeout case unchecked.
+PROPOSAL: Specify what the app may show after a timeout, including when Codex applied the call but lost the reply. Check both the name and the section after each timeout.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, A Codex run and its chat, AC-31, Test Plan AC-31
+EVIDENCE: AC-31 requires every transcript to be archived and no chat to remain in “Agent jobs” when the job reaches its final label. The design allows an archive refusal to leave a chat there until an hourly retry, and the test requires the job to finish despite the refusal. A worker following that design fails the first part of AC-31.
+PROPOSAL: Require successful archives by the final label and specify what remains visible after a refusal. Check that the retry archives the transcript without changing the result.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Cleanup table and the paragraph on repositories no longer served, AC-32, Test Plan AC-32
+EVIDENCE: The cleanup table keeps a folder while it alone identifies an unarchived chat or a worktree Git refused to remove. AC-32 excludes that folder after closure, and the 30-day rule for a repository no longer served gives no exception. A worker that keeps the folder fails AC-32. One that deletes it after 30 days can lose the only thread identity needed for the promised archive retry.
+PROPOSAL: State which records may survive closure and whether the 30-day rule applies to them. Test a repository removed from service while a chat still awaits archiving.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Tasks T9 through T25
+EVIDENCE: The Owner summary says everything in the Test Plan beyond settings and issue eligibility is still to do. The revised Tasks section marks the worker, delivery, review, update and archive work complete, and the status description says the service has been built and tested without a model. The summary gives the owner a different account of what remains.
+PROPOSAL: Update the summary to name the outstanding cleanup work and live procedure, including the checks that still require a model or the Codex app.
+
+### R-7
+
+CRITERION: AC-12 Someone with write access labels an open issue and closes every chat. Later the issue has the ready label and a comment that names a local branch with the change, the check results and the review's outcome.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed with a temporary build cache. The live procedure requires an installed service and a disposable GitHub issue. `systemctl --user is-system-running` returned “Failed to connect to bus: Operation not permitted”. I could not observe the live branch, label and comment.
+
+CRITERION: AC-13 Priority jobs are taken first, then the lowest number. A job that fails, gets stuck or reaches its time limit gets the needs-person label and a comment with the reason, and its worker starts the next job without anyone doing something.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed. TestServeOrderAndFailures observed starts in order 9, 3, 4, 5, with priority on 9, a failure on 3, a time limit on 4 and a ready result on 5. The queue stand-in recorded the failure reasons. The builder returned the time-limit error directly.
+
+CRITERION: AC-14 An issue that got the job label from somebody without write access, or was changed after it, is never given to a model. Comments never reach one. A label set while a job runs starts a new job afterwards. A label set again while a job is being taken replaces the older request.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the queue tests with simulated permissions, edits, relabelling and lost replies. I did not run the live check of GitHub’s history for a labelled and edited issue. The clone supplied no disposable issue for that check.
+
+CRITERION: AC-15 Setup, checks, commands and code that a job wrote or changed cannot read the host's GitHub, SSH or cloud logins or those of the builder and the reviewer, in a file, in the environment or through Git, and cannot write outside their worktree and cache. The reviewing model cannot run commands or read outside its copy of the result.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the local Git and export checks and skipped the live Codex and reviewer checks. The user systemd bus refused access. I could not run the planted-login and mount tests in real units or observe a real reviewer refusing a command and an outside file.
+
+CRITERION: AC-16 After the time limit, a stop of the service or a kill of the service, no process of the job is left. The service starts again after a reboot and continues the interrupted jobs; a job interrupted twice in the same step needs a person.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestJobInterrupted and TestServeRestarts. The user systemd bus refused access, preventing the real detached-child checks. I did not reboot a host during a job.
+
+CRITERION: AC-17 At the configured share of the weekly allowance no new job starts, and the workers go on by themselves when there is room again. A job that ran out of allowance is continued and is not marked as failed.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestServeAllowance, TestServeAllowanceRunsOut and TestJobWaits. The simulated workers started below the share, stopped at 80 of 80 and 100 of 100, and resumed after allowance returned, including after exhaustion during a run.
+
+CRITERION: AC-18 A result with a review finding or a failed check gets at most two fix rounds, each reviewed again. It is ready only when the delivered commit passed the checks and its review has no findings.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the job review and check-change cases. I did not independently check out a delivered commit and rerun its checks as the Test Plan requires. The run counts and final labels alone leave that part unverified.
+
+CRITERION: AC-19 Without a delivery setting nothing is pushed. With one, the branch is pushed or a pull request is opened. Nothing is ever merged, and no branch that the service did not make is changed or published.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the delivery, branch ownership and crash recovery cases. TestRepoDelivery exercised branch, push and pull request delivery against local Git repositories. The tests checked the remote refs and recorded GitHub calls, including conflicts with existing branches.
+
+CRITERION: AC-20 Without the pick setting only labelled issues are worked on. With it, and no job left, a worker takes at most one eligible issue at a time, and never one that is assigned, excluded, or written or last changed by somebody without write access.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestServePicks, TestPickOnlyWithoutJobs, TestPickable, TestTakePicked and TestLabelDuringAPickedJob. The simulated queue exercised eligibility, competing claims and a label arriving during a picked job.
+
+CRITERION: AC-21 From a chat in Codex and in Claude Code, the owner can add a job, put it first, pause, resume and see the state of every job, also from a machine that is not a host.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the queue checks. The live procedure requires both chat clients on a separate machine and a running service. I had no such machine or service to observe the actions and their effects on GitHub.
+
+CRITERION: AC-22 Several workers on one host and on two hosts work at the same time, and no job is built twice. Workers go on building while the reviewer is unavailable, and the waiting results are reviewed when it is back.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestServeManyWorkersAndHosts and TestServeWithoutAReviewer. The simulated services shared a queue and completed the waiting reviews. I could not run the prescribed live comparison across two installed hosts.
+
+CRITERION: AC-23 The review runs on the configured model of another family. Settings that would let the builder's family review are refused.
+VERDICT: untested
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the settings and reviewer tests. In `internal/jobs/review.go` the returned model passes through `c.may`, which checks family patterns in `review_clients.go`. A client configured for Claude Opus could return a verdict from Claude Haiku and pass that check. `review_test.go` supplies the expected model on successful replies. The live usage check covers one run and cannot detect acceptance of a substituted model.
+
+CRITERION: AC-24 A job that is too large for one run is built in several, each starting fresh from the committed work of the one before, and is reviewed as a whole.
+VERDICT: untested
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestJobInSteps. In `internal/jobs/job_test.go` it counts three commits and one review and checks the third prompt for the earlier reports. A builder that reused a session or started each step from the original tree could pass those assertions. The test does not inspect the starting tree or session identity.
+
+CRITERION: AC-25 On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", from its start until the job ends. When Codex refuses one of these calls, only that part of the display is missing. When it does not answer one, the rest can be missing too. The log says which call it was, and the job still finishes. A message typed in a chat is never taken as a job's answer.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestRunDisplayFailures. I had no Codex app window with a running job to inspect the section or send messages into finished and active turns.
+
+CRITERION: AC-26 `vh-adlc jobs status` gives the state, branch, models and review verdict of the newest job for each issue on the host and changes nothing. For the newest request of an issue it agrees with the labels on GitHub.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestJobStatus, TestReadStatus and TestStatusOfAService. I could not compare status with GitHub labels during each state of a live job because the user service bus refused access.
+
+CRITERION: AC-27 A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestUpdate, TestUpdateNeverRunsAnotherBinary, TestRestore and the drain tests. The user systemd bus refused access. I could not observe rollback after repeated startup failures or an installed service taking a real release.
+
+CRITERION: AC-28 On a system without all three guarantees proven, `install` and `serve` refuse and no job starts.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestAppRefusesAnUnprovenHost and TestAppInstallRefuses. The user systemd bus refused access, so I could not exercise the live process cleanup probe. I did not verify the macOS and Windows builds.
+
+CRITERION: AC-29 A job is built by the default builder or by the listed one its label names. A builder that waits or failed its probe does not stop the jobs of another, and a harness that is not proven is refused in the settings.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestBuilderFor, TestServeTwoBuilders, TestParseSettingsRefuses and TestNoHarnessNamedElsewhere. With a failed probe, exhausted allowance or exhaustion during a run, the second builder still completed issue 2. The tests also exercised default selection and refusal of unlisted builders.
+
+CRITERION: AC-30 In a public repository, an issue with any text or title from somebody without write access is never given to a model, whoever labels it. It gets a comment that asks for a new issue. In a private repository this holds with `writers_only`, and a job that waits when its repository becomes public is judged by the public rule.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestTrustOfTheText, TestTakeInAPublicRepository, TestEditsThatAreNotTold and TestTakeWhileMadePublic. I did not observe both chat clients drafting a linked issue and withholding creation pending approval on a live repository.
+
+CRITERION: AC-31 When a job is ready or needs a person, none of its chats is left in the section "Agent jobs", also when the service was restarted during a run, and every transcript is in the archive. The exception is a chat that Codex refuses to archive: it stays visible, is tried again every hour, and changes nothing about the job.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestJobArchivesItsChats and TestServeArchivesChatsAfterARestart and skipped TestCodexArchiveLive. The user systemd bus refused access. I could not inspect the real archive and section after a restarted job.
+
+CRITERION: AC-32 After a job has ended and its issue is closed, the host keeps nothing of it but its branches, its archived transcripts, a worktree that Git refused to remove, and the job's folder while only that names such a worktree or a chat that is not archived yet. This also holds after a crash in any step. Nothing that may be the only copy of a result is removed.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestTidyFinishedJobs, TestServeTidies, TestAppClearsLeftovers and TestTreeKeepsLeftFiles. I could not close a live issue and inspect the installed service’s state directory. The user systemd bus refused access.
+
+### R-8
+
+CRITERION: AC-12 Someone with write access labels an open issue and closes every chat. Later the issue has the ready label and a comment that names a local branch with the change, the check results and the review's outcome.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestAppServes and TestJob. They checked the ready label, local branch contents and report fields with stand-ins. The live procedure needs GitHub and an installed service, neither of which was available.
+
+CRITERION: AC-13 Priority jobs are taken first, then the lowest number. A job that fails, gets stuck or reaches its time limit gets the needs-person label and a comment with the reason, and its worker starts the next job without anyone doing something.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestServeOrderAndFailures and TestFinish. The worker started issues 9, 3, 4 and 5 in that order, with priority on 9. It recorded the failure on 3 and the time-limit reason on 4, then finished 5 without intervention. TestFinish exercised the GitHub outcome labels and comment through the fake API. The worker test injected the time-limit error.
+
+CRITERION: AC-14 An issue that got the job label from somebody without write access, or was changed after it, is never given to a model. Comments never reach one. A label set while a job runs starts a new job afterwards. A label set again while a job is being taken replaces the older request.
+VERDICT: untested
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the refusal, comment exclusion, lost-reply and relabel tests. TestTakeWhileLabelledAgain advances the clock before relabelling, and TestFinishWithANewRequest advances it by a minute. `newestRequest` in `internal/jobs/queue.go` keys requests by a whole-second timestamp, so distinct label events in one second can be treated as the same request without either test failing. The live GitHub history check could not run here.
+
+CRITERION: AC-15 Setup, checks, commands and code that a job wrote or changed cannot read the host's GitHub, SSH or cloud logins or those of the builder and the reviewer, in a file, in the environment or through Git, and cannot write outside their worktree and cache. The reviewing model cannot run commands or read outside its copy of the result.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the Git hook and filter isolation, export symlink and sandbox configuration checks. The planted-login and mount checks in real Codex and systemd units, and the real review client's outside-file and command checks, were skipped. This environment has neither systemd user units nor the real clients.
+
+CRITERION: AC-16 After the time limit, a stop of the service or a kill of the service, no process of the job is left. The service starts again after a reboot and continues the interrupted jobs; a job interrupted twice in the same step needs a person.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestJobInterrupted and TestServeRestarts, including continuation and escalation after a second interruption. TestJobUnitLifetimeLive skipped. I could not observe detached-child cleanup in real units or recovery after a reboot.
+
+CRITERION: AC-17 At the configured share of the weekly allowance no new job starts, and the workers go on by themselves when there is room again. A job that ran out of allowance is continued and is not marked as failed.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestServeAllowance, TestServeAllowanceRunsOut and TestJobWaits. Workers waited at the configured share and when allowance could not be read, resumed when allowance returned, and finished a run interrupted by exhaustion without marking it failed.
+
+CRITERION: AC-18 A result with a review finding or a failed check gets at most two fix rounds, each reviewed again. It is ready only when the delivered commit passed the checks and its review has no findings.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestJobReviews, TestCheckThatChangesFiles and TestAppServesInSteps. The tests counted checks and reviews on each round, withheld ready when failures or findings remained after two fixes, and required a check that changed a file to run again. TestAppServesInSteps checked the review exports and reran the check in a separate checkout of the delivered branch.
+
+CRITERION: AC-19 Without a delivery setting nothing is pushed. With one, the branch is pushed or a pull request is opened. Nothing is ever merged, and no branch that the service did not make is changed or published.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestRepoDelivery, TestRepoLeavesOtherBranchesAlone, TestTree and TestPropose. They checked local and remote refs in temporary Git repositories, preserved pre-existing branches and checked the fake GitHub requests for pull request delivery without a merge.
+
+CRITERION: AC-20 Without the pick setting only labelled issues are worked on. With it, and no job left, a worker takes at most one eligible issue at a time, and never one that is assigned, excluded, or written or last changed by somebody without write access.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestServePicks, TestPickOnlyWithoutJobs, TestPickable, TestTakePicked and TestLabelDuringAPickedJob. They checked picking off, labelled work taking precedence, candidate exclusions, competing claims and a labelled request waiting for an active picked job.
+
+CRITERION: AC-21 From a chat in Codex and in Claude Code, the owner can add a job, put it first, pause, resume and see the state of every job, also from a machine that is not a host.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestPaused and TestOrder. The runner denied `bun test tests/vh-adlc/check.test.ts --timeout 60000`; that check inspects the skill text, not client behavior. The live procedure needs both chat clients, GitHub and a separate machine without the service.
+
+CRITERION: AC-22 Several workers on one host and on two hosts work at the same time, and no job is built twice. Workers go on building while the reviewer is unavailable, and the waiting results are reviewed when it is back.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestServeManyWorkersAndHosts and TestServeWithoutAReviewer. Three simulated workers across two services completed twelve issues with twelve starts. Builds continued during the review outage and the waiting results became ready after it cleared. The live two-host procedure could not run here.
+
+CRITERION: AC-23 The review runs on the configured model of another family. Settings that would let the builder's family review are refused.
+VERDICT: untested
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the settings, model matching and review client tests, including rejection of a different reported model. In `internal/jobs/review_clients.go`, `readCopilot` can carry a model name from an earlier message into a final verdict that has no model name, while `readClaude` chooses the model with the most output tokens rather than the author of the verdict. The tests do not distinguish either case from a verdict written by the configured model. I could not inspect a real review's usage record here.
+
+CRITERION: AC-24 A job that is too large for one run is built in several, each starting fresh from the committed work of the one before, and is reviewed as a whole.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestAppServesInSteps, TestJobInSteps, TestJobEndsWithAPerson and TestRun. The tests checked clean Git state and the preceding commit at successive starts, the accumulated change in the review export, and the outcome at the step limit. The Codex protocol stand-in observed a new thread for each run.
+
+CRITERION: AC-25 On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", from its start until the job ends. When Codex refuses one of these calls, only that part of the display is missing. When it does not answer one, the rest can be missing too. The log says which call it was, and the job still finishes. A message typed in a chat is never taken as a job's answer.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestRun and TestRunDisplayFailures. The protocol stand-in exercised rejected and unanswered display calls and checked that the run still returned its answer. I could not inspect the section or send a separate turn during a job in the Codex app.
+
+CRITERION: AC-26 `vh-adlc jobs status` gives the state, branch, models and review verdict of the newest job for each issue on the host and changes nothing. For the newest request of an issue it agrees with the labels on GitHub.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestJobStatus, TestReadStatus, TestStatusOfAService and TestAppServes. They checked the status fields, unchanged state files, transitions while waiting and the ready status against a fake GitHub queue. I could not compare status with live GitHub labels, including after a second host took a newer request.
+
+CRITERION: AC-27 A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the update, digest, restore and drain tests. They checked version selection, refusal reasons, restoration of the previous binary and completion of running jobs before switching. TestInstallLive skipped. I could not observe a real unit recovering from repeated startup failures or taking a real release.
+
+CRITERION: AC-28 On a system without all three guarantees proven, `install` and `serve` refuse and no job starts.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestAppRefusesAnUnprovenHost and TestAppInstallRefuses. The stand-ins checked refusal before any GitHub request on an unsupported host or when a child survived the probe. Both `GOOS=darwin go build ./internal/jobs` and `GOOS=windows go build ./internal/jobs` succeeded. TestProveLive skipped, so the probe in a real Linux unit was not observed.
+
+CRITERION: AC-29 A job is built by the default builder or by the listed one its label names. A builder that waits or failed its probe does not stop the jobs of another, and a harness that is not proven is refused in the settings.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestBuilderFor, TestServeTwoBuilders, TestParseSettingsRefuses and TestNoHarnessNamedElsewhere. The second builder completed its assigned job when the default builder could not work, and settings for unsupported builders were refused.
+
+CRITERION: AC-30 In a public repository, an issue with any text or title from somebody without write access is never given to a model, whoever labels it. It gets a comment that asks for a new issue. In a private repository this holds with `writers_only`, and a job that waits when its repository becomes public is judged by the public rule.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the public repository integration test and the author, edit history and visibility checks. The outsider case started neither a build nor a review and got the new-issue comment. The runner denied the Bun skill check, and neither live chat client was available to verify that it drafted a linked replacement and waited for approval.
+
+CRITERION: AC-31 When a job is ready or needs a person, none of its chats is left in the section "Agent jobs", also when the service was restarted during a run, and every transcript is in the archive. The exception is a chat that Codex refuses to archive: it stays visible, is tried again every hour, and changes nothing about the job.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestArchive, TestJobArchivesItsChats and TestServeArchivesChatsAfterARestart. The stand-ins checked retention on refusal, retry after restart, and a ready result despite a refused archive. TestCodexArchiveLive skipped. I could not inspect real transcripts or the Codex app section.
+
+CRITERION: AC-32 After a job has ended and its issue is closed, the host keeps nothing of it but its branches, its archived transcripts, a worktree that Git refused to remove, and the job's folder while only that names such a worktree or a chat that is not archived yet. This also holds after a crash in any step. Nothing that may be the only copy of a result is removed.
+VERDICT: untested
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestTidyFinishedJobs, TestServeTidies, TestAppClearsLeftovers and TestTreeKeepsLeftFiles. None interrupts `Service.start` in `internal/jobs/serve.go` after it removes the old job folder but before it saves the replacement. In that interval the IDs of unarchived chats inherited from the old job exist only in memory; the cleanup tests can pass even if a crash loses those IDs. I could not close a live GitHub issue and inspect the installed service's state directory.
+
+### R-9
+
+CRITERION: AC-12 Someone with write access labels an open issue and closes every chat. Later the issue has the ready label and a comment that names a local branch with the change, the check results and the review's outcome.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestAppServes and TestJob. They checked the ready label, local branch and result comment with stand-ins. I could not run the procedure against GitHub with an installed service.
+
+CRITERION: AC-13 Priority jobs are taken first, then the lowest number. A job that fails, gets stuck or reaches its time limit gets the needs-person label and a comment with the reason, and its worker starts the next job without anyone doing something.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestServeOrderAndFailures, TestFinish and TestCodexCommand. The worker started 9, 3, 4 and 5 in order, recorded the failure on 3 and the injected timeout on 4, and finished 5. The finish test checked outcome labels and comments through the GitHub stand-in. The command test separately observed a sleeping command exceed its deadline and return a timeout.
+
+CRITERION: AC-14 An issue that got the job label from somebody without write access, or was changed after it, is never given to a model. Comments never reach one. A label set while a job runs starts a new job afterwards. A label set again while a job is being taken replaces the older request.
+VERDICT: untested
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the refusal, comment exclusion and relabel tests. TestTakeWhileLabelledInTheSameSecond checks refusal when the text changes but does not check whether the second label replaces the first. `newestRequest` still gives both labels the same request ID, and TestFinishWithANewRequest advances the clock before relabelling. The tests can pass without a distinct same-second request ever running. I could not read the real GitHub response here.
+
+CRITERION: AC-15 Setup, checks, commands and code that a job wrote or changed cannot read the host's GitHub, SSH or cloud logins or those of the builder and the reviewer, in a file, in the environment or through Git, and cannot write outside their worktree and cache. The reviewing model cannot run commands or read outside its copy of the result.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the Git hook and filter isolation, export symlink and sandbox configuration checks. The live checks for planted logins and mounts in Codex and systemd, and for outside reads and commands by the real review client, skipped.
+
+CRITERION: AC-16 After the time limit, a stop of the service or a kill of the service, no process of the job is left. The service starts again after a reboot and continues the interrupted jobs; a job interrupted twice in the same step needs a person.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestJobInterrupted and TestServeRestarts, including continuation and escalation after a second interruption. TestJobUnitLifetimeLive skipped. I could not observe detached child cleanup in real units or recovery after a reboot.
+
+CRITERION: AC-17 At the configured share of the weekly allowance no new job starts, and the workers go on by themselves when there is room again. A job that ran out of allowance is continued and is not marked as failed.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestServeAllowance, TestServeAllowanceRunsOut and TestJobWaits. Workers waited at the configured share, resumed when room returned and finished a run interrupted by exhaustion without marking it failed.
+
+CRITERION: AC-18 A result with a review finding or a failed check gets at most two fix rounds, each reviewed again. It is ready only when the delivered commit passed the checks and its review has no findings.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestJobReviews, TestCheckThatChangesFiles and TestAppServesInSteps. They counted checks and reviews on each round, withheld ready when failures or findings remained after two fixes, and required a check that changed a file to run again. The integration test also ran the check in a separate checkout of the delivered branch.
+
+CRITERION: AC-19 Without a delivery setting nothing is pushed. With one, the branch is pushed or a pull request is opened. Nothing is ever merged, and no branch that the service did not make is changed or published.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestRepoDelivery, TestRepoLeavesOtherBranchesAlone, TestTree and TestPropose. They checked local and remote refs in temporary Git repositories, preserved pre-existing branches and checked the GitHub stand-in's requests for pull request delivery without a merge.
+
+CRITERION: AC-20 Without the pick setting only labelled issues are worked on. With it, and no job left, a worker takes at most one eligible issue at a time, and never one that is assigned, excluded, or written or last changed by somebody without write access.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestServePicks, TestPickOnlyWithoutJobs, TestPickable, TestTakePicked and TestLabelDuringAPickedJob. They checked picking off, labelled work taking precedence, candidate exclusions, competing claims and a labelled request waiting for an active picked job.
+
+CRITERION: AC-21 From a chat in Codex and in Claude Code, the owner can add a job, put it first, pause, resume and see the state of every job, also from a machine that is not a host.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestPaused and TestOrder. The runner denied `bun test tests/vh-adlc/check.test.ts --timeout 60000`; that check reads the skill text rather than exercising the clients. I could not run the GitHub procedure from either chat client on a machine without the service.
+
+CRITERION: AC-22 Several workers on one host and on two hosts work at the same time, and no job is built twice. Workers go on building while the reviewer is unavailable, and the waiting results are reviewed when it is back.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestServeManyWorkersAndHosts and TestServeWithoutAReviewer. Three workers across two simulated hosts completed twelve issues with twelve starts. Builds continued during a review outage and the waiting results became ready when review returned. I could not repeat the procedure across two real hosts.
+
+CRITERION: AC-23 The review runs on the configured model of another family. Settings that would let the builder's family review are refused.
+VERDICT: not verified
+EVIDENCE: The jobs suite and focused rerun passed TestParseSettingsReviewModel, TestSameModel, TestReviewErrors, TestReviewWithCopilot and TestReviewWithClaude. Copilot's final answer could no longer inherit the model name of a different message, and Claude's answer was attributed to the top-level structured output event rather than the usage totals. I could not observe the configured model in a real client's usage record.
+
+CRITERION: AC-24 A job that is too large for one run is built in several, each starting fresh from the committed work of the one before, and is reviewed as a whole.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestAppServesInSteps, TestJobInSteps, TestJobEndsWithAPerson and TestRun. The tests checked the prior commit and clean Git state at successive starts, the accumulated change in the review export and escalation at the step limit. The Codex protocol stand-in checked new thread creation.
+
+CRITERION: AC-25 On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", from its start until the job ends. When Codex refuses one of these calls, only that part of the display is missing. When it does not answer one, the rest can be missing too. The log says which call it was, and the job still finishes. A message typed in a chat is never taken as a job's answer.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestRun and TestRunDisplayFailures. The protocol stand-in checked rejected and unanswered display calls, the log entries and the returned answer. I could not inspect the section or send a separate turn during a job in the Codex app.
+
+CRITERION: AC-26 `vh-adlc jobs status` gives the state, branch, models and review verdict of the newest job for each issue on the host and changes nothing. For the newest request of an issue it agrees with the labels on GitHub.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestJobStatus, TestReadStatus, TestStatusOfAService and TestAppServes. They checked status fields, unchanged state files, transitions through waiting and ready, and the ready label in a stand-in queue. I could not compare status to live GitHub labels during a job or after a newer claim on another host.
+
+CRITERION: AC-27 A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestUpdate, TestUpdateNeverRunsAnotherBinary, TestRestore and TestServeDrains. They checked version selection, refusal reasons, restoration and completion of current jobs before switching. TestInstallLive skipped. I could not observe an installed unit recover from a failed start or take a real release.
+
+CRITERION: AC-28 On a system without all three guarantees proven, `install` and `serve` refuse and no job starts.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestAppRefusesAnUnprovenHost and TestAppInstallRefuses. The stand-ins checked refusal before GitHub access for an unsupported system or a surviving child. `GOOS=darwin go build ./internal/jobs` and `GOOS=windows go build ./internal/jobs` passed. TestProveLive skipped, so I did not observe the probe in a real unit.
+
+CRITERION: AC-29 A job is built by the default builder or by the listed one its label names. A builder that waits or failed its probe does not stop the jobs of another, and a harness that is not proven is refused in the settings.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestBuilderFor, TestServeTwoBuilders, TestParseSettingsRefuses and TestNoHarnessNamedElsewhere. They checked default and label selection, the second builder completing work when the default could not, and refusal of settings for unsupported builders.
+
+CRITERION: AC-30 In a public repository, an issue with any text or title from somebody without write access is never given to a model, whoever labels it. It gets a comment that asks for a new issue. In a private repository this holds with `writers_only`, and a job that waits when its repository becomes public is judged by the public rule.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed the public repository, edit history and visibility tests. The outsider case started neither a build nor a review and got the new-issue comment. The runner denied the Bun checker, and I could not verify in either live chat client that it drafted a linked replacement and waited for approval.
+
+CRITERION: AC-31 When a job is ready or needs a person, none of its chats is left in the section "Agent jobs", also when the service was restarted during a run, and every transcript is in the archive. The exception is a chat that Codex refuses to archive: it stays visible, is tried again every hour, and changes nothing about the job.
+VERDICT: not verified
+EVIDENCE: `go test -count=1 -v ./internal/jobs` passed TestArchive, TestJobArchivesItsChats and TestServeArchivesChatsAfterARestart. The stand-ins checked retry after restart and that a refused archive did not change the job outcome. TestCodexArchiveLive skipped, and I could not inspect the real archive or app section.
+
+CRITERION: AC-32 After a job has ended and its issue is closed, the host keeps nothing of it but its branches, its archived transcripts, a worktree that Git refused to remove, and the job's folder while only that names such a worktree or a chat that is not archived yet. This also holds after a crash in any step. Nothing that may be the only copy of a result is removed.
+VERDICT: untested
+EVIDENCE: The jobs suite and focused rerun passed the cleanup and cut-off tests. TestStartCutOffKeepsTheChats covers interrupted folder clearing and a successful replacement claim. It does not cover a replacement claim that loses to another worker: `Service.take` in `internal/jobs/serve.go` removes the folder on `!got.OK` even when it is the only record of inherited unarchived chats. The tests can pass while that record is lost. I could not close a real GitHub issue and inspect the installed service's state directory.
+
 ## Sources
 
-- [Issue #320](https://github.com/michielvha/vh-adlc/issues/320) defines the one-issue pilot and its owner-visible outcome.
-- [Issue #240](https://github.com/michielvha/vh-adlc/issues/240) tracks native Codex task creation and visibility.
-- [Orchestration reference](../../plugins/vh-adlc/references/orchestrate.md) defines admission, worktree ownership, closeout and the single ledger writer. The [branch cleanup reference](../../plugins/vh-adlc/references/branches.md#after-a-merge) describes the existing non-forced removal and retention checks.
-- [GitHub issue statuses](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses) defines the preview and its automatic transitions. The [pull request GraphQL reference](https://docs.github.com/en/graphql/reference/pulls) describes the separate planning status field and its effect on open and closed PRs.
-- GitHub API readback, December 16, 2026. Issue #320 returned Backlog through REST. The completed Stackweaver pilot issue and its merged pull request both returned Done, through REST and GraphQL respectively. A disposable run of the dispatcher CLI with local Git and simulated API responses retained both statuses, completed delivery when the optional status read failed, and held a closed but unmerged PR.
-
-- Fedora pickup probe, December 16, 2026. Codex CLI 0.167.2 and native app server 0.178.0. After the launch shell closed, a one-shot service ran `gh issue view 320 --repo michielvha/vh-adlc` and qualified the current revision. The worker ran `git rev-parse HEAD` in a disposable checkout. The transport forwarded one `turn/start`, dropped its successful acknowledgement, and a fresh process matched the native thread and turn. The repeated poll added zero starts in the live test. The result was recorded locally and verified against the visible native turn.
-- Fedora dependency probe, December 16, 2026. The native worker verified a checksum. The relay used `codex queue --resume` for the coordinator and original dependent. The two recorded native histories each show one queue-triggered turn after an initial completed turn. The duplicate event and stale interruption were ignored. The initial direct native messaging attempt did not resolve the separately started worker.
-
-- Fedora pickup visibility check, December 16, 2026. The Desktop connector listed the finished fixture in the host history with no project membership. The owner reported that it appeared in their Remote Control view only after opening the supplied link. The evidence leaves the client's indexing cause open and establishes the need to test the normal workstream view without opening a link first.
-
-- Fedora workstream closeout handoff, December 16, 2026. A combined change merged and all five required satellite releases were recorded before its two issues closed. The owner reported seeing finished worker chats alongside ongoing work. The same handoff recorded that a resume could arrive while the CLI held the writer, followed by a no-tool abort and a repeated report. The closeout acceptance case covers both observations.
-
-- Owner correction and forge check, December 16, 2026. Stackweaver's combined delivery merged and the required satellite releases were recorded. The owner confirmed that archival left the finished workers' checkouts behind. The Git probe and AC-08 now cover that incomplete closeout. The private workstream and delivery receipts stay with the owner.
-- Stackweaver verification policy, owner decision of December 13, 2026, confirmed on its default branch December 16. Its workflow reserves one full nightly kind suite for main. When kind applies, rerun only the affected specs on a kept, authorized cluster. The normal Go integration suite is a separate rung in that repository's workflow.
-- Fedora workstream rehearsal, December 16, 2026. A detached user service read the migrated private workstream issue, verified the retained history by SHA-256 and queued one result after the isolated native setup turn ended. The same thread opened one queue-triggered turn, read the receipt with a tool and completed. A repeated event and simulated late no-tool abort added zero turns. The first verifier missed the custom-tool output records. Recovery verified the original turn without sending the event again. The live coordinator separately retained ownership of its existing delivery lane. The rehearsal exercised a read-only forge result and an isolated native worker, so live coordinator wake-up and ledger advancement remain part of the pilot.
-- Fedora live post-delivery witness, December 16, 2026. A private workstream item passed full integration, merged, published all required releases and closed. The retained receipts show that both the owned worktree path and Git registration were gone. The archive CLI returned a failure while the persisted archive flag and retained transcript confirmed success. A detached witness rechecked the exact delivery after the coordinator's setup turn completed. An older integration notification had already started another turn when the witness enqueued its result. The witness stayed queued and started its own native turn after the earlier turn completed. The workstream recorded one acknowledgement with matching readback. A deliberate replay reached another native turn, recorded zero GitHub or worktree writes, and left both the ledger timestamp and body digest unchanged. This establishes unattended continuation from a pending queue and idempotent application for that workstream.
-- Fedora dispatcher pilot, December 16, 2026. The [fixture launcher](../../tests/vh-adlc/evidence/unattended-workstream-fedora.sh) started a detached user unit. The unit picked up one approved ready issue, left its held control untouched and started one worker in the enrolled section. The coordinator received one queue-triggered turn after finishing its setup turn. The fixture coordinator squashed the verified worker branch and published a private release at the landed commit. The [independent verifier](../../tests/vh-adlc/evidence/unattended-workstream-fedora-verify.py) checked the issue and release, both absence checks for the checkout, the retained native transcript and an unchanged ledger after replay. The native Claude test stopped at the account's monthly spend limit. The existing bridge stayed active. The private fixture and its receipts remain with the owner.
-- Stackweaver live trial, December 16, 2026. The paired client listed the same Fedora worker in Mac Recents and Fedora Remote Control history after a registration-only turn created its preview. Both listings were checked before the implementation turn and without opening the worker. The queued result woke the existing coordinator without an owner follow-up. The dispatcher verified the merge and two required releases, removed the checkout and its Git registration, archived the exact worker and exited successfully in `closed`. The coordinator stopped four processes from the trial unit before verifying physical cleanup. The transcript showed that previously answered inbox requests and separate failed-attempt notices replayed as extra turns. Those replays made no repeated forge or checkout changes.
-- Inbox wake regression, December 16, 2026. The [dispatcher test](../../tests/vh-adlc/workstream-dispatch.test.ts) reproduces the stale wake and checks the exact reply digest before queueing. A Fedora replay copied two bound requests and the recorded turn boundaries into disposable state. The answered checkpoint made zero calls to the test queue. The unanswered checkpoint made one call after the coordinator's matching turn ended.
-- Second Stackweaver live trial, December 16, 2026. Fedora ran the accepted bundle at `61bf3e65`. The same worker appeared in Mac Recents and Fedora Remote Control history before implementation and without opening the worker. The worker's sandbox could not reach the public guide. The coordinator verified the guide in two browsers and supplied the evidence to the same worker. The internal documentation change passed eight local checks, merged and closed its issue. No product release was required. The dispatcher removed the checkout and its Git registration, archived the worker and exited successfully in `closed`. The native transcript showed one result wake and one delivery wake, with no duplicate operation wakes or wakes for already-answered requests. The existing Claude bridge stayed active. An isolated native Claude reply hit the account usage limit.
-- Fedora ongoing intake rehearsal, December 16, 2026. One detached service processed two ready fixtures in queue order while leaving a held control open. Both workers appeared in Mac Recents and Fedora Remote Control history after their automatic no-tool previews. The receipt covers those two surfaces. The enrolled section still needs a paired-client observation. The first worker continued with a verified evidence packet and the second received evidence with its initial brief. Independent readback verified two merges and exact release tags, one result wake for each issue, both worktree removals and both archived transcripts. A further poll remained idle and left the workstream ledger unchanged.
-- Fedora ongoing enrollment, December 16, 2026. The Stackweaver user service was enabled on the tested bundle. The installer used the repository's Git metadata path and retained the earlier unacknowledged setup record. One native wake recorded the corrected enrollment. The service entered its intake wait with no active claim, and the previous owner holds were still in the ledger. The Claude bridge was active on its existing process. A disposable Claude reply still hit the account usage limit.
+- [Issue #320](https://github.com/michielvha/vh-adlc/issues/320): the outcome this feature is for, work from an issue without an open chat.
+- [Issue #443](https://github.com/michielvha/vh-adlc/issues/443): a stopped controller leaves its Codex process running on Linux.
+- [Codex permissions](https://developers.openai.com/codex/permissions.md): permission profiles, deny by default outside the named paths, and that they do not combine with `--sandbox`.
+- [Codex app-server](https://developers.openai.com/codex/app-server.md): `account/rateLimits/read`, thread names and sections, and the sources a thread list shows by default.
+- [Codex non-interactive mode](https://developers.openai.com/codex/noninteractive.md): `codex exec`, the simpler way to run that was not chosen.
+- [Codex automations](https://developers.openai.com/codex/app/automations.md): scheduled tasks need the app running when they use local files.
+- [Copilot CLI programmatic reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-programmatic-reference): running the client without a prompt. The tool, usage record and instruction flags come from `copilot --help`, version 1.0.129.
+- [Agent jobs: systems and harnesses](../research/agent-job-systems-and-harnesses.md): the pages read for the later steps, each with its claim.
+- [Codex approvals and security](https://developers.openai.com/codex/agent-approvals-security.md): `.codex` is read-only for sandboxed commands in a writable root.
+- [Codex app-server](https://developers.openai.com/codex/app-server.md): `thread/archive` moves the transcript to the archive and takes the thread off the list.
+- Owner decision of 2026-12-27, relayed by the orchestrating session, for AC-31: "finished chats should be archived if they are done its done okey we always have the transcript for the agent to parse when needed".
+- Owner decision of 2026-12-27, relayed by the orchestrating session, for AC-32: cleaning up is "a part of the flow", "prevent the mess instead of cleaning it up each time".
+- Owner decisions of 2026-12-27, relayed by the orchestrating session: another model family reviews, at most two fix rounds, several workers and hosts, features in steps, a chat in Codex that only manages the list, runs that show as chats in the Codex app, no merge setting yet, a status that a dashboard can read, automatic compatible updates, Linux first with WSL2 as the first Windows step, and an interface for other harnesses with Codex as the first.
