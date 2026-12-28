@@ -4,6 +4,8 @@ import type { Run } from "../branches/branches";
 import { carried } from "./remote";
 
 const inside = (path: string, dir: string) => path === dir || path.startsWith(`${dir}/`);
+/** lsof writes what the locale cannot print as \xNN, which without a locale is every accented letter. */
+const plain = (path: string) => Buffer.from(Buffer.from(path).toString("latin1").replace(/\\x([0-9a-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))), "latin1").toString();
 /** Whether a command line names something in the folder, as a script that was started from there does. */
 const names = (argv: string[], dir: string) => argv.some(word => inside(word, dir));
 
@@ -23,7 +25,7 @@ export function busy(run: Run, dir: string): number[] {
     if (ps.code !== 0 || !/\nend [01]\n$/.test(open.stdout) || !new RegExp(`^p${process.pid}$`, "m").test(open.stdout) || !new RegExp(`^\\s*${process.pid}\\s`, "m").test(ps.stdout)) throw new Error("cannot list the running processes");
     for (const line of ps.stdout.split("\n")) { const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line); if (m) seen.set(Number(m[1]), { argv: m[3]!.split(" "), parent: Number(m[2]) }); }
     let pid = 0;
-    for (const line of open.stdout.split("\n")) if (line[0] === "p") pid = Number(line.slice(1)); else if (line[0] === "n") { const p = seen.get(pid); if (p) p.cwd = line.slice(1); }
+    for (const line of open.stdout.split("\n")) if (line[0] === "p") pid = Number(line.slice(1)); else if (line[0] === "n") seen.set(pid, { argv: [], parent: 0, ...seen.get(pid), cwd: plain(line.slice(1)) });
   }
   const own = new Set<number>();
   for (let pid = process.pid; pid > 1 && !own.has(pid); pid = seen.get(pid)?.parent ?? 0) own.add(pid);

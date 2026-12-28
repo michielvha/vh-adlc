@@ -39,7 +39,7 @@ function strange(c: Context, item: Item): string[] {
     ...Object.keys(item).filter(key => !Object.hasOwn(fields, key)).map(key => `its record has "${key}", which this version does not know: update the plugin`),
     ...item.chats.filter(chat => chat.harness !== "claude" && chat.harness !== "codex").map(chat => `chat ${chat.id} is of the unknown kind ${String(chat.harness)}`),
     ...(item.pending ?? []).map(name => `making ${name} was cut off, so nobody knows whether it is there: run set ${item.name} --resource ${name}`),
-    ...item.resources.filter(name => !known(name)).map(name => `${name}: the settings no longer say how to remove it`),
+    ...(item.resources ?? []).filter(name => !known(name)).map(name => `${name}: the settings no longer say how to remove it`),
   ];
 }
 const unlike = (what: string, item: Item) => `${what} is not the one this item made. If it is, run start ${item.name} --here --purpose with the same purpose in the worktree`;
@@ -88,6 +88,9 @@ export function finish(c: Context, name: string, o: FinishOptions = {}): Result 
       joined = parent !== undefined;
       item = writeItem(c, joined ? left : { ...left, emptied: true });
     }
+    // Another version may have written to a record that waited for its chat.
+    const odd = strange(c, item);
+    if (odd.length) { result.kept.push(...odd); return result; }
     // No program can archive a Claude chat, so the record waits until the agent says it did.
     result.kept.push(...item.chats.map(chat => `Claude chat ${chat.id} has stopped: archive it, then run finish --archived ${chat.id}`));
     if (joined || !item.ended) { result.complete = !result.kept.length; return result; }

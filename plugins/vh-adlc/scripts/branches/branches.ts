@@ -88,9 +88,10 @@ export class Checkout {
     const result = this.exec(["gh", "api", "--hostname", this.hostname, path]);
     return this.answer(path, result);
   }
-  /** Whole or an error: JSON that was cut off does not parse. */
+  /** Whole or an error: JSON that was cut off does not parse, and an answer that came with a message may lack something. */
   private answer(path: string, result: Result): unknown {
     if (result.code !== 0 || result.timedOut) throw new Error(`GitHub request ${path.split("?")[0]} failed; verify access, network and rate limits`);
+    if (result.stderr.trim()) throw new Error(`GitHub request ${path.split("?")[0]} wrote to stderr: ${redact(result.stderr)}`);
     try { return JSON.parse(result.stdout); } catch { throw new Error(`GitHub request ${path.split("?")[0]} gave an incomplete answer`); }
   }
   list(path: string): unknown[] {

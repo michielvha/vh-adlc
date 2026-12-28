@@ -224,6 +224,13 @@ for (const short of ["", "[[", "[]"]) test(`a GitHub list cut to "${short}" ${sh
   expect(kept).toContain("GitHub"); expect(f.remote()).toEqual(["a", "main"]); expect(existsSync(path)).toBe(true); expect(f.databases()).toEqual(["a"]);
 });
 
+test("a GitHub answer that came with an error message keeps the item", () => {
+  f = fixture(); const { sha, path } = done("a"); git(path, "push", "-q", "origin", "a");
+  f.pulls([pull(42, "another", sha, { state: "open", merged_at: null, base: { ref: "a" } })]);
+  const run = f.context.run; f.context.run = argv => argv[0] === "gh" && argv.some(x => x.includes("state=open")) ? { code: 0, stdout: "[[]]", stderr: "a page could not be read" } : run(argv);
+  whole("a", "GitHub"); expect(f.remote()).toEqual(["a", "main"]);
+});
+
 test("an open pull request on the branch keeps the whole item, not only the branch", () => {
   f = fixture(); const { sha, path } = done("a"); git(path, "push", "-q", "origin", "a"); f.pulls([pull(42, "another", sha, { state: "open", merged_at: null, base: { ref: "a" } })]);
   whole("a", "#42");
@@ -239,6 +246,13 @@ test("a process list that failed or stops short is an error, and one that lsof c
   } finally { Object.defineProperty(process, "platform", platform); }
 });
 
+test("a process that began between the two lists, or in a folder lsof writes with escapes, counts", () => {
+  f = fixture(); const { path } = done("a"), platform = Object.getOwnPropertyDescriptor(process, "platform")!, me = process.pid;
+  const list = (folder: string, dir: string) => busy(argv => ({ code: 0, stdout: argv[0] === "ps" ? `${me} 1 bun\n` : `p4242\nn${folder}\np${me}\nn/\nend 0\n`, stderr: "" }), dir);
+  Object.defineProperty(process, "platform", { value: "darwin" });
+  try { expect(list(path, path)).toEqual([4242]); expect(list("/tmp/x-\\xc3\\xa9/sub", "/tmp/x-é")).toEqual([4242]); } finally { Object.defineProperty(process, "platform", platform); }
+});
+
 test("a worktree path with a line break is read whole", () => {
   f = fixture(); const path = join(f.dir, "new\nline"); git(f.work, "worktree", "add", "-q", "-b", "loose", path);
   expect(status(f.context, forge(() => ({ code: 0, stdout: "[]", stderr: "" }), "acme/demo", []), "this host").unregistered).toEqual([{ path, branch: "loose" }]);
@@ -246,6 +260,13 @@ test("a worktree path with a line break is read whole", () => {
 
 test("a record with something this version does not know keeps everything", () => {
   f = fixture(); done("a"); writeItem(f.context, { ...readItem(f.context, "a")!, volumes: ["data"] } as never); whole("a", "volumes");
+});
+
+test("a record with something this version does not know stays after its chat is archived", () => {
+  f = fixture(); done("a", { chats: [{ harness: "claude", id: "c1" }] }); finish(f.context, "a");
+  writeItem(f.context, { ...readItem(f.context, "a")!, volumes: ["data"] } as never);
+  const [result] = archived(f.context, "c1");
+  expect(result!.complete).toBe(false); expect(result!.kept.join()).toContain("volumes"); expect(readItem(f.context, "a")).toHaveProperty("volumes");
 });
 
 test("a resource without a remover, or scripts that cannot be read, keep the whole item", () => {
