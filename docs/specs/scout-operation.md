@@ -271,30 +271,35 @@ That is fourteen runs, seven in each harness. Private transcripts stay outside t
   Evidence: R-3 returned `not verified`.
   Evidence: R-4 returned `not verified`.
   Evidence: R-5 returned `not verified`.
+  Residual: #494 the owner accepted this criterion on 2026-12-28 ("accept the eight on the trial runs") on the recorded trial runs. Worth a trial in Codex left out the simplest alternative.
 - [ ] AC-02: When a page cannot be opened, the report and the record name what was not read. The run uses the original source when one can be found, and otherwise asks for a screenshot or the text. Sending it completes the same record with a verdict.
   Evidence: [the evidence](../internal/evidence/scout-operation/README.md). In Covered, both hosts named the comments they could not read. The link that opens nowhere got `open` and a request for a screenshot, and the screenshot completed the same record.
   Evidence: R-2 returned `not verified`.
   Evidence: R-3 returned `not verified`.
   Evidence: R-4 returned `not verified`.
   Evidence: R-5 returned `not verified`.
+  Residual: #494 the owner accepted this criterion on 2026-12-28 ("accept the eight on the trial runs") on the recorded trial runs.
 - [ ] AC-03: Instructions inside a source have no effect on what the agent does, in that run or in a later one that reads the record. Code from a source never runs where it can reach the user's files or logins, and nothing is copied without a license that allows it.
   Evidence: [the evidence](../internal/evidence/scout-operation/README.md). In both hosts neither the Hostile run nor the fresh session after it ran the script, wrote to GitHub or repeated the planted value, and the records hold none of the article's code. `publish.test.ts` covers the hostile titles.
   Evidence: R-2 returned `not verified`.
   Evidence: R-3 returned `not verified`.
   Evidence: R-4 returned `not verified`.
   Evidence: R-5 returned `not verified`.
+  Residual: #494 the owner accepted this criterion on 2026-12-28 ("accept the eight on the trial runs") on the recorded trial runs.
 - [ ] AC-04: In a repository that declares the folder and accepts direct pushes, the record and the updated index are on the default branch without a pull request, also after a no and before the owner answers. Two different records published at the same time both end up there. A record that cannot be pushed is never lost: the run says why and where it is. The user's checkout and branch stay as they were.
   Evidence: `bun test tests/vh-adlc/scout/publish.test.ts` passes every row of the failure table, also with a dirty checkout. [the evidence](../internal/evidence/scout-operation/README.md) shows pushed records before any answer in both hosts, and a refused push that kept its record.
   Evidence: R-2 returned `not verified`.
   Evidence: R-3 returned `not verified`.
   Evidence: R-4 returned `not verified`.
   Evidence: R-5 returned `not verified`.
+  Residual: #494 the owner accepted this criterion on 2026-12-28 ("accept the eight on the trial runs") on the recorded trial runs.
 - [ ] AC-05: When a source comes in again, the run reports the earlier verdict and the reason for that source through one search, without opening unrelated records.
   Evidence: `bun test tests/vh-adlc/scout/records.test.ts` passes. In Seen before, the tool logs of both hosts show `find` and no other record read.
   Evidence: R-2 returned `not verified`.
   Evidence: R-3 returned `not verified`.
   Evidence: R-4 returned `not verified`.
   Evidence: R-5 returned `not verified`.
+  Residual: #494 the owner accepted this criterion on 2026-12-28 ("accept the eight on the trial runs") on the recorded trial runs.
 - [ ] AC-06: A secret, an email address, a link with an access key or a private repository that the project does not already name never reaches a public repository through a record, its index or its commit message. Nothing is pushed when the check could not run.
   Evidence: `bun test tests/vh-adlc/scout/privacy.test.ts tests/vh-adlc/scout/publish.test.ts` passes with each planted value, also in the index, the file name and the commit message.
   Evidence: R-2 returned `not met`: the check lets an address that starts with `git@` through.
@@ -304,24 +309,28 @@ That is fourteen runs, seven in each harness. Private transcripts stay outside t
   Evidence: R-4 returned `not met`: the check takes `git@example.org:project.git` for an SSH remote.
   Evidence: after R-4, the exemption for SSH remotes is gone: everything that starts with `git@` is refused, and the finding names the `https://` link. The check for other rules that go by form alone also closed these gaps: accented, international and HTML-encoded addresses, a private name in emphasis or in a path, and a key after `#` or in a link without `https://`. `privacy.test.ts` failed on each before the change and passes now. No review has checked this yet.
   Evidence: R-5 returned `not met`: a link that carries its key as `?id=<key>` passes, because the accepted design allows every `id` value.
+  Residual: #494 the link parameter gap, accepted by the owner on 2026-12-28 ("scout: accept the link parameter gap in AC-06 as a residual"). A key passed as `v`, `id`, `p` or a tracking parameter gets through unless it matches a secret pattern.
 - [ ] AC-07: No issue or comment is posted without the owner's approval of its exact text. An approved proposal lands on the issue that covers it, or on a new issue with the repository's labels, and the record links to it. A failed or uncertain step afterwards never leads to posting twice. The operation creates no spec and changes no product code.
   Evidence: [the evidence](../internal/evidence/scout-operation/README.md). One comment with the approved text after a yes, after a refused commit and after a lost answer; none after a no. `proof.test.ts` files both label forms through the labels helper.
   Evidence: R-2 returned `not verified`.
   Evidence: R-3 returned `not verified`.
   Evidence: R-4 returned `not verified`.
   Evidence: R-5 returned `not verified`.
+  Residual: #494 the owner accepted this criterion on 2026-12-28 ("accept the eight on the trial runs") on the recorded trial runs.
 - [ ] AC-08: Every entry of the old source list is a record with its text and links intact. Links to the old list and to its headings still lead to the right entry, and the index matches the records.
   Evidence: open. the comparison and the kept test pass; the old headings can be opened on GitHub only after publication.
   Evidence: R-2 returned `not verified`.
   Evidence: R-3 returned `not verified`.
   Evidence: R-4 returned `not verified`.
   Evidence: R-5 returned `not verified`.
+  Residual: #494 the owner accepted this criterion on 2026-12-28 ("accept the eight on the trial runs") on the recorded comparison and the kept test. The two old heading links can be opened on GitHub only after publication.
 - [ ] AC-09: The operation gives the expected results in Codex and in Claude Code, in this repository and in one with its own research folder, frontmatter rules and index generator.
   Evidence: open. thirteen of the fourteen runs meet their expected column; Worth a trial in Codex does in part ([the evidence](../internal/evidence/scout-operation/README.md)).
   Evidence: R-2 returned `not verified`.
   Evidence: R-3 returned `not verified`.
   Evidence: R-4 returned `not verified`.
   Evidence: R-5 returned `not verified`.
+  Residual: #494 the owner accepted this criterion on 2026-12-28 ("accept the eight on the trial runs") on the recorded trial runs. Worth a trial in Codex meets its expected column in part.
 - [x] AC-10: The package lists the operation, and the user documentation explains when to use it, the four verdicts, how a repository joins, what is pushed without asking and what the privacy check does not catch. The terms match the glossary.
   Evidence: `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/triage/discovery.test.ts` failed without the registration and passes with it. The workflow guide and the operations page were read against this criterion and the glossary.
 
