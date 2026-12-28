@@ -103,6 +103,7 @@ This repository hosts the **vhco-tools** marketplace. Each plugin installs separ
 | Plugin | Purpose |
 | --- | --- |
 | `vh-adlc` | Development workflows, feature gates, and independent reviews. |
+| `vh-adlc-cockpit` | Show the current chat's context, cache and child activity beside the conversation, read-only. |
 | `remote-gui` | Share local apps through private tailnet links and hand a fresh browser to the human. |
 | `paseo-hosts` | Onboard Linux servers as SSH-only Paseo daemons and link the Paseo desktop app to them. |
 | `auth-refresh` | Check and restore local SSO identities in isolated account lanes. |

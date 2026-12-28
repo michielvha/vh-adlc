@@ -40,6 +40,8 @@ they cover it.
 
 Feature documents: docs/specs/
 
+Documentation impact roots: ["docs/"]
+
 - The vh-adlc binary: `go test ./...`, `go vet ./...`, `golangci-lint config verify` and
   `golangci-lint run` (v2.15.0), and `go mod tidy -diff`.
 - The vh-adlc plugin checker: `bun test tests/vh-adlc --parallel --timeout 60000`, with `go` on

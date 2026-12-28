@@ -1,7 +1,7 @@
 ---
 title: "Remote Control host"
 description: "Keep claude remote-control running as a per-user service on macOS or Linux."
-nav_order: 4
+nav_order: 9
 ---
 
 # Remote Control host

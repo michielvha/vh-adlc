@@ -46,7 +46,10 @@ flowchart TB
 [authority](concepts/authority.md), [orchestration](concepts/orchestration.md).
 
 **User guides:** [configuring a repository](user-guides/configuring-a-repository.md), [workflows](user-guides/workflows.md),
-[managing plugins](user-guides/managing-plugins.md), [Remote Control host](user-guides/remote-control-host.md).
+[investigate a problem](user-guides/investigating-a-problem.md), [triage a backlog](user-guides/triaging-a-backlog.md),
+[orchestrate many sessions](user-guides/orchestrating-sessions.md),
+[plan with GitHub Projects](user-guides/planning-with-github-projects.md),
+[run a retrospective](user-guides/running-a-retrospective.md), [managing plugins](user-guides/managing-plugins.md), [Remote Control host](user-guides/remote-control-host.md).
 
 **Reference:** [operations](reference/operations.md), [agents and roles](reference/agents-and-roles.md),
 [CLI](reference/cli.md), [compatibility](reference/compatibility.md), [marketplace](reference/marketplace.md).
