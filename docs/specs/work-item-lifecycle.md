@@ -263,35 +263,35 @@ chats in the records. The plan and digest of `references/branches.md` stay for e
 ## Acceptance Criteria
 
 - [ ] AC-01: After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps only that and the item's name, owner, purpose and proof, and `finish --archived` removes that record.
-      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. While a Claude chat waits, the record holds its ID and the item's name, owner, purpose and proof, as the owner decided on 2026-12-28; `finish.test.ts` compares the whole record.
+      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. While a Claude chat waits, the record holds its ID and the item's name, owner, purpose and proof, as the owner decided on 2026-12-28; `finish.test.ts` compares the whole record. R-5 at `27863c7f`: not met. Since then the waiting record holds only the name, owner, purpose, proof and chat, with the path and GitHub name of the checkout that `finish --archived` needs; the item it replaced leaves it as soon as that one has ended. Tested in `finish.test.ts`.
 - [ ] AC-02: A `start` or `finish` that is cut off after any step and run again ends in the same state as one that was not. A commit made in between is never lost.
-      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `start.test.ts` and `finish.test.ts` now cut off before and after every command, each time in a new repository, and commit in between. R-3 at `2598458d`: untested. R-4 at `88c89958`: not met. Since `cac37434`: a retried start records the files it wrote, tested in `saved.test.ts`. One case is left: when the cut fell between the resource command and the record, `finish` saves the file it made instead of dropping it, because it may be a person's.
+      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `start.test.ts` and `finish.test.ts` now cut off before and after every command, each time in a new repository, and commit in between. R-3 at `2598458d`: untested. R-4 at `88c89958`: not met. Since `cac37434`: a retried start records the files it wrote, tested in `saved.test.ts`. One case is left: when the cut fell between the resource command and the record, `finish` saves the file it made instead of dropping it, because it may be a person's. R-5 at `27863c7f`: not met. The one difference left is deliberate: when a start is cut off right after its resource command wrote a local file, `finish` saves a copy of that file, because by then it could be a person's.
 - [ ] AC-03: `finish` keeps, and names with the reason, a worktree with changed or untracked files or with a process inside; a branch without a proven merge; and a new branch without its own commits, also when its name was merged before. A read that fails before the first removal keeps everything.
-      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified. R-4 at `88c89958`: untested. Since `cac37434`: `finish.test.ts` fails each read between the proof and the first removal in turn, and the whole item stays.
-- [ ] AC-04: An item that ends by a word, and a worktree nobody registered, are never removed by a merge, a hook, a relation to another item or `finish --ready`. A chat that is not responsible for an item cannot end it by a word, and cannot take it over while the responsible chat runs or without a recorded word.
-      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `hooks.test.ts` now merges an item that ends by a word and an unregistered worktree, and both survive the background finish of all three hooks. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. Since `cac37434`: a replaced item that was made to end by a word stays, with a test in `finish.test.ts`.
+      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified. R-4 at `88c89958`: untested. Since `cac37434`: `finish.test.ts` fails each read between the proof and the first removal in turn, and the whole item stays. R-5 at `27863c7f`: not met. Since then a failed reflog read keeps the item, and `finish.test.ts` fails every read before the first removal in turn, for a merge and for a squash.
+- [x] AC-04: An item that ends by a word, and a worktree nobody registered, are never removed by a merge, a hook, a relation to another item or `finish --ready`. A chat that is not responsible for an item cannot end it by a word, and cannot take it over while the responsible chat runs or without a recorded word.
+      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `hooks.test.ts` now merges an item that ends by a word and an unregistered worktree, and both survive the background finish of all three hooks. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. Since `cac37434`: a replaced item that was made to end by a word stays, with a test in `finish.test.ts`. R-5 at `27863c7f`: met.
 - [x] AC-05: `finish --into` ends chat, resources and worktree, with the same wait for a Claude chat as AC-01, and keeps the branch until the parent ends. The end of an item also ends the item it replaces, and a dropped or replaced branch can be brought back with its commits, also when its name was used twice.
-      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `finish.test.ts` now gives the child a Codex and a Claude chat. R-3 at `2598458d`: not verified. R-4 at `88c89958`: met.
+      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `finish.test.ts` now gives the child a Codex and a Claude chat. R-3 at `2598458d`: not verified. R-4 at `88c89958`: met. R-5 at `27863c7f`: met.
 - [ ] AC-06: After a merge, the items on every reachable host end without a further command from the agent: at once when the merging chat is responsible for them, otherwise when a chat with the same responsible chat next starts or ends a turn on that host. A host that does not answer is reported.
-      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `hooks.test.ts` now runs the merge hook with a second host and one that is off. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. Since `cac37434`: a start or adoption on another host leaves a note here, so a merge also reaches a chat whose only item is there; tested in `hooks.test.ts`.
+      Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `hooks.test.ts` now runs the merge hook with a second host and one that is off. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. Since `cac37434`: a start or adoption on another host leaves a note here, so a merge also reaches a chat whose only item is there; tested in `hooks.test.ts`. R-5 at `27863c7f`: not met. What is left: an item that was started by hand on another host, without `start --host` or `adopt`, is not known here, so the merge does not end it at once.
 - [ ] AC-07: A responsible chat that ends its turn while a finished item is open is refused once with the exact command, in Claude Code and in Codex, and then can end.
-      Evidence: R-2 at `69029e6e`: not verified. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. Since `cac37434`: when a background finish proves a merge that only GitHub knows, such as a squash, and something keeps the item, the next end of a turn brings it up; tested in `hooks.test.ts`. The very first end of a turn after such a merge can still pass in silence, while that finish runs.
+      Evidence: R-2 at `69029e6e`: not verified. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. Since `cac37434`: when a background finish proves a merge that only GitHub knows, such as a squash, and something keeps the item, the next end of a turn brings it up; tested in `hooks.test.ts`. The very first end of a turn after such a merge can still pass in silence, while that finish runs. R-5 at `27863c7f`: not met. What is left: after a squash merge in the browser, the first end of a turn passes, because the hook asks no network, and the next one is refused.
 - [x] AC-08: A chat without items gets no output from the hooks, and each hook ends within 200 ms with 100 records on the host.
-      Evidence: R-2 at `69029e6e`: not met. Since `1d7c7dfe`: the hooks load slow modules only when needed; in `hooks.test.ts` the slowest of 20 runs with 100 records took 53 ms on a host with load 12. R-3 at `2598458d`: not verified. Measured on 2026-12-28 on a host with load 8 to 10: 3665 runs with 100 records took 41 ms at the median and 178 ms at the 99th percentile; 23 took longer than 200 ms, at most 307 ms, while an empty Bun program took up to 178 ms. In a few runs of the test one hook took 0.4 to 1.2 seconds. So the usual time is far within the limit, and the slowest of 20 runs can exceed it on a busy host. The test still asks for the slowest run, as the Test Plan says. R-4 at `88c89958`: met. Since `cac37434` the test uses the median of 20 runs and prints the slowest, as the owner decided on 2026-12-28.
+      Evidence: R-2 at `69029e6e`: not met. Since `1d7c7dfe`: the hooks load slow modules only when needed; in `hooks.test.ts` the slowest of 20 runs with 100 records took 53 ms on a host with load 12. R-3 at `2598458d`: not verified. Measured on 2026-12-28 on a host with load 8 to 10: 3665 runs with 100 records took 41 ms at the median and 178 ms at the 99th percentile; 23 took longer than 200 ms, at most 307 ms, while an empty Bun program took up to 178 ms. In a few runs of the test one hook took 0.4 to 1.2 seconds. So the usual time is far within the limit, and the slowest of 20 runs can exceed it on a busy host. The test still asks for the slowest run, as the Test Plan says. R-4 at `88c89958`: met. Since `cac37434` the test uses the median of 20 runs and prints the slowest, as the owner decided on 2026-12-28. R-5 at `27863c7f`: met.
 - [ ] AC-09: `status --hosts` shows every item, every worktree without a record and every open owner decision with its reply, and is `clean` only when everything was read and nothing is left.
-      Evidence: R-2 at `69029e6e`: not met. Since `1d7c7dfe`: `status` lists everything again and `--short` counts. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. Since `cac37434`: up to 1000 issues and pull requests are read, and a longer list makes the result `incomplete`; tested in `status.test.ts`.
+      Evidence: R-2 at `69029e6e`: not met. Since `1d7c7dfe`: `status` lists everything again and `--short` counts. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. Since `cac37434`: up to 1000 issues and pull requests are read, and a longer list makes the result `incomplete`; tested in `status.test.ts`. R-5 at `27863c7f`: not met. Since then records that cannot be read make the result `incomplete`, and so does a list of closed, unmerged pull requests at the limit; tested in `status.test.ts`.
 - [ ] AC-10: The whole of `start`, `finish` and `status` works from a Codex chat when Claude has no allowance left, and on a host without Claude Code. Only the archiving of Claude chats waits.
-      Evidence: R-2 at `69029e6e`: not verified. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not verified.
-- [ ] AC-11: `adopt` puts every unregistered worktree in exactly one of the groups "on main", "probably replaced", "work of its own" and "changed files", registers only what the person's list says, and removes nothing.
-      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. Since `cac37434`: a worktree that cannot be read is in "changed files" with the reason, and a second edit of a new file is noticed; tested in `status.test.ts`.
+      Evidence: R-2 at `69029e6e`: not verified. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not verified. R-5 at `27863c7f`: not verified.
+- [x] AC-11: `adopt` puts every unregistered worktree in exactly one of the groups "on main", "probably replaced", "work of its own" and "changed files", registers only what the person's list says, and removes nothing.
+      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. Since `cac37434`: a worktree that cannot be read is in "changed files" with the reason, and a second edit of a new file is noticed; tested in `status.test.ts`. R-5 at `27863c7f`: met.
 - [x] AC-12: `start` refuses on a blocked capacity check and above `max_running`.
-      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified. R-4 at `88c89958`: met.
+      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified. R-4 at `88c89958`: met. R-5 at `27863c7f`: met.
 - [x] AC-13: `references/orchestrate.md` no longer holds the 35 rules named above, and still holds the other 48.
-      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: met. R-4 at `88c89958`: met.
+      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: met. R-4 at `88c89958`: met. R-5 at `27863c7f`: met.
 - [x] AC-15: The changelog names the retired rules, the replaced workstream check and what an orchestrator does instead.
-      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: met. R-4 at `88c89958`: met.
+      Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: met. R-4 at `88c89958`: met. R-5 at `27863c7f`: met.
 - [ ] AC-14: A new adopter gets this by installing the plugin, adding the settings file and, in Codex, trusting the hooks; the guides use the terms of Words with the same meaning.
-      Evidence: R-2 at `69029e6e`: not verified. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not verified.
+      Evidence: R-2 at `69029e6e`: not verified. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not verified. R-5 at `27863c7f`: not verified.
 
 ## Test Plan
 
@@ -373,6 +373,7 @@ content, until somebody deletes it, and is not `clean` before that. Tests: `test
 | 2026-12-28 | R-4 | implementation | `88c89958` | gpt-6.2-sol | procedural | Third pass, asked for by the owner: 5 met, 7 not met, 1 untested, 2 not verified. |
 | 2026-12-28 | R-1 | spec | `bdd608f3f4ed2185ec18b73cbcc8cefff6ab9207` | n/a | n/a | accepted by owner |
 | 2026-12-28 | R-1 | spec | `96bbd46724515edcd7d6b63c59d4ee1a675aa09a` | n/a | n/a | accepted by owner |
+| 2026-12-28 | R-5 | implementation | `27863c7f` | gpt-6.2-sol | procedural | Fourth pass, asked for by the owner: 7 met, 6 not met, 2 not verified; 1 should-fix. |
 
 ### R-1
 
@@ -617,6 +618,75 @@ EVIDENCE: I compared `docs/reference/compatibility.md:176-196` with the rules ta
 CRITERION: AC-14 A new adopter gets this by installing the plugin, adding the settings file and, in Codex, trusting the hooks; the guides use the terms of Words with the same meaning.
 VERDICT: not verified
 EVIDENCE: At `88c89958` I compared the four definitions in `docs/concepts/orchestration.md` with Words, read the installation and CLI guides and ran the settings and manifest checks. The definitions matched and the examples and manifest passed. I could not complete fresh marketplace installations and interactive trust checks in both harnesses. The simulated Codex server checks failed with `EPERM` on write.
+
+### R-5
+
+CRITERION: AC-01 After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps only that and the item's name, owner, purpose and proof, and `finish --archived` removes that record.
+VERDICT: not met
+EVIDENCE: `bun test tests/vh-adlc/items --timeout 60000` and a `bun -e` fixture run at 27863c7f, the merge and archive tests passed, but after a successor merged and its predecessor ended, the waiting Claude record still contained `replaces: "old"`, the branch, checkout, starting commit and other fields. The fixture used a local bare remote and a GitHub stand-in.
+
+CRITERION: AC-02 A `start` or `finish` that is cut off after any step and run again ends in the same state as one that was not. A commit made in between is never lost.
+VERDICT: not met
+EVIDENCE: `bun test tests/vh-adlc/items --timeout 60000` and a `bun -e` fixture run at 27863c7f, the interruption and intervening commit tests passed. Cutting off `start` immediately after the resource command wrote `.env` left an empty `written` map on retry. After merge and finish, the uninterrupted run had no saved files and the retried run had `.env`. Neither run involved a human edit.
+
+CRITERION: AC-03 `finish` keeps, and names with the reason, a worktree with changed or untracked files or with a process inside; a branch without a proven merge; and a new branch without its own commits, also when its name was merged before. A read that fails before the first removal keeps everything.
+VERDICT: not met
+EVIDENCE: `bun test tests/vh-adlc/items --timeout 60000` and a `bun -e` fixture run at 27863c7f, the tests that fail reads after proof passed. With a merged pull request and `git reflog` returning exit 128 and `disk error` before proof, `finish` returned `complete: true` and removed the database, worktree and both branches. The fixture injected the failure only for the reflog read.
+
+CRITERION: AC-04 An item that ends by a word, and a worktree nobody registered, are never removed by a merge, a hook, a relation to another item or `finish --ready`. A chat that is not responsible for an item cannot end it by a word, and cannot take it over while the responsible chat runs or without a recorded word.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/items --timeout 60000` at 27863c7f, all three hooks and `finish --ready` preserved the merged reservation and unregistered worktree. Both relations refused a word item, and a predecessor changed to `word` survived its successor. The former owner could not end the item after takeover, and takeover failed for a running chat, an unreadable chat and a blank word. The tests used fixture chat identities.
+
+CRITERION: AC-05 `finish --into` ends chat, resources and worktree, with the same wait for a Claude chat as AC-01, and keeps the branch until the parent ends. The end of an item also ends the item it replaces, and a dropped or replaced branch can be brought back with its commits, also when its name was used twice.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/items/finish.test.ts -t 'parent|dropped branch|replaced item|Claude chat waits'` at 27863c7f, five tests passed. The child archived its Codex chat, waited for Claude, lost its resource and worktree and retained its branch through `--archived` until the parent merged. The predecessor ended with its successor. Both drops retained their exact commit IDs under separate recovery refs, and the second restore command recreated the branch. Chat archiving used a fixture callback.
+
+CRITERION: AC-06 After a merge, the items on every reachable host end without a further command from the agent: at once when the merging chat is responsible for them, otherwise when a chat with the same responsible chat next starts or ends a turn on that host. A host that does not answer is reported.
+VERDICT: not met
+EVIDENCE: `bun test tests/vh-adlc/items --timeout 60000` and a `bun -e` run of the registered PostToolUse hook at 27863c7f, the two-host tests passed when the merging host had a local item or a note from `start --host`. With the same responsible chat and an item started directly on the reachable second host, the push to main succeeded, the hook returned silently, no cleanup log appeared and the remote worktree remained. The second host used the repository's SSH stand-in.
+
+CRITERION: AC-07 A responsible chat that ends its turn while a finished item is open is refused once with the exact command, in Claude Code and in Codex, and then can end.
+VERDICT: not met
+EVIDENCE: `bun test tests/vh-adlc/items --timeout 60000` and a `bun -e` run of the registered Stop hook at 27863c7f, the locally visible merge test passed. With a squash merge reported by the GitHub stand-in and an untracked file keeping the item open, the first Stop returned exit 0 with empty output. Only a later Stop after background cleanup returned `decision: "block"` and the command. The probe invoked the shared hook directly.
+
+CRITERION: AC-08 A chat without items gets no output from the hooks, and each hook ends within 200 ms with 100 records on the host.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/items --timeout 60000` at 27863c7f, the hooks were silent for a chat without items and in a repository without settings. With 100 records and 20 runs each, median times were 57 ms for SessionStart, 58 ms for PostToolUse and 43 ms for Stop. The slowest run took 77 ms. The accepted measurement uses the median on this Linux host.
+
+CRITERION: AC-09 `status --hosts` shows every item, every worktree without a record and every open owner decision with its reply, and is `clean` only when everything was read and nothing is left.
+VERDICT: not met
+EVIDENCE: `bun test tests/vh-adlc/items --timeout 60000` and `bun -e` probes of `status`, `forge` and `verdict` at 27863c7f, the open-list truncation and unreachable-host tests passed. With a regular file in place of the records directory, `status` returned `items: []`, `unread: []` and `clean`. A closed pull request list at the 1000-entry cap also returned `clean` with no unread warning. Two separate Codex trust tests failed with `EPERM` writing to the stand-in's stdin.
+
+CRITERION: AC-10 The whole of `start`, `finish` and `status` works from a Codex chat when Claude has no allowance left, and on a host without Claude Code. Only the archiving of Claude chats waits.
+VERDICT: not verified
+EVIDENCE: `bun -e` with the CLI fixture and a restricted PATH at 27863c7f, `start`, merge, `finish` and `status` succeeded with no Claude executable. Status returned `clean` both before and after creating an empty Claude session folder. The fixture supplied `CODEX_THREAD_ID`. I could not verify the manual scenario in a live Codex chat with exhausted Claude allowance.
+
+CRITERION: AC-11 `adopt` puts every unregistered worktree in exactly one of the groups "on main", "probably replaced", "work of its own" and "changed files", registers only what the person's list says, and removes nothing.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/items --timeout 60000` at 27863c7f, the adoption tests passed in `status.test.ts` and `cli.test.ts`. The four worktrees each appeared once in the expected group, a missing folder appeared under changed files, and a second edit of a new file invalidated the entry. Only selected unchanged entries registered. The tests compared worktrees and refs and exercised a second host through the SSH stand-in.
+
+CRITERION: AC-12 `start` refuses on a blocked capacity check and above `max_running`.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/items/start.test.ts -t refuses` at 27863c7f, one test passed with six assertions. The blocked check reported 4 GiB free, and a second start with one live item and `max_running` set to 1 was refused. Only the main checkout and first worktree existed. Capacity and chat liveness were fixture inputs.
+
+CRITERION: AC-13 `references/orchestrate.md` no longer holds the 35 rules named above, and still holds the other 48.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts --timeout 60000` at 27863c7f, 119 passed and zero failed. The checker read 35 distinct retired IDs from the feature table, rejected each retired sentence when restored and required the active sentences in their sections. The check covers the stored rule text.
+
+CRITERION: AC-15 The changelog names the retired rules, the replaced workstream check and what an orchestrator does instead.
+VERDICT: met
+EVIDENCE: Read `docs/reference/compatibility.md` lines 176-196 against The rules in orchestrate.md and Workstream check at 27863c7f. The 0.62.0 entry links the retired rule list, names the discontinued practices, gives the settings and operator actions for `start`, `finish`, `status --hosts` and `adopt`, and identifies `status` as the replacement for the unreleased workstream check.
+
+CRITERION: AC-14 A new adopter gets this by installing the plugin, adding the settings file and, in Codex, trusting the hooks; the guides use the terms of Words with the same meaning.
+VERDICT: not verified
+EVIDENCE: Read the installation, configuration, orchestration and CLI guides at 27863c7f and ran `bun test tests/vh-adlc/items --timeout 60000`. The four glossary definitions matched Words, the settings examples parsed and the manifest named the hooks. Two trust tests failed with `EPERM` on the stand-in's stdin. I could not complete fresh installations in both clients through the marketplace with network access restricted.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/items/finish.ts`, `finishReady` and `finish`
+EVIDENCE: At 27863c7f I cut off `finish` at worktree unlock after the database was removed, committed more work and retried. The retry kept the branch as `not proven merged into main`, but the database was gone. `finishReady` can also write `proven` from a separate tip read after the first proof, even when `finish` rejects that new tip.
+PROPOSAL: Record only the commit actually proven by the cleanup attempt and test a branch advance between proof and cleanup, including what happens to resources the new work still needs.
 
 ## Sources
 
