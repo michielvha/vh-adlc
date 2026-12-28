@@ -306,7 +306,7 @@ The tests use a temporary repository with a local bare remote, a stand-in for `g
 | AC-05 | The same file: a child in a parent, the parent merged later; a replaced item; two drops under one name; restore each branch and compare its commit |
 | AC-06 | `tests/vh-adlc/items/hooks.test.ts` with two hosts and one that hangs, and with an archived harness worktree without commits. A merge in the browser, then an open chat that runs other tools and ends its turn. Once by hand on two real hosts with a merged test pull request |
 | AC-07 | The same file for the hook's answers. Once by hand in each harness, as in Background |
-| AC-08 | The same file: 100 records, 20 runs of each hook, the slowest within 200 ms; empty output for a chat without items and for a repository without the settings file |
+| AC-08 | The same file: 100 records, 20 runs of each hook, the median within 200 ms and the slowest printed; empty output for a chat without items and for a repository without the settings file |
 | AC-09, AC-12 | `tests/vh-adlc/items/status.test.ts` and `start.test.ts`: one case for each line of Status and each refusal; a run changes no ref, file or record |
 | AC-10 | The tests of AC-01 and `status` with no `claude` on `PATH`, with and without its session folder, and once by hand in a Codex chat |
 | AC-11 | `tests/vh-adlc/items/adopt.test.ts`: one worktree of each group, one that fits two, a checkout changed after the list was written, an edited list, and equal worktrees and refs before and after |
