@@ -21,7 +21,7 @@ export interface Item {
   into?: string;
   /** Written once the ending is proven, so an interrupted finish goes on after the branch is gone. */
   ended?: { how: string; tip: string; merged: boolean };
-  /** The branch is gone too; only chats are left to archive. */
+  /** The branch is gone too; only chats are left to archive. Then the record holds only the name, purpose, owner, checkout, `ended` and the chats. */
   bare?: true;
   /** The commit that a finish proved merged while something else kept the item, so that the hook can say so without asking GitHub. */
   proven?: string;
@@ -88,13 +88,15 @@ export function noteAway(c: Context, host: string, name: string): void {
 export const dropAway = (c: Context, host: string, name: string) => rmSync(join(away(c), `${host}--${valid(name)}.json`), { force: true });
 export function aways(c: Context): Away[] {
   let names: string[];
-  try { names = readdirSync(away(c)); } catch { return []; }
+  try { names = readdirSync(away(c)); } catch (error) { return none(error); }
   return names.sort().map(n => JSON.parse(readFileSync(join(away(c), n), "utf8")) as Away);
 }
+/** Nothing was ever written there. Any other failure is not the same as no records. */
+function none(error: unknown): [] { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
 export const removeItem = (c: Context, name: string) => rmSync(file(c, name), { force: true });
 export function items(c: Context): Item[] {
   let names: string[];
-  try { names = readdirSync(folder(c)); } catch { return []; }
+  try { names = readdirSync(folder(c)); } catch (error) { return none(error); }
   return names.filter(n => n.endsWith(".json")).sort().map(n => readItem(c, n.slice(0, -5))).filter(i => i !== undefined);
 }
 

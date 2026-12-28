@@ -211,17 +211,22 @@ test("finish drops this host's copy of a branch that GitHub deleted at the merge
   expect(listed()).not.toContain("one"); expect(listed()).toContain("two");
 });
 
-test("a read that fails after the merge is proven, and before anything is removed, keeps the whole item", () => {
+for (const squash of [false, true]) test(`a read that fails before anything is removed keeps the whole item, merged ${squash ? "by a squash" : "with its commits"}`, () => {
   f = fixture();
-  const ready = () => { const item = begin("one", { chats: [{ harness: "codex", id: "x1" }] }); commit(item.worktree!, "one"); merge(f.work, "one"); return item; };
+  const ready = () => {
+    const item = begin("one", { chats: [{ harness: "codex", id: "x1" }] }), sha = commit(item.worktree!, "one");
+    if (squash) f.pulls([{ number: 1, state: "closed", merged_at: "2026-11-01T00:00:00Z", head: { ref: "one", sha, repo: { full_name: "acme/demo" } }, base: { ref: "main" } }]); else merge(f.work, "one");
+    return item;
+  };
   // Archiving the chat is the first removal.
-  let removal = 0; ready(); f.log.length = 0; finish({ ...f.context, archive: () => { removal = f.log.length; } }, "one");
-  const line = (argv: string[]) => argv.join(" "), proof = f.log.findLastIndex((argv, i) => i < removal && line(argv).includes("merge-base --is-ancestor"));
-  expect(proof).toBeGreaterThan(0); expect(removal).toBeGreaterThan(proof + 1);
-  for (let fails = proof + 1; fails < removal; fails++) {
+  let removal = 0; ready(); f.log.length = 0; expect(finish({ ...f.context, archive: () => { removal = f.log.length; } }, "one").complete).toBe(true);
+  expect(removal).toBeGreaterThan(5);
+  for (let fails = 0; fails < removal; fails++) {
     f.end(); f = fixture(); const item = ready(); let n = -1, what = "";
-    const run: typeof f.context.run = argv => { if (++n === fails) { what = line(argv); return { code: 128, stdout: "", stderr: "disk error" }; } return f.context.run(argv); };
+    const run: typeof f.context.run = argv => { if (++n === fails) { what = argv.join(" "); return { code: 128, stdout: "", stderr: "disk error" }; } return f.context.run(argv); };
     let complete = false; try { complete = finish({ ...f.context, run }, "one").complete; } catch (error) { expect((error as Error).message).not.toBe(""); }
+    // A commit that is not here is fetched and looked for again, so this proof rests on the second read.
+    if (what.includes(" cat-file -e ")) { expect([what, complete]).toEqual([what, true]); continue; }
     expect([what, complete]).toEqual([what, false]);
     expect(f.archived).toEqual([]); expect(f.databases()).toEqual(["one"]); expect(existsSync(item.worktree!)).toBe(true); expect(f.branches()).toEqual(["main", "one"]); expect(readItem(f.context, "one")?.chats).toHaveLength(1);
   }
@@ -230,7 +235,7 @@ test("a read that fails after the merge is proven, and before anything is remove
 test("while a Claude chat waits, the record says only which item it was, whose, and why it ended", () => {
   f = fixture(); const item = begin("one", { chats: [{ harness: "claude", id: "c1" }], waits: "https://github.com/acme/demo/issues/1" }), sha = commit(item.worktree!, "one"); merge(f.work, "one");
   expect(finish(f.context, "one").kept.join()).toContain("finish --archived c1");
-  expect(readItem(f.context, "one")).toEqual({ id: item.id, name: "one", purpose: "p", ends: "merge", owner: "owner-chat", repo: f.work, repository: "acme/demo", branch: "one", start: item.start, resources: [], earlier: [], chats: [{ harness: "claude", id: "c1" }], ended: { how: "on main", tip: sha, merged: true }, bare: true });
+  expect<unknown>(readItem(f.context, "one")).toEqual({ name: "one", purpose: "p", owner: "owner-chat", repo: f.work, repository: "acme/demo", chats: [{ harness: "claude", id: "c1" }], ended: { how: "on main", tip: sha, merged: true }, bare: true });
   archived(f.context, "c1"); clean();
 });
 
@@ -240,4 +245,30 @@ test("a replaced item that was made to end by a word since then stays", () => {
   set(f.context, "old", { ends: "word" }); merge(f.work, "next");
   expect(finish(f.context, "next")).toMatchObject({ complete: true, also: [] });
   expect(existsSync(old.worktree!)).toBe(true); expect(readItem(f.context, "old")).toMatchObject({ ends: "word" }); expect(f.branches()).toEqual(["main", "old"]);
+});
+
+test("a waiting chat says nothing about new work under the names of the ended items", () => {
+  f = fixture();
+  const old = begin("old"); commit(old.worktree!, "old"); const next = begin("next", { replaces: "old", chats: [{ harness: "claude", id: "c1" }] }); commit(next.worktree!, "next"); merge(f.work, "next");
+  expect(finish(f.context, "next").kept.join()).toContain("finish --archived c1");
+  expect(Object.keys(readItem(f.context, "next")!).sort()).toEqual(["bare", "chats", "ended", "name", "owner", "purpose", "repo", "repository"]);
+  expect(readItem(f.context, "old")).toBeUndefined();
+  const again = begin("old"), sha = commit(again.worktree!, "new work"); git(f.work, "branch", "next", "main");
+  expect(archived(f.context, "c1").map(r => r.complete)).toEqual([true]);
+  expect(readItem(f.context, "next")).toBeUndefined(); expect(readItem(f.context, "old")).toBeDefined(); expect(git(f.work, "rev-parse", "old")).toBe(sha); expect(f.branches()).toEqual(["main", "next", "old"]);
+});
+
+test("when only the replaced item's chat waits, its successor leaves no record", () => {
+  f = fixture();
+  const old = begin("old", { chats: [{ harness: "claude", id: "c1" }] }); commit(old.worktree!, "old"); const next = begin("next", { replaces: "old" }); commit(next.worktree!, "next"); merge(f.work, "next");
+  expect(finish(f.context, "next").complete).toBe(false); expect(readItem(f.context, "next")).toBeUndefined();
+  expect(archived(f.context, "c1").map(r => r.complete)).toEqual([true]); clean();
+});
+
+test("the hook is told only of a commit that was proven merged, not of one made meanwhile", () => {
+  f = fixture(); const item = begin("one"), sha = commit(item.worktree!, "one"); merge(f.work, "one"); writeFileSync(join(item.worktree!, "left"), "");
+  let reads = 0;
+  const run: typeof f.context.run = argv => { const r = f.context.run(argv); if (argv.includes("--is-ancestor") && ++reads === 1) git(f.work, "update-ref", "refs/heads/one", git(f.work, "commit-tree", "-p", "one", "-m", "more", "one^{tree}")); return r; };
+  expect(finishReady({ ...f.context, run }).map(r => r.complete)).toEqual([false]);
+  expect(readItem(f.context, "one")!.proven).toBe(sha); expect(git(f.work, "rev-parse", "one")).not.toBe(sha);
 });

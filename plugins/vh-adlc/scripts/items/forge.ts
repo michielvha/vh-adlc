@@ -32,7 +32,7 @@ export function forge(run: Run, repository: string, waits: string[]): Forge {
     result.open = found.map(p => ({ number: p.number, branch: p.headRefName, conflict: p.mergeable === "CONFLICTING", failing: p.statusCheckRollup.filter(c => failed.includes(c.conclusion || c.state || "")).map(c => c.name ?? c.context ?? "a check"), url: p.url }));
     result.decisions.push(...found.filter(p => p.labels.some(l => l.name === label)).map(decision));
   });
-  read<Raw[]>("closed pull requests", list("pr", ["--state", "closed"], "number,headRefName,state"), found => { result.closed = found.filter(p => p.state === "CLOSED").map(p => ({ number: p.number, branch: p.headRefName })); });
+  read<Raw[]>("closed pull requests", list("pr", ["--state", "closed", "--search", "is:unmerged"], "number,headRefName,state"), found => { whole("closed pull requests", found); result.closed = found.filter(p => p.state === "CLOSED").map(p => ({ number: p.number, branch: p.headRefName })); });
   for (const url of new Set(waits)) {
     const m = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull)\/(\d+)$/.exec(url);
     if (!m) result.unread.push(`${url}: not a GitHub issue or pull request, so look yourself`);

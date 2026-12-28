@@ -10,7 +10,14 @@ export interface FinishOptions { into?: string; word?: string; relation?: boolea
 type Proof = { how: string; tip: string; merged: boolean } | { reason: string };
 
 export const said = (error: unknown) => error instanceof Error ? error.message : String(error);
-export const tipOf = (checkout: Checkout, branch: string) => checkout.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`], true).trim();
+/** Git answers some questions with exit 1 for no. Anything above that is a read that failed. */
+function asked(checkout: Checkout, args: string[]): string | undefined {
+  const r = checkout.call(args);
+  if (r.code !== 0 && r.code !== 1) throw new Error(`git ${args[0]} failed: ${r.stderr.trim() || `exit ${r.code}`}`);
+  return r.code === 0 ? r.stdout.trim() : undefined;
+}
+export const tipOf = (checkout: Checkout, branch: string) => asked(checkout, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`]) ?? "";
+const within = (checkout: Checkout, tip: string, ref: string) => asked(checkout, ["merge-base", "--is-ancestor", tip, ref]) !== undefined;
 
 /** Ends one item: its chats, resources, worktree and branch, in that order. Each step may already be done. */
 export function finish(c: Context, name: string, o: FinishOptions = {}): Result {
@@ -20,34 +27,45 @@ export function finish(c: Context, name: string, o: FinishOptions = {}): Result 
     if (!item) return { ...result, complete: true, absent: true };
     const checkout = new Checkout({ repo: item.repo, repository: c.repository, run: c.run });
     let ended = item.ended;
-    const tip = tipOf(checkout, item.branch);
+    // Once its branch is gone, the name can belong to new work.
+    const tip = item.bare ? "" : tipOf(checkout, item.branch), branch = item.branch ?? name;
     // Commits made after the ending was written down need their own proof.
     if (!ended || (tip && tip !== ended.tip)) {
       const proof = prove(c, checkout, item, tip, o);
-      if ("reason" in proof) { result.kept.push(proof.reason); return result; }
+      if ("reason" in proof) {
+        result.kept.push(proof.reason);
+        if (ended && item.resources.length) result.kept.push(`its end had begun before its last commit, so ${item.resources.join(", ")} may be gone already`);
+        return result;
+      }
       ended = proof;
     }
     const reasons = holding(c, checkout, item);
     if (reasons.length) { result.kept.push(...reasons); return result; }
-    item = writeItem(c, o.into ? { ...item, into: o.into } : { ...item, ended });
-    if (!release(c, checkout, item, result)) return result;
-    item = writeItem(c, { ...item, worktree: undefined, resources: [], chats: item.chats.filter(chat => chat.harness === "claude") });
-    if (!o.into && !item.bare) {
-      if (!dropBranch(checkout, item, ended, result)) return result;
-      // Only a chat can be left now. What the record still says is which item it was, whose, and why it ended.
-      item = writeItem(c, { ...item, bare: true, earlier: [], written: undefined, waits: undefined, proven: undefined });
+    if (!item.bare) {
+      item = writeItem(c, o.into ? { ...item, into: o.into } : { ...item, ended });
+      if (!release(c, checkout, item, result)) return result;
+      item = writeItem(c, { ...item, worktree: undefined, resources: [], chats: item.chats.filter(chat => chat.harness === "claude") });
+      if (!o.into) {
+        if (!dropBranch(checkout, item, ended, result)) return result;
+        // Only a chat can be left now, and the item it replaced until that one has ended below.
+        const { purpose, owner, repo, repository, chats, replaces } = item;
+        item = writeItem(c, { name, purpose, owner, repo, repository, ended, chats, bare: true, ...(replaces === undefined ? {} : { replaces }) } as Item);
+      }
     }
     // No program can archive a Claude chat, so the record waits until the agent says it did.
     result.kept.push(...item.chats.map(chat => `Claude chat ${chat.id} has stopped: archive it, then run finish --archived ${chat.id}`));
     if (o.into) { result.complete = !result.kept.length; return result; }
-    if (!ended.merged) result.restore = `git branch ${item.branch} ${recovery(item, ended.tip)}`;
+    if (!ended.merged) result.restore = `git branch ${branch} ${recovery(item, ended.tip)}`;
     for (const other of items(c)) {
       if (other.into === name) result.also.push(finish(c, other.name, ended.merged ? {} : { word: `${name}: ${ended.how}`, relation: true }));
       // It could be made to end by a word after this one replaced it, and then it is on its own.
       else if (other.name === item.replaces && other.ends !== "word") result.also.push(finish(c, other.name, { word: `replaced by ${name}`, relation: true }));
     }
     result.complete = !result.kept.length && result.also.every(r => r.complete);
-    if (result.complete) removeItem(c, name);
+    // An item that ended with this one keeps its own record while its chat waits, so this one is not needed for it.
+    if (result.also.every(r => r.complete || readItem(c, r.name)?.bare)) {
+      if (!result.kept.length) removeItem(c, name); else if (item.replaces !== undefined) writeItem(c, { ...item, replaces: undefined });
+    }
     return result;
   });
 }
@@ -70,8 +88,9 @@ export function finishReady(c: Context, owner?: string): Result[] {
     if (!item || item.into || (item.ends === "word" && !item.ended) || (owner !== undefined && item.owner !== owner)) continue;
     try {
       const checkout = new Checkout({ repo: item.repo, repository: c.repository, run: c.run });
-      if (!item.ended && "reason" in prove(c, checkout, item, tipOf(checkout, item.branch), {})) continue;
-      const tip = tipOf(checkout, item.branch), result = finish(c, name);
+      const proof = item.ended ?? prove(c, checkout, item, tipOf(checkout, item.branch), {});
+      if ("reason" in proof) continue;
+      const { tip } = proof, result = finish(c, name);
       results.push(result);
       if (!result.complete) alone(c, name, () => { const now = readItem(c, name); if (now && !now.ended && now.proven !== tip) writeItem(c, { ...now, proven: tip }); });
     } catch (error) { results.push({ name, complete: false, removed: [], kept: [said(error)], also: [] }); }
@@ -87,18 +106,18 @@ export function prove(c: Context, checkout: Checkout, item: Item, tip: string, o
   if (o.into) {
     const parent = readItem(c, o.into);
     if (!parent) return { reason: `there is no item ${o.into}` };
-    return checkout.ok(["merge-base", "--is-ancestor", tip, `refs/heads/${parent.branch}`]) ? { how: `in ${o.into}`, tip, merged: true } : { reason: `${tip.slice(0, 12)} is not in ${o.into}` };
+    return within(checkout, tip, `refs/heads/${parent.branch}`) ? { how: `in ${o.into}`, tip, merged: true } : { reason: `${tip.slice(0, 12)} is not in ${o.into}` };
   }
   if (item.ends === "word") return { reason: "ends by a word: finish it with --word" };
-  const worked = ownWork(checkout.git(["reflog", "show", "--format=%gs", `refs/heads/${item.branch}`], true).split("\n"));
   try {
+    const worked = ownWork(checkout.git(["reflog", "show", "--format=%gs", `refs/heads/${item.branch}`]).split("\n"));
     checkout.git(["fetch", "--quiet", "--no-tags", "origin"]);
     const main = defaultBranch(checkout);
     if (item.ends === "chat" && !checkout.git(["log", "--format=%H", "-1", tip, "--not", item.start, `refs/remotes/origin/${main}`]).trim() && !worked) {
       const open = item.chats.filter(chat => !(chat.harness === "codex" && c.stored?.(chat)));
       return open.length ? { reason: `its chat ${open.map(chat => chat.id).join(", ")} is not archived` } : { how: "its chat is archived", tip, merged: true };
     }
-    if (worked && checkout.ok(["merge-base", "--is-ancestor", tip, `refs/remotes/origin/${main}`])) return { how: `on ${main}`, tip, merged: true };
+    if (worked && within(checkout, tip, `refs/remotes/origin/${main}`)) return { how: `on ${main}`, tip, merged: true };
     for (const pull of checkout.merged(item.branch)) if (!item.earlier.includes(pull.number) && checkout.hasCommit(pull.sha, pull.number) && checkout.ancestor(tip, pull.sha)) return { how: `in merged pull request #${pull.number}`, tip, merged: true };
     return { reason: worked ? `not proven merged into ${main}` : `branch ${item.branch} has no commit of its own` };
   } catch (error) { return { reason: said(error) }; }

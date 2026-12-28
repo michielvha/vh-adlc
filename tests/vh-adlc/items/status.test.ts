@@ -64,6 +64,11 @@ test("what is not registered is listed, and nothing passes for clean unless ever
   expect(s.unread.join()).toContain("1.json"); expect(verdict([s], nothing)).toBe("incomplete");
 });
 
+test("records that cannot be read are not taken for no records", () => {
+  f = fixture(); writeFileSync(f.context.state, "");
+  const s = status(f.context, nothing, "here"); expect(s.unread.join()).not.toBe(""); expect(verdict([s], nothing)).toBe("incomplete");
+});
+
 test("the page starts with what waits for the owner and what failed, and --short counts the rest", () => {
   f = fixture();
   const decisions = [{ number: 9, title: "Pick a name", url: "https://github.com/acme/demo/issues/9", reply: "name A" }, { number: 10, title: "No line", url: "u" }];
@@ -143,9 +148,9 @@ test("one decision can cover a group or a list of names, and never the group wit
 });
 
 test("a list that GitHub may have cut short is not read", () => {
-  const run = (count: number) => (argv: string[]) => { const limit = Number(argv[argv.indexOf("--limit") + 1]), many = Array.from({ length: Math.min(count, limit) }, (_, i) => ({ number: i, title: "t", url: "u", headRefName: "b", state: "OPEN", labels: [], comments: [], statusCheckRollup: [] })); return { code: 0, stdout: JSON.stringify(argv.includes("closed") ? [] : many), stderr: "" }; };
+  const run = (count: number) => (argv: string[]) => { const limit = Number(argv[argv.indexOf("--limit") + 1]), many = Array.from({ length: Math.min(count, limit) }, (_, i) => ({ number: i, title: "t", url: "u", headRefName: "b", state: "OPEN", labels: [], comments: [], statusCheckRollup: [] })); return { code: 0, stdout: JSON.stringify(argv.includes("closed") && !argv.includes("is:unmerged") ? [] : many), stderr: "" }; };
   const some = forge(run(201), "acme/demo", []); expect(some.unread).toEqual([]); expect(some.decisions).toHaveLength(201); expect(some.open).toHaveLength(201);
-  const most = forge(run(5000), "acme/demo", []); expect(most.unread).toHaveLength(2); expect(verdict([], most)).toBe("incomplete");
+  const most = forge(run(5000), "acme/demo", []); expect(most.unread).toHaveLength(3); expect(verdict([], most)).toBe("incomplete");
 });
 
 test("a worktree whose folder is gone still gets one of the four groups, and a second edit of a new file is noticed", async () => {

@@ -21,8 +21,8 @@ export function start(c: Context, o: StartOptions): Item {
     const checkout = new Checkout({ repo: c.repo, repository: c.repository, run: c.run });
     const item = readItem(c, o.name) ?? create(c, checkout, o);
     if (item.purpose !== o.purpose.trim()) throw new Error(`item "${o.name}" exists already, for: ${item.purpose}`);
-    if (o.here === undefined && item.branch !== (o.branch ?? o.name)) throw new Error(`item "${o.name}" exists already, with branch ${item.branch}`);
     if (item.ended || item.into) throw new Error(`item "${o.name}" is ending already`);
+    if (o.here === undefined && item.branch !== (o.branch ?? o.name)) throw new Error(`item "${o.name}" exists already, with branch ${item.branch}`);
     const path = item.worktree!;
     let fresh = false;
     if (!worktrees(checkout).some(tree => tree.path === path)) {
