@@ -101,6 +101,10 @@ Missing fields keep the defaults: suspension after two idle passes or 24 hours, 
 
 ## Turn on work items
 
+> **Do not turn this on yet.** In plugin 0.64.0, ending a work item can remove work that is not proven merged, for example when
+> a branch or worktree name is used again. Without the settings file nothing is removed. The fix comes in a later version, and this
+> warning goes with it.
+
 A [work item](../concepts/orchestration.md#work-items) keeps the chats, test database, worktree and branch of one piece of work together, and
 ends them together. Commit `.vh-adlc/items.yaml` to the default branch to turn this on. The smallest file is one line:
 
