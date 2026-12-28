@@ -27,7 +27,9 @@ export function status(c: Context, forge: Forge, host: string): HostStatus {
 function row(c: Context, checkout: Checkout, item: Item, forge: Forge): Row {
   const base = { name: item.name, purpose: item.purpose }, chats = item.chats.filter(chat => c.running(chat.id));
   if (item.into && !item.worktree) return { ...base, state: "open", notes: [`in ${item.into.name}, and ends with it`, ...item.chats.map(chat => `archive Claude chat ${chat.id}`)] };
-  if (item.ended || !("reason" in prove(c, checkout, item, tipOf(checkout, item.branch), {}))) {
+  const proof = item.ended ?? prove(c, checkout, item, tipOf(checkout, item.branch), {});
+  if ("reason" in proof && proof.unread) throw new Error(proof.reason);
+  if (!("reason" in proof)) {
     const waiting = item.bare ? item.chats.map(chat => `archive Claude chat ${chat.id}`) : [];
     return { ...base, state: "finished", notes: [...holding(c, checkout, item), ...waiting], next: item.bare && item.chats[0] ? `finish --archived ${item.chats[0].id}` : `finish ${item.name}` };
   }

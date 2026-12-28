@@ -27,7 +27,7 @@ const cached = (folder: string) => remade.has(basename(folder)) || existsSync(jo
 /** The files under Git's ignored paths that no tool, list or link accounts for. */
 function candidates(c: Context, tree: string): string[] {
   const found = c.run(["git", "-C", tree, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"]);
-  if (found.code !== 0 || found.timedOut) throw new Error(`cannot list its ignored files: ${found.stderr.trim()}`);
+  if (found.code !== 0 || found.timedOut || found.stderr.trim() || (found.stdout && !found.stdout.endsWith("\0"))) throw new Error(`cannot list its ignored files: ${found.stderr.trim()}`);
   const listed = (path: string) => c.settings.disposable.some(entry => under(relative(tree, path), entry));
   return found.stdout.split("\0").filter(Boolean).flatMap(path => files(join(tree, path.replace(/\/$/, "")), folder => listed(folder) || cached(folder))).filter(path => !listed(path) && !/\.tsbuildinfo$|(^|\/)\.DS_Store$/.test(path));
 }

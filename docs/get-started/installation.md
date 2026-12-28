@@ -196,7 +196,7 @@ and remind an agent that forgot. They need [Bun](https://bun.sh/) on the `PATH` 
 | A chat ends its turn | If finished work is left that this chat is responsible for, the chat is asked once to end it. Otherwise the cleanup starts in the background |
 
 The cleanup is `finish --ready`. It handles only items of the same responsible chat, and only when their work is proven merged. A worktree
-that the client made for a chat also ends when that chat is archived and it has no commit of its own. The cleanup then archives their
+that the client made for a chat also ends when that chat is archived and its commit is on the default branch. The cleanup then archives their
 Codex chats, runs the `remove` commands of the settings, and deletes the worktree and the branch, on GitHub too. It keeps anything with changed files,
 unmerged commits or a running process, and anything it cannot prove to be the item's own. `~/.local/state/vh-adlc/items/hook.log` holds what it did.
 

@@ -42,7 +42,7 @@ flowchart TB
 Starting a piece of work writes down what it is for, what belongs to it and how it ends. There are three ways:
 
 - **`merge`**: its code is merged. This is the usual one.
-- **`chat`**: a worktree that a client made for a chat ends when that chat is archived.
+- **`chat`**: a worktree that a client made for a chat ends when that chat is archived and its commit is on the default branch.
 - **`word`**: somebody says so. Use it for a reserved test database, a preview or a release checkout, which look empty and are still needed.
 
 ```mermaid

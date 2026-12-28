@@ -53,6 +53,14 @@ test("a Codex chat runs while a process holds it and its last turn is open", () 
   }
 });
 
+test("a Codex chat counts as running when its files do not prove that it stopped", () => {
+  codex("new", [], true); writeFileSync(codex("half", ["task_started", "task_complete"], true), '{"type":"event_msg","payload":{"type":"task_complete"}}\n{"type":"event_msg","payload":{"type":"task_sta');
+  codex("otherc", ["task_started", "task_complete"], true); writeFileSync(join(p.codex, "thread-writer-locks/c.lock"), "");
+  const held = chats({ ...p, held: () => true }); expect(["new", "half", "c"].map(held.running)).toEqual([true, true, true]);
+  rmSync(join(p.codex, "thread-writer-locks"), { recursive: true }); writeFileSync(join(p.codex, "thread-writer-locks"), "not a folder");
+  expect(() => chats(p).running("new")).toThrow();
+});
+
 test("archiving a Codex chat is believed only when the chat is in the archive, and may be repeated", () => {
   const rollout = codex("done", ["task_complete"]), calls: string[][] = [];
   const run = (moves: boolean) => (argv: string[]) => {

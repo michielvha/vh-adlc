@@ -1,5 +1,5 @@
 // What a host can tell about chats, read from the files each harness keeps. Nothing here needs a model or a sign-in.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Run } from "../branches/branches";
@@ -44,12 +44,13 @@ export function chats(p: Places) {
   const claude = (id: string) => sessions().find(s => s.sessionId === id || s.bridgeSessionId === id);
   const codex = (id: string) => {
     const lock = join(p.codex, "thread-writer-locks", `${id}.lock`);
-    if (!existsSync(lock) || (p.held ?? locked)(lock) === false) return false;
+    try { statSync(lock); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
+    if ((p.held ?? locked)(lock) === false) return false;
     const log = rollout(p, id);
     // Held, or this host cannot tell: only a finished last turn proves that nothing runs.
     if (!log) return true;
-    const last = readFileSync(log, "utf8").match(/"type":"(task_started|task_complete|turn_aborted)"/g)?.at(-1);
-    return last !== undefined && last.includes("task_started");
+    const text = readFileSync(log, "utf8"), last = text.match(/"type":"(task_started|task_complete|turn_aborted)"/g)?.at(-1);
+    return last === undefined || last.includes("task_started") || !text.endsWith("\n");
   };
   /** Every ID a chat goes by here. The last is the one its app knows, which an archive needs. */
   const names = (id: string) => { const s = claude(id); return [...new Set([s?.sessionId ?? id, s?.bridgeSessionId ?? id])]; };
@@ -58,7 +59,7 @@ export function chats(p: Places) {
 
 const rollout = (p: Places, id: string): string | undefined => {
   const root = join(p.codex, "sessions");
-  return existsSync(root) ? [...new Bun.Glob(`*/*/*/rollout-*${safe(id)}.jsonl`).scanSync({ cwd: root, absolute: true })][0] : undefined;
+  return existsSync(root) ? [...new Bun.Glob(`*/*/*/rollout-*-${safe(id)}.jsonl`).scanSync({ cwd: root, absolute: true })][0] : undefined;
 };
 function safe(id: string): string {
   if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(`"${id}" is not a chat ID`);

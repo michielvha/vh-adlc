@@ -216,7 +216,7 @@ export function inspect(checkout: Checkout, tree: Worktree, trees: Worktree[]): 
   const reasons = [...tree.problems], ignored: Ignored[] = [];
   if (tree.admin) {
     const refs = checkout.call([`--git-dir=${tree.admin}`, "for-each-ref", "refs/worktree/"]);
-    if (refs.code !== 0 || refs.timedOut) reasons.push("per-worktree ref check failed");
+    if (refs.code !== 0 || refs.timedOut || refs.stderr.trim()) reasons.push("per-worktree ref check failed");
     else if (refs.stdout.trim()) reasons.push("has per-worktree refs under refs/worktree/");
   }
   if (tree.prunable) {
@@ -227,7 +227,7 @@ export function inspect(checkout: Checkout, tree: Worktree, trees: Worktree[]): 
       const index = checkout.call([`--git-dir=${tree.admin}`, "diff-index", "--cached", "--quiet", "HEAD"]);
       if (index.timedOut) reasons.push("index check timed out");
       else if (index.code === 1) reasons.push("staged changes in its index");
-      else if (index.code !== 0) reasons.push(`index check failed (exit ${index.code})`);
+      else if (index.code !== 0 || index.stderr.trim()) reasons.push(`index check failed (exit ${index.code})`);
     }
     return { reasons, ignored };
   }

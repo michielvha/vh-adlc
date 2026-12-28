@@ -2,7 +2,7 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { spawn } from "../../../plugins/vh-adlc/scripts/branches/branches";
+import { spawn, type Result } from "../../../plugins/vh-adlc/scripts/branches/branches";
 import { adopt, unregistered } from "../../../plugins/vh-adlc/scripts/items/adopt";
 import { archived, finish, finishReady } from "../../../plugins/vh-adlc/scripts/items/finish";
 import { forge } from "../../../plugins/vh-adlc/scripts/items/forge";
@@ -335,4 +335,91 @@ test("the reminder's command works with a space in the path, and the turn after 
   const two = ready("two"); hook(false); expect(existsSync(two)).toBe(true); expect(hook(true)).toBe("");
   for (let n = 0; n < 100 && existsSync(two); n++) await Bun.sleep(200);
   expect(existsSync(two)).toBe(false);
+});
+
+// What the reading of 86ee385d showed.
+
+/** What the hook writes for a chat that starts in a worktree nobody registered. */
+const session = (name: string, from: string) => {
+  const path = join(f.dir, name); git(f.work, "worktree", "add", "-q", "-b", name, path, from);
+  return start(f.context, { name, purpose: "p", ends: "chat", here: path, chats: [{ harness: "codex", id: "x1" }] });
+};
+const unmerged = () => { git(f.work, "switch", "-q", "-c", "elsewhere"); const sha = commit(f.work, "elsewhere"); git(f.work, "switch", "-q", "main"); return sha; };
+
+test("a chat's worktree that began at an unmerged commit stays when the chat is archived", () => {
+  f = fixture(); f.context.stored = () => true; const sha = unmerged(), item = session("wip", sha); git(f.work, "push", "-q", "origin", "wip"); git(f.work, "branch", "-q", "-D", "elsewhere");
+  expect(finishReady(f.context)).toEqual([]);
+  const result = finish(f.context, "wip"); expect(result).toMatchObject({ complete: false, removed: [] }); expect(result.kept.join()).toContain("not proven merged");
+  expect(existsSync(item.worktree!)).toBe(true); expect(f.remote()).toEqual(["main", "wip"]); expect(f.branches()).toContain("wip");
+});
+
+test("a worktree that somebody locked stays", () => {
+  f = fixture(); f.context.stored = () => true; const item = session("wip", "main"); git(f.work, "worktree", "unlock", item.worktree!); git(f.work, "worktree", "lock", "--reason", "keep", item.worktree!);
+  const result = finish(f.context, "wip"); expect(result).toMatchObject({ complete: false, removed: [] }); expect(result.kept.join()).toContain("locked: keep"); expect(existsSync(item.worktree!)).toBe(true);
+});
+
+test("dropped work leaves its branch on GitHub and says so", () => {
+  f = fixture(); const item = begin("a"); commit(item.worktree!, "a"); git(f.work, "push", "-q", "origin", "a");
+  const result = finish(f.context, "a", { word: "dropped" }); expect(result.complete).toBe(true); expect(result.left).toContain("origin/a");
+  expect(f.remote()).toEqual(["a", "main"]); expect(f.branches()).toEqual(["main"]);
+});
+
+test("a pull request merged before a worktree without work of its own was registered proves nothing about it", () => {
+  f = fixture(); const sha = unmerged(); f.pulls([pull(42, "a", sha)]);
+  const path = join(f.dir, "loose"); git(f.work, "worktree", "add", "-q", "-b", "a", path, sha);
+  expect(start(f.context, { name: "a", purpose: "p", here: path }).earlier).toEqual([42]);
+  expect(finish(f.context, "a").complete).toBe(false); expect(existsSync(path)).toBe(true);
+});
+
+test("a chat's worktree that later ends by its merge is not ended by an earlier pull request", () => {
+  f = fixture(); const sha = unmerged(); f.pulls([pull(42, "a", sha)]);
+  const item = session("a", sha); writeItem(f.context, { ...readItem(f.context, "a")!, earlier: [], chats: [] });
+  expect(finish(f.context, "a").complete).toBe(false);
+  set(f.context, "a", { ends: "merge" }); expect(finish(f.context, "a").complete).toBe(false); expect(existsSync(item.worktree!)).toBe(true);
+});
+
+test("a squash of the parent ends the child's branch too", () => {
+  f = fixture(); const a = begin("a"), b = begin("b"); commit(a.worktree!, "child"); git(b.worktree!, "merge", "-q", "a"); const sha = commit(b.worktree!, "rest");
+  expect(finish(f.context, "a", { into: "b" }).complete).toBe(true); f.pulls([pull(7, "b", sha)]);
+  expect(finish(f.context, "b").complete).toBe(true); expect(f.branches()).toEqual(["main"]); expect(readItem(f.context, "a")).toBeUndefined();
+});
+
+test("a child's branch that moved on after it went into its parent stays when the parent is dropped", () => {
+  f = fixture(); const a = begin("a"), b = begin("b"); commit(a.worktree!, "child"); git(b.worktree!, "merge", "-q", "a"); finish(f.context, "a", { into: "b" });
+  git(f.work, "switch", "-q", "a"); const more = commit(f.work, "more"); git(f.work, "switch", "-q", "main");
+  const result = finish(f.context, "b", { word: "dropped" }); expect(result.complete).toBe(false); expect(git(f.work, "rev-parse", "a")).toBe(more);
+});
+
+test("a branch below the name of one that is gone is not taken for it", () => {
+  f = fixture(); const { path } = done("a"); f.refuse(argv => argv[3] === "update-ref" && argv[5] === "refs/heads/a", true); finish(f.context, "a"); f.refuse();
+  expect(existsSync(path)).toBe(false); git(f.work, "branch", "a/b", "main");
+  expect(finish(f.context, "a").complete).toBe(true); expect(f.branches()).toEqual(["a/b", "main"]);
+});
+
+test("a program started from a folder with a space in its name counts as in use", () => {
+  f = fixture(); const platform = Object.getOwnPropertyDescriptor(process, "platform")!, me = process.pid;
+  Object.defineProperty(process, "platform", { value: "darwin" });
+  try { expect(busy(argv => ({ code: 0, stdout: argv[0] === "ps" ? `${me} 1 bun\n4242 1 sh /x/work space/run.sh now\n` : `p${me}\nn/\np4242\nn/\nend 0\n`, stderr: "" }), "/x/work space")).toEqual([4242]); } finally { Object.defineProperty(process, "platform", platform); }
+});
+
+test("ignored files that Git listed with an error, or not to the end, keep the item", () => {
+  f = fixture(); done("a"); const run = f.context.run;
+  for (const spoil of [(r: Result) => ({ ...r, stderr: "warning: could not open directory" }), (r: Result) => ({ ...r, stdout: ".en" })]) {
+    f.context.run = argv => argv.includes("--directory") ? spoil(run(argv)) : run(argv);
+    const result = finish(f.context, "a"); expect(result.complete).toBe(false); expect(result.kept.join()).toContain("ignored files"); expect(existsSync(readItem(f.context, "a")!.worktree!)).toBe(true);
+  }
+  f.context.run = argv => argv.includes("refs/worktree/") ? { ...run(argv), stderr: "warning: ignoring broken ref" } : run(argv);
+  expect(finish(f.context, "a").kept.join()).toContain("per-worktree ref");
+});
+
+test("status is incomplete when GitHub answered with an error message or a merge could not be read", () => {
+  f = fixture(); begin("a");
+  expect(forge(() => ({ code: 0, stdout: "[]", stderr: "a page is missing" }), "acme/demo", []).unread).toHaveLength(3);
+  const run = f.context.run, clean = forge(() => ({ code: 0, stdout: "[]", stderr: "" }), "acme/demo", []);
+  f.context.run = argv => argv.includes("fetch") ? { code: 1, stdout: "", stderr: "no network" } : run(argv);
+  expect(status(f.context, clean, "this host").unread.join()).toContain("no network");
+});
+
+test("start refuses an item that is there with another ending", () => {
+  f = fixture(); begin("a"); expect(() => begin("a", { ends: "word" })).toThrow("ends by a merge"); expect(readItem(f.context, "a")!.ends).toBe("merge");
 });

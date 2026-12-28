@@ -56,18 +56,19 @@ already, run the same command: `create` is safe to repeat, and for a resource on
 proves the merge again. It names each thing it keeps with the reason:
 
 - a chat that still runs. Archive a Claude chat with the host's own tool, by the exact ID; Codex chats are archived by the command.
-- a worktree with changed or untracked files, or with a process inside.
+- a worktree with changed or untracked files, with a process inside, or that somebody locked. Unlock it when nobody needs the lock.
 - a branch that is not proven merged, or that an open pull request on GitHub still uses.
 - a branch or worktree that is not the one this item made. `start` puts a mark in Git's own data of both, which goes when Git removes them, so something new
   under the same name has none. If it is the right one, run `start <name> --here --purpose <the same purpose>` in the worktree.
-- a branch on GitHub at a commit that is neither the merged one nor pushed from this host.
+- an item whose branch on GitHub is at a commit that is neither the merged one nor pushed from this host. When nobody needs that branch, delete it with the command that `finish` prints.
 - a resource whose `create` was interrupted. Run `set <name> --resource <resource>` again.
 
 Three things it cannot see. A file written in the last moment before Git removes the worktree goes with it; a commit made then stays under
-`refs/vh-adlc/ended/`. A `remove` command does what the repository wrote in it, so each item needs an instance of its own. And on Linux a process that your
+`refs/vh-adlc/ended/`. A `remove` command does what the repository wrote in it, so each item needs an instance of its own. And a process that your
 user may not inspect does not count as working in the folder.
 
-A dropped or replaced branch goes, and `finish` prints the `git branch` command that brings it back.
+A dropped or replaced branch goes from this host, and `finish` prints the `git branch` command that brings it back. On GitHub it stays, because nothing proves it
+merged; `finish` prints the command that deletes it there.
 
 An ignored file that the settings do not list, such as a changed `.env`, is moved to `~/.local/state/vh-adlc/saved/` when it cannot be made again and is
 no copy of one the host still has. It can hold keys, so only your user can read the folder. `status` names it until somebody deletes it.

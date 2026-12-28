@@ -24,7 +24,7 @@ export interface Item {
   /** Pull requests merged under this branch name before the item began; they prove nothing about it. */
   earlier: number[];
   /** The item whose branch took this one's commits; only the branch is left then. */
-  into?: Other;
+  into?: Other & { /** The commit that the other one had taken. */ tip?: string };
   /** Written once the ending is proven. A merge is proven again by every run; the commit and a person's word stay when the branch is gone. */
   ended?: { how: string; tip: string; merged: boolean };
   /** Everything but its chats is gone, and items that end with it may be left. */

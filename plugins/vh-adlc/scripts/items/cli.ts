@@ -58,6 +58,7 @@ function report(results: Result[], json = false): void {
     say(`${indent}${r.name}: ${r.complete ? "finished" : "not finished"}`);
     for (const what of r.removed) say(`${indent}  removed ${what}`);
     for (const why of r.kept) say(`${indent}  kept: ${why}`);
+    if (r.left) say(`${indent}  ${r.left}`);
     if (r.restore) say(`${indent}  to bring it back: ${r.restore}`);
     for (const other of r.also) show(other, `${indent}  `);
   };

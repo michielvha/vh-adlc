@@ -1,6 +1,6 @@
 import { Checkout } from "../branches/branches";
 import { written } from "./saved";
-import { defined, make } from "./start";
+import { before, defined, make } from "./start";
 import { alone, items, lockReason, readItem, writeItem, type Context, type Ending, type Item } from "./item";
 
 export interface Changes { purpose?: string; ends?: Ending; waits?: string; /** Made now and added to the ones it has. */ resources?: string[] }
@@ -17,6 +17,8 @@ export function set(c: Context, name: string, changes: Changes): Item {
     defined(c, resources);
     if (resources.length && !item.worktree) throw new Error(`item "${name}" has no worktree for a resource`);
     const next: Item = { ...item, ...Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined)) };
+    // The hook that registered it could not ask GitHub what was merged under this name before.
+    if (next.ends === "merge" && item.ends !== "merge") next.earlier = [...new Set([...item.earlier, ...before(new Checkout({ repo: item.repo, repository: c.repository, run: c.run }), item.branch)])];
     if (item.worktree && next.purpose !== item.purpose) {
       const checkout = new Checkout({ repo: item.repo, repository: c.repository, run: c.run });
       checkout.git(["worktree", "unlock", item.worktree], true);
@@ -24,9 +26,9 @@ export function set(c: Context, name: string, changes: Changes): Item {
     }
     writeItem(c, next);
     if (!resources.some(name => !item.resources.includes(name))) return next;
-    const before = written(c, item.worktree!), full = make(c, next, resources);
+    const known = written(c, item.worktree!), full = make(c, next, resources);
     // Only what the commands wrote may go with the worktree; a file that was there can be a person's.
-    const made = Object.entries(written(c, item.worktree!)).filter(([file]) => !Object.hasOwn(before, file));
+    const made = Object.entries(written(c, item.worktree!)).filter(([file]) => !Object.hasOwn(known, file));
     return writeItem(c, { ...full, written: { ...item.written, ...Object.fromEntries(made) } });
   });
 }

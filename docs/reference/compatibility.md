@@ -211,7 +211,8 @@ again in every run. What it cannot prove, it keeps and names. For you this chang
 
 - Work items and the branch cleanup need Git 2.36.
 - An item that 0.64.0 started has no marks, so it is kept. Look at its worktree, then run `start <name> --here --purpose <the same purpose>` in it.
-- A branch on GitHub at a commit that was neither merged nor pushed from this host keeps the item.
+- A branch on GitHub at a commit that was neither merged nor pushed from this host keeps the item. A dropped branch stays on GitHub.
+- A worktree that a client made for a chat goes only when its commit is on the default branch, and a worktree that somebody locked is kept.
 - A resource whose `create` failed is not on record. When `create` was interrupted, `finish` keeps the item until you ask for the resource again.
 - The resource commands also get `VH_ADLC_ITEM_ID`, which no two items share.
 

@@ -22,6 +22,7 @@ export function start(c: Context, o: StartOptions): Item {
     const checkout = new Checkout({ repo: c.repo, repository: c.repository, run: c.run });
     const item = readItem(c, o.name) ?? create(c, checkout, o);
     if (o.here !== undefined && item.worktree !== rootOf(c, o.here)) throw new Error(`item "${o.name}" exists already, for another worktree: ${item.worktree}`);
+    if (o.ends !== undefined && item.ends !== o.ends) throw new Error(`item "${o.name}" exists already, and ends by a ${item.ends}`);
     if (item.purpose !== o.purpose.trim()) throw new Error(`item "${o.name}" exists already, for: ${item.purpose}`);
     if (item.ended || item.into) throw new Error(`item "${o.name}" is ending already`);
     if (o.here === undefined && item.branch !== (o.branch ?? o.name)) throw new Error(`item "${o.name}" exists already, with branch ${item.branch}`);
@@ -94,10 +95,7 @@ function create(c: Context, checkout: Checkout, o: StartOptions): Item {
     if (tree.locked && !mine) throw new Error(`${path} is locked already${tree.lock ? `: ${tree.lock}` : ""}`);
     if (tree.locked) checkout.git(["worktree", "unlock", path]);
     checkout.git(["worktree", "lock", "--reason", lockReason(own), path]);
-    // Without a commit of its own beyond the default branch, nothing that was merged under this name before is about this work.
-    checkout.git(["fetch", "--quiet", "--no-tags", "origin"]);
-    const idle = !worked(checkout, tree.branch) && checkout.ok(["merge-base", "--is-ancestor", tree.head, `refs/remotes/origin/${defaultBranch(checkout)}`]);
-    return writeItem(c, { ...own, start: tree.head, branch: tree.branch, worktree: path, earlier: idle ? checkout.merged(tree.branch).map(pull => pull.number) : [] });
+    return writeItem(c, { ...own, start: tree.head, branch: tree.branch, worktree: path, earlier: before(checkout, tree.branch) });
   }
   const branch = o.branch ?? o.name;
   if (!checkout.ok(["check-ref-format", "--branch", branch])) throw new Error(`"${branch}" is not a usable branch name`);
@@ -112,6 +110,8 @@ function create(c: Context, checkout: Checkout, o: StartOptions): Item {
 }
 /** Whether the branch has a commit that was made on this host. */
 export const worked = (checkout: Checkout, branch: string) => ownWork(checkout.git(["reflog", "show", "--format=%gs", `refs/heads/${branch}`]).split("\n"));
+/** What was merged under the name of a branch that has no commit made here says nothing about its next work. */
+export const before = (checkout: Checkout, branch: string) => worked(checkout, branch) ? [] : checkout.merged(branch).map(pull => pull.number);
 export function defaultBranch(checkout: Checkout): string {
   const name = (checkout.api(`repos/${checkout.repository}`) as { default_branch?: unknown }).default_branch;
   if (typeof name !== "string") throw new Error("GitHub did not name the default branch");

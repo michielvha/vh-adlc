@@ -6,14 +6,15 @@ import { branchKey, ownsBranch, ownsTree } from "./mark";
 import { save } from "./saved";
 import { defaultBranch, worked } from "./start";
 
-export interface Result { name: string; complete: boolean; removed: string[]; kept: string[]; also: Result[]; restore?: string; /** The branch this run ended, which other hosts may still list as origin's. */ dropped?: Dropped; /** There was no record under this name here. */ absent?: true }
+export interface Result { name: string; complete: boolean; removed: string[]; kept: string[]; also: Result[]; restore?: string; /** What stays on GitHub, because nothing proves it merged. */ left?: string; /** The branch this run ended, which other hosts may still list as origin's. */ dropped?: Dropped; /** There was no record under this name here. */ absent?: true }
 export interface Dropped { branch: string; tip: string }
-/** `relation` marks an ending that follows from another item's, which needs no word of this item's chat. */
-export interface FinishOptions { into?: string; word?: string; relation?: boolean }
+/** `relation` marks an ending that follows from another item's, which needs no word of this item's chat. `within` is that item's proven commit. */
+export interface FinishOptions { into?: string; word?: string; relation?: boolean; within?: string }
 type Ended = NonNullable<Item["ended"]>;
 /** `head` is the last commit of the pull request that proved the merge. GitHub's branch can be there while this host's is behind. */
 type Proven = Ended & { head?: string };
-type Proof = Proven | { reason: string };
+/** `unread` when a read failed, so the answer says nothing about the work. */
+type Proof = Proven | { reason: string; unread?: true };
 
 export const said = (error: unknown) => error instanceof Error ? error.message : String(error);
 /** Git answers some questions with exit 1 for no. Anything above that is a read that failed. */
@@ -24,9 +25,10 @@ function asked(checkout: Checkout, args: string[]): string | undefined {
 }
 /** The branch's commit, or nothing when there is no such branch. Git names a broken one only on stderr. */
 export function tipOf(checkout: Checkout, branch: string): string {
-  const r = checkout.call(["for-each-ref", "--format=%(objectname)", `refs/heads/${branch}`]);
+  const r = checkout.call(["for-each-ref", "--format=%(objectname) %(refname)", `refs/heads/${branch}`]);
   if (r.code !== 0 || r.timedOut || r.stderr.trim()) throw new Error(`reading branch ${branch} failed: ${r.stderr.trim() || `exit ${r.code}`}`);
-  return r.stdout.trim();
+  // Without a branch of this name, Git lists the ones below it.
+  return r.stdout.split("\n").find(line => line.endsWith(` refs/heads/${branch}`))?.split(" ")[0] ?? "";
 }
 const within = (checkout: Checkout, tip: string, ref: string) => asked(checkout, ["merge-base", "--is-ancestor", tip, ref]) !== undefined;
 
@@ -56,7 +58,7 @@ function examine(c: Context, checkout: Checkout, item: Item, o: FinishOptions): 
   const proof = prove(c, checkout, item, tip, o);
   if ("reason" in proof) return { reasons: [proof.reason, ...(item.ended && item.resources.length ? [`its end had begun before, so ${item.resources.join(", ")} may be gone already`] : [])] };
   const reasons = holding(c, checkout, item);
-  if (!reasons.length && o.into === undefined) onGitHub(checkout, item, proof);
+  if (!reasons.length && proof.merged && o.into === undefined) onGitHub(checkout, item, proof);
   return reasons.length ? { reasons } : { ended: proof };
 }
 
@@ -75,7 +77,7 @@ export function finish(c: Context, name: string, o: FinishOptions = {}): Result 
       if ("reasons" in found) { result.kept.push(...found.reasons); return result; }
       const { head, ...ended } = found.ended, now = item;
       const end = (run: (command: string) => Ran): Item | undefined => {
-        const left = release(c, checkout, writeItem(c, parent ? { ...now, into: { name: parent.name, id: parent.id }, ended: undefined } : { ...now, ended }), ended, run, result);
+        const left = release(c, checkout, writeItem(c, parent ? { ...now, into: { name: parent.name, id: parent.id, tip: ended.tip }, ended: undefined } : { ...now, ended }), ended, run, result);
         return left && (parent || dropBranch(checkout, left, { ...ended, ...(head === undefined ? {} : { head }) }, result)) ? left : undefined;
       };
       let left: Item | undefined;
@@ -97,7 +99,7 @@ export function finish(c: Context, name: string, o: FinishOptions = {}): Result 
     const { id, ended } = item;
     if (!ended.merged) result.restore = `git branch ${branch} ${recovery(item, ended.tip)}`;
     if (!item.bare) for (const other of items(c)) {
-      if (other.into && other.into.id === id && other.into.name === name) result.also.push(finish(c, other.name, ended.merged ? { relation: true } : { word: `${name}: ${ended.how}`, relation: true }));
+      if (other.into && other.into.id === id && other.into.name === name) result.also.push(finish(c, other.name, ended.merged ? { relation: true, within: ended.tip } : { word: `${name}: ${ended.how}`, relation: true }));
       // It could be made to end by a word after this one replaced it, and then it is on its own.
       else if (item.replaces && other.id === item.replaces.id && other.name === item.replaces.name && other.ends !== "word") result.also.push(finish(c, other.name, { word: `replaced by ${name}`, relation: true }));
     }
@@ -145,6 +147,7 @@ export function prove(c: Context, checkout: Checkout, item: Item, tip: string, o
   const before = item.ended, gone = !tip, at = tip || before?.tip;
   if (!at) return { reason: `branch ${item.branch} is gone and no ending is on record` };
   if (item.ends === "word" && (o.into !== undefined || o.relation)) return { reason: "ends by a word, so nothing else can end it" };
+  if (o.relation && item.into?.tip !== undefined && item.into.tip !== at) return { reason: `it has other commits since it went into ${item.into.name}` };
   if (o.word !== undefined && !o.relation && c.chat !== item.owner) return { reason: `only its responsible chat ${item.owner} can end it by a word` };
   if (o.word !== undefined) return o.word.trim() ? { how: o.word.trim(), tip: at, merged: false } : { reason: "the word is empty" };
   // A person's word holds for the commit it was said about.
@@ -157,20 +160,21 @@ export function prove(c: Context, checkout: Checkout, item: Item, tip: string, o
   }
   const parent = item.into && !o.relation ? readItem(c, item.into.name) : undefined;
   if (parent && parent.id === item.into!.id) return { reason: `it went into ${parent.name}, so its branch ends with that item` };
+  if (o.within !== undefined && within(checkout, at, o.within)) return { how: `in ${item.into!.name}, which is merged`, tip: at, merged: true };
   if (item.ends === "word") return { reason: "ends by a word: finish it with --word" };
   try {
     checkout.git(["fetch", "--quiet", "--no-tags", "origin"]);
     // A branch that is gone was proven to have work of its own before this program removed it.
     const own = gone || worked(checkout, item.branch), main = `refs/remotes/origin/${defaultBranch(checkout)}`, there = within(checkout, at, main);
     if (own && there) return { how: `on ${main.slice("refs/remotes/origin/".length)}`, tip: at, merged: true };
-    if (item.ends === "chat" && (gone || !own) && !checkout.git(["log", "--format=%H", "-1", at, "--not", item.start, main]).trim()) {
+    if (item.ends === "chat" && there) {
       const open = item.chats.filter(chat => !(chat.harness === "codex" && c.stored?.(chat)));
       return open.length ? { reason: `its chat ${open.map(chat => chat.id).join(", ")} is not archived` } : { how: "its chat is archived", tip: at, merged: true };
     }
-    // Once an end began, a branch without work of its own is a new one, and an old pull request says nothing about it.
-    if (own || !there || !before) for (const pull of checkout.merged(item.branch)) if (!item.earlier.includes(pull.number) && checkout.hasCommit(pull.sha, pull.number) && within(checkout, at, pull.sha)) return { how: `in merged pull request #${pull.number}`, tip: at, merged: true, head: pull.sha };
-    return { reason: own ? `not proven merged into ${main.slice("refs/remotes/origin/".length)}` : `branch ${item.branch} has no commit of its own` };
-  } catch (error) { return { reason: said(error) }; }
+    // An old pull request says nothing about a branch without work of its own, once an end began or while its chat may still use it.
+    if (own || (item.ends !== "chat" && (!there || !before))) for (const pull of checkout.merged(item.branch)) if (!item.earlier.includes(pull.number) && checkout.hasCommit(pull.sha, pull.number) && within(checkout, at, pull.sha)) return { how: `in merged pull request #${pull.number}`, tip: at, merged: true, head: pull.sha };
+    return { reason: own || !there ? `not proven merged into ${main.slice("refs/remotes/origin/".length)}` : `branch ${item.branch} has no commit of its own` };
+  } catch (error) { return { reason: said(error), unread: true }; }
 }
 
 /** Drops this host's copy of a branch on GitHub that a finish ended, here or on another host. One with other commits stays. */
@@ -193,6 +197,7 @@ export function holding(c: Context, checkout: Checkout, item: Item): string[] {
   const { reasons } = inspect(checkout, tree, trees), pids = c.busy(tree.path);
   if (tree.branch !== item.branch) reasons.push(`it has ${tree.branch ?? "no branch"} checked out, not ${item.branch}`);
   reasons.push(...tree.state);
+  if (tree.locked && !tree.lock?.startsWith(`vh-adlc item ${item.name}: `)) reasons.push(`somebody locked it${tree.lock ? `, locked: ${tree.lock}` : ""}`);
   if (pids.length) reasons.push(`in use by process ${pids.join(", ")}`);
   return [...running, ...reasons.map(reason => `${tree.path}: ${reason}`)];
 }
@@ -253,20 +258,25 @@ function follow(tree: Worktree): { last: () => string | undefined; close: () => 
 /** One ref for each commit, so a name used twice keeps both. */
 export const recovery = (item: Item, tip: string) => `refs/vh-adlc/ended/${item.name}/${tip.slice(0, 12)}`;
 
-/** Where GitHub's branch is, or nothing when there is none. Throws when it is not proven to be this item's, or still needed. */
-function onGitHub(checkout: Checkout, item: Item, ended: Proven): string | undefined {
-  const ref = `refs/heads/${item.branch}`, all = checkout.git(["ls-remote", "--heads", "origin"]);
-  // A repository with a merged branch has at least one.
+/** Where GitHub's branch is, or nothing when there is none. */
+function remoteTip(checkout: Checkout, branch: string): string | undefined {
+  const all = checkout.git(["ls-remote", "--heads", "origin"]);
+  // GitHub has at least the default branch.
   if (!all.endsWith("\n")) throw new Error("GitHub's list of branches is incomplete");
-  const remote = all.split("\n").map(line => line.split("\t")).find(([, name]) => name === ref)?.[0];
+  return all.split("\n").map(line => line.split("\t")).find(([, name]) => name === `refs/heads/${branch}`)?.[0];
+}
+/** The same for merged work. Throws when the branch is not proven merged and this item's, or is still needed. */
+function onGitHub(checkout: Checkout, item: Item, ended: Proven): string | undefined {
+  const remote = remoteTip(checkout, item.branch);
   if (!remote) return undefined;
   const open = checkout.list(`repos/${checkout.repository}/pulls?state=open&per_page=100`) as { number: number; head: { ref: string }; base: { ref: string } }[];
   const pull = open.find(p => p.head.ref === item.branch || p.base.ref === item.branch);
   if (pull) throw new Error(`branch ${item.branch} on GitHub belongs to open pull request #${pull.number}`);
   if (remote === ended.tip || remote === ended.head) return remote;
+  // Pushed from here before the last commits, which were then merged without a push of the branch.
   const log = checkout.call(["reflog", "show", "--format=%H %gs", `refs/remotes/origin/${item.branch}`]);
   if (log.code === 0 && log.stdout.split("\n").includes(`${remote} update by push`) && within(checkout, remote, ended.tip)) return remote;
-  throw new Error(`branch ${item.branch} on GitHub is at ${remote.slice(0, 12)}, which is not the merged commit and was not pushed from this host`);
+  throw new Error(`branch ${item.branch} on GitHub is at ${remote.slice(0, 12)}, which is not the merged commit and was not pushed from this host. If nobody needs it, run git push origin --delete ${item.branch}`);
 }
 
 function dropBranch(checkout: Checkout, item: Item, ended: Proven, result: Result): boolean {
@@ -274,7 +284,8 @@ function dropBranch(checkout: Checkout, item: Item, ended: Proven, result: Resul
   try {
     // What is not proven merged stays reachable, so a wrong word costs nothing.
     if (!ended.merged) checkout.git(["update-ref", recovery(item, ended.tip), ended.tip]);
-    const remote = onGitHub(checkout, item, ended);
+    const remote = ended.merged ? onGitHub(checkout, item, ended) : undefined, stays = !ended.merged && remoteTip(checkout, item.branch);
+    if (stays) result.left = `origin/${item.branch} stays on GitHub, because nothing proves it merged. If nobody needs it, run git push origin --delete ${item.branch}`;
     if (remote) {
       checkout.git(["push", "--quiet", "--porcelain", `--force-with-lease=${ref}:${remote}`, "origin", `:${ref}`]);
       result.removed.push(`origin/${item.branch}`);
@@ -288,6 +299,7 @@ function dropBranch(checkout: Checkout, item: Item, ended: Proven, result: Resul
       result.removed.push(item.branch);
     }
     if (mine) checkout.git(["config", "--remove-section", branchKey(item.branch).replace(/\.vh-adlc-item$/, "")], true);
+    if (stays) return true;
     // GitHub may have deleted the branch at the merge, and then no push cleared this.
     result.dropped = { branch: item.branch, tip: ended.tip };
     forget(checkout, result.dropped);
