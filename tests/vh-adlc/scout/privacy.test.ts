@@ -30,12 +30,19 @@ describe("what a commit adds", () => {
     ["a signed link", PLANTED.signed, "link with a parameter"], ["a link with a user name", PLANTED.userLink, "link with a user name"],
     ["a private repository", "acme/hidden", "private repository"], ["a private repository link", "https://github.com/Acme/Hidden/issues/3", "private repository"],
     ["an encoded private repository", "https://example.com/acme%2Fhidden", "private repository"],
-    ["an address that starts with git", "git@example.org", "email address"], ["the same at the end of a clause", "git@example.org: thanks", "email address"],
-    ["the same with no space after the colon", "git@example.org:please reply", "email address"], ["the same before a word with a slash", "git@example.org:yes/no", "email address"],
+    ["an address with an accent before the @", "rené@example.org", "email address"], ["an address at an international domain", "info@münchen.example", "email address"],
+    ["an address with an HTML entity", "jane&#64;example.org", "email address"], ["a signed link without https", "files.example.com/a.pdf?sig=abcdef", "link with a parameter"],
+    ["a private repository in emphasis", "_acme/hidden_", "private repository"], ["a link with a key after the #", "https://example.com/cb#sig=abcdef", "link with a parameter"],
   ])("%s is refused in the record, with its line and without its value", (_, value, kind) => {
     const { refused } = check(body(`See ${value} here.`));
     expect(refused).toContainEqual({ kind, file: RECORD, line: 12 });
     expect(JSON.stringify(refused)).not.toContain(value);
+  });
+
+  // An SSH remote and an address have the same form, so both are refused.
+  test.each(["git@example.org", "git@example.org: thanks", "git@example.org:please reply", "git@example.org:yes/no", "git@example.org:project.git", "git@github.com:acme/open.git", "ssh://git@github.com/acme/open.git", "ssh://git@host/path"])("%s is refused and the finding names the https link", value => {
+    const { refused } = check(body(`See ${value} here.`));
+    expect(refused).toEqual([{ kind: "email address or SSH remote; for a remote, use its https link", file: RECORD, line: 12 }]);
   });
 
   test.each([["an index", { [INDEX]: `# Sources\n\n${PLANTED.email} ${PLANTED.signed}\n` }, undefined, INDEX, 3], ["a commit message", {}, `docs: ${PLANTED.token}`, "commit message", 1],
@@ -52,7 +59,7 @@ describe("what a commit adds", () => {
 
   test.each([
     ["a public repository", "https://github.com/acme/open"], ["a private repository a tracked file already names", "https://github.com/acme/known and acme/known."],
-    ["a longer public name", "other/acme-open"], ["ordinary parameters", "https://news.example.com/item?id=1&v=2&p=3&utm_source=share"], ["an SSH remote", "git@github.com:acme/open.git"], ["an SSH address", "ssh://git@github.com/acme/open.git"],
+    ["a longer public name", "other/acme-open"], ["ordinary parameters", "https://news.example.com/item?id=1&v=2&p=3&utm_source=share"], ["an https remote", "https://github.com/acme/open.git"], ["a link to a line", "https://github.com/acme/open/blob/main/a.ts#L10-L12"],
   ])("%s passes", (_, value) => { expect(check(body(value))).toEqual({ visibility: "public", refused: [], names: [] }); });
 
   test("a bare private name is a warning", () => {
@@ -63,6 +70,10 @@ describe("what a commit adds", () => {
     expect(check(body("See [the guide](../../docs/known.md) and https://example.com/docs/a.")).names).toEqual([]);
     expect(check(body("Read the docs first.")).names).toMatchObject([{ name: "docs", line: 12 }]);
     expect(check({}, {}, "docs(research): record the docs").names).toMatchObject([{ name: "docs", file: "commit message" }]);
+  });
+
+  test("a path hides a private name only when this repository has a folder or file of that name", () => {
+    expect(check(body("Tried in ~/code/hidden/src and hidden/issues.")).names).toEqual([{ kind: "name of a private repository", file: RECORD, line: 12, name: "hidden" }]);
   });
 
   test("a private repository keeps the checks for secrets, addresses and links only", () => {

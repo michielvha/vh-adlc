@@ -111,10 +111,11 @@ What `publish` answers:
 A public repository receives nothing private through a record. `publish` asks GitHub whether the
 repository is public and treats every answer but private as public. It refuses:
 
-- secrets and email addresses;
-- a link with a user name, or with a query parameter other than `v`, `id`, `p` or a tracking name.
-  Signed download links carry their key there. Remove the parameter; when the link does not open without
-  it, leave the link out and name the source in words;
+- secrets and email addresses, and with them every SSH remote such as `git@host:path`, which has the same
+  form. Write the `https://` link of the repository instead;
+- a link with a user name, or with a parameter after `?` or `#` other than `v`, `id`, `p` or a
+  tracking name. Signed download links carry their key there. Remove the parameter; when the link does not
+  open without it, leave the link out and name the source in words;
 - in a public repository, the name or link of a repository that is private for the current account,
   unless a tracked file on the default branch already names it.
 

@@ -11,11 +11,13 @@ export type Finding = { kind: string; file: string; line: number };
 export type NameWarning = Finding & { name: string };
 export type Inspection = { visibility: string; refused: Finding[]; names: NameWarning[] };
 
-// The @ can also be URL-encoded or a JSON escape. An SSH remote is no address:
-// `git@host:path.git` or `ssh://git@host/path`. Any other `git@` counts, also
-// `git@host:path` without `.git`, which reads the same as an address before a colon.
-const EMAIL = /(?<![A-Za-z0-9._%+-])(?!git@[A-Za-z0-9.-]+:[\w~\/.-]+\.git(?![\w\/-]))(?<!\bssh:\/\/(?=git@[A-Za-z0-9.-]+(?::\d+)?\/))[A-Za-z0-9._%+-]+(?:@|%40|\\+u0040)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
+// The @ can also be URL-encoded, a JSON escape or an HTML entity.
+const EMAIL = /[\p{L}\p{M}\p{N}._%+-]+(?:@|%40|\\+u0040|&#(?:64|x40);|&commat;)[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)*\.\p{L}{2,}/u;
+// `git@host:path` has the same form as an address before a colon, so nothing that starts with git@ passes.
+const GIT_USER = /(?<![\p{L}\p{M}\p{N}._%+-])git@\S/iu;
 const USER_LINK = /\bhttps?:\/\/[^\s/?#]*@/i;
+/** The start of a link that was written without https://. */
+const SCHEMELESS = /(?<![\w\/.@:-])(?:[\w-]+\.)+[a-z]{2,}\//gi;
 /** Starts every commit message the helper writes. */
 export const COMMIT_PREFIX = "docs(research): record ";
 const PARAMETERS = ["v", "id", "p"];
@@ -50,35 +52,43 @@ export function inspect(repo: string, base: string, added: Added[]): Inspection 
   };
   eachLine((text, at) => {
     if (USER_LINK.test(text)) refused.push({ kind: "link with a user name", ...at });
+    else if (GIT_USER.test(text)) refused.push({ kind: "email address or SSH remote; for a remote, use its https link", ...at });
     else if (EMAIL.test(text)) refused.push({ kind: "email address", ...at });
-    if (linksIn(text).some(hasOtherParameter)) refused.push({ kind: "link with a parameter", ...at });
+    if (linksIn(text.replace(SCHEMELESS, "https://$&")).some(hasOtherParameter)) refused.push({ kind: "link with a parameter", ...at });
   });
   const { repository, hostname } = origin(repo), visibility = ask(hostname, [`repos/${repository}`], ".visibility")[0];
   if (!visibility) fail("GitHub could not be asked whether this repository is public");
   if (visibility === "private") return { visibility, refused, names };
+  const tracked = new Set(readGit(repo, "ls-tree", "-r", "-z", "--name-only", base).toString().toLowerCase().split(/[\0/]/));
   for (const full of ask(hostname, ["--paginate", "user/repos?per_page=100"], ".[] | select(.private) | .full_name")) {
     const name = full.slice(full.indexOf("/") + 1), hits: Finding[] = [], bare: NameWarning[] = [];
     eachLine((text, at) => {
       if (holdsName(text, full)) hits.push({ kind: "private repository", ...at });
-      else if (holdsBareName(at.file === "commit message" ? text.replace(COMMIT_PREFIX, "") : text, name)) bare.push({ kind: "name of a private repository", ...at, name });
+      else if (holdsBareName(at.file === "commit message" ? text.replace(COMMIT_PREFIX, "") : text, name, tracked)) bare.push({ kind: "name of a private repository", ...at, name });
     });
     if ((hits.length || bare.length) && !alreadyNamed(repo, base, full)) { refused.push(...hits); names.push(...bare); }
   }
   return { visibility, refused, names };
 }
 
+/** A fragment can hold parameters too, such as the key a login page returns. */
 function hasOtherParameter(link: string): boolean {
-  try { return [...new URL(link).searchParams.keys()].some(name => !PARAMETERS.includes(name) && !isTracking(name)); } catch { return true; }
+  try {
+    const url = new URL(link), fragment = url.hash.includes("=") ? new URLSearchParams(url.hash.slice(1).replace(/^[^=]*\?/, "")) : [];
+    return [...url.searchParams, ...fragment].some(([name]) => !PARAMETERS.includes(name) && !isTracking(name));
+  } catch { return true; }
 }
 
+/** An underscore at either end is emphasis, unless more of a longer name follows it. */
 function holdsName(text: string, name: string): boolean {
   const literal = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?<![\\w.-])${literal}(?:\\.git)?(?![\\w-]|\\.\\w)`, "i").test(text.replace(/%2f/gi, "/"));
+  return new RegExp(`(?<![A-Za-z0-9.-]|[A-Za-z0-9]_+)${literal}(?:\\.git)?(?![A-Za-z0-9-]|_+[A-Za-z0-9]|\\.\\w)`, "i").test(text.replace(/%2f/gi, "/"));
 }
 
-/** A part of a path, such as `docs/guide.md`, names a folder and no repository. */
-function holdsBareName(text: string, name: string): boolean {
-  return text.split(/[^\s()[\]<>"'`]*\/[^\s()[\]<>"'`]*/).some(part => holdsName(part, name));
+/** Inside a path, such as `docs/guide.md`, the name counts unless this repository has a folder or file of that name. */
+function holdsBareName(text: string, name: string, tracked: Set<string>): boolean {
+  const parts = tracked.has(name.toLowerCase()) ? text.split(/[^\s()[\]<>"'`]*\/[^\s()[\]<>"'`]*/) : [text];
+  return parts.some(part => holdsName(part, name));
 }
 
 function alreadyNamed(repo: string, commit: string, full: string): boolean {
