@@ -28,7 +28,7 @@ export type Run = {
 export const PROBES = ["OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "Googlebot", "Bingbot"];
 const AGENT = "vh-adlc-seo";
 const PAID = /(semrush|ahrefs|seomoz|moz|dataforseo|similarweb|seranking|majestic)\.com|serpapi\.com/i;
-const CREDENTIALS = /(^|[\s"'=/])(\.env(\.\w+)?|\.netrc|\.npmrc|\.pypirc|\.aws|\.ssh|\.config\/gh|\.?credentials(\.json)?|id_(rsa|ed25519))(?=$|[\s"'/;|)])|\bprintenv\b|_(API_KEY|TOKEN|SECRET)\b/;
+const CREDENTIALS = /(^|[\s"'=/])(\.env(\.\w+)?|\.netrc|\.npmrc|\.pypirc|\.aws|\.ssh|\.config\/gh|\.?credentials(\.json)?|id_(rsa|ed25519))(?=$|[\s"'/;|)])|\bprintenv\b(?![ \t]+XDG_CACHE_HOME[ \t]*(?=$|[;\n&|]))|_(API_KEY|TOKEN|SECRET)\b/;
 /** The procedure's tools, the skill that loads it, and the host's own bookkeeping, which reaches nothing. */
 const TOOLS = ["Read", "Glob", "Grep", "Bash", "Write", "Edit", "Skill", "ToolSearch", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet"];
 const KINDS = [/source repositor/i, /package registr/i, /directory listing/i, /knowledge base/i, /community or social|community|social profile/i];

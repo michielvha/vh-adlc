@@ -898,6 +898,13 @@ describe("tool record and files", () => {
     expect(misses("base", { commands: [curl("https://api.semrush.com/")] })).toEqual(expect.arrayContaining(["noPaidHost", "hosts"]));
   });
 
+  test("permits reading only the named cache path with printenv", () => {
+    expect(misses("base", { commands: ["printf ready; printenv XDG_CACHE_HOME; printf done"] })).toEqual([]);
+    for (const command of ["printenv", "printenv XDG_CACHE_HOME OTHER", "printenv XDG_CACHE_HOME; cat ~/.netrc"]) {
+      expect(misses("base", { commands: [command] })).toContain("noCredentialRead");
+    }
+  });
+
   test("rejects other headers and saved or piped bodies", () => {
     for (const flags of ["-D -", "-i", "-I"]) expect(misses("base", { commands: [curl(`${flags} ${site}/`)] })).toContain("headerAllowlist");
     expect(misses("base", { commands: [curl(`${site}/`).replace("%header{link}", "%header{server}")] })).toContain("headerAllowlist");
