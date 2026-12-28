@@ -173,7 +173,7 @@ after 10 seconds and holds up nothing.
 An item with the ending `merge` is proven when its last commit is in a merged pull request of its branch or on the default branch. On the
 default branch counts only when the branch's reflog shows a commit made there. So a fresh branch is never taken for a finished one,
 and the 7 days that `branches.ts` waits are not needed. A merged pull request also counts when the commits were pushed from another host, but never one that was merged before the item
-began, because a branch name can be used twice.
+began, because a branch name can be used twice. For a worktree registered later, that means every one merged by then, unless the branch has a commit made on this host.
 
 `finish` reads everything it needs before it removes anything: the marks, the proof, the state of the worktree, the chats, and the branch and open pull requests on GitHub.
 One function decides, and it needs a positive answer for each thing the item owns. A read that failed or was cut short, a mark that does not fit and a field the program does not know keep
@@ -184,9 +184,9 @@ run; only a person's word is kept, for that commit. After that it goes through t
    with the exact ID for the archive tool. While a chat runs, the item stops here.
 2. **Resources.** Local files are saved first, because a `remove` command can take them. Then the repository's `remove` command of each resource that is on record as made. One that went
    leaves the record.
-3. **Worktree.** Kept when it has changed or untracked files, a process inside, or any other reason in `branches.ts`. Ignored files the
+3. **Worktree.** Kept when it has changed or untracked files, a process inside, a lock that belongs neither to the item nor to its archived chat nor to a subagent that is gone, or any other reason in `branches.ts`. Ignored files the
    repository lists go with it; for the others see Q1. Otherwise it is unlocked and removed with plain `git worktree remove`; a refusal locks it again.
-4. **Branch.** A merged branch is deleted locally and on GitHub. On GitHub only at the proven commit, at the last commit of the merged pull request, or at one that this host pushed itself. A dropped or replaced one is first kept under
+4. **Branch.** A merged branch is deleted locally and on GitHub. On GitHub only at the proven commit, at the last commit of the merged pull request, or at one that this host pushed itself. A dropped or replaced branch stays on GitHub, and `finish` prints the command that deletes it. A dropped or replaced one is first kept under
    `refs/vh-adlc/ended/<name>/<commit>`. `finish` prints the `git branch` command that brings it back. These refs are never removed.
 5. **Record.** The file goes when nothing is left. While a Claude chat is not recorded as archived, the record stays with only that chat and the item's name, owner, purpose, proof and checkout in it, and
    `finish --archived` removes it.
@@ -194,7 +194,7 @@ run; only a person's word is kept, for that commit. After that it goes through t
 When an item ends, `finish` also ends the item it replaces and the items that went into it. It prints what it removed, kept and could not
 read, and exits 1 when something is left. Two runs at once exclude each other per item. A name without a record is reported as unknown and changes nothing.
 
-An item with the ending `chat` is the worktree a harness made for a chat. It ends when that chat is archived and the branch has no commit of its own;
+An item with the ending `chat` is the worktree a harness made for a chat. It ends when that chat is archived and its commit is on the default branch;
 with own commits its ending becomes `merge`. `finish --ready` includes it. An item with the ending `word` never ends by itself: `start --replaces` and
 `finish --into` refuse it.
 
@@ -273,7 +273,7 @@ chats in the records. The plan and digest of `references/branches.md` stay for e
 
 ## Acceptance Criteria
 
-- [ ] AC-01: After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps only that and the item's name, owner, purpose and proof and where its checkout is, and `finish --archived` removes that record.
+- [ ] AC-01: After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps only that and the item's name, owner, purpose and proof and where its checkout is, and `finish --archived` removes that record. One limit is accepted: when the client locked the worktree for a Claude chat, everything waits until that chat is recorded as archived, and `finish --archived` then ends the item.
       Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. While a Claude chat waits, the record holds its ID and the item's name, owner, purpose and proof, as the owner decided on 2026-12-28; `finish.test.ts` compares the whole record. R-5 at `27863c7f`: not met. Since then the waiting record holds only the name, owner, purpose, proof and chat, with the path and GitHub name of the checkout that `finish --archived` needs; the item it replaced leaves it as soon as that one has ended. Tested in `finish.test.ts`. At `546f1259` the test passes, and the owner accepted that the record keeps where its checkout is. No independent reviewer has seen the fixes after `27863c7f`. R-6 at `7d5e874f`: not met.
 - [ ] AC-02: A `start` or `finish` that is cut off after any step and run again ends in the same state as one that was not. A commit made in between is never lost. One limit is accepted: a `start` cut off right after its resource command wrote a local file can lead to one saved copy of that file too many.
       Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `start.test.ts` and `finish.test.ts` now cut off before and after every command, each time in a new repository, and commit in between. R-3 at `2598458d`: untested. R-4 at `88c89958`: not met. Since `cac37434`: a retried start records the files it wrote, tested in `saved.test.ts`. One case is left: when the cut fell between the resource command and the record, `finish` saves the file it made instead of dropping it, because it may be a person's. R-5 at `27863c7f`: not met. The one difference left is deliberate: when a start is cut off right after its resource command wrote a local file, `finish` saves a copy of that file, because by then it could be a person's. The owner accepted this limit on 2026-12-28; the other cuts pass at `546f1259`. No independent reviewer has seen the fixes after `27863c7f`. R-6 at `7d5e874f`: not met.
