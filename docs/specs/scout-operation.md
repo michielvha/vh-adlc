@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Built on feat/scout-operation; waiting for the implementation review."
+status: complete
+status_description: "Complete on feat/scout-operation: R-6 at 4f1645c4 found AC-10 met; the owner accepted the other nine criteria as residuals under #494. The guide sentences from R-6 F-01 follow the merge."
 issue: https://github.com/michielvha/vh-adlc/issues/494
 branch: feat/scout-operation
 goal: "The owner shares an outside source once and gets a kept record, a verdict against the current project and at most three follow-ups to approve."
