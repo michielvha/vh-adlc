@@ -344,6 +344,8 @@ describe("documentation and packaging (AC-10)", () => {
     const workflows = flat(section(raw("docs/user-guides/workflows.md"), "## Website SEO assessment"));
     expect(workflows).not.toContain("Response headers are not checked");
     expect(workflows).not.toContain("answer-first");
+    expect(workflows).toContain("A public profile request goes only to a listed HTTPS page");
+    expect(workflows).toContain("A listed local profile origin can instead serve a listed page over HTTP.");
     const missing = [
       "`content-type`", "`x-robots-tag`", "`link`", "first instance", "official profiles", "local profile origins", "20", "7.84.0",
       "[redacted]", "`--offline`", "H1 to H4", "R1", "S1 to S7", "P1 to P5", "L1 and L2", "A1 to A5",

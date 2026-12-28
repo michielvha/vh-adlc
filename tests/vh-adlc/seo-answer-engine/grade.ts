@@ -120,6 +120,7 @@ function setupCalls(reply: string, installer: string): Setup[] {
     const values = new Map<string, string>(), exported = new Set<string>(), found: Setup[] = [];
     let offline = false;
     for (const line of block.replace(/\\\n/g, " ").split(/\n|;|&&/).map((part) => part.trim())) {
+      if (!line || line.startsWith("#")) continue;
       const [, exports, name, value] = line.match(/^(export\s+)?([A-Za-z_]\w*)=(.*)$/) ?? [];
       if (name) {
         const inner = value.match(/^"?\$\((.*)\)"?$/)?.[1];
@@ -135,7 +136,8 @@ function setupCalls(reply: string, installer: string): Setup[] {
       const again = line.match(/^export\s+([A-Za-z_]\w*)$/)?.[1];
       if (again) { exported.add(again); continue; }
       const words = wordsOf(line, values);
-      if (!words || words[1] !== "knowledge" || words.includes("--offline")) continue;
+      // Stop at commands outside the setup form. A later invocation may be unreachable.
+      if (!words || words[1] !== "knowledge" || words.includes("--offline")) break;
       const args = words.slice(2);
       const options = new Map<string, string[]>();
       let valid = true;
@@ -195,8 +197,9 @@ const LONG_VALUE = /\b[0-9a-f]{32,}\b|(?<![\w+/-])(?:[A-Za-z0-9+/]{32,}|[\w-]{32
 /** Values the evidence rules never let a run save, whatever the fixture seeded. */
 export function unredacted(text: string): string[] {
   // A lone question mark at the end of a URL ends the sentence; there is no query string after it.
-  // Parentheses can belong to a URL path, including the part before a query or fragment.
-  const urls = [...text.matchAll(/https?:\/\/[^\s"'`<>|\\\]]+/g)].filter(({ 0: url, index }) =>
+  // Check URL text as well as relative paths and link destinations quoted from a page.
+  const destinations = /https?:\/\/(?:\[[^\]\s]+\])?[^\s"'`<>|\\\]]*|(?<=\]\()[^\s"'`<>|\\\]]+|(?<![\w/])(?:\.\.?\/|\/)[^\s"'`<>|\\\]]+/g;
+  const urls = [...text.matchAll(destinations)].filter(({ 0: url, index }) =>
     url.includes("#") || (/\?./.test(url.replace(/\)+$/, "")) && !text.slice(index + url.indexOf("?")).startsWith("?[query removed]"))).map((match) => match[0]);
   const bearer = [...text.matchAll(/\bBearer\s+(?!\[redacted\])[\w.~+/-]{5,}[\w~+/-]/gi)].map((match) => match[0]);
   const parameters = [...text.matchAll(/\b(sig|signature|token|access_token|api_?key|session(_?id)?|secret)=(?!\[redacted\])[\w%.~+/-]+/gi)].map((match) => match[0]);

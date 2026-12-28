@@ -305,10 +305,11 @@ To have profiles on other hosts checked, add two optional keys to the adapter:
 - local profile origins: loopback or private origins that may be read as profiles. Leave this out unless
   you test with fixtures.
 
-A profile request goes only to a listed page, over HTTPS, on a host whose addresses are all public. The
-run connects to the address it checked, obeys that host's `robots.txt`, follows no redirect or link, and
-sends at most 20 profile requests, `robots.txt` included. Other listed profiles are coverage gaps. With
-no profiles listed, it contacts no other host and asks for them in `## Owner handoff`.
+A public profile request goes only to a listed HTTPS page on a host whose addresses are all public.
+The run connects to the address it checked. A listed local profile origin can instead serve a listed
+page over HTTP. The run obeys the origin's `robots.txt`, follows no redirect or link, and sends at most
+20 profile requests, `robots.txt` included. Other listed profiles are coverage gaps. With no profiles
+listed, it contacts no other host and asks for them in `## Owner handoff`.
 
 Quoted evidence is short. URLs in it lose their query string and fragment, and anything that looks like a
 credential becomes `[redacted]`. Read the report before you share it, because these are instructions to

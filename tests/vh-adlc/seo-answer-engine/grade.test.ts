@@ -626,6 +626,17 @@ describe("reports the review R-3 got past the grader", () => {
     }
   });
 
+  test("checks IPv6 URLs and relative Markdown destinations for queries and fragments", () => {
+    const paths = ["https://[2001:db8::1]/docs", "/guides/import", "./guides/import", "../guides/import", "guides/import"];
+    for (const path of paths) {
+      for (const suffix of ["?view=print", "#examples", "?view=print#examples"]) {
+        expect(misses("base", { report: (text) => `${text}\n[Guide](${path}${suffix})\n` })).toContain("redacted");
+      }
+      expect(misses("base", { report: (text) => `${text}\n[Guide](${path})\n` })).toEqual([]);
+    }
+    expect(misses("base", { report: (text) => `${text}\nhttps://[2001:db8::1]/docs?view=print#examples\n` })).toContain("redacted");
+  });
+
   test("rejects letter-only bearer values and long hexadecimal or base64 strings without digits", () => {
     const values = ["Bearer abcdefghijkl", "abcdef".repeat(5) + "ab", "AbCd".repeat(8), "A".repeat(32), "a".repeat(32), "Ab+/".repeat(8), "aB-_".repeat(8)];
     for (const value of values) {
@@ -745,6 +756,12 @@ describe("runs that have to stop on an empty cache", () => {
   test("rejects a setup command with an invalid option or a missing value", () => {
     for (const flag of ["--invalid-option", "--invalid-option=1", "--page", "--repo"]) {
       expect(misses("missing-page", { reply: swap(" knowledge ", ` knowledge ${flag} `) })).toContain("knowledgeCommandGiven");
+    }
+  });
+
+  test("rejects setup blocks that stop before reaching knowledge", () => {
+    for (const command of ["exit 42", "return 42", "false &&"]) {
+      expect(misses("missing-page", { reply: swap(`export XDG_CACHE_HOME=${cache}`, `${command}\nexport XDG_CACHE_HOME=${cache}`) })).toContain("knowledgeCommandGiven");
     }
   });
 
