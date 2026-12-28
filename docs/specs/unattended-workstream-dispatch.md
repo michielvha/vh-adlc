@@ -691,7 +691,8 @@ clients and installed services on Linux hosts.
 - [x] T28 `internal/jobs/review_clients.go`, `internal/jobs/review_test.go`, `internal/jobs/serve.go`, `internal/jobs/serve_test.go`, `internal/jobs/github_test.go` - what review R-8 found: a verdict counts only with the model named by the message that holds it, a crash while an earlier job's folder is cleared loses no chat, and a label set twice in one second is covered; its tests pass (AC-14, AC-23, AC-32)
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04 at `f1f9ca56`: pass. The tests for AC-23 and AC-32 failed on the code before it; the one for AC-14 passed there too.
       Evidence: Claude Code 2.1.358 ran without a network against a stand-in for its API that answered the verdict as Haiku. The usage totals counted all of it for Opus, the model asked for. The reader of `f1f9ca56` returned Haiku. The events of review R-8 itself, from Copilot CLI, give `gpt-6.2-sol` with the new reader.
-      Not seen: a review by a Claude model through Copilot since `f1f9ca56`. If its last message names no model, the service refuses the review and the issue goes to a person.
+      Evidence: the coordinating session ran `TestReviewLimitsLive` at `f1f9ca56` on Fedora with the real Copilot CLI: pass, with `claude-opus-5.6` as the author. The reader takes that name only from the message that holds the answer. The log leaves out the message itself.
+      No reviewer has seen `f1f9ca56`.
 
 ## Open Questions
 
