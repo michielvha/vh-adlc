@@ -287,6 +287,9 @@ Before archiving any sub-session, read its latest user and assistant events with
 
 An owner's pick covers only the host and session ID it was listed with, and a pick that fits no single listed session archives nothing. A picked workstream sub-session is still archived only when its work is finished, it is taken over or suspended, or it is a pending or failed session the owner approves ending that nobody takes over; a PR closed unmerged is open work, and the pick is not a statement that work is abandoned, so for any other picked sub-session ask the owner whether its work is abandoned, record the dated answer, and archive it only on that answer.
 
+After the workstream's last merge, remove only what the orchestrator created and no open work needs.
+Report what it removed and kept, as the loop's clean-up section describes.
+
 ## Project procedure section
 
 The project procedure that the loop settings name in `project_procedure` may hold an

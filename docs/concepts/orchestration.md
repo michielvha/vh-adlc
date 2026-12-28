@@ -224,7 +224,8 @@ Before any archive, the orchestrator reads the session's latest events. While yo
 exchange there, the session stays open and the status pass lists it; a read that fails leaves it open
 until a later pass reads it.
 
-Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`.
+Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge,
+the orchestrator removes only what it created and no open work needs, then reports what it removed and kept.
 
 ## Project settings
 
