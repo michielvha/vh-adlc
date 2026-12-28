@@ -29,6 +29,9 @@ VH_ADLC=$(bash plugins/vh-adlc/scripts/ensure-vh-adlc.sh)
 "$VH_ADLC" --version
 ```
 
+The work item commands are not in the binary. They are a script in the plugin, run with
+`bun plugins/vh-adlc/scripts/items/cli.ts`; see [Work item commands](#work-item-commands).
+
 ## Commands
 
 | Command | Question |
@@ -141,3 +144,29 @@ line, and `env --sh` prints shell lines. See the
 `local-format` means the repository uses its own feature format; the binary did
 not decide the gate. Read the report's findings before continuing. A failed or
 unavailable deterministic check must not be reported as a pass.
+
+## Work item commands
+
+These start, show and end [work items](../concepts/orchestration.md#work-items). They need Bun, Git and an authenticated `gh`.
+
+| Command | What it does |
+| --- | --- |
+| `start <name> --purpose <text>` | Makes a branch, a worktree and each `--resource`, and records them. `--here` registers the present worktree |
+| `finish <name>`, `finish --ready` | Ends one item, or every item that is proven finished |
+| `finish <name> --into <parent>` | Ends all but the branch, which ends with the parent |
+| `finish <name> --word <text>` | Ends items because somebody said so |
+| `finish --archived <chat>` | Records that a Claude chat was archived |
+| `set <name>` | Changes the purpose, the ending or what it waits for |
+| `status` | Shows everything and changes nothing |
+| `adopt --output <file>`, `adopt --from <file>` | Lists unregistered worktrees in groups, and registers what you decided |
+
+`finish --ready`, `finish --word`, `status` and `adopt --output` take `--hosts` for all your hosts. Every command takes `--repo` and `--json`, and `--help` lists all
+options. A name may have a type prefix: `start docs/setup-guide` makes that branch, for the item `docs-setup-guide`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Done. For `status`: everything was printed; read its last line for `clean`, `left` or `incomplete` |
+| 1 | Something is left or was refused, and the output names it |
+| 2 | The command could not run |
+
+The [work items reference](../../plugins/vh-adlc/references/items.md) has every option.

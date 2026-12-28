@@ -183,6 +183,28 @@ cleared. The handover applies only when the conventions the receiving checkout r
 needs `vhco-pro/docs` revision `bde4301` or later; on an older pin the session asks the owner. The plugin's
 fallback pin moves to that revision.
 
+Plugin 0.64.0 adds [work items](../concepts/orchestration.md#work-items), which end themselves after a merge, and shortens the orchestration procedure from
+83 rules to 48.
+
+From this version the plugin runs commands by itself, through three hooks: when a chat starts, after a shell command, and when a chat ends its turn. In a
+repository with `.vh-adlc/items.yaml` they start a background cleanup, which can archive Codex chats and delete test databases, worktrees and branches of
+work that is proven merged, and the empty worktree of an archived chat. In other repositories they change nothing. Claude Code runs them after the update without asking; Codex asks you to trust them
+first. [What runs, when, and how to switch it off](../get-started/installation.md#hooks)
+
+If you orchestrate with an earlier version:
+
+- Add `.vh-adlc/items.yaml` as [configuring a repository](../user-guides/configuring-a-repository.md#turn-on-work-items) describes, install Bun, and trust the
+  hooks in Codex, again after each plugin update.
+- Move `Running-session limit` to `max_running` in that file. Remove `Ledger location`, `Worktree provisioning`, `Batch limit`, `Live-session limit` and
+  `Status pass interval` from the `## Orchestration` section; nothing reads them.
+- Start and end work with `start` and `finish`, and read `status --hosts`, instead of keeping a hand-written ledger table. Growing batches, the ten-minute wait
+  and the two-hour status pass are gone: `start` refuses when the host has no room or the limit is reached.
+- Archive only what `finish` names or you picked. The rules about when a session may be archived are checks of `finish` now.
+- Run `adopt` once for the worktrees that exist already.
+
+The workstream check that was accepted on 2026-12-25 was never released, and `status` replaces it.
+[Feature document and the list of retired rules](../specs/work-item-lifecycle.md#the-rules-in-orchestratemd)
+
 ## Antigravity
 
 On macOS with plugin 0.56.0, verified operations are binary bootstrap (`scripts/ensure-vh-adlc.sh`),
@@ -198,7 +220,7 @@ Host configuration and known limits on Antigravity:
   parent-scoped handoff rule in the
   [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md#plugin-upgrades).
 - `manage_subagents` `kill` removes host-managed `share` and `branch` workspaces. Workstreams that
-  suspend and resume sub-sessions should use `Worktree provisioning` (external worktrees on disk with
+  suspend and resume sub-sessions should use [work items](../concepts/orchestration.md#work-items) (external worktrees on disk with
   `Workspace: "inherit"`) so each worktree, branch and uncommitted change stays on disk; see the
   [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md#the-brief).
 - On macOS hosts where an outer Seatbelt sandbox prevents `sandbox-exec` from nesting, setting

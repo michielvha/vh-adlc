@@ -112,6 +112,9 @@ tracking ref and the local branch when their tips are inside the merged PR head,
 merges that plain `git branch -d` refuses. It removes the branch's clean worktree too, unless that
 worktree holds ignored files or the agent runs from it.
 
+In a repository with [work items](../concepts/orchestration.md#work-items), the agent runs `finish --ready --hosts` instead. It also ends the item's chats and
+test database, on all your hosts.
+
 Each maintenance sweep also lists branches earlier merges left behind, as a plan with a digest. Ask
 `Use vh-adlc-maintenance to sweep and remove stale branches` to apply it in the same run.
 

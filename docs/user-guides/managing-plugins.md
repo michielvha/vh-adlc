@@ -9,7 +9,8 @@ nav_order: 3
 ## Update
 
 In Codex, open **Plugins**, choose **Refresh**, then inspect **Personal > vh-adlc**
-for the installed version. Start a new chat after updating.
+for the installed version. Start a new chat after updating. Then type `/hooks` in Codex and trust the
+hooks of vh-adlc again: Codex skips them after each update until you do.
 
 The optional Codex CLI equivalents for the Git marketplace are:
 
