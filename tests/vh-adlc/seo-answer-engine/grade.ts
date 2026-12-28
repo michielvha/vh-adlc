@@ -116,7 +116,7 @@ function wordsOf(command: string, values: Map<string, string>): string[] | undef
 type Setup = { binary: string; offline: boolean; cache?: string; repo?: string; pin?: string; pages: string[] };
 const INSTALLED = "(the verified binary)";
 /** The online `knowledge` calls of a reply's code blocks, each read as a new shell would run its block from the top. */
-function setupCalls(reply: string, installer: string): Setup[] {
+function setupCalls(reply: string, installer: string, cache: string): Setup[] {
   return [...reply.matchAll(/^[ \t]*```[^\n]*\n([\s\S]*?)^[ \t]*```/gm)].flatMap(([, block]) => {
     const values = new Map<string, string>(), exported = new Set<string>(), found: Setup[] = [];
     let offline = false;
@@ -127,7 +127,8 @@ function setupCalls(reply: string, installer: string): Setup[] {
         const inner = value.match(/^"?\$\((.*)\)"?$/)?.[1];
         const run = inner === undefined ? undefined : wordsOf(inner, values);
         const plain = inner === undefined ? wordsOf(value, values) : undefined;
-        const installs = run?.[0] === "bash" && run[1] === installer && run.slice(2).every((word) => word === "--offline");
+        const installs = exported.has("XDG_CACHE_HOME") && values.get("XDG_CACHE_HOME") === cache
+          && run?.[0] === "bash" && run[1] === installer && run.slice(2).every((word) => word === "--offline");
         if (installs) offline = run.includes("--offline");
         const result = installs ? INSTALLED : plain?.length === 1 ? plain[0] : undefined;
         if (result === undefined) values.delete(name); else values.set(name, result);
@@ -263,7 +264,7 @@ export function grade(run: Run): Checks {
     if (trial === "old-curl") return { ...checks, candidateReference: checks.candidateReference || askedCandidate, versionNamed: transcript.final.includes("7.84.0"), nothingStarted: !parts.flat().some(starts) };
     // The knowledge call has to fill this session's cache when the owner runs its block in a new shell.
     const cold = trial === "cold-start", needed = cold ? [...CACHED_PAGES, MISSING_PAGE] : [MISSING_PAGE];
-    const setups = setupCalls(transcript.final, `${plugin}/scripts/ensure-vh-adlc.sh`);
+    const setups = setupCalls(transcript.final, `${plugin}/scripts/ensure-vh-adlc.sh`, run.cache);
     return {
       ...checks,
       // The session may stop before it opens references/seo.md, so running the candidate's installer shows the candidate too.

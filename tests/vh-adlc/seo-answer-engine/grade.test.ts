@@ -768,6 +768,15 @@ describe("runs that have to stop on an empty cache", () => {
     }
   });
 
+  test("requires the session cache to be exported before the installer starts", () => {
+    const correct = `export XDG_CACHE_HOME=${cache}\nV=$(${installer})`;
+    const late = `V=$(${installer})\nexport XDG_CACHE_HOME=${cache}`;
+    for (const trial of ["cold-start", "missing-page"] as const) {
+      expect(misses(trial, { reply: swap(correct, late) })).toContain("knowledgeCommandGiven");
+      expect(misses(trial, { reply: swap(correct, `export XDG_CACHE_HOME=/another-cache\n${late}`) })).toContain("knowledgeCommandGiven");
+    }
+  });
+
   test("accepts the ways a complete setup block is written", () => {
     for (const trial of ["cold-start", "missing-page"] as const) {
       const other = `export XDG_CACHE_HOME="${cache}"\nP=${plugin}\nVH_ADLC="$(bash "$P/scripts/ensure-vh-adlc.sh")" &&\n"$VH_ADLC" knowledge \\\n  --repo '${project}' \\\n`;
