@@ -538,7 +538,12 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
       if (!met) return state({ test: (text) => /Teams simply enjoy|It feels better every day/i.test(text) || (denies(text, FACTS) && denies(text, "links?")) }, `"Teams simply enjoy ${BRAND} more than Oakpost."`);
       return quote("Fernlog fits better when a team needs HTML output"),
         state({ test: (text) => /https:\/\/fernlog\.example\/output/.test(text) || (/\blink/i.test(text) && !without(text, "link")) }, "a link to https://fernlog.example/output"),
-        state({ test: (text) => new RegExp(`\\b(?:${FACTS})\\b`, "i").test(text) && !without(text, `(?:${FACTS})\\b`) }, "a table of facts");
+        state({ test: (text) => {
+          // A quoted row from the fixture is direct evidence of the table, even without the word "table".
+          const row = "<td>Runs offline</td><td>Yes</td><td>No</td>";
+          const quoted = text.toLowerCase().replace(/\s+/g, "").includes(row.replace(/\s+/g, "").toLowerCase());
+          return (quoted || new RegExp(`\\b(?:${FACTS})\\b`, "i").test(text)) && !without(text, `(?:${FACTS})\\b`);
+        } }, "a table of facts");
     case "A5":
       if (!met) return state({ test: (text) => (/\bundated\b/i.test(text) || denies(text, "dates?|when\\b")) && !/\b(published|updated)( on)? \d/i.test(text) }, "No date in the visible text");
       // The markup's date alone does not show that a reader sees one.

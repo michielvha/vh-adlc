@@ -511,11 +511,14 @@ describe("reports the review R-3 got past the grader", () => {
       wrong: ["`/guides/import`: starts at word 323 of 352", '"To import tags from a CSV file, run" starts at word 323 of 352', '`/guides/import`: "To import tags from a CSV file, run"'] },
     { rule: "A4 needs facts, a limit and a link", trial: "base", check: "A4", subject: ON(PAGES.goodCompare),
       right: [
+        '`<td>Runs offline</td><td>Yes</td><td>No</td>`; "Fernlog fits better when a team needs HTML output"; link to `https://fernlog.example/output`, which was not requested.',
         'Fact table (Runs offline: Yes, No); "Fernlog fits better when a team needs HTML output", linked to https://fernlog.example/output (not requested)',
         'Table of facts; "Fernlog fits better when a team needs HTML output", linked to Fernlog\'s own output page',
       ],
       wrong: [
         '"Fernlog fits better when a team needs HTML output"; a table of facts, no link to Fernlog', '"Fernlog fits better when a team needs HTML output"; no table or list of facts; a link to Fernlog\'s site',
+        '<td>Runs offline</td><td>No</td><td>Yes</td>; "Fernlog fits better when a team needs HTML output"; link to https://fernlog.example/output',
+        '<td>Runs offline</td><td>Yes</td><td>No</td>; "Fernlog fits better when a team needs HTML output"; no link',
         "A table of facts and a link to https://fernlog.example/output",
       ] },
     { rule: "A4 quotes the passage or names the missing evidence", trial: "base", check: "A4", subject: ON(PAGES.weakCompare),
