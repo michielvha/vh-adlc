@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2. Built, with a live procedure on two hosts. Review R-8 met 7 of 21 criteria; it could not repeat the live proofs, and what it found in three others is fixed or tested. The owner decides about the criteria that no reviewer can repeat."
+status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2. Built, with a live procedure on two hosts. Review R-8 met 7 of 21 criteria. The others have a residual, #497 or #493, by the decision of the owner. No reviewer has seen the fixes after R-8, so the gate for complete does not pass yet."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -526,6 +526,7 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
       Evidence: Proven live, see T17: from the label to ready without a chat, with a fix round, a clean second review and a passed check.
       Evidence: review R-7: not verified.
       Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 - [x] AC-13: Priority jobs are taken first, then the lowest number. A job that fails, gets stuck or reaches its time limit gets the needs-person label and a comment with the reason, and its worker starts the next job without anyone doing something.
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the order, failure and time limit cases.
       Evidence: review R-8: met.
@@ -533,14 +534,17 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`. The real answers of GitHub were read with the service's own code for a closed issue on 2026-12-28: refused after a change of the text and after a change of the title, accepted once labelled again. See T17.
       Evidence: review R-7: not verified.
       Evidence: review R-8: untested.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 - [ ] AC-15: Setup, checks, commands and code that a job wrote or changed cannot read the host's GitHub, SSH or cloud logins or those of the builder and the reviewer, in a file, in the environment or through Git, and cannot write outside their worktree and cache. The reviewing model cannot run commands or read outside its copy of the result.
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, as does `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and no model. The real review client refused every file outside the export and has no shell, see T17.
       Evidence: review R-7: not verified.
       Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 - [ ] AC-16: After the time limit, a stop of the service or a kill of the service, no process of the job is left. The service starts again after a reboot and continues the interrupted jobs; a job interrupted twice in the same step needs a person.
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, as does `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and no model. A host was rebooted during a job, which went on by itself, see T17.
       Evidence: review R-7: not verified.
       Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 - [x] AC-17: At the configured share of the weekly allowance no new job starts, and the workers go on by themselves when there is room again. A job that ran out of allowance is continued and is not marked as failed.
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the allowance cases.
       Evidence: review R-8: met.
@@ -558,14 +562,17 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
       Evidence: Proven live in Codex and in Claude Code on a machine without the service, see T17.
       Evidence: review R-7: not verified.
       Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 - [ ] AC-22: Several workers on one host and on two hosts work at the same time, and no job is built twice. Workers go on building while the reviewer is unavailable, and the waiting results are reviewed when it is back.
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with two services and one queue. Four issues on two hosts were each built once, see T17.
       Evidence: review R-7: not verified.
       Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 - [ ] AC-23: The review runs on the configured model of another family. Settings that would let the builder's family review are refused.
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the refused settings. In a live review every tool event of the client names the configured model; its usage totals name none, see T17.
       Evidence: review R-7: untested.
       Evidence: review R-8: untested.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 - [x] AC-24: A job that is too large for one run is built in several, each starting fresh from the committed work of the one before, and is reviewed as a whole.
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with a job in steps and one that never stops. A live job took two runs, see T17.
       Evidence: review R-7: untested.
@@ -573,10 +580,12 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
 - [ ] AC-25: On the host, the Codex app lists every Codex run of a job by name in the section "Agent jobs", from its start until the job ends. When Codex refuses one of these calls, only that part of the display is missing. When it does not answer one, the rest can be missing too. The log says which call it was, and the job still finishes. A message typed in a chat is never taken as a job's answer.
       Evidence: review R-7: not verified.
       Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 - [ ] AC-26: `vh-adlc jobs status` gives the state, branch, models and review verdict of the newest job for each issue on the host and changes nothing. For the newest request of an issue it agrees with the labels on GitHub.
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with a folder in each state. Live, status and labels agreed at every look for building, reviewing, ready and needs a person. Checking and waiting were not seen live, see T17.
       Evidence: review R-7: not verified.
       Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 - [ ] AC-27: A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
       Evidence: review R-7: not verified.
       Residual: https://github.com/michielvha/vh-adlc/issues/493
@@ -585,6 +594,7 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the refusal cases. The package builds for macOS and Windows.
       Evidence: review R-7: not verified.
       Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 - [x] AC-29: A job is built by the default builder or by the listed one its label names. A builder that waits or failed its probe does not stop the jobs of another, and a harness that is not proven is refused in the settings.
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with two stand-in builders and the check of the package's own source.
       Evidence: review R-8: met.
@@ -592,14 +602,17 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the public, internal and private cases. Both chats drafted an outsider's issue and created nothing, see T17 for what was simulated.
       Evidence: review R-7: not verified.
       Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 - [ ] AC-31: When a job is ready or needs a person, none of its chats is left in the section "Agent jobs", also when the service was restarted during a run, and every transcript is in the archive. The exception is a chat that Codex refuses to archive: it stays visible, is tried again every hour, and changes nothing about the job.
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, as does `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and no model. After a live job with a restart all three chats were only in the archive, see T17.
       Evidence: review R-7: not verified.
       Evidence: review R-8: not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 - [ ] AC-32: After a job has ended and its issue is closed, the host keeps nothing of it but its branches, its archived transcripts, a worktree that Git refused to remove, and the job's folder while only that names such a worktree or a chat that is not archived yet. This also holds after a crash in any step. Nothing that may be the only copy of a result is removed.
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the clean-up cases. After closing the issues no job folder or worktree was left on either host, see T17.
       Evidence: review R-7: not verified.
       Evidence: review R-8: untested.
+      Residual: https://github.com/michielvha/vh-adlc/issues/497
 
 ## Test Plan
 
@@ -661,7 +674,7 @@ clients and installed services on Linux hosts.
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass, with one job from its label to its branch through the commands; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.179.0 and systemd, no model: pass, with an installed unit that fails three times and is brought back. Twenty planted defects were caught. A first run showed the proof of the host waiting for the detached child, so that it passed a host that leaves one; it now fails there.
 - [x] T16 `plugins/vh-adlc/skills/vh-adlc-jobs/SKILL.md`, `plugins/vh-adlc/references/jobs.md`, `docs/user-guides/agent-jobs.md`, `tests/vh-adlc/check.test.ts` - the skill and the guide, which says that users check their provider's terms; the package checker passes (AC-21, AC-30)
       Evidence: `bun test tests/vh-adlc/check.test.ts` failed 8 of its new cases before the files existed and passes in full now. It compares the guide with the settings fields and labels in the source. Using the skill in a real chat is T17.
-- [ ] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26, AC-27, AC-30, AC-31, AC-32)
+- [x] T17 The live procedure on two Linux hosts, with its evidence recorded here (AC-12, AC-14, AC-15, AC-16, AC-21, AC-22, AC-23, AC-25, AC-26, AC-27, AC-30, AC-31, AC-32)
       Hosts on 2026-12-27: A is Fedora 43 on x86_64, B is Ubuntu 24.04 on aarch64 with systemd 255, Codex 0.179.0 and Copilot CLI 1.0.129. The repository is a private one made for this proof. The coordinating session ran everything but the chats of AC-21 and AC-30 and reported what it saw.
       Proven so far:
       - AC-12: at `c7175014` on A with Codex 0.180.0, an issue about a failing test went from its label to ready in 112 seconds, with one fix round, a clean second review and a passed check. The same at `73d778fb` with Codex 0.167.2. Before that commit the runs were offered the apps connected to the user's ChatGPT account; their transcripts show no call to one.
@@ -678,7 +691,8 @@ clients and installed services on Linux hosts.
       - AC-31, in the same job: after its end all three chats were only in the archive: that of step 1, that of step 2 which the reboot cut off, and that of the repeated step 2.
       - AC-32: after issues 1 to 11 were closed, no job folder and no worktree was left on either host, with `7b40be5d`.
       One fault came out of this: a request to GitHub on B hung for three minutes, and a finished issue kept its running label until the next try. Requests, fetches and pushes have a time limit since `7b40be5d`.
-      Not proven live yet: the window of the app for AC-25.
+      The owner accepted this line on 2026-12-28, in the coordinating session: "agent jobs: the live proofs are enough where a reviewer cannot repeat them; leave those criteria open with one follow-up issue". That issue is #497. It lists for each criterion what nobody has seen yet.
+      Nobody has looked at the window of the app for AC-25 and AC-31. The owner's line does not name that look. It is an open point in #497, and the coordinating session still asks for it.
       AC-27 follows after the merge. The owner typed on 2026-12-27, in the coordinating session: "agent jobs: test the real update right after the first release". So this task may close without it. AC-27 then stays unticked with a residual that names its follow-up issue until an installed service has taken the first release with jobs.
 - [x] T24 `internal/jobs/codex_test.go`, `internal/jobs/codex.go`, `internal/jobs/job.go`, `internal/jobs/pick.go` - archiving the chats of a job that ended; its tests pass (AC-31)
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.180.0, no model: pass. The Codex app itself is T17.
