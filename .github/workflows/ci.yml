@@ -134,6 +134,8 @@ jobs:
           tests/vh-adlc/maintenance/*.test.ts
           tests/vh-adlc/audit/*.test.ts
           tests/vh-adlc/docs-impact/*.test.ts
+          tests/vh-adlc/scout/*.test.ts
+          tests/vh-adlc/items/*.test.ts
           --timeout 60000
 
   remote-gui:

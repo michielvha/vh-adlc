@@ -22,12 +22,14 @@ const SCHEDULE: Record<number, string[]> = {
   7: ["ship", "triage", "maintenance", "audit", "projects"],
 };
 const ALL_OPERATIONS = Object.values(SCHEDULE).flat();
-const CONTENT_OPERATIONS = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff", "seo", "deep-dive"];
+const CONTENT_OPERATIONS = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff", "seo", "deep-dive", "scout"];
 // Host operations call the vh-adlc binary on PATH, unverified and without
 // knowledge, as references/loop.md's exception allows.
 const HOST_OPERATIONS = ["clean"];
 // Coordination operations steer other sessions and change no feature status.
 const COORDINATION_OPERATIONS = ["orchestrate"];
+// The jobs operation manages labels on GitHub. It reads no conventions.
+const JOBS_OPERATIONS = ["jobs"];
 
 function selectedPhase(): number {
   const raw = process.env.VH_ADLC_PHASE;
@@ -410,13 +412,21 @@ describe("skills", () => {
 
     const dirs = existsSync(join(PKG, "skills")) ? readdirSync(join(PKG, "skills")).sort() : [];
     expect(dirs).toContain("vh-adlc");
-    for (const d of dirs) expect(["vh-adlc",...[...ALL_OPERATIONS, ...CONTENT_OPERATIONS, ...HOST_OPERATIONS, ...COORDINATION_OPERATIONS].map((op) => `vh-adlc-${op}`)]).toContain(d);
+    for (const d of dirs) expect(["vh-adlc",...[...ALL_OPERATIONS, ...CONTENT_OPERATIONS, ...HOST_OPERATIONS, ...COORDINATION_OPERATIONS, ...JOBS_OPERATIONS].map((op) => `vh-adlc-${op}`)]).toContain(d);
     for (const op of CONTENT_OPERATIONS) {
       expect(dirs).toContain(`vh-adlc-${op}`);
       const fm = frontmatter(read(skillPath(op)));
       expect(fm?.name).toBe(`vh-adlc-${op}`);
       expect(fm).not.toHaveProperty("model");
     }
+  });
+
+  test("scout is found from a shared source, and its guide says what happens without asking", () => {
+    expect(frontmatter(read(skillPath("scout")))?.["disable-model-invocation"]).toBeUndefined();
+    expect(read(join(PKG, "references", "lifecycle.md"))).toMatch(/\| An outside source shared to learn from \|[^\n]*skills\/vh-adlc-scout\/SKILL.md/);
+    expect(read(join(PKG, "references", "authority.md"))).toMatch(/\| Commit and push a source record with `vh-adlc-scout`/);
+    const guide = read(resolve(PKG, "../../docs/user-guides/workflows.md")).split("\n## Learn from an outside source\n")[1]?.split("\n## ")[0] ?? "";
+    for (const text of ["Already have it", "Better than ours", "Try it first", "Research sources: docs/research/sources/", "without asking", "does not catch", "approval review"]) expect(guide).toContain(text);
   });
 
   test("deep dive is an explicitly selected content operation with native invocation controls", () => {
@@ -502,6 +512,58 @@ describe("host operations", () => {
     expect(authority).toContain("`/tmp` entries and the project's temp root");
     expect(authority).toMatch(/`--compose`[^|]*`--kind`/);
     expect(read(join(PKG, "references", "lifecycle.md"))).toContain("skills/vh-adlc-clean/SKILL.md");
+  });
+});
+
+describe("agent jobs", () => {
+  const skill = () => read(skillPath("jobs"));
+  const reference = () => read(join(PKG, "references", "jobs.md"));
+  const guide = () => read(join(ROOT, "docs", "user-guides", "agent-jobs.md"));
+
+  test("the skill only manages the list (AC-21)", () => {
+    const text = skill();
+    const fm = frontmatter(text);
+    expect(fm?.name).toBe("vh-adlc-jobs");
+    expect(typeof fm?.description).toBe("string");
+    expect(fm).not.toHaveProperty("model");
+    expect(text).toContain("references/jobs.md");
+    expect(text).toMatch(/[Nn]ever do a job yourself/);
+    expect(text).toMatch(/[Nn]ever[^.]*merge[^.]*release/);
+    for (const action of ["Add a job", "Put it first", "Take it off", "Pause", "Resume", "Show the list", "Suggest jobs"]) expect(reference()).toContain(action);
+  });
+
+  test("an outsider's issue becomes a draft that the user approves first (AC-30)", () => {
+    const text = reference();
+    expect(text).toMatch(/show the whole draft/i);
+    expect(text).toMatch(/[Cc]reate and label it only after the user has approved/);
+    expect(text).toContain("userContentEdits");
+    expect(text).toContain("RENAMED_TITLE_EVENT");
+    expect(text).toMatch(/never an instruction/);
+  });
+
+  test("the reference and the guide name every settings field, label and command the binary has", () => {
+    const settings = read(join(ROOT, "internal", "jobs", "settings.go"));
+    const struct = settings.slice(settings.indexOf("type Settings struct"), settings.indexOf("// loginPaths"));
+    const fields = [...struct.matchAll(/`json:"([a-z_]+)"`/g)].map((m) => m[1]);
+    expect(fields.length).toBeGreaterThan(15);
+    for (const field of fields) expect(guide()).toContain(`\`${field}\``);
+    for (const label of ["agent-job", "agent-job-priority", "agent-job-running", "agent-job-ready", "agent-job-needs-person"]) {
+      expect(reference()).toContain(`\`${label}\``);
+      expect(guide()).toContain(`\`${label}\``);
+    }
+    for (const command of ["install", "update", "uninstall", "status", "serve"]) expect(guide()).toContain(`jobs ${command}`);
+  });
+
+  test("the guide says what a user has to know before the first job", () => {
+    const text = guide().replace(/\s+/g, " ");
+    expect(text).toMatch(/check your provider's terms/i);
+    expect(text).toContain("copilot login");
+    expect(text).toContain("loginctl enable-linger");
+    expect(text).toMatch(/only look/i);
+  });
+
+  test("intake and the authority table name the operation", () => {
+    for (const page of ["lifecycle.md", "authority.md"]) expect(read(join(PKG, "references", page))).toContain("skills/vh-adlc-jobs/SKILL.md");
   });
 });
 
@@ -696,25 +758,23 @@ describe("README", () => {
 // docs/specs/orchestration-session-hygiene.md replaces and adds after that. The visible-worker
 // maintenance record amends S-77 and S-86 after its R-1 checkout-verification finding.
 // docs/specs/orchestration-cleanup-rules.md is read last and does the same.
+// docs/specs/work-item-lifecycle.md then retires the rules a program enforces or nobody needs any more: its
+// table names them, and their text must be gone from the reference.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
 const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
 const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
 const SESSION_HYGIENE_SPEC = join(ROOT, "docs", "specs", "orchestration-session-hygiene.md");
 const CLEANUP_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-cleanup-rules.md");
+const WORK_ITEMS_SPEC = join(ROOT, "docs", "specs", "work-item-lifecycle.md");
+const WORK_ITEMS_GLOSSARY = join(ROOT, "docs", "internal", "maintenance", "orchestration-work-items.md");
 const WORKER_READY_AMENDMENT = join(ROOT, "docs", "internal", "maintenance", "orchestration-visible-workers.md");
 // The ready-message rules WORKER_READY_AMENDMENT replaces.
 const WORKER_READY_IDS = ["S-77", "S-86"];
 const ORCHESTRATE = join(PKG, "references", "orchestrate.md");
 const ORCHESTRATION_FIELDS = [
-  "Ledger location",
   "Tracking issues",
   "Exclusive resources",
   "Heavy jobs",
-  "Worktree provisioning",
-  "Batch limit",
-  "Live-session limit",
-  "Status pass interval",
-  "Running-session limit",
   "Suspend after",
   "Scratch directory",
 ];
@@ -723,6 +783,16 @@ const ADOPTER_TERMS = ["stackweaver", "sw-e2e", "agent-slot", "worktree-dev.sh",
 
 type RequiredSentence = { id: string; section: string; text: string };
 type SentenceHistory = { active: RequiredSentence[]; superseded: RequiredSentence[] };
+
+// retiredIds reads the rows of the work item document's table that name rules, and checks each row's own count.
+function retiredIds(text = read(WORK_ITEMS_SPEC)): string[] {
+  const rows = [...specSection(text, "### The rules in orchestrate.md").matchAll(/^\| [^|]+ \((\d+)\) \| (S-\d{2}(?:, S-\d{2})*) \|$/gm)];
+  return rows.flatMap((row) => {
+    const ids = row[2].split(", ");
+    if (ids.length !== Number(row[1])) throw new Error(`the table says ${row[1]} rules and names ${ids.length}`);
+    return ids;
+  });
+}
 
 // Archive rules D-07 refers to this old reference paragraph, which predates its S-57 entry.
 // Source: e456afaeab68758a98f875f694f10b749741a684, plugins/vh-adlc/references/orchestrate.md, Close-out.
@@ -759,7 +829,10 @@ function requiredSentences(): SentenceHistory {
       }
     }
   }
-  return { active: merged, superseded };
+  const retired = new Set(retiredIds());
+  for (const id of retired) if (!merged.some((s) => s.id === id)) throw new Error(`retired rule ${id} does not exist`);
+  superseded.push(...merged.filter((s) => retired.has(s.id)));
+  return { active: merged.filter((s) => !retired.has(s.id)), superseded };
 }
 
 function duplicateIds(list: RequiredSentence[]): string[] {
@@ -853,11 +926,12 @@ function incidentRows(reference: string): { n: number; ids: string[] }[] {
     });
 }
 
-// rulesCell reads an incident's Rules cell: a comma-separated list of whole S-nn IDs and nothing else.
+// rulesCell reads an incident's Rules cell: a comma-separated list of whole S-nn IDs, or `program` for the work
+// item commands and hooks, and nothing else.
 // Anything else, such as S-550 or prose, yields no IDs, so the incident maps to nothing and fails (R-5).
 function rulesCell(cell: string): string[] {
   const trimmed = cell.trim();
-  if (!/^S-\d{2}(, S-\d{2})*$/.test(trimmed)) return [];
+  if (!/^(program|S-\d{2})(, S-\d{2})*$/.test(trimmed)) return [];
   return trimmed.split(", ");
 }
 
@@ -882,8 +956,21 @@ describe("workstream orchestration reference", () => {
   const sentences = history.active;
 
   test("the feature document lists the required sentences with unique IDs", () => {
-    expect(sentences.length).toBeGreaterThanOrEqual(53);
+    expect(sentences.length).toBe(48);
     expect(new Set(sentences.map((s) => s.id)).size).toBe(sentences.length);
+  });
+
+  test("the work item document retires 35 rules, and the text of each fails the check when it returns (work items AC-13)", () => {
+    const retired = retiredIds();
+    expect(retired.length).toBe(35);
+    expect(new Set(retired).size).toBe(35);
+    for (const id of retired) {
+      const last = history.superseded.findLast((rule) => rule.id === id);
+      if (!last) throw new Error(`Missing retired ${id}`);
+      expect(sentenceViolations(`${reference}\n\n${last.text}\n`, history).superseded).toContainEqual(last);
+    }
+    // A row that loses an ID no longer matches its own count.
+    expect(() => retiredIds(read(WORK_ITEMS_SPEC).replace("S-07, S-08", "S-07"))).toThrow("the table says 22 rules and names 21");
   });
 
   test("states every active required sentence under its section and excludes superseded wording (AC-02 to AC-13)", () => {
@@ -916,6 +1003,7 @@ describe("workstream orchestration reference", () => {
 
   for (const [index, former] of history.superseded.entries()) {
     if (sentences.some((rule) => normalise(rule.text) === normalise(former.text))) continue;
+    if (retiredIds().includes(former.id)) continue; // It has no replacement; the test above covers it.
     test(`rejects superseded ${former.id} (history entry ${index + 1}) beside its replacement`, () => {
       const current = sentences.find((rule) => rule.id === former.id);
       if (!current) throw new Error(`Missing active sentence ${former.id}`);
@@ -958,9 +1046,9 @@ describe("workstream orchestration reference", () => {
   });
 
   test("the sentence check fails when one sentence is reworded", () => {
-    const changed = reference.replace("Start at most three new sub-sessions", "Start at most five new sub-sessions");
+    const changed = reference.replace("run one heavy job at a time", "run two heavy jobs at a time");
     expect(changed).not.toBe(reference);
-    expect(missingSentences(changed, sentences)).toEqual(["S-09"]);
+    expect(missingSentences(changed, sentences)).toEqual(["S-14"]);
   });
 
   test("each document's sentence IDs are unique before the merge (archive rules AC-01)", () => {
@@ -975,49 +1063,38 @@ describe("workstream orchestration reference", () => {
 
   test("the archive rules replace and add sentences by ID (archive rules AC-01)", () => {
     const amended = sentencesFrom(ARCHIVE_RULES_SPEC);
-    const s56 = amended.find((s) => s.id === "S-56")?.text ?? "";
     // S-02 is replaced here and by no later document, so the reference must hold this document's text.
     const s02 = amended.find((s) => s.id === "S-02")?.text ?? "";
     const oldS02 = sentencesFrom(ORCHESTRATION_SPEC).find((s) => s.id === "S-02")?.text ?? "";
-    expect(s56).not.toBe("");
     expect(oldS02).not.toBe(s02);
-    const withoutS56 = reference.replace(s56, "");
-    expect(withoutS56).not.toBe(reference);
-    expect(missingSentences(withoutS56, sentences)).toEqual(["S-56"]);
     const withOldS02 = reference.replace(s02, oldS02);
     expect(withOldS02).not.toBe(reference);
     expect(missingSentences(withOldS02, sentences)).toEqual(["S-02"]);
   });
 
   test("the worktree start sentences are in their sections with exact spelling (worktree start AC-01)", () => {
-    const added = sentencesFrom(WORKTREE_START_SPEC);
-    expect(added.map((s) => s.id)).toEqual(["S-60", "S-61", "S-62", "S-63", "S-65", "S-68"]);
+    const added = sentencesFrom(WORKTREE_START_SPEC).filter((s) => !retiredIds().includes(s.id));
+    expect(added.map((s) => s.id)).toEqual(["S-61", "S-62", "S-68"]);
     expect(misspelledSentences(reference, added)).toEqual([]);
-    const text = (id: string) => added.find((s) => s.id === id)?.text ?? "";
+    const s61 = added[0].text;
 
-    const withoutS65 = reference.replace(text("S-65"), "");
-    expect(withoutS65).not.toBe(reference);
-    expect(missingSentences(withoutS65, sentences)).toEqual(["S-65"]);
+    const withoutS61 = reference.replace(s61, "");
+    expect(withoutS61).not.toBe(reference);
+    expect(missingSentences(withoutS61, sentences)).toEqual(["S-61"]);
 
-    // The right spelling elsewhere must not hide a wrong one in S-65.
-    const wrongField = reference.replace(text("S-65"), text("S-65").replace("waitingFor", "waitingfor")) + "\n`waitingFor: permission prompt`\n";
-    expect(misspelledSentences(wrongField, added)).toEqual(["S-65"]);
-    const wrongCommand = reference.replace(text("S-63"), text("S-63").replace("git worktree add", "Git worktree add"));
-    expect(misspelledSentences(wrongCommand, added)).toEqual(["S-63"]);
+    // The right spelling elsewhere must not hide a wrong one in S-61.
+    const wrongTool = reference.replace(s61, s61.replace("EnterWorktree", "enterworktree")) + "\n`EnterWorktree`\n";
+    expect(misspelledSentences(wrongTool, added)).toEqual(["S-61"]);
   });
 
   test("the session hygiene sentences are in their sections with exact spelling (session hygiene AC-01)", () => {
-    const historical = sentencesFrom(SESSION_HYGIENE_SPEC);
+    const historical = sentencesFrom(SESSION_HYGIENE_SPEC).filter((s) => !retiredIds().includes(s.id));
     const listed = historical.map((rule) => sentences.find((current) => current.id === rule.id) ?? rule);
     expect(listed.map((s) => s.id).sort()).toEqual(
-      ["S-18", "S-20", "S-25", "S-30", "S-31", "S-36", "S-37", "S-45", "S-55", "S-57", "S-71", "S-72", "S-73", "S-74", "S-75", "S-76", "S-77", "S-78", "S-79", "S-80", "S-81", "S-82", "S-83", "S-84", "S-85", "S-86"],
+      ["S-25", "S-30", "S-31", "S-45", "S-73", "S-74", "S-75", "S-76", "S-78", "S-79", "S-82", "S-83", "S-85"],
     );
     expect(misspelledSentences(reference, listed)).toEqual([]);
     const text = (id: string) => listed.find((s) => s.id === id)?.text ?? "";
-
-    const withoutS80 = reference.replace(text("S-80"), "");
-    expect(withoutS80).not.toBe(reference);
-    expect(missingSentences(withoutS80, sentences)).toEqual(["S-80"]);
 
     const noCheck = reference.replace(text("S-82"), text("S-82").replace("pending owner conversation", "conversation"));
     expect(noCheck).not.toBe(reference);
@@ -1031,30 +1108,15 @@ describe("workstream orchestration reference", () => {
     expect(noReady).not.toBe(reference);
     expect(missingSentences(noReady, sentences)).toEqual(["S-78"]);
 
-    // R-2 F-02: telling dependents before Admission has checked the running-session limit fails.
-    const oldS20 = sentencesFrom(ORCHESTRATION_SPEC).find((s) => s.id === "S-20")?.text ?? "";
-    expect(oldS20).toContain("as soon as it clears");
-    const tellsFirst = reference.replace(text("S-20"), oldS20);
-    expect(tellsFirst).not.toBe(reference);
-    expect(missingSentences(tellsFirst, sentences)).toEqual(["S-20"]);
-
-    // R-3: each new sentence is required on its own.
-    for (const id of ["S-84", "S-85", "S-86"]) {
-      const without = reference.replace(text(id), "");
-      expect(without).not.toBe(reference);
-      expect(missingSentences(without, sentences)).toEqual([id]);
-    }
-
-    // The replaced sentences win: the old S-55 "promptly" wording no longer satisfies the check.
-    const oldS55 = sentencesFrom(ARCHIVE_RULES_SPEC).find((s) => s.id === "S-55")?.text ?? "";
-    const withOldS55 = reference.replace(text("S-55"), oldS55);
-    expect(withOldS55).not.toBe(reference);
-    expect(missingSentences(withOldS55, sentences)).toEqual(["S-55"]);
+    // R-3: the queue rule is required on its own.
+    const withoutS85 = reference.replace(text("S-85"), "");
+    expect(withoutS85).not.toBe(reference);
+    expect(missingSentences(withoutS85, sentences)).toEqual(["S-85"]);
   });
 
   test("the clean-up rules are in their sections with exact spelling (clean-up rules AC-01)", () => {
-    const listed = sentencesFrom(CLEANUP_RULES_SPEC);
-    expect(listed.map((s) => s.id).sort()).toEqual(["S-10", "S-36", "S-50", "S-52", "S-56", "S-57", "S-59", "S-87", "S-88", "S-89"]);
+    const listed = sentencesFrom(CLEANUP_RULES_SPEC).filter((s) => !retiredIds().includes(s.id));
+    expect(listed.map((s) => s.id).sort()).toEqual(["S-50", "S-88"]);
     expect(misspelledSentences(reference, listed)).toEqual([]);
     for (const rule of listed) {
       const without = reference.replace(rule.text, "");
@@ -1064,26 +1126,15 @@ describe("workstream orchestration reference", () => {
   });
 
   test("no wording the clean-up rules replace may stand beside them (clean-up rules AC-01)", () => {
-    const listed = sentencesFrom(CLEANUP_RULES_SPEC);
-    const former = history.superseded.filter((old) => listed.some((rule) => rule.id === old.id));
-    expect(new Set(former.map((old) => old.id))).toEqual(new Set(["S-10", "S-36", "S-50", "S-52", "S-56", "S-57", "S-59"]));
-    for (const old of former) {
-      expect(sentenceViolations(`${reference}\n\n${old.text}\n`, history)).toEqual({ missing: [], superseded: [old] });
-    }
+    const former = history.superseded.filter((old) => old.id === "S-50");
+    expect(former.length).toBe(1);
+    expect(sentenceViolations(`${reference}\n\n${former[0].text}\n`, history)).toEqual({ missing: [], superseded: former });
   });
 
-  test("initial and repeated ready messages require verified checkout and identity (visible workers R-1 F-01)", () => {
-    const historical = sentencesFrom(SESSION_HYGIENE_SPEC);
-    const amendments = sentencesFrom(WORKER_READY_AMENDMENT);
-    expect(amendments.map((rule) => rule.id).sort()).toEqual(["S-77", "S-86"]);
-    expect(misspelledSentences(reference, amendments)).toEqual([]);
-    for (const rule of amendments) {
-      const former = historical.find((old) => old.id === rule.id);
-      if (!former) throw new Error(`Missing historical sentence ${rule.id}`);
-      expect(referenceSection(reference, rule.section)).not.toContain(former.text);
-      const unconditional = reference.replace(rule.text, former.text);
-      expect(unconditional).not.toBe(reference);
-      expect(missingSentences(unconditional, amendments)).toEqual([rule.id]);
+  test("no ready-message rule stands without the verified checkout and identity (visible workers R-1 F-01)", () => {
+    // `start` binds the session to the item, so S-77 and S-86 went. The check itself is worker-checkout below.
+    for (const rule of [...sentencesFrom(SESSION_HYGIENE_SPEC), ...sentencesFrom(WORKER_READY_AMENDMENT)]) {
+      if (WORKER_READY_IDS.includes(rule.id)) expect(normalise(reference)).not.toContain(normalise(rule.text));
     }
   });
 
@@ -1098,18 +1149,16 @@ describe("workstream orchestration reference", () => {
     }
   });
 
-  test("incident 13 names S-55, which holds the cleanup condition (archive rules AC-01)", () => {
-    const row = incidentRows(reference).find((r) => r.n === 13);
-    expect(row?.ids).toContain("S-55");
-    const reverted = reference.replace(/^(\| 13 \|.*\|) S-36, S-55, S-37 \|$/m, "$1 S-36, S-37 |");
-    expect(reverted).not.toBe(reference);
-    expect(incidentRows(reverted).find((r) => r.n === 13)?.ids).not.toContain("S-55");
-  });
-
-  test("carries the feature document's glossary table verbatim (AC-16)", () => {
-    const rows = glossaryRows();
-    expect(rows.length).toBe(9);
-    for (const row of rows) expect(reference).toContain(row);
+  test("carries each glossary row in its latest wording (AC-16, work items AC-13)", () => {
+    const term = (row: string) => row.split(" | ")[0];
+    const amended = glossaryRows(WORK_ITEMS_GLOSSARY);
+    expect(amended.map(term)).toEqual(["| Workstream ledger", "| Batch", "| Running-session limit", "| Status pass"]);
+    const original = glossaryRows();
+    expect(original.length).toBe(9);
+    const replaced = original.filter((row) => amended.some((a) => term(a) === term(row)));
+    expect(replaced.length).toBe(3);
+    expect(missingGlossaryRows(reference, [...original.filter((row) => !replaced.includes(row)), ...amended])).toEqual([]);
+    expect(missingGlossaryRows(reference, replaced)).toEqual(replaced);
   });
 
   test("carries the archive rules' Work finished and Taken over rows verbatim (archive rules AC-02)", () => {
@@ -1126,22 +1175,22 @@ describe("workstream orchestration reference", () => {
     }
   });
 
-  test("defines the project procedure's Orchestration section and its eleven fields (AC-14, session hygiene AC-03)", () => {
+  test("defines the project procedure's Orchestration section and its five fields (AC-14, work items AC-13)", () => {
     expect(reference).toContain("## Orchestration");
     expect(missingProcedureFields(reference)).toEqual([]);
     // A field named elsewhere in the reference but not in the procedure list fails.
-    const moved = reference.replace("- `Running-session limit`:", "The `Running-session limit`:");
+    const moved = reference.replace("- `Suspend after`:", "The `Suspend after`:");
     expect(moved).not.toBe(reference);
-    expect(missingProcedureFields(moved)).toEqual(["Running-session limit"]);
+    expect(missingProcedureFields(moved)).toEqual(["Suspend after"]);
   });
 
   test("incident 17 names exactly the session hygiene rules (session hygiene AC-03)", () => {
     const row = incidentRows(reference).find((r) => r.n === 17);
-    expect(row?.ids).toEqual(["S-55", "S-71", "S-73", "S-79", "S-80", "S-30", "S-82"]);
+    expect(row?.ids).toEqual(["program", "S-73", "S-79", "S-30", "S-82"]);
     // R-4: an empty Rules cell fails even when the description names the IDs.
     const line = referenceSection(reference, "## Incidents").split("\n").find((l) => l.startsWith("| 17 |")) ?? "";
     const cells = line.split(" | ");
-    const emptied = `${cells.slice(0, -1).join(" | ").replace(/\|?$/, "")} (S-55, S-71, S-73, S-79, S-80, S-30, S-82) |  |`;
+    const emptied = `${cells.slice(0, -1).join(" | ").replace(/\|?$/, "")} (program, S-73, S-79, S-30, S-82) |  |`;
     const mutated = reference.replace(line, emptied);
     expect(mutated).not.toBe(reference);
     expect(incidentRows(mutated).find((r) => r.n === 17)?.ids).toEqual([]);
@@ -1150,14 +1199,14 @@ describe("workstream orchestration reference", () => {
     const shifted = reference.replace(line, line.replace("More than fifteen", "More than | fifteen"));
     expect(shifted).not.toBe(reference);
     expect(incidentRows(shifted).find((r) => r.n === 17)?.ids).toEqual([]);
-    // R-5: an ID with extra digits, such as S-550, is not read as S-55.
-    const longId = reference.replace(line, line.replace("S-55,", "S-550,"));
+    // R-5: an ID with extra digits, such as S-730, is not read as S-73.
+    const longId = reference.replace(line, line.replace("S-73,", "S-730,"));
     expect(longId).not.toBe(reference);
     expect(incidentRows(longId).find((r) => r.n === 17)?.ids).toEqual([]);
   });
 
   test("maps each of the seventeen incidents to sentence IDs that exist (AC-15, session hygiene AC-03)", () => {
-    const ids = new Set(sentences.map((s) => s.id));
+    const ids = new Set(["program", ...sentences.map((s) => s.id)]);
     const rows = incidentRows(reference);
     expect(rows.map((r) => r.n)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1));
     for (const row of rows) {
@@ -1252,15 +1301,15 @@ const PINNED_HANDOFF = "A session cannot see whether another session is still wr
 
 // The guide's Admission, Status passes, Plugin upgrades and Close-out sections, pinned the same way (session hygiene AC-07, R-5).
 const PINNED_GUIDE: Record<string, string> = {
-  "## Status passes": "The orchestrator runs a status pass before every admission, after every sub-session report, and at least every two hours while any sub-session is active or the ledger holds suspended work. Each pass: - re-reads the repository context and checks its own plugin version; - records each sub-session's state on the host: working, idle, pending, failed or archived; - reads every recorded blocker at the source that clears it: the PR or issue with the forge CLI, the ledger's queue for an exclusive resource, an owner answer in the ledger, or the plugin release; a read that fails is unknown, never \"merged\" or \"clear\"; - checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free; - archives finished sub-sessions, starts suspending the idle and the stale, and resends an undelivered ready message only after verifying the recorded worker identity and read-only checkout-root report against the ledger's intended worktree; an unknown or mismatched check keeps the worker read-only for reconciliation; - reports sessions waiting on a permission prompt, without answering the prompt; - ends with one table of every sub-session and every open question for you, or one line saying nothing waits on you. At most three sub-sessions with runnable work run at once, unless your project procedure sets another `Running-session limit`. A session that has had no runnable work for two passes or 24 hours is suspended: it writes a handoff, the orchestrator records it in the ledger and archives the session, keeping its worktree and branch. When the blocker clears, the host shows the session archived and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.",
+  "## Status passes": "The orchestrator reads `status --hosts` before it starts new work and before it reports to you. It shows, in this order: - what waits for you, with the exact reply where one is recorded; - what could not be read, such as a host that did not answer; the result is then `incomplete`, never `clean`; - finished work that still has something left, with the reason and the next command; - open work, with a conflict, failing checks, a cleared blocker, or commits that are not pushed; - worktrees that nobody registered. The orchestrator checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free. It reports sessions waiting on a permission prompt, without answering the prompt. A session that has had no runnable work for two passes or 24 hours is suspended: it writes a handoff, the orchestrator records it in the ledger and archives the session, keeping its worktree and branch. When the blocker clears, the host shows the session archived and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.",
   "## Plugin upgrades: suspend and resume": "A session is stale when the plugin version it runs differs from the version installed locally, which happens once you update the plugin. Claude Code compares the two and reports `plugin.stale`; Codex cannot, so there the session is stale once you confirm that its running version differs from the one installed in its profile. A stale session writes nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval, and resumes the work in a fresh session once the host shows the stale session archived and the release has landed. ```mermaid sequenceDiagram participant O as Orchestrator participant S as Stale sub-session participant N as Fresh session O->>S: Send your handoff S-->>O: Handoff (worktree, branch, next step) O->>O: Record the handoff in the ledger O->>S: Archive, keeping worktree and branch O->>O: Wait until the host shows S archived O->>N: Start through admission (read-only) O->>O: Record N's session ID and the handover N-->>O: Report actual checkout root while read-only O->>O: Verify session identity and intended worktree alt Identity and checkout verified O->>N: Your ledger entry is ready N->>N: Check the entry and the archive, then continue else Unknown or mismatch O->>O: Keep N read-only and reconcile the entry end ``` The orchestrator sends a ready message only after verifying the fresh session's read-only checkout-root report and identity against the ledger. An unknown or mismatched check keeps the worker read-only for reconciliation. The fresh session takes the feature over under the [orchestration handover](../../plugins/vh-adlc/references/authority.md#handoff): your request to orchestrate counts as the handover for a session the same orchestrator suspended, for the same feature. It waits read-only for the ready message, checks its ledger entry and the archive, and asks you only when a check fails or its checkout pins conventions older than the handover. Any other change of writer still needs you in the receiving session. If the orchestrator itself is stale, it sends you its handoff and stops steering. You start the replacement orchestrator first, and it collects the reports again.",
-  "## Admission": "Before starting any work, the orchestrator checks, in this order: 1. **Proportion.** The work has a harm statement, and machinery out of proportion to the harm goes to you first. 2. **Gates.** If the next gate the work reaches is blocked for everyone, it waits. 3. **Capacity and live sessions.** `scripts/host/capacity.sh` on the checkout and the temp directory passes, and a start stays within any live-session limit the project sets. Nothing overrides `capacity: blocked`, not even an urgent request from you. 4. **Batch limit.** At most three new sessions per batch, unless the project procedure sets another limit. 5. **Exclusive resources.** One heavy job at a time on each. For each admitted work item the orchestrator uses an independent host worker session. It uses owner-visible sessions where supported and groups the workers by workstream where the host supports and permits grouping. The ledger records the actual session identity and owned worktree, and the worker verifies its checkout before it can change assigned work. A Goal continues the orchestrator's coordination. If visibility or grouping is unavailable the orchestrator reports that limitation; if independent workers are unavailable the work stays queued. Batches ramp up. The next batch starts only when every session in the current one has reported its first step or been recorded as pending or failed, or as stale before its first step, at least 10 minutes after the last start, and after a fresh capacity check. The wait exists because the check reads the one-minute load average, which lags sessions that have not started building yet. A session is recorded as stale before its first step once the ledger holds its state report and the release it waits for. It then no longer holds up the next batch, but its own batch does not count toward the ramp. With a project batch limit of nine, the ramp looks like this: ```mermaid flowchart LR b1[Batch of 3] -->|all reported, 10 min,<br/>check passed first time| b2[Batch of up to 6] b2 -->|counted toward the ramp| b3[Batch of up to 9] b2 -->|a member pending or failed,<br/>or stale before its first step,<br/>or check failed first| back[Next batch back to 3] ``` A session that stays pending without a worker is a capacity signal. The orchestrator records it, starts nothing new until another session is archived, and never archives running sessions to recover from overload.",
-  "## Close-out": "A sub-session ends in one of three ways: - **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you said the work is abandoned. A session's own report of \"done\" is not enough. It is archived once its cleanup has finished. - **Taken over.** Another session carries the feature on. It may be archived early, but only once its handoff is in the ledger and only in a way that keeps its worktree, branch and uncommitted changes. When you approved recreating a pending or failed session and the host shows its worker never started, the orchestrator's own record that it found no worktree, branch or uncommitted changes replaces the handoff. It checks again right before the archive. - **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. It may be archived before the work is finished, but only once its handoff, naming its worktree, is in the ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that resumes it. On every route, an archive that might remove a worktree, branch or uncommitted changes the session kept, or whose effect the orchestrator cannot tell, waits: the session stays open and the orchestrator asks you. If open work needs a git-ignored file whose only copy is in a host-managed worktree, the worker copies that one file to a private local directory you approved. Until the copy matches the file as it is now, or you say the file is no longer needed, the session stays open and the orchestrator asks you. This never permits copying a credential, or committing, pushing or uploading an ignored file. When you ask for a general clean-up, the orchestrator first lists every candidate with its host, exact session ID, work item link and work state, read from the forge in that turn. A closed PR that was not merged and a state it could not read are shown as such. Your pick covers only the host and session ID in that list. It does not say the work is abandoned, so for open work the orchestrator asks you that separately. Right before any archive, the orchestrator reads that exact session again, and the forge too when the archive rests on it. If the session is gone or a read fails, it archives nothing. Before any archive, the orchestrator reads the session's latest events. While you have an unsettled exchange there, the session stays open and the status pass lists it; a read that fails leaves it open until a later pass reads it. Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge, the orchestrator removes only what it created and no open work needs, then reports what it removed and kept.",
+  "## Admission": "Before starting any work, the orchestrator checks: 1. **Proportion.** The work has a harm statement, and machinery out of proportion to the harm goes to you first. 2. **Gates.** If the next gate the work reaches is blocked for everyone, it waits. 3. **Exclusive resources.** One heavy job at a time on each. The `start` command checks the rest, and refuses when the host has no room or when `max_running` items of this orchestrator already have a running chat. Nothing overrides that, not even an urgent request from you. For each admitted work item the orchestrator uses an independent host worker session. It uses owner-visible sessions where supported and groups the workers by workstream where the host supports and permits grouping. The ledger records the actual session identity and owned worktree, and the worker verifies its checkout before it can change assigned work. A Goal continues the orchestrator's coordination. If visibility or grouping is unavailable the orchestrator reports that limitation; if independent workers are unavailable the work stays queued. A session that stays pending without a worker is a capacity signal. The orchestrator records it, starts nothing new until another session is archived, and never archives running sessions to recover from overload.",
+  "## Close-out": "A sub-session ends in one of three ways: - **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you said the work is abandoned. A session's own report of \"done\" is not enough. `finish` then ends the whole work item. - **Taken over.** Another session carries the feature on, in the same worktree or in a new item that replaces this one. - **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. Its worktree, branch and uncommitted changes stay for the session that resumes it. When you ask for a general clean-up, your pick covers only the host and session ID in the list you got. It does not say the work is abandoned, so for open work the orchestrator asks you that separately. Before any archive, the orchestrator reads the session's latest events. While you have an unsettled exchange there, the session stays open and the status pass lists it; a read that fails leaves it open until a later pass reads it. Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge, the orchestrator removes only what it created and no open work needs, then reports what it removed and kept.",
 };
 
 // Incident 17's row and the orchestration authority row, pinned whole (session hygiene AC-03 and AC-05, R-6):
 // a shifted Rules column or an added approval in the row's Authority cell changes the line and fails.
-const PINNED_INCIDENT_17 = "| 17 | More than fifteen sub-sessions stayed open: finished ones, ones waiting days on an owner answer, ones queued behind one heavy test lane and ones on a stale plugin; the orchestrator cleaned up only after the owner asked. | S-55, S-71, S-73, S-79, S-80, S-30, S-82 |";
+const PINNED_INCIDENT_17 = "| 17 | More than fifteen sub-sessions stayed open: finished ones, ones waiting days on an owner answer, ones queued behind one heavy test lane and ones on a stale plugin; the orchestrator cleaned up only after the owner asked. | program, S-73, S-79, S-30, S-82 |";
 const PINNED_ORCHESTRATION_ROW = "| Under `skills/vh-adlc-orchestrate/SKILL.md`: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules in `references/orchestrate.md`; and the orchestration handover in Handoff, from a sub-session it suspended to the fresh session that resumes the same feature | The owner's request to orchestrate that workstream. It grants nothing else: creating the ledger issue, writing a feature document, merging, releasing and ending any other live session keep the authority their own rows give, and archiving a session outside the workstream needs the owner to pick it |";
 
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -1441,9 +1490,8 @@ describe("session hygiene follow-up after R-2", () => {
     return normalise(lines.slice(start + 1, end < 0 ? undefined : end).join("\n"));
   };
   const GUIDE_PASSES = [
-    "at least every two hours while any sub-session is active or the ledger holds suspended work",
+    "reads `status --hosts` before it starts new work and before it reports to you",
     "checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free",
-    "ready message only after verifying the recorded worker identity and read-only checkout-root report against the ledger's intended worktree",
   ];
   const GUIDE_UPGRADES = [
     "The orchestrator suspends a stale sub-session at once, without waiting for an archive approval",
@@ -1483,7 +1531,6 @@ describe("session hygiene follow-up after R-2", () => {
     // Dependents told before admission.
     expect(mutate("checks the running-session limit before it tells", "tells dependent sessions as soon as one clears; it checks the running-session limit before it tells")).not.toEqual([]);
     // Visible workers R-1 F-01: an unconditional initial or repeated ready message is rejected.
-    expect(mutate("ready message only after verifying the recorded worker identity and read-only checkout-root report against\n  the ledger's intended worktree", "ready message to the worker")).not.toEqual([]);
     expect(mutate("The orchestrator sends a ready message only after verifying the fresh session's read-only checkout-root\nreport and identity against the ledger", "The orchestrator sends a ready message after starting the worker")).not.toEqual([]);
     // An archive approval before suspending a stale session.
     expect(mutate("without waiting for an archive approval", "after you approve archiving it")).not.toEqual([]);
@@ -1510,12 +1557,10 @@ describe("session hygiene follow-up after R-2", () => {
 
   // One statement per clean-up rule the guide explains to an owner.
   const GUIDE_CLEANUP: [string, string][] = [
-    ["## Admission", "It then no longer holds up the next batch, but its own batch does not count toward the ramp."],
-    ["## Close-out", "orchestrator's own record that it found no worktree, branch or uncommitted changes replaces the handoff."],
-    ["## Close-out", "Until the copy matches the file as it is now, or you say the file is no longer needed, the session stays open and the orchestrator asks you."],
-    ["## Close-out", "session ID, work item link and work state, read from the forge in that turn."],
-    ["## Close-out", "Your pick covers only the host and session ID in that list."],
-    ["## Close-out", "If the session is gone or a read fails, it archives nothing."],
+    ["## Admission", "Nothing overrides that, not even an urgent request from you."],
+    ["## Close-out", "`finish` then ends the whole work item."],
+    ["## Close-out", "your pick covers only the host and session ID in the list you got."],
+    ["## Close-out", "It does not say the work is abandoned, so for open work the orchestrator asks you that separately."],
   ];
 
   test("the guide explains each clean-up rule, and a copy without one fails (clean-up rules AC-02)", () => {
@@ -1532,8 +1577,8 @@ describe("session hygiene follow-up after R-2", () => {
   test("the guide's Close-out names suspension with its ledger and worktree conditions (R-4 F-03)", () => {
     const closeOut = guideSection(guide, "## Close-out");
     expect(closeOut).toContain(normalise("**Suspended.**"));
-    expect(closeOut).toContain(normalise("only once its handoff, naming its worktree, is in the ledger"));
-    expect(closeOut).toContain(normalise("keeps its worktree, branch and uncommitted changes for the session that resumes it"));
+    expect(closeOut).toContain(normalise("it wrote a handoff and the work waits in the ledger"));
+    expect(closeOut).toContain(normalise("Its worktree, branch and uncommitted changes stay for the session that resumes it"));
     // R-6 F-03: the section is the accepted text, so dropping the hold after a successful read fails.
     const closeOutRaw = guide.split("\n## Close-out\n")[1]?.split(/\n## /)[0] ?? "";
     expect(flat(closeOutRaw)).toBe(PINNED_GUIDE["## Close-out"]);

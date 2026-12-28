@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-25; ready for task planning. vh-adlc gate planned: pass (rules 1, docs 6be2e06)"
+status: superseded
+status_description: "Replaced on 2026-12-27 by docs/specs/work-item-lifecycle.md, which the owner accepted that day; it was never built. vh-adlc gate superseded: pass (rules 1, docs 6be2e06)"
 issue: null
 goal: "One read-only command reports, for the entries a workstream ledger holds, each recorded state that the forge, the local worktree or a supplied session list contradicts, and says which checks it could not make."
 covers:

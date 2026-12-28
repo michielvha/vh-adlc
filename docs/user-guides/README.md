@@ -17,3 +17,4 @@ nav_order: 3
 | [Run a retrospective](running-a-retrospective.md) | Turn a session's mistakes into better instructions and checks. |
 | [Managing plugins](managing-plugins.md) | Update, reinstall or uninstall the plugin. |
 | [Remote Control host](remote-control-host.md) | Keep `claude remote-control` running as a service. |
+| [Agent jobs](agent-jobs.md) | Let agents work through labelled GitHub issues in the background. |
