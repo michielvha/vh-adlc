@@ -5,7 +5,7 @@ A work item is one piece of work and everything made for it: chats, resources su
 small file for each item show, and every command is safe to run again.
 
 A repository uses this once `.vh-adlc/items.yaml` is on its default branch. Run the commands from the plugin directory with
-`bun scripts/items/cli.ts`, and pass `--repo <checkout>` when you are elsewhere. The host needs Bun, Git and an authenticated `gh`.
+`bun scripts/items/cli.ts`, and pass `--repo <checkout>` when you are elsewhere. The host needs Bun, Git 2.36 or newer and an authenticated `gh`.
 
 ## How an item ends
 
@@ -46,17 +46,26 @@ chat that starts in the worktree is added by itself.
 
 A worktree that a harness made for a chat is registered when the chat starts, without resources. When that chat needs a test database, make it with
 `set <name> --resource <resource>` and not with the repository's own command: only a resource on record goes when the item ends. If the database is there
-already, run the same command; it is safe to repeat. `status` shows the item's name.
+already, run the same command: `create` is safe to repeat, and for a resource on record nothing runs. `status` shows the item's name.
 
 `status` lists everything, with what needs somebody first. `--short` only counts the worktrees without a record and the decisions without a `Reply:` line. Every command takes `--json`.
 
 ## What finish keeps
 
-`finish` reads everything first, and a failed read keeps the whole item. It never uses force. It names each thing it keeps with the reason:
+`finish` reads everything first, also on GitHub, and a read that failed or stopped halfway keeps the whole item. It never uses force, and an interrupted run
+proves the merge again. It names each thing it keeps with the reason:
 
 - a chat that still runs. Archive a Claude chat with the host's own tool, by the exact ID; Codex chats are archived by the command.
 - a worktree with changed or untracked files, or with a process inside.
-- a branch that is not proven merged.
+- a branch that is not proven merged, or that an open pull request on GitHub still uses.
+- a branch or worktree that is not the one this item made. `start` puts a mark in Git's own data of both, which goes when Git removes them, so something new
+  under the same name has none. If it is the right one, run `start <name> --here --purpose <the same purpose>` in the worktree.
+- a branch on GitHub at a commit that is neither the merged one nor pushed from this host.
+- a resource whose `create` was interrupted. Run `set <name> --resource <resource>` again.
+
+Three things it cannot see. A file written in the last moment before Git removes the worktree goes with it; a commit made then stays under
+`refs/vh-adlc/ended/`. A `remove` command does what the repository wrote in it, so each item needs an instance of its own. And on Linux a process that your
+user may not inspect does not count as working in the folder.
 
 A dropped or replaced branch goes, and `finish` prints the `git branch` command that brings it back.
 
@@ -99,9 +108,10 @@ resources:
 | `max_running` | How many items with a running chat one responsible chat may have. `start` refuses above it. Default 3 |
 | `worktrees` | The folder for new worktrees, relative to the main checkout. Default `../<checkout>-wt` |
 | `disposable` | Ignored paths that may go with a worktree. Everything in them can be made again |
-| `resources` | Each has a `create` and a `remove` command. Both must be safe to run twice, and `remove` must succeed when nothing is there |
+| `resources` | Each has a `create` and a `remove` command. Both must be safe to run twice, and `remove` must succeed when nothing is there. They may touch only what belongs to this item |
 | `scripts` | The files those commands need. They run from a temporary copy of the default branch, so a branch cannot change them |
 
-The commands get `VH_ADLC_REPO`, the main checkout, `VH_ADLC_ITEM` and `VH_ADLC_WORKTREE`.
+The commands get `VH_ADLC_REPO`, the main checkout, `VH_ADLC_ITEM`, `VH_ADLC_WORKTREE` and `VH_ADLC_ITEM_ID`, which a later item with the same name does not have.
+`create` must fail when the instance belongs to something else. A resource goes on record only when `create` succeeds.
 
 The other hosts are ssh names in `~/.config/vh-adlc/hosts`, one per line. Each needs Bun, and the repository at the same place under the home folder.

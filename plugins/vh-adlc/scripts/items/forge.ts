@@ -22,7 +22,8 @@ export function forge(run: Run, repository: string, waits: string[]): Forge {
   const read = <T>(what: string, args: string[], use: (value: T) => void) => {
     const r = run(["gh", ...args]);
     if (r.code !== 0) { result.unread.push(`GitHub, ${what}: ${r.stderr.trim().split("\n")[0] || `exit ${r.code}`}`); return; }
-    try { use(JSON.parse(r.stdout) as T); } catch { result.unread.push(`GitHub, ${what}: unexpected answer`); }
+    // An object where a list belongs is no answer either.
+    try { const value = JSON.parse(r.stdout) as T; if (args[1] === "list" && !Array.isArray(value)) throw new Error(); use(value); } catch { result.unread.push(`GitHub, ${what}: unexpected answer`); }
   };
   const list = (kind: string, args: string[], fields: string) => [kind, "list", ...args, "--repo", repository, "--limit", String(limit), "--json", fields];
   const whole = (what: string, found: unknown[]) => { if (found.length >= limit) result.unread.push(`GitHub, ${what}: only the first ${limit} were read`); };
@@ -46,7 +47,7 @@ export interface Known { pulls: { number: number; branch: string; state: string 
 export function known(run: Run, repository: string): { known: Known; unread: string[] } {
   const unread: string[] = [], read = <T>(what: string, args: string[]): T[] => {
     const r = run(["gh", ...args, "--repo", repository, "--limit", "1000"]);
-    if (r.code === 0) try { return JSON.parse(r.stdout) as T[]; } catch { /* named below */ }
+    if (r.code === 0) try { const value: unknown = JSON.parse(r.stdout); if (Array.isArray(value)) return value as T[]; } catch { /* named below */ }
     unread.push(`GitHub, ${what}: ${r.stderr.trim().split("\n")[0] || "unexpected answer"}`);
     return [];
   };

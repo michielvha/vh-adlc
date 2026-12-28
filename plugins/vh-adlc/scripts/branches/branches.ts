@@ -11,7 +11,8 @@ export type Run = (argv: string[]) => Result;
 /** Fixed argv only: branch names, PR text and settings never reach a shell. */
 export const spawn: Run = argv => {
   const result = Bun.spawnSync(argv, { stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 120000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GH_PROMPT_DISABLED: "1" } });
-  return { code: result.exitCode ?? 1, stdout: result.stdout.toString(), stderr: result.stderr.toString(), timedOut: result.exitedDueToTimeout === true };
+  // Killed or timed out is a failure, and not the 1 with which Git says no.
+  return { code: result.exitCode ?? 128, stdout: result.stdout.toString(), stderr: result.stderr.toString(), timedOut: result.exitedDueToTimeout === true };
 };
 
 export type Operation =
@@ -85,13 +86,18 @@ export class Checkout {
   call(args: string[]): Result { return this.exec(["git", "-C", this.root, ...args]); }
   api(path: string): unknown {
     const result = this.exec(["gh", "api", "--hostname", this.hostname, path]);
-    if (result.code !== 0) throw new Error(`GitHub request ${path.split("?")[0]} failed; verify access, network and rate limits`);
-    return JSON.parse(result.stdout);
+    return this.answer(path, result);
+  }
+  /** Whole or an error: JSON that was cut off does not parse. */
+  private answer(path: string, result: Result): unknown {
+    if (result.code !== 0 || result.timedOut) throw new Error(`GitHub request ${path.split("?")[0]} failed; verify access, network and rate limits`);
+    try { return JSON.parse(result.stdout); } catch { throw new Error(`GitHub request ${path.split("?")[0]} gave an incomplete answer`); }
   }
   list(path: string): unknown[] {
-    const result = this.exec(["gh", "api", "--hostname", this.hostname, "--paginate", "--jq", ".[]", path]);
-    if (result.code !== 0) throw new Error(`GitHub request ${path.split("?")[0]} failed; verify access, network and rate limits`);
-    return result.stdout.split("\n").filter(line => line.trim()).map(line => JSON.parse(line));
+    // One array around all pages, with at least one page also when there is nothing to list.
+    const pages = this.answer(path, this.exec(["gh", "api", "--hostname", this.hostname, "--paginate", "--slurp", path]));
+    if (!Array.isArray(pages) || !pages.length || !pages.every(Array.isArray)) throw new Error(`GitHub request ${path.split("?")[0]} gave an incomplete answer`);
+    return pages.flat();
   }
   merged(branch: string): Pull[] {
     const owner = this.repository.split("/")[0]!, key = this.repository.toLowerCase();
@@ -118,14 +124,26 @@ interface Observation {
 const few = (items: string[]) => items.slice(0, 3).join(", ") + (items.length > 3 ? ` and ${items.length - 3} more` : "");
 const present = (path: string) => { try { lstatSync(path); return true; } catch { return false; } };
 
+/** One block for each worktree. Git keeps a folder for every linked one, so a list that is shorter or longer than that is not whole. */
+function listing(checkout: Checkout, admins: string): string[] {
+  for (let attempt = 0; ; attempt++) {
+    const out = checkout.git(["worktree", "list", "--porcelain", "-z"]), blocks = out.split("\0\0").filter(Boolean);
+    let kept = 0;
+    try { kept = readdirSync(admins).filter(name => { try { return readFileSync(join(admins, name, "gitdir"), "utf8").trim() !== ""; } catch { return false; } }).length; } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    if (out.endsWith("\0\0") && blocks.length === kept + 1) return blocks;
+    // Another command can add or remove one between the two looks.
+    if (attempt === 2) throw new Error(`the list of worktrees is incomplete: Git named ${Math.max(blocks.length - 1, 0)} of ${kept}`);
+  }
+}
+
 export function worktrees(checkout: Checkout): Worktree[] {
   const entries: Worktree[] = [];
   const common = resolve(checkout.root, checkout.git(["rev-parse", "--git-common-dir"]).trim());
   // A relative gitdir, as worktree.useRelativePaths writes, is relative to the admin directory.
   const names = (admin: string) => { try { return resolve(admin, readFileSync(join(admin, "gitdir"), "utf8").trim()); } catch { return undefined; } };
   let admins: string[] | undefined;
-  for (const block of checkout.git(["worktree", "list", "--porcelain"]).split("\n\n")) {
-    const lines = block.split("\n").filter(Boolean), path = lines.find(l => l.startsWith("worktree "))?.slice(9);
+  for (const block of listing(checkout, join(common, "worktrees"))) {
+    const lines = block.split("\0").filter(Boolean), path = lines.find(l => l.startsWith("worktree "))?.slice(9);
     if (!path) continue;
     const flag = (name: string) => lines.some(l => l === name || l.startsWith(`${name} `));
     let branch = lines.find(l => l.startsWith("branch refs/heads/"))?.slice(18), pointed: string | undefined, admin: string | undefined;

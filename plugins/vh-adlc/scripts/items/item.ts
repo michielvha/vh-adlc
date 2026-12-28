@@ -1,16 +1,22 @@
 // The record of a work item: what only its creator knows. Git and GitHub are read each time, never copied here.
-import { closeSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Result, Run } from "../branches/branches";
 
 export type Ending = "merge" | "chat" | "word";
 export interface Chat { harness: "claude" | "codex"; id: string }
+/** Another item. The ID tells it from a later one that has its name. */
+export interface Other { name: string; id: string }
 export interface Item {
   /** Tells two items apart that had the same name. */
   id: string;
   name: string; purpose: string; ends: Ending; owner: string; repo: string; repository: string; start: string; branch: string;
-  worktree?: string; resources: string[]; chats: Chat[]; replaces?: string; waits?: string;
+  worktree?: string; chats: Chat[]; replaces?: Other; waits?: string;
+  /** Its create command succeeded, so it is this item's. */
+  resources: string[];
+  /** Its create command was started and gave no answer yet. Nobody knows whether it is there. */
+  pending?: string[];
   /** Each time another chat became responsible, and on whose word. */
   taken?: { from: string; word: string }[];
   /** Local files that its start put there, by content. */
@@ -18,10 +24,12 @@ export interface Item {
   /** Pull requests merged under this branch name before the item began; they prove nothing about it. */
   earlier: number[];
   /** The item whose branch took this one's commits; only the branch is left then. */
-  into?: string;
-  /** Written once the ending is proven, so an interrupted finish goes on after the branch is gone. */
+  into?: Other;
+  /** Written once the ending is proven. A merge is proven again by every run; the commit and a person's word stay when the branch is gone. */
   ended?: { how: string; tip: string; merged: boolean };
-  /** The branch is gone too; only chats are left to archive. Then the record holds only the name, purpose, owner, checkout, `ended` and the chats. */
+  /** Everything but its chats is gone, and items that end with it may be left. */
+  emptied?: true;
+  /** Only chats are left to archive. Then the record holds only the name, purpose, owner, checkout, `ended` and the chats. */
   bare?: true;
   /** The commit that a finish proved merged while something else kept the item, so that the hook can say so without asking GitHub. */
   proven?: string;
@@ -68,7 +76,10 @@ export function readItem(c: Context, name: string): Item | undefined {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
   }
-  return JSON.parse(text) as Item;
+  const item = JSON.parse(text) as Item;
+  // An older version wrote only the name, which proves nothing.
+  for (const key of ["into", "replaces"] as const) { const other: unknown = item[key]; if (typeof other === "string") item[key] = { name: other, id: "" }; }
+  return item;
 }
 /** A rename replaces the record whole, so a reader never sees half of one. */
 export function writeItem(c: Context, item: Item): Item {
@@ -102,23 +113,34 @@ export function items(c: Context): Item[] {
 
 /** The reflog tells work done here from commits the branch only started at or was moved to. */
 export const ownWork = (log: string[]) => log.some(line => /^(commit|cherry-pick|am|revert)\b|Merge made by/.test(line));
-export const lockReason = (item: Item) => `vh-adlc item ${item.name}: ${item.purpose}`;
+export const lockReason = (item: Pick<Item, "id" | "name" | "purpose">) => `vh-adlc item ${item.name}: ${item.purpose} [${item.id}]`;
+/** One word of a shell command. */
+export const quote = (word: string) => /^[A-Za-z0-9_.\/:@%+=-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
 export const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; } };
 /** Runs `work` while no other process does so for this item. A lock whose process is gone does not count. */
 export function alone<T>(c: Context, name: string, work: () => T): T {
   mkdirSync(folder(c), { recursive: true, mode: 0o700 });
-  const path = join(folder(c), `${valid(name)}.lock`);
-  for (let attempt = 0; ; attempt++) {
-    try { const fd = openSync(path, "wx", 0o600); writeSync(fd, String(process.pid)); closeSync(fd); break; } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      let holder = NaN;
-      try { holder = Number(readFileSync(path, "utf8")); } catch { /* released just now */ }
-      if (attempt > 0 || (holder > 0 && alive(holder))) throw new Error(`${name} is being changed by process ${holder || "unknown"}; run the command again`);
-      rmSync(path, { force: true });
+  const path = join(folder(c), `${valid(name)}.lock`), own = `${path}.${process.pid}`, me = String(process.pid);
+  const busy = (holder: string) => new Error(`${name} is being changed by process ${holder || "unknown"}; run the command again${holder ? "" : `, or look at ${path}`}`);
+  const read = (from: string) => { try { return readFileSync(from, "utf8"); } catch { return undefined; } };
+  // A link appears with its content, so nobody sees a lock without its process.
+  const take = () => { try { linkSync(own, path); return true; } catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; return false; } };
+  writeFileSync(own, me, { mode: 0o600 });
+  try {
+    if (!take()) {
+      const holder = read(path) ?? "";
+      if (!/^\d+$/.test(holder) || alive(Number(holder))) throw busy(holder);
+      // Two can find the same dead lock. Only the one that holds this second lock may remove it, after another look.
+      const turn = `${path}.turn`;
+      try { linkSync(own, turn); } catch { throw new Error(`${busy(holder).message}, or look at ${turn}`); }
+      try { if (read(path) === holder) rmSync(path, { force: true }); } finally { rmSync(turn, { force: true }); }
+      if (!take()) throw busy(read(path) ?? "");
     }
-  }
-  try { return work(); } finally { rmSync(path, { force: true }); }
+  } finally { rmSync(own, { force: true }); }
+  try { return work(); } finally { if (read(path) === me) rmSync(path, { force: true }); }
 }
+/** Something the run needs could not be read, and nothing was done. */
+export class Unread extends Error {}
 /**
  * Gives `work` a function that runs a repository's own command in a copy of its scripts at the settings' revision.
  * No checkout supplies the script, neither the item's branch nor what the main checkout happens to hold.
@@ -130,9 +152,9 @@ export function withScripts<T>(c: Context, item: Item, work: (run: (command: str
       const tar = join(copy, ".scripts.tar");
       for (const argv of [["git", "-C", item.repo, "archive", "--format=tar", "-o", tar, c.settings.revision, "--", ...c.settings.scripts], ["tar", "-xf", tar, "-C", copy]]) {
         const made = c.run(argv);
-        if (made.code !== 0) return work(() => ({ ...made, stderr: `reading its scripts at ${c.settings.revision} failed: ${made.stderr.trim()}` }));
+        if (made.code !== 0) throw new Unread(`reading its scripts at ${c.settings.revision} failed: ${made.stderr.trim()}`);
       }
     }
-    return work(command => c.run(["sh", "-c", 'cd "$1" && VH_ADLC_REPO="$2" VH_ADLC_ITEM="$3" VH_ADLC_WORKTREE="$4" exec sh -c "$5"', "sh", copy, item.repo, item.name, item.worktree ?? "", command]));
+    return work(command => c.run(["sh", "-c", 'cd "$1" && VH_ADLC_REPO="$2" VH_ADLC_ITEM="$3" VH_ADLC_WORKTREE="$4" VH_ADLC_ITEM_ID="$5" exec sh -c "$6"', "sh", copy, item.repo, item.name, item.worktree ?? "", item.id, command]));
   } finally { rmSync(copy, { recursive: true, force: true }); }
 }

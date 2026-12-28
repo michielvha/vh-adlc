@@ -286,9 +286,9 @@ test("a chat's own worktree gets a test database later, and the database ends wi
   expect(finish(f.context, "one").removed.join()).not.toContain(".env in"); clean();
 });
 
-test("a resource whose making was cut off is on record, so it is made again or removed", () => {
+test("a resource whose making was cut off is on record, and goes once it was made again", () => {
   f = fixture(); const item = begin("one", { resources: [] }); f.refuse(argv => argv[0] === "sh", true);
   expect(() => set(f.context, "one", { resources: ["database"] })).toThrow("cut off"); f.refuse();
-  expect(f.databases()).toEqual(["one"]); expect(readItem(f.context, "one")!.resources).toEqual(["database"]);
-  commit(item.worktree!, "one"); merge(f.work, "one"); finish(f.context, "one"); clean();
+  expect(f.databases()).toEqual(["one"]); expect(readItem(f.context, "one")).toMatchObject({ resources: [], pending: ["database"] });
+  commit(item.worktree!, "one"); merge(f.work, "one"); set(f.context, "one", { resources: ["database"] }); finish(f.context, "one"); clean();
 });

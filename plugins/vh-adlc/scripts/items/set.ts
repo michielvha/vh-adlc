@@ -16,20 +16,18 @@ export function set(c: Context, name: string, changes: Changes): Item {
     const { resources = [], ...rest } = changes;
     defined(c, resources);
     if (resources.length && !item.worktree) throw new Error(`item "${name}" has no worktree for a resource`);
-    const next: Item = { ...item, ...Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined)), resources: [...new Set([...item.resources, ...resources])] };
+    const next: Item = { ...item, ...Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined)) };
     if (item.worktree && next.purpose !== item.purpose) {
       const checkout = new Checkout({ repo: item.repo, repository: c.repository, run: c.run });
       checkout.git(["worktree", "unlock", item.worktree], true);
       checkout.git(["worktree", "lock", "--reason", lockReason(next), item.worktree]);
     }
-    // On record before it is made, so that nothing is made that no item knows of.
     writeItem(c, next);
-    if (!resources.length) return next;
-    const before = written(c, item.worktree!);
-    make(c, next, resources);
+    if (!resources.some(name => !item.resources.includes(name))) return next;
+    const before = written(c, item.worktree!), full = make(c, next, resources);
     // Only what the commands wrote may go with the worktree; a file that was there can be a person's.
     const made = Object.entries(written(c, item.worktree!)).filter(([file]) => !Object.hasOwn(before, file));
-    return writeItem(c, { ...next, written: { ...item.written, ...Object.fromEntries(made) } });
+    return writeItem(c, { ...full, written: { ...item.written, ...Object.fromEntries(made) } });
   });
 }
 
