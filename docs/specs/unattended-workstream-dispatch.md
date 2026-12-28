@@ -665,6 +665,8 @@ clients and installed services on Linux hosts.
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; planted defects in what is kept and what is removed were caught.
 - [x] T26 `internal/jobs/review_clients.go`, `internal/jobs/review.go`, `internal/jobs/review_test.go`, `internal/jobs/command_test.go` - what review R-7 found: a review counts only on the configured model, each run starts from the commit of the one before, and the delivered commit passes the checks elsewhere; its tests pass (AC-18, AC-23, AC-24)
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04 at `9fe39a3e`: pass. A review by any Claude model, and a step that is not committed, each failed the new tests when planted.
+- [x] T27 `internal/jobs/command_test.go` - through the whole service: a comment by anyone is in no prompt of a build, a fix or a review, and a stranger's issue in a public repository starts no run and gets the comment that asks for a new issue; its tests pass (AC-14, AC-30)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass. Comments added to the text, an ignored refusal and a refusal without that request each failed the new tests when planted.
 
 ## Open Questions
 
