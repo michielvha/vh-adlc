@@ -371,6 +371,7 @@ content, until somebody deletes it, and is not `clean` before that. Tests: `test
 | 2026-12-27 | R-2 | implementation | `69029e6e` | gpt-6.2-sol | procedural | 6 met, 2 not met, 4 untested, 3 not verified. |
 | 2026-12-27 | R-3 | implementation | `2598458d` | gpt-6.2-sol | procedural | Recheck: 2 met, 1 untested, 12 not verified, because the GitHub stand-in of the tests could not write in the reviewer's sandbox; 1 should-fix. |
 | 2026-12-28 | R-4 | implementation | `88c89958` | gpt-6.2-sol | procedural | Third pass, asked for by the owner: 5 met, 7 not met, 1 untested, 2 not verified. |
+| 2026-12-28 | R-1 | spec | `bdd608f3f4ed2185ec18b73cbcc8cefff6ab9207` | n/a | n/a | accepted by owner |
 
 ### R-1
 
