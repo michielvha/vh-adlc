@@ -81,19 +81,21 @@ func TestReviewErrors(t *testing.T) {
 		is     error // nil for any other
 		says   string
 	}{
-		"not signed in":     {`echo no login >&2; exit 1`, nil, "no login"},
-		"fails on output":   {`echo refused; exit 1`, nil, "refused"},
-		"no message":        {`echo '{"type":"result"}'`, ErrNoVerdict, ""},
-		"prose":             {say("claude-opus-5.6", "All good."), ErrNoVerdict, "All good."},
-		"another object":    {say("claude-opus-5.6", `{"verdict":"clean"}`), ErrNoVerdict, ""},
-		"no list":           {say("claude-opus-5.6", `{}`), ErrNoVerdict, ""},
-		"empty finding":     {say("claude-opus-5.6", `{"findings":[{"where":"a","problem":" "}]}`), ErrNoVerdict, ""},
-		"two answers":       {say("claude-opus-5.6", clean+clean), ErrNoVerdict, ""},
-		"the wrong family":  {say("gpt-6", clean), ErrOtherModel, "gpt-6"},
-		"no model":          {say("", clean), ErrOtherModel, ""},
-		"a weaker model":    {say("claude-haiku-5.5", clean), ErrOtherModel, "claude-haiku-5.5"},
-		"over its time":     {`exec sleep 5`, ErrTimeLimit, ""},
-		"failed at the end": {say("claude-opus-5.6", clean) + "exit 1", nil, ""},
+		"not signed in":      {`echo no login >&2; exit 1`, nil, "no login"},
+		"fails on output":    {`echo refused; exit 1`, nil, "refused"},
+		"no message":         {`echo '{"type":"result"}'`, ErrNoVerdict, ""},
+		"prose":              {say("claude-opus-5.6", "All good."), ErrNoVerdict, "All good."},
+		"another object":     {say("claude-opus-5.6", `{"verdict":"clean"}`), ErrNoVerdict, ""},
+		"no list":            {say("claude-opus-5.6", `{}`), ErrNoVerdict, ""},
+		"empty finding":      {say("claude-opus-5.6", `{"findings":[{"where":"a","problem":" "}]}`), ErrNoVerdict, ""},
+		"two answers":        {say("claude-opus-5.6", clean+clean), ErrNoVerdict, ""},
+		"the wrong family":   {say("gpt-6", clean), ErrOtherModel, "gpt-6"},
+		"no model":           {say("", clean), ErrOtherModel, ""},
+		"a weaker model":     {say("claude-haiku-5.5", clean), ErrOtherModel, "claude-haiku-5.5"},
+		"an unnamed answer":  {say("claude-opus-5.6", "Reading.") + "cat <<'END'\n" + event(t, "assistant.message", map[string]any{"messageId": "2", "content": clean}) + "END\n", ErrOtherModel, ""},
+		"another at the end": {say("claude-opus-5.6", "Reading.") + "cat <<'END'\n" + event(t, "assistant.message", map[string]any{"messageId": "2", "content": clean, "model": "gpt-6"}) + "END\n", ErrOtherModel, "gpt-6"},
+		"over its time":      {`exec sleep 5`, ErrTimeLimit, ""},
+		"failed at the end":  {say("claude-opus-5.6", clean) + "exit 1", nil, ""},
 	}
 	for name, v := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -145,7 +147,12 @@ func TestReviewWithClaude(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"claudeAiOauth": map[string]any{"expiresAt": end.UnixMilli()}})
 		plant(t, filepath.Join(home, ".credentials.json"), string(b))
 	}
-	h := &closedHost{script: `cat >/dev/null; echo '{"is_error":false,"result":"x","structured_output":{"findings":[{"where":"a","problem":"b"}]},"modelUsage":{"claude-haiku-5-5":{"outputTokens":3},"claude-opus-5-6":{"outputTokens":90}}}'`}
+	// The totals of the real client name the requested model whoever answered.
+	const totals = `{"type":"result","is_error":false,"result":"x","structured_output":{"findings":[{"where":"a","problem":"b"}]},"modelUsage":{"claude-opus-5-6":{"outputTokens":90}}}`
+	said := func(model, tool, parent string) string {
+		return `{"type":"assistant","parent_tool_use_id":` + parent + `,"message":{"model":"` + model + `","content":[{"type":"tool_use","name":"` + tool + `"}]}}` + "\n"
+	}
+	h := &closedHost{script: "cat >/dev/null; cat <<'END'\n" + said("claude-haiku-5-5", "Read", "null") + said("claude-opus-5-6", "StructuredOutput", "null") + totals + "\nEND\n"}
 	c := newClaude(h, "/opt/client", home, "opus")
 	if _, err := c.Review(t.Context(), ReviewBrief{Limit: time.Minute}); err == nil {
 		t.Error("a review started without a login")
@@ -159,9 +166,19 @@ func TestReviewWithClaude(t *testing.T) {
 	if err != nil || got.Model != "claude-opus-5-6" || !slices.Equal(got.Findings, []Finding{{"a", "b"}}) {
 		t.Errorf("review = %+v, %v", got, err)
 	}
+	for out, want := range map[string]string{
+		said("claude-opus-5-6", "Read", "null") + said("claude-haiku-5-5", "StructuredOutput", "null") + totals:            "claude-haiku-5-5",
+		said("claude-haiku-5-5", "StructuredOutput", "null") + said("claude-opus-5-6", "StructuredOutput", `"1"`) + totals: "claude-haiku-5-5",
+		said("claude-opus-5-6", "Read", "null") + totals:                                                                   "",
+	} {
+		if _, model, err := readClaude([]byte(out)); err != nil || model != want {
+			t.Errorf("the verdict came from %q, %v, want %q", model, err, want)
+		}
+	}
 	for out, is := range map[string]error{
-		`{"is_error":true,"result":"limit reached"}`:   nil,
-		`{"is_error":false,"result":"I cannot do it"}`: ErrNoVerdict,
+		`{"type":"result","is_error":true,"result":"limit reached"}`:   nil,
+		`{"type":"result","is_error":false,"result":"I cannot do it"}`: ErrNoVerdict,
+		said("claude-opus-5-6", "StructuredOutput", "null"):            nil,
 		`oops`: nil,
 	} {
 		if _, _, err := readClaude([]byte(out)); err == nil || errors.Is(err, ErrNoVerdict) != (is != nil) {

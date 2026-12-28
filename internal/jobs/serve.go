@@ -508,10 +508,7 @@ func (s *Service) start(ctx context.Context, worker string, c candidate, picked 
 	if old != nil {
 		j.Chats = old.Chats // those that could not be archived then
 	}
-	err = os.RemoveAll(dir) // of an earlier job on the same issue
-	if err == nil {
-		err = os.Mkdir(dir, 0o700)
-	}
+	err = clearFolder(dir) // of an earlier job on the same issue
 	if err == nil {
 		err = j.save(dir)
 	}
@@ -523,6 +520,28 @@ func (s *Service) start(ctx context.Context, worker string, c candidate, picked 
 		s.hold(dir, retryAfter)
 	}
 	return err != nil || j.Stage != stageDone
+}
+
+// clearFolder makes a job folder with nothing in it but the file of the job that
+// was there. Until the new job's file takes its place, only that one names the
+// chats that are not archived yet.
+func clearFolder(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.Name() == jobFile {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ready reports whether a builder can take a new job on this host.

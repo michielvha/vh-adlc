@@ -61,7 +61,9 @@ func newCopilot(h Host, path, home, model string) *reviewClient {
 	}
 }
 
-// readCopilot finds the last message among the events, one on each line.
+// readCopilot finds the last message among the events, one on each line, and the
+// model that this message names. Not every message names one, and what an
+// earlier message names says nothing about the last.
 func readCopilot(out []byte) (string, string, error) {
 	var text, id, model string
 	for line := range bytes.Lines(out) {
@@ -77,6 +79,9 @@ func readCopilot(out []byte) (string, string, error) {
 		}
 		if json.Unmarshal(line, &e) != nil || e.Type != "assistant.message" {
 			continue
+		}
+		if e.Data.MessageID != id {
+			model = ""
 		}
 		model = cmp.Or(e.Data.Model, model)
 		switch {
@@ -100,7 +105,7 @@ func newClaude(h Host, path, home, model string) *reviewClient {
 		host: h, path: path,
 		args: []string{
 			"--print", "--restricted", "--model", model, "--tools", "Read,Grep,Glob", "--strict-mcp-config", "--disable-slash-commands",
-			"--no-session-persistence", "--output-format", "json", "--json-schema", string(reviewSchema),
+			"--no-session-persistence", "--output-format", "stream-json", "--verbose", "--json-schema", string(reviewSchema),
 		},
 		known: regexp.MustCompile(`\d \(Claude Code\)`),
 		env:   map[string]string{"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"},
@@ -140,30 +145,49 @@ func claudeLoginHolds(file string, until time.Time) error {
 	return nil
 }
 
+// readClaude finds the result among the events, one on each line, and the model
+// that wrote it. The totals in the result do not tell: they count everything
+// for the model that was asked for, also when another one answered.
 func readClaude(out []byte) (string, string, error) {
-	var got struct {
+	type result struct {
 		IsError    bool            `json:"is_error"`
 		Result     string          `json:"result"`
 		Structured json.RawMessage `json:"structured_output"`
-		Models     map[string]struct {
-			OutputTokens int `json:"outputTokens"`
-		} `json:"modelUsage"`
 	}
-	if err := json.Unmarshal(out, &got); err != nil {
-		return "", "", fmt.Errorf("reading the review: %w", err)
-	}
-	if got.IsError {
-		return "", "", fmt.Errorf("the review client failed: %s", tail(got.Result))
-	}
-	if len(got.Structured) == 0 {
-		return "", "", fmt.Errorf("%w: %s", ErrNoVerdict, tail(got.Result))
-	}
-	// A small model may do side work, such as a title.
-	model, most := "", -1
-	for name, use := range got.Models {
-		if use.OutputTokens > most || use.OutputTokens == most && strings.Compare(name, model) < 0 {
-			model, most = name, use.OutputTokens
+	var got *result
+	var model string
+	for line := range bytes.Lines(out) {
+		var e struct {
+			Type    string  `json:"type"`
+			Parent  *string `json:"parent_tool_use_id"` // set for an agent that the reviewer started
+			Message struct {
+				Model   string `json:"model"`
+				Content []struct{ Type, Name string }
+			} `json:"message"`
+			result
 		}
+		// An event of another kind can have other fields under these names.
+		if json.Unmarshal(line, &e) != nil {
+			continue
+		}
+		switch {
+		case e.Type == "result":
+			got = &e.result
+		case e.Type == "assistant" && e.Parent == nil:
+			for _, c := range e.Message.Content {
+				if c.Type == "tool_use" && c.Name == "StructuredOutput" {
+					model = e.Message.Model
+				}
+			}
+		}
+	}
+	switch {
+	case got == nil:
+		return "", "", fmt.Errorf("reading the review: the client gave no result: %s", tail(string(out)))
+	case got.IsError:
+		return "", "", fmt.Errorf("the review client failed: %s", tail(got.Result))
+	case len(got.Structured) == 0:
+		return "", "", fmt.Errorf("%w: %s", ErrNoVerdict, tail(got.Result))
 	}
 	return string(got.Structured), model, nil
 }

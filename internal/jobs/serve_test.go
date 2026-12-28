@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -658,4 +660,44 @@ func TestServeArchivesChatsAfterARestart(t *testing.T) {
 			t.Errorf("archived %q, want %q", got, want)
 		}
 	})
+}
+
+// A second job on an issue takes over the chats that the first could not
+// archive, also when the service is cut off while it clears the folder.
+func TestStartCutOffKeepsTheChats(t *testing.T) {
+	q := newQueue(labelled(1, "agent-job"))
+	h := newHost(t, q, "a-1")
+	h.busy, h.later = map[string]bool{}, map[string]time.Time{} // as Run does
+	dir := h.folder("o/r", 1)
+	stuck := filepath.Join(dir, "stuck")
+	if err := os.MkdirAll(stuck, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	plant(t, filepath.Join(stuck, "file"), "x")
+	if err := (&Job{Repo: "o/r", Number: 1, Stage: stageDone, Chats: []string{"chat-1"}}).save(dir); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := h.Rules(t.Context(), "o/r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	again := candidate{repo: "o/r", issue: labelled(1, "agent-job"), rules: rules}
+	if err := os.Chmod(stuck, 0o500); err != nil { //nolint:gosec // Nobody can clear this folder now.
+		t.Fatal(err)
+	}
+	h.start(t.Context(), "a-1", again, false)
+	if err := os.Chmod(stuck, 0o700); err != nil { //nolint:gosec // The test's own folder.
+		t.Error(err)
+	}
+	for _, when := range []string{"after the cut", "in the new job"} {
+		j, err := loadJob(dir)
+		if err != nil || !slices.Equal(j.Chats, []string{"chat-1"}) {
+			t.Fatalf("%s: job = %+v, %v", when, j, err)
+		}
+		if when == "in the new job" && j.Stage == stageDone {
+			t.Error("the new job did not start")
+		}
+		h.start(t.Context(), "a-1", again, false)
+	}
+	there(t, stuck, false)
 }

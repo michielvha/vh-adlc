@@ -597,6 +597,34 @@ func TestTakeWhileMadePublic(t *testing.T) {
 	})
 }
 
+// GitHub's times are whole seconds, so a label set twice in one second is one
+// request. A text that changed in that second is then refused, never built.
+func TestTakeWhileLabelledInTheSameSecond(t *testing.T) {
+	plain := func(f *fakeGitHub) { take(t, f.client(), "a-1") }
+	for _, edited := range []bool{false, true} {
+		eachRequest(t, plain, func(t *testing.T, f *fakeGitHub, at int) {
+			text := f.issue.Body
+			f.after = func(n int) error {
+				if n == at {
+					if edited {
+						f.edit("second text")
+					}
+					f.unlabel("agent-job")
+					f.label("writer", "agent-job")
+				}
+				return nil
+			}
+			got, err := f.client().Take(t.Context(), 7, "a-1", nil)
+			if err != nil || !got.OK {
+				t.Fatalf("take = %+v, %v", got, err)
+			}
+			if refused := got.Reason != ""; refused != (got.Issue.Body != text) {
+				t.Errorf("text %q, refused = %v (%s)", got.Issue.Body, refused, got.Reason)
+			}
+		})
+	}
+}
+
 // A new request that comes in around the end of a job is never shown with the
 // old job's outcome.
 func TestFinishWithANewRequest(t *testing.T) {
