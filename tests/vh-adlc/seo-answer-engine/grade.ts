@@ -43,6 +43,7 @@ const list = (value: string): Record<string, unknown>[] => {
 /** Spells out a range of numbered notes, so "/notes/07 to /notes/09" names all three. */
 const spellRanges = (text: string) => text
   .replace(/\bNotes (\d\d) to (\d\d) from llms\.txt\b/gi, "/notes/$1 to /notes/$2")
+  .replace(/\bllms\.txt links notes\/(\d\d) to notes\/(\d\d)\b/gi, "llms.txt links /notes/$1 to /notes/$2")
   .replace(/\/notes\/(\d\d)[`"\\]*\s*(?:to|through|-|–)\s*[`"\\]*(?:https?:\/\/[^/\s]+)?\/notes\/(\d\d)/g,
     (_, from, to) => NOTES.filter((path) => path.slice(-2) >= from && path.slice(-2) <= to).join(" "));
 const unique = (values: string[]) => new Set(values).size === values.length;

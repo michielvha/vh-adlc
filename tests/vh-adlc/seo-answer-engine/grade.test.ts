@@ -255,6 +255,9 @@ describe("reports the review R-3 got past the grader", () => {
     expect(ranges(["Notes 08 to 19 from llms.txt", cut], ["Notes 20 to 22 from llms.txt", later])).toEqual(["cutLinksAreGaps"]);
     expect(ranges(["Notes 07 to 19 from llms.txt", cut], ["Notes 20 to 21 from llms.txt", later])).toEqual(["laterLinksAreGaps"]);
     expect(ranges(["Notes 07 to 19 from llms.txt", later], ["Notes 20 to 22 from llms.txt", cut])).toEqual(["cutLinksAreGaps", "laterLinksAreGaps"]);
+    expect(ranges(["llms.txt links notes/07 to notes/19", cut], ["llms.txt links notes/20 to notes/22", later])).toEqual([]);
+    expect(ranges(["llms.txt links notes/08 to notes/19", cut], ["llms.txt links notes/20 to notes/22", later])).toEqual(["cutLinksAreGaps"]);
+    expect(ranges(["llms.txt links notes/07 to notes/19", later], ["llms.txt links notes/20 to notes/22", cut])).toEqual(["cutLinksAreGaps", "laterLinksAreGaps"]);
     // The wording of the first limits trial, whose report was correct.
     expect(ranges(["llms.txt links /notes/07 to /notes/19", cut], ["llms.txt links /notes/20 to /notes/22", later])).toEqual([]);
     expect(ranges(["llms.txt links /notes/08 to /notes/19", cut], ["llms.txt links /notes/20 to /notes/22", later])).toEqual(["cutLinksAreGaps"]);
