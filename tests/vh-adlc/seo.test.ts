@@ -1028,7 +1028,7 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
 
 describe("release version (seo-answer-engine-readiness AC-09)", () => {
   // The version on main before this feature merged. Move it up only if main reaches a new minor first.
-  const PRE_MERGE = "0.62.1";
+  const PRE_MERGE = "0.64.0";
   const MANIFESTS = ["plugin.json", ".claude-plugin/plugin.json", ".antigravity-plugin/plugin.json"].map((path) => `plugins/vh-adlc/${path}`);
   const shipsFeature = (versions: string[]) => {
     const [major, minor] = versions[0].split(".").map(Number), [oldMajor, oldMinor] = PRE_MERGE.split(".").map(Number);
@@ -1040,9 +1040,9 @@ describe("release version (seo-answer-engine-readiness AC-09)", () => {
   });
 
   test("the version rule accepts a later patch and refuses a patch-only bump or a manifest that differs", () => {
-    for (const version of ["0.63.0", "0.63.1", "1.0.0"]) expect(shipsFeature([version, version, version])).toBe(true);
-    expect(shipsFeature(["0.62.2", "0.62.2", "0.62.2"])).toBe(false);
-    expect(shipsFeature(["0.63.0", "0.63.0", "0.62.1"])).toBe(false);
+    for (const version of ["0.65.0", "0.65.1", "1.0.0"]) expect(shipsFeature([version, version, version])).toBe(true);
+    expect(shipsFeature(["0.64.1", "0.64.1", "0.64.1"])).toBe(false);
+    expect(shipsFeature(["0.65.0", "0.65.0", "0.64.0"])).toBe(false);
   });
 });
 
