@@ -1,7 +1,9 @@
 import { Checkout } from "../branches/branches";
+import { written } from "./saved";
+import { defined, make } from "./start";
 import { alone, items, lockReason, readItem, writeItem, type Context, type Ending, type Item } from "./item";
 
-export interface Changes { purpose?: string; ends?: Ending; waits?: string }
+export interface Changes { purpose?: string; ends?: Ending; waits?: string; /** Made now and added to the ones it has. */ resources?: string[] }
 
 /** Changes what only a person or the creator knows about an item. */
 export function set(c: Context, name: string, changes: Changes): Item {
@@ -11,13 +13,23 @@ export function set(c: Context, name: string, changes: Changes): Item {
     if (item.owner !== c.chat) throw new Error(`only its responsible chat ${item.owner} can change "${name}"`);
     if (item.ended || item.into) throw new Error(`item "${name}" is ending already`);
     if (changes.purpose !== undefined && !changes.purpose.trim()) throw new Error("the purpose is empty");
-    const next = { ...item, ...Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)) };
+    const { resources = [], ...rest } = changes;
+    defined(c, resources);
+    if (resources.length && !item.worktree) throw new Error(`item "${name}" has no worktree for a resource`);
+    const next: Item = { ...item, ...Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined)), resources: [...new Set([...item.resources, ...resources])] };
     if (item.worktree && next.purpose !== item.purpose) {
       const checkout = new Checkout({ repo: item.repo, repository: c.repository, run: c.run });
       checkout.git(["worktree", "unlock", item.worktree], true);
       checkout.git(["worktree", "lock", "--reason", lockReason(next), item.worktree]);
     }
-    return writeItem(c, next);
+    // On record before it is made, so that nothing is made that no item knows of.
+    writeItem(c, next);
+    if (!resources.length) return next;
+    const before = written(c, item.worktree!);
+    make(c, next, resources);
+    // Only what the commands wrote may go with the worktree; a file that was there can be a person's.
+    const made = Object.entries(written(c, item.worktree!)).filter(([file]) => !Object.hasOwn(before, file));
+    return writeItem(c, { ...next, written: { ...item.written, ...Object.fromEntries(made) } });
   });
 }
 

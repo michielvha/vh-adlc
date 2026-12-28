@@ -22,7 +22,7 @@ const usage = `usage: cli.ts start NAME --purpose TEXT [--here | --base REF] [--
        cli.ts finish NAME... --word TEXT [--hosts]
        cli.ts finish --ready [--hosts] [--owner CHAT]
        cli.ts finish --archived CHAT
-       cli.ts set NAME [--purpose TEXT] [--ends merge|word] [--waits URL]
+       cli.ts set NAME [--purpose TEXT] [--ends merge|word] [--waits URL] [--resource NAME]...
        cli.ts set --take-from CHAT --word TEXT
        cli.ts status [--hosts] [--short]
        cli.ts adopt --output FILE [--hosts]
@@ -33,7 +33,7 @@ const text = { type: "string" } as const, yes = { type: "boolean" } as const, ma
 const allowed: Record<string, string[]> = {
   start: ["purpose", "here", "base", "ends", "resource", "replaces", "waits", "for", "host"],
   finish: ["into", "word", "ready", "archived", "hosts", "owner"],
-  set: ["purpose", "ends", "waits", "take-from", "word"],
+  set: ["purpose", "ends", "waits", "resource", "take-from", "word"],
   status: ["hosts", "short"], adopt: ["output", "from", "hosts", "group", "names", "ends", "purpose", "resource"],
 };
 const say = (line: string) => writeSync(1, `${line}\n`);
@@ -78,7 +78,7 @@ try {
   if (v.ends !== undefined && v.ends !== "merge" && v.ends !== "word") throw new Error("--ends takes merge or word");
   const ends = v.ends as Ending | undefined, alternatives = [v.ready, v.archived, v["take-from"], v.output, v.from].filter(x => x !== undefined).length;
   if (command === "status" ? name !== undefined : alternatives + (name === undefined ? 0 : 1) !== 1) throw new Error(`${command} needs one item name${command === "start" ? "" : ", or the option that stands in for it, and not both"}`);
-  if (alternatives && command !== "adopt" && (v.into ?? v.purpose ?? v.ends ?? v.waits) !== undefined) throw new Error("that option needs an item name");
+  if (alternatives && command !== "adopt" && (v.into ?? v.purpose ?? v.ends ?? v.waits ?? v.resource) !== undefined) throw new Error("that option needs an item name");
   if (v.owner !== undefined && !v.ready) throw new Error("--owner goes with --ready");
   if (v.hosts && command === "finish" && !v.ready && v.word === undefined) throw new Error("--hosts goes with --ready or --word");
   const deciding = [v.group, v.names, v.ends, v.purpose].filter(x => x !== undefined).length;
@@ -157,7 +157,7 @@ try {
     answer(item, () => say(`${item.name}: ${item.worktree}`));
   } else if (command === "set") {
     if (v["take-from"] !== undefined) say(`now responsible for: ${take(c, v["take-from"], v.word ?? "").join(", ") || "nothing, that chat had no items"}`);
-    else { if (v.word !== undefined) throw new Error("--word goes with --take-from"); const item = set(c, name!, { purpose: v.purpose, ends, waits: v.waits }); say(`${item.name}: ${item.purpose}, ends by ${item.ends}`); }
+    else { if (v.word !== undefined) throw new Error("--word goes with --take-from"); const item = set(c, name!, { purpose: v.purpose, ends, waits: v.waits, resources: v.resource }); say(`${item.name}: ${item.purpose}, ends by ${item.ends}${item.resources.length ? `, with ${item.resources.join(", ")}` : ""}`); }
   } else if (v.ready && carried()?.dropped) {
     const checkout = new Checkout({ repo: c.repo, repository: c.repository });
     for (const one of carried()!.dropped!) forget(checkout, one);

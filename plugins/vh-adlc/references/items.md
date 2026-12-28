@@ -17,6 +17,10 @@ A repository uses this once `.vh-adlc/items.yaml` is on its default branch. Run 
 
 The chat that started an item is responsible for it. Only that chat can end it by a word or change it.
 
+A chat that goes on after its branch is merged needs an item that ends by a word: `set <name> --ends word`. This holds for a chat that coordinates
+others or makes releases. A Claude chat that waits for its next message may have no process, and then nothing shows that it is still needed. After the
+merge a `finish --ready` takes its worktree away. Its commits are on the default branch by then, and changed files keep the worktree.
+
 ## Commands
 
 | Command | Use it |
@@ -27,7 +31,7 @@ The chat that started an item is responsible for it. Only that chat can end it b
 | `finish <name> --into <parent>` | When the branch went into another item's branch. Everything but the branch ends now, and the branch ends with the parent |
 | `finish <name> --word <text>` | When work is done without a merge, or dropped. Quote the person who decided it. It takes several names |
 | `finish --archived <chat>` | After you archived a Claude chat that `finish` named |
-| `set <name>` | To change `--purpose`, `--ends` or `--waits` |
+| `set <name>` | To change `--purpose`, `--ends` or `--waits`, or to make a `--resource` for it now |
 | `set --take-from <chat> --word <text>` | To become responsible for the items of a chat that is gone. Needs the project owner's word |
 | `status --hosts` | To see what waits for the owner, what is left and why, and which hosts did not answer. Changes nothing |
 | `adopt --output <file> --hosts` | Once, to sort the worktrees that exist already into groups |
@@ -39,6 +43,10 @@ The name is also the branch. Give the type prefix your repository uses, as in `s
 More for `start`: `--ends word`, `--replaces <item>` for a new attempt, `--waits <url>` for the issue or pull request it waits for, `--host <name>`
 to make it on another host, and `--for claude:<id>` or `--for codex:<id>` for the chat that will do the work. Where the plugin's hooks run, a
 chat that starts in the worktree is added by itself.
+
+A worktree that a harness made for a chat is registered when the chat starts, without resources. When that chat needs a test database, make it with
+`set <name> --resource <resource>` and not with the repository's own command: only a resource on record goes when the item ends. If the database is there
+already, run the same command; it is safe to repeat. `status` shows the item's name.
 
 `status` lists everything, with what needs somebody first. `--short` only counts the worktrees without a record and the decisions without a `Reply:` line. Every command takes `--json`.
 

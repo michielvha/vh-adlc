@@ -125,6 +125,12 @@ resources:
 ```
 
 Both resource commands must be safe to run twice. They run from a copy of the default branch, so a feature branch cannot change them.
+
+A chat whose worktree your client made has no test database on record. Tell your agents to ask for one with `set <name> --resource database`, for example in
+`AGENTS.md`. A database made in another way stays behind when the worktree goes.
+
+A chat that you want to keep using after its branch is merged must end by a word: ask it to set its work item to end only when you say so. Otherwise its
+worktree can go after the merge, while the chat waits for you.
 The [work items reference](../../plugins/vh-adlc/references/items.md#settings) describes each field.
 
 If you work on more than one host, list the ssh names of the others in `~/.config/vh-adlc/hosts`, one per line. Each host needs Bun, and the

@@ -156,7 +156,7 @@ These start, show and end [work items](../concepts/orchestration.md#work-items).
 | `finish <name> --into <parent>` | Ends all but the branch, which ends with the parent |
 | `finish <name> --word <text>` | Ends items because somebody said so |
 | `finish --archived <chat>` | Records that a Claude chat was archived |
-| `set <name>` | Changes the purpose, the ending or what it waits for |
+| `set <name>` | Changes the purpose, the ending or what it waits for. `--resource` adds a resource, such as a test database, and makes it |
 | `status` | Shows everything and changes nothing |
 | `adopt --output <file>`, `adopt --from <file>` | Lists unregistered worktrees in groups, and registers what you decided |
 

@@ -11,7 +11,7 @@ export interface StartOptions { name: string; /** When it differs from the name,
 export function start(c: Context, o: StartOptions): Item {
   valid(o.name);
   if (!o.purpose.trim()) throw new Error("start needs a purpose: say what this is for");
-  for (const name of o.resources ?? []) if (!Object.hasOwn(c.settings.resources, name)) throw new Error(`the settings have no resource "${name}"`);
+  defined(c, o.resources ?? []);
   if (o.replaces !== undefined) {
     const old = readItem(c, o.replaces);
     if (!old) throw new Error(`there is no item "${o.replaces}" to replace`);
@@ -32,15 +32,22 @@ export function start(c: Context, o: StartOptions): Item {
       fresh = true;
     }
     const known = item.written === undefined && !fresh ? written(c, path) : {};
-    if (item.resources.length) withScripts(c, item, run => {
-      for (const name of item.resources) {
-        const result = run(c.settings.resources[name]!.create);
-        if (result.code !== 0) throw new Error(`making ${name} failed: ${result.stderr.trim()}`);
-      }
-    });
+    make(c, item, item.resources);
     if (item.written !== undefined) return item;
     // What was there before this run may be a person's, also after a run that was cut off, so it is not listed and finish saves it.
     return writeItem(c, { ...item, written: Object.fromEntries(Object.entries(written(c, path)).filter(([file]) => !Object.hasOwn(known, file))) });
+  });
+}
+
+export function defined(c: Context, names: string[]): void {
+  for (const name of names) if (!Object.hasOwn(c.settings.resources, name)) throw new Error(`the settings have no resource "${name}"`);
+}
+export function make(c: Context, item: Item, names: string[]): void {
+  if (names.length) withScripts(c, item, run => {
+    for (const name of names) {
+      const result = run(c.settings.resources[name]!.create);
+      if (result.code !== 0) throw new Error(`making ${name} failed: ${result.stderr.trim()}`);
+    }
   });
 }
 
