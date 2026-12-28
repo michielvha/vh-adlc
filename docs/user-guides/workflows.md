@@ -455,6 +455,9 @@ Before each push, the helper looks for secrets, email addresses, links that may 
 repository, the names of your private repositories. It refuses the push when it finds one.
 An SSH remote such as `git@host:path` looks like an email address and is refused too; the `https://` link passes.
 
+A key in the link parameters `v`, `id` or `p`, or in a tracking parameter such as `utm_source`, can pass the check.
+Remove such a key before you share a link in a public repository.
+
 The check does not catch a client's or colleague's name, a private project that has no repository, or anything else
 that reads as ordinary text. The agent is told to leave those out. In a public repository, avoid sharing a source
 that is itself private.
