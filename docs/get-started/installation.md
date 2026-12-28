@@ -219,7 +219,7 @@ To switch them off:
 
 Without the hooks, the agent runs `finish --ready --hosts` after a merge itself.
 
-The hooks and the work item commands were tested on Linux. They are not tested yet on macOS.
+The automated tests of the hooks and the work item commands run on Linux and macOS. By hand they were tried on Linux only.
 
 To check, ask `Use vh-adlc-orchestrate to show the status`. It says when Codex skips the hooks. Other clients have no hooks from this plugin, so
 there the agent runs the cleanup itself after a merge.
