@@ -392,6 +392,7 @@ content, until somebody deletes it, and is not `clean` before that. Tests: `test
 | 2026-12-28 | R-5 | implementation | `27863c7f` | gpt-6.2-sol | procedural | Fourth pass, asked for by the owner: 7 met, 6 not met, 2 not verified; 1 should-fix. |
 | 2026-12-28 | R-1 | spec | `e83f2fc7ee143771df36a815f12a2c1a3318f1bf` | n/a | n/a | accepted by owner |
 | 2026-12-28 | R-6 | implementation | `7d5e874f` | gpt-6.2-sol | procedural | Last pass, asked for by the owner, about what `finish` can remove: 4 met, 9 not met, 2 not verified; 1 should-fix. |
+| 2026-12-28 | R-1 | spec | `2d9a34138ec81c8610f8284ca99584cef22a48a7` | n/a | n/a | accepted by owner |
 
 ### R-1
 
