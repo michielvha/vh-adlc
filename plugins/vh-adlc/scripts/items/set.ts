@@ -1,7 +1,7 @@
-import { Checkout } from "../branches/branches";
+import { Checkout, worktrees } from "../branches/branches";
 import { written } from "./saved";
 import { before, defined, make } from "./start";
-import { alone, items, lockReason, readItem, writeItem, type Context, type Ending, type Item } from "./item";
+import { alone, items, lockReason, ownLock, readItem, writeItem, type Context, type Ending, type Item } from "./item";
 
 export interface Changes { purpose?: string; ends?: Ending; waits?: string; /** Made now and added to the ones it has. */ resources?: string[] }
 
@@ -21,8 +21,12 @@ export function set(c: Context, name: string, changes: Changes): Item {
     if (next.ends === "merge" && item.ends !== "merge") next.earlier = [...new Set([...item.earlier, ...before(new Checkout({ repo: item.repo, repository: c.repository, run: c.run }), item.branch)])];
     if (item.worktree && next.purpose !== item.purpose) {
       const checkout = new Checkout({ repo: item.repo, repository: c.repository, run: c.run });
-      checkout.git(["worktree", "unlock", item.worktree], true);
-      checkout.git(["worktree", "lock", "--reason", lockReason(next), item.worktree]);
+      const tree = worktrees(checkout).find(t => t.path === item.worktree);
+      // The purpose is in the item's own lock. One that a client or a person put there stays theirs.
+      if (tree && (!tree.locked || ownLock(item, tree.lock))) {
+        if (tree.locked) checkout.git(["worktree", "unlock", tree.path]);
+        checkout.git(["worktree", "lock", "--reason", lockReason(next), tree.path]);
+      }
     }
     writeItem(c, next);
     if (!resources.some(name => !item.resources.includes(name))) return next;

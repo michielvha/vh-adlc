@@ -19,6 +19,8 @@ export interface Item {
   pending?: string[];
   /** Each time another chat became responsible, and on whose word. */
   taken?: { from: string; word: string }[];
+  /** Its Claude chats that the agent recorded as archived while the worktree was there. A lock the client left for one of them is no reason to keep it. */
+  archived?: string[];
   /** Local files that its start put there, by content. */
   written?: Record<string, string>;
   /** Pull requests merged under this branch name before the item began; they prove nothing about it. */
@@ -114,6 +116,8 @@ export function items(c: Context): Item[] {
 /** The reflog tells work done here from commits the branch only started at or was moved to. */
 export const ownWork = (log: string[]) => log.some(line => /^(commit|cherry-pick|am|revert)\b|Merge made by/.test(line));
 export const lockReason = (item: Pick<Item, "id" | "name" | "purpose">) => `vh-adlc item ${item.name}: ${item.purpose} [${item.id}]`;
+/** Whether this program put the lock there for this item. */
+export const ownLock = (item: Pick<Item, "name">, lock: string | undefined) => lock?.startsWith(`vh-adlc item ${item.name}: `) === true;
 /** One word of a shell command. */
 export const quote = (word: string) => /^[A-Za-z0-9_.\/:@%+=-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
 export const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; } };

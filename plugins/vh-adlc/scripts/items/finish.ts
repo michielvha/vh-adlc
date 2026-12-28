@@ -1,7 +1,8 @@
 import { closeSync, existsSync, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Checkout, inspect, worktrees, type Result as Ran, type Worktree } from "../branches/branches";
-import { alone, items, lockReason, readItem, removeItem, Unread, withScripts, writeItem, type Context, type Item } from "./item";
+import { same as lives } from "./chats";
+import { alone, items, lockReason, ownLock, readItem, removeItem, Unread, withScripts, writeItem, type Context, type Item } from "./item";
 import { branchKey, ownsBranch, ownsTree } from "./mark";
 import { save } from "./saved";
 import { defaultBranch, worked } from "./start";
@@ -33,7 +34,7 @@ export function tipOf(checkout: Checkout, branch: string): string {
 const within = (checkout: Checkout, tip: string, ref: string) => asked(checkout, ["merge-base", "--is-ancestor", tip, ref]) !== undefined;
 
 /** Every field a record can have. Typed, so that a new one has to be looked at here before an item with it can end. */
-const fields: Record<keyof Item, true> = { id: true, name: true, purpose: true, ends: true, owner: true, repo: true, repository: true, start: true, branch: true, worktree: true, resources: true, pending: true, chats: true, replaces: true, waits: true, taken: true, written: true, earlier: true, into: true, ended: true, emptied: true, bare: true, proven: true, reminded: true };
+const fields: Record<keyof Item, true> = { id: true, name: true, purpose: true, ends: true, owner: true, repo: true, repository: true, start: true, branch: true, worktree: true, resources: true, pending: true, chats: true, replaces: true, waits: true, taken: true, archived: true, written: true, earlier: true, into: true, ended: true, emptied: true, bare: true, proven: true, reminded: true };
 /** What the item owns and this program cannot end. */
 function strange(c: Context, item: Item): string[] {
   const known = (name: string) => c.settings.resources[name]?.remove !== undefined;
@@ -119,17 +120,18 @@ export function archived(c: Context, id: string): Result[] {
   const all = items(c), mine = all.filter(item => item.chats.some(chat => chat.harness === "claude" && chat.id === id));
   if (!mine.length && all.some(item => item.chats.some(chat => chat.id === id))) throw new Error(`${id} is a Codex chat: finish archives it itself`);
   return mine.map(({ name }) => {
-    const item = alone(c, name, () => { const now = readItem(c, name); return now && writeItem(c, { ...now, chats: now.chats.filter(chat => chat.harness !== "claude" || chat.id !== id) }); });
-    return item?.ended ? finish(c, name) : { name, complete: true, removed: [], kept: [], also: [] };
+    const item = alone(c, name, () => { const now = readItem(c, name); return now && writeItem(c, { ...now, chats: now.chats.filter(chat => chat.harness !== "claude" || chat.id !== id), ...(now.worktree ? { archived: [...new Set([...(now.archived ?? []), id])] } : {}) }); });
+    // Its lock may have been all that kept merged work.
+    return item?.ended ? finish(c, name) : finishReady(c, undefined, name)[0] ?? { name, complete: true, removed: [], kept: [], also: [] };
   });
 }
 
 /** Ends every item whose work is proven merged and leaves the others out of the answer. */
-export function finishReady(c: Context, owner?: string): Result[] {
+export function finishReady(c: Context, owner?: string, only?: string): Result[] {
   const results: Result[] = [];
   for (const { name } of items(c)) {
     const item = readItem(c, name);
-    if (!item || item.into || (item.ends === "word" && !item.ended) || (owner !== undefined && item.owner !== owner)) continue;
+    if (!item || item.into || (item.ends === "word" && !item.ended) || (owner !== undefined && item.owner !== owner) || (only !== undefined && name !== only)) continue;
     try {
       const checkout = new Checkout({ repo: item.repo, repository: c.repository, run: c.run });
       const proof = item.ended ?? prove(c, checkout, item, tipOf(checkout, item.branch), {});
@@ -184,6 +186,19 @@ export function forget(checkout: Checkout, { branch, tip }: Dropped): void {
 }
 export const dropped = (results: Result[]): Dropped[] => results.flatMap(r => [...(r.dropped ? [r.dropped] : []), ...dropped(r.also)]);
 
+/** Why a lock keeps the worktree, or nothing when it is the item's own or what it was for is over. */
+function locked(c: Context, item: Item, lock: string | undefined): string | undefined {
+  if (ownLock(item, lock)) return undefined;
+  // Claude Code locks each worktree it makes. For a chat the process is the service that started it, which lives on, so only the archive tells.
+  const [, name = "", pid, procStart] = /^claude agent (\S+) \(pid (\d+) start ([^()]+)\)$/.exec(lock ?? "") ?? [], chat = /^bridge-cse_(\w+)$/.exec(name)?.[1];
+  if (chat) {
+    const id = `session_${chat}`;
+    if (item.chats.some(x => x.harness === "claude" && x.id === id)) return `its client locked it for chat ${id}: archive that chat, then run finish --archived ${id}`;
+    if (item.archived?.includes(id) && !c.running(id)) return undefined;
+  } else if (/^agent-\w+$/.test(name) && !lives({ pid: Number(pid), procStart })) return undefined;
+  return `it is locked, and not by this item: ${lock ?? "without a reason"}`;
+}
+
 /** Everything that keeps the worktree. Read before anything is removed, so a kept item stays whole. */
 export function holding(c: Context, checkout: Checkout, item: Item): string[] {
   const running = item.chats.filter(chat => c.running(chat.id)).map(chat => `${chat.harness} chat ${chat.id} still runs: archive it, then run finish again`);
@@ -197,7 +212,8 @@ export function holding(c: Context, checkout: Checkout, item: Item): string[] {
   const { reasons } = inspect(checkout, tree, trees), pids = c.busy(tree.path);
   if (tree.branch !== item.branch) reasons.push(`it has ${tree.branch ?? "no branch"} checked out, not ${item.branch}`);
   reasons.push(...tree.state);
-  if (tree.locked && !tree.lock?.startsWith(`vh-adlc item ${item.name}: `)) reasons.push(`somebody locked it${tree.lock ? `, locked: ${tree.lock}` : ""}`);
+  const lock = tree.locked ? locked(c, item, tree.lock) : undefined;
+  if (lock) reasons.push(lock);
   if (pids.length) reasons.push(`in use by process ${pids.join(", ")}`);
   return [...running, ...reasons.map(reason => `${tree.path}: ${reason}`)];
 }

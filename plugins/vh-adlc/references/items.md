@@ -57,6 +57,8 @@ proves the merge again. It names each thing it keeps with the reason:
 
 - a chat that still runs. Archive a Claude chat with the host's own tool, by the exact ID; Codex chats are archived by the command.
 - a worktree with changed or untracked files, with a process inside, or that somebody locked. Unlock it when nobody needs the lock.
+  Claude Code locks the worktrees it makes. Such a lock holds until the chat it names is archived: archive that chat, then run `finish --archived <chat>`,
+  which also ends the item when its work is merged. The lock of a subagent holds while its process lives.
 - a branch that is not proven merged, or that an open pull request on GitHub still uses.
 - a branch or worktree that is not the one this item made. `start` puts a mark in Git's own data of both, which goes when Git removes them, so something new
   under the same name has none. If it is the right one, run `start <name> --here --purpose <the same purpose>` in the worktree.

@@ -20,7 +20,7 @@ function list(path: string): string[] {
 type Session = { pid: number; procStart?: string; sessionId?: string; bridgeSessionId?: string; status?: string; waitingFor?: string };
 
 /** A process ID can be used again, so on Linux the start time has to match as well. */
-function same(session: Session): boolean {
+export function same(session: Pick<Session, "pid" | "procStart">): boolean {
   if (!alive(session.pid)) return false;
   if (!session.procStart || process.platform !== "linux") return true;
   try { const stat = readFileSync(`/proc/${session.pid}/stat`, "utf8"); return stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19] === session.procStart; } catch { return false; }

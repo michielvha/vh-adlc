@@ -1,6 +1,6 @@
 // Each test is a way in which an ending once removed something that was not proven to be the item's own and merged.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawn, type Result } from "../../../plugins/vh-adlc/scripts/branches/branches";
 import { adopt, unregistered } from "../../../plugins/vh-adlc/scripts/items/adopt";
@@ -355,7 +355,7 @@ test("a chat's worktree that began at an unmerged commit stays when the chat is 
 
 test("a worktree that somebody locked stays", () => {
   f = fixture(); f.context.stored = () => true; const item = session("wip", "main"); git(f.work, "worktree", "unlock", item.worktree!); git(f.work, "worktree", "lock", "--reason", "keep", item.worktree!);
-  const result = finish(f.context, "wip"); expect(result).toMatchObject({ complete: false, removed: [] }); expect(result.kept.join()).toContain("locked: keep"); expect(existsSync(item.worktree!)).toBe(true);
+  const result = finish(f.context, "wip"); expect(result).toMatchObject({ complete: false, removed: [] }); expect(result.kept.join()).toContain("not by this item: keep"); expect(existsSync(item.worktree!)).toBe(true);
 });
 
 test("dropped work leaves its branch on GitHub and says so", () => {
@@ -422,4 +422,41 @@ test("status is incomplete when GitHub answered with an error message or a merge
 
 test("start refuses an item that is there with another ending", () => {
   f = fixture(); begin("a"); expect(() => begin("a", { ends: "word" })).toThrow("ends by a merge"); expect(readItem(f.context, "a")!.ends).toBe("merge");
+});
+
+// Locks that a client puts on the worktrees it makes.
+
+/** A merged item whose worktree holds this lock instead of the item's own, and which has the Claude chat session_1. */
+const locked = (reason: string) => {
+  const { path } = done("a", { chats: [{ harness: "claude", id: "session_1" }] });
+  git(f.work, "worktree", "unlock", path); git(f.work, "worktree", "lock", "--reason", reason, path); return path;
+};
+const stays = (path: string, reason: string) => { const result = finish(f.context, "a"); expect(result).toMatchObject({ complete: false, removed: [] }); expect(result.kept.join()).toContain(reason); expect(existsSync(path)).toBe(true); };
+
+test("the client's lock for the item's own chat holds until that chat is on record as archived, and then all goes", () => {
+  f = fixture(); const path = locked(`claude agent bridge-cse_1 (pid ${process.pid} start 1)`);
+  f.context.running = () => true; stays(path, "still runs"); expect(() => archived(f.context, "session_1")).toThrow("still runs");
+  f.context.running = () => false; stays(path, "finish --archived session_1");
+  expect(archived(f.context, "session_1").map(r => r.complete)).toEqual([true]);
+  expect(existsSync(path)).toBe(false); expect(readItem(f.context, "a")).toBeUndefined(); expect(f.branches()).toEqual(["main"]);
+});
+
+test("the archived chat's lock counts again when that chat runs again", () => {
+  f = fixture(); const path = locked("claude agent bridge-cse_1 (pid 1 start 1)"); writeFileSync(join(path, "untracked"), "x"); archived(f.context, "session_1");
+  expect(existsSync(path)).toBe(true); rmSync(join(path, "untracked")); f.context.running = id => id === "session_1"; stays(path, "locked");
+});
+
+for (const [whose, reason] of [["another chat's", "claude agent bridge-cse_2 (pid 1 start 1)"], ["a person's", "keep this"], ["an unreadable", "claude agent bridge-cse_1"], ["a longer", "claude agent bridge-cse_1 (pid 1 start 1) and mine"]] as const) test(`${whose} lock holds, also when the item's chat is archived`, () => {
+  f = fixture(); const path = locked(reason); expect(archived(f.context, "session_1").map(r => r.complete)).toEqual([false]); stays(path, reason);
+});
+
+test("a subagent's lock holds while its process lives", () => {
+  f = fixture(); const start = process.platform === "linux" ? readFileSync("/proc/self/stat", "utf8").split(") ").at(-1)!.split(" ")[19] : "1", path = locked(`claude agent agent-a1 (pid ${process.pid} start ${start})`);
+  archived(f.context, "session_1"); stays(path, "agent-a1");
+  git(f.work, "worktree", "unlock", path); git(f.work, "worktree", "lock", "--reason", `claude agent agent-a1 (pid ${2 ** 22 + 1} start 1)`, path);
+  expect(finish(f.context, "a").complete).toBe(true); expect(existsSync(path)).toBe(false);
+});
+
+test("a new purpose does not replace somebody else's lock", () => {
+  f = fixture(); const path = locked("keep this"); set(f.context, "a", { purpose: "other" }); stays(path, "keep this");
 });
