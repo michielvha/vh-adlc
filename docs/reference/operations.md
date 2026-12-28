@@ -6,7 +6,7 @@ nav_order: 1
 
 # Operations
 
-vh-adlc ships 24 operations as skills. You can name one, or describe the work and let the generic
+vh-adlc ships 25 operations as skills. You can name one, or describe the work and let the generic
 `vh-adlc` entry choose. In Claude Code an operation is a slash command such as `/vh-adlc:vh-adlc-spec`;
 in Codex you pick it from the plugin's skills. [Installation](../get-started/installation.md) covers
 each client.
@@ -22,6 +22,7 @@ flowchart LR
   feat -->|not sure where it stands| resume[vh-adlc-resume]
   q -->|understand a failure or question| inv[vh-adlc-investigate]
   q -->|explicit visual learning| dive[vh-adlc-deep-dive]
+  q -->|learn from a link or screenshot| scout[vh-adlc-scout]
   q -->|look after the codebase| health{Which part?}
   health -->|issues backlog| triage[vh-adlc-triage]
   health -->|dependencies and alerts| maint[vh-adlc-maintenance]
@@ -39,7 +40,7 @@ flowchart LR
 | Entry | [vh-adlc](#vh-adlc) |
 | Feature loop | [spec](#vh-adlc-spec), [tasks](#vh-adlc-tasks), [implement](#vh-adlc-implement), [review](#vh-adlc-review), [ship](#vh-adlc-ship), [resume](#vh-adlc-resume), [investigate](#vh-adlc-investigate) |
 | Codebase care | [triage](#vh-adlc-triage), [maintenance](#vh-adlc-maintenance), [audit](#vh-adlc-audit), [projects](#vh-adlc-projects) |
-| Documentation and content | [docs-impact](#vh-adlc-docs-impact), [docs-drift](#vh-adlc-docs-drift), [docs-truth](#vh-adlc-docs-truth), [blog](#vh-adlc-blog), [diagram](#vh-adlc-diagram), [deep-dive](#vh-adlc-deep-dive), [seo](#vh-adlc-seo) |
+| Documentation and content | [docs-impact](#vh-adlc-docs-impact), [docs-drift](#vh-adlc-docs-drift), [docs-truth](#vh-adlc-docs-truth), [blog](#vh-adlc-blog), [diagram](#vh-adlc-diagram), [deep-dive](#vh-adlc-deep-dive), [scout](#vh-adlc-scout), [seo](#vh-adlc-seo) |
 | Sessions and host | [orchestrate](#vh-adlc-orchestrate), [jobs](#vh-adlc-jobs), [handoff](#vh-adlc-handoff), [retro](#vh-adlc-retro), [clean](#vh-adlc-clean) |
 
 The loop and codebase-care operations start the same way: they install the verified binary, resolve the
@@ -299,6 +300,20 @@ Helps you understand a system or design through source-backed visuals, concrete 
 The host can render an inline diagram or deliver a local visual artifact. If neither route is available,
 the agent gives an explanatory text diagram and names the limitation. An eligible interactive diagram can
 use the bundled [Archify renderer](../../plugins/vh-adlc/vendor/archify/README.md).
+
+### vh-adlc-scout
+
+Compares an outside source with your project, keeps a record of the verdict and proposes at most three follow-ups.
+
+| | |
+| --- | --- |
+| Use it when | Someone shares an article, post, paper, tool or repository and you want to know what it means for this project. |
+| You give | A link, a screenshot or a file, for example `/vh-adlc:vh-adlc-scout <link>`. The same link with "is there anything useful in this for us?" also works. |
+| It changes | One source record and the source index, pushed to the default branch, in a repository that has joined. After your approval, also the issue or comment you approved. |
+| It stops | After the report when there is nothing to propose. Otherwise at one question: the exact text of each proposal, whether the repository joins, or a screenshot of a source that would not open. It writes no spec and no product code. |
+
+[Learn from an outside source](../user-guides/workflows.md#learn-from-an-outside-source) explains the verdicts, joining
+and the privacy check. The [source record reference](../../plugins/vh-adlc/references/scout.md) has the format and commands.
 
 ### vh-adlc-seo
 

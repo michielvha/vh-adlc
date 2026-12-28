@@ -52,6 +52,7 @@ fallback and report its limitation. Do not claim an unexecuted gate passed.
 | --- | --- |
 | Answer or advice | Inspect the relevant source and answer with its practical limits. No saved artifact unless requested. |
 | Explicit visual learning deep dive | Use `skills/vh-adlc-deep-dive/SKILL.md` for the owner's interactive exploration of a system or technical design. Select only on an express learning request; ordinary advice, diagnosis and feature work keep their routes. |
+| An outside source shared to learn from | Use `skills/vh-adlc-scout/SKILL.md` for a link, screenshot or file shared with a question such as “is there anything useful in this for us?”. A link given as background for other work does not select it. |
 | Cross-repository GitHub Projects coordination | Use `skills/vh-adlc-projects/SKILL.md` for inventory and approved issue membership/single-select updates; board state never grants repository or live authority. |
 | Orchestrating a workstream of sub-sessions | Use `skills/vh-adlc-orchestrate/SKILL.md` to admit, steer and close sub-sessions under `references/orchestrate.md`; it changes no feature status, and the request grants only the writes in its `references/authority.md` row. |
 | Agent jobs: the list of issues that a service builds in the background, or that service | Use `skills/vh-adlc-jobs/SKILL.md` to manage labels and the pause variable under `references/jobs.md`; it never does a job itself, and installs or updates the service only on request. |
