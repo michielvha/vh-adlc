@@ -178,7 +178,7 @@ one by then, the proof starts over, and Git deletes the branch only while it is 
    repository lists go with it; for the others see Q1. Otherwise it is unlocked and removed with plain `git worktree remove`; a refusal locks it again.
 4. **Branch.** A merged branch is deleted locally and on GitHub under the present rules. A dropped or replaced one is first kept under
    `refs/vh-adlc/ended/<name>/<commit>`. `finish` prints the `git branch` command that brings it back. These refs are never removed.
-5. **Record.** The file goes when nothing is left. While a Claude chat is not recorded as archived, the record stays with only that chat in it, and
+5. **Record.** The file goes when nothing is left. While a Claude chat is not recorded as archived, the record stays with only that chat and the item's name, owner, purpose and proof in it, and
    `finish --archived` removes it.
 
 When an item ends, `finish` also ends the item it replaces and the items that went into it. It prints what it removed, kept and could not
@@ -262,7 +262,7 @@ chats in the records. The plan and digest of `references/branches.md` stay for e
 
 ## Acceptance Criteria
 
-- [ ] AC-01: After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps nothing else, and `finish --archived` removes that record.
+- [ ] AC-01: After `start` and a merge of the branch, one `finish` leaves no chat, resource, worktree, branch or record of the item, on GitHub or on the host. Only a Claude chat waits: it is named by ID, the record keeps only that and the item's name, owner, purpose and proof, and `finish --archived` removes that record.
       Evidence: R-2 at `69029e6e`: met. R-3 at `2598458d`: not verified. R-4 at `88c89958`: not met. While a Claude chat waits, the record holds its ID and the item's name, owner, purpose and proof, as the owner decided on 2026-12-28; `finish.test.ts` compares the whole record.
 - [ ] AC-02: A `start` or `finish` that is cut off after any step and run again ends in the same state as one that was not. A commit made in between is never lost.
       Evidence: R-2 at `69029e6e`: untested. Since `1d7c7dfe`: `start.test.ts` and `finish.test.ts` now cut off before and after every command, each time in a new repository, and commit in between. R-3 at `2598458d`: untested. R-4 at `88c89958`: not met. Since `cac37434`: a retried start records the files it wrote, tested in `saved.test.ts`. One case is left: when the cut fell between the resource command and the record, `finish` saves the file it made instead of dropping it, because it may be a person's.
