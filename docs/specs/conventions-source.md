@@ -292,8 +292,8 @@ Each task writes its test first and watches it fail before the change it names.
 
 ### Handoff
 
-Main is merged at `777fad9c` and draft PR https://github.com/michielvha/vh-adlc/pull/485 is open. What main changed
-in the code R-2 reviewed, so the re-check covers it:
+Main is merged at `777fad9c` and again at `5a65a80b`, and draft PR https://github.com/michielvha/vh-adlc/pull/485 is
+open. What the first merge changed in the code R-2 reviewed, so the re-check covered it:
 
 - `review-route.ts` (#441, #453, #463): a review through Codex is stored only when a command returned text of the
   document, and the export and the settings come from the commit's own tree. AC-05.
@@ -308,8 +308,12 @@ Compared with `git diff f1323e3e` per path, these are the same bytes as R-2 judg
 `conventions_source_test.go`. The stop list in `loop.md` is unchanged too, so AC-02, AC-03 and AC-04 rest on what R-2
 judged. `pages.ts` changed only by T11.
 
-Left, in this order. The plugin version 0.62.0 is a placeholder; the manifests are outside `covers`, so setting the
-final number does not make the re-check stale.
+The second merge changed nothing that R-3 judged. Compared per file, the feature's change against main is the same
+before and after it, apart from the version. `cli.ts` and `review-route.ts` gained cancellation, a resolved re-check
+base and another way to make the private clone (#488, #491, #495); how a source is resolved, checked and passed to
+the reviewer did not change. The new `jobs` command reads no conventions.
+
+The plugin version is 0.65.0 in the three manifests, which are outside `covers`. Left, in this order:
 
 1. AC-05 waits for the owner's decision. R-3 could not start the route from inside the review sandbox, because macOS
    sandbox profiles do not nest, and the convention accepts `met` only for evidence observed in the review itself.
@@ -317,7 +321,7 @@ final number does not make the re-check stale.
    owner's yes, runs where it can start the route itself.
 2. With every criterion `met` or residualised, run `git fetch origin main` and `vh-adlc gate complete`, set `complete`, remove this
    subsection and commit with the gate's line.
-3. Set the final plugin version, push and mark the PR ready. The owner decides the merge.
+3. Check that 0.65.0 is still free on main, push and mark the PR ready. The owner decides the merge.
 
 ## Open Questions
 
