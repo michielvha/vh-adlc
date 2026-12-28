@@ -44,7 +44,7 @@ flowchart TB
 Starting a piece of work writes down what it is for, what belongs to it and how it ends. There are three ways:
 
 - **`merge`**: its code is merged. This is the usual one.
-- **`chat`**: a worktree that a client made for a chat ends when that chat is archived.
+- **`chat`**: a worktree that a client made for a chat ends when that chat is archived and its commit is on the default branch.
 - **`word`**: somebody says so. Use it for a reserved test database, a preview or a release checkout, which look empty and are still needed.
 
 ```mermaid
@@ -59,7 +59,8 @@ flowchart LR
 After a merge, one command ends everything that merge contained, on all your hosts. If the agent forgets, the plugin's hooks run it, or
 remind the agent once. When a new attempt replaces an old one, the old one ends with it.
 
-Nothing is forced. Changed files and work in use are kept, with the reason. A branch that is dropped or replaced can be brought back.
+Nothing is forced. Everything is read before the first removal, and what is removed must be proven merged and proven to be this item's: a branch or
+worktree that only has the same name stays. Changed files and work in use are kept, with the reason. A branch that is dropped or replaced can be brought back.
 Worktrees that nobody registered are reported and never removed. A local file such as `.env` that cannot be made again is moved to
 `~/.local/state/vh-adlc/saved/`, and `status` names it until you delete it.
 

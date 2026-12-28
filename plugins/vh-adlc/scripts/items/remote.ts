@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import type { Entry } from "./adopt";
 import type { Dropped } from "./finish";
 import type { Known } from "./forge";
-import type { Settings } from "./item";
+import { quote, type Settings } from "./item";
 
 /** What the script cannot read on another host, put in front of it: this host's settings and
  * capacity check, what GitHub said, and the entries of a list that are for that host. */
@@ -25,7 +25,6 @@ export function fromHome(path: string): string {
   const under = relative(homedir(), path);
   return under.startsWith("..") ? path : `~/${under}`;
 }
-const quote = (word: string) => `'${word.replaceAll("'", `'\\''`)}'`;
 
 /** Asks all hosts at once. One that does not connect within 10 seconds is reported and holds up nothing. */
 export async function ask(names: string[], args: string[], carry: Omit<Carried, "capacity">, limit = 300_000): Promise<Answer[]> {

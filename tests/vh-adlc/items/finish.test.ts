@@ -1,7 +1,7 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { items, readItem } from "../../../plugins/vh-adlc/scripts/items/item";
+import { items, readItem, writeItem } from "../../../plugins/vh-adlc/scripts/items/item";
 import { archived, finish, finishReady } from "../../../plugins/vh-adlc/scripts/items/finish";
 import { set } from "../../../plugins/vh-adlc/scripts/items/set";
 import { start } from "../../../plugins/vh-adlc/scripts/items/start";
@@ -271,4 +271,24 @@ test("the hook is told only of a commit that was proven merged, not of one made 
   const run: typeof f.context.run = argv => { const r = f.context.run(argv); if (argv.includes("--is-ancestor") && ++reads === 1) git(f.work, "update-ref", "refs/heads/one", git(f.work, "commit-tree", "-p", "one", "-m", "more", "one^{tree}")); return r; };
   expect(finishReady({ ...f.context, run }).map(r => r.complete)).toEqual([false]);
   expect(readItem(f.context, "one")!.proven).toBe(sha); expect(git(f.work, "rev-parse", "one")).not.toBe(sha);
+});
+
+test("a chat's own worktree gets a test database later, and the database ends with it", () => {
+  f = fixture(); f.context.settings.resources.database!.create += '; echo made > "$VH_ADLC_WORKTREE/.env"';
+  // What the hook writes when a chat starts in a worktree that its harness made.
+  const item = begin("one", { resources: [], purpose: "worktree of claude chat owner-chat" }); writeItem(f.context, { ...readItem(f.context, "one")!, ends: "chat", written: undefined }); writeFileSync(join(item.worktree!, "node_modules"), "");
+  expect(() => set(f.context, "one", { resources: ["other"] })).toThrow('no resource "other"');
+  expect(() => set({ ...f.context, chat: "somebody" }, "one", { resources: ["database"] })).toThrow("only its responsible chat");
+  expect(set(f.context, "one", { resources: ["database"], purpose: "fix the login" })).toMatchObject({ resources: ["database"], purpose: "fix the login" });
+  set(f.context, "one", { resources: ["database"] });
+  expect(readItem(f.context, "one")!.resources).toEqual(["database"]); expect(f.databases()).toEqual(["one"]);
+  commit(item.worktree!, "one"); merge(f.work, "one");
+  expect(finish(f.context, "one").removed.join()).not.toContain(".env in"); clean();
+});
+
+test("a resource whose making was cut off is on record, and goes once it was made again", () => {
+  f = fixture(); const item = begin("one", { resources: [] }); f.refuse(argv => argv[0] === "sh", true);
+  expect(() => set(f.context, "one", { resources: ["database"] })).toThrow("cut off"); f.refuse();
+  expect(f.databases()).toEqual(["one"]); expect(readItem(f.context, "one")).toMatchObject({ resources: [], pending: ["database"] });
+  commit(item.worktree!, "one"); merge(f.work, "one"); set(f.context, "one", { resources: ["database"] }); finish(f.context, "one"); clean();
 });

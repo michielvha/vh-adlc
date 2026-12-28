@@ -168,3 +168,11 @@ test("adopt says that it does not know existing resources, and registers one tha
   expect(existsSync(join(f.dir, "a.db"))).toBe(true);
   expect(run(f.work, ["finish", "a", "--word", "dropped"])).toMatchObject({ code: 0, err: "" }); expect(existsSync(join(f.dir, "a.db"))).toBe(false); expect(existsSync(join(f.dir, "a"))).toBe(false);
 });
+
+test("set gives a registered worktree a test database, also when it is run from inside it", () => {
+  const run = setup("schema_version: 1\nworktrees: ../trees\nresources:\n  database:\n    create: touch \"$VH_ADLC_REPO/../made-$VH_ADLC_ITEM\"\n    remove: rm -f \"$VH_ADLC_REPO/../made-$VH_ADLC_ITEM\"\n"), tree = join(f.dir, "mine"), made = join(f.dir, "made-mine");
+  git(f.work, "worktree", "add", "-q", "-b", "mine", tree, "main"); expect(run(tree, ["start", "mine", "--here", "--purpose", "p"]).code).toBe(0); expect(existsSync(made)).toBe(false);
+  expect(run(tree, ["set", "mine", "--resource", "database"])).toMatchObject({ code: 0, err: "", out: expect.stringContaining("with database") }); expect(existsSync(made)).toBe(true);
+  expect(run(tree, ["set", "--take-from", "old", "--word", "yes", "--resource", "database"]).code).toBe(2);
+  commit(tree, "work"); merge(f.work, "mine"); expect(run(f.work, ["finish", "--ready"]).code).toBe(0); expect(existsSync(made)).toBe(false); expect(existsSync(tree)).toBe(false);
+});

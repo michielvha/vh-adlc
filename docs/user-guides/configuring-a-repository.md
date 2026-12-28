@@ -101,10 +101,6 @@ Missing fields keep the defaults: suspension after two idle passes or 24 hours, 
 
 ## Turn on work items
 
-> **Do not turn this on yet.** In plugin 0.64.0, ending a work item can remove work that is not proven merged, for example when
-> a branch or worktree name is used again. Without the settings file nothing is removed. The fix comes in a later version, and this
-> warning goes with it.
-
 A [work item](../concepts/orchestration.md#work-items) keeps the chats, test database, worktree and branch of one piece of work together, and
 ends them together. Commit `.vh-adlc/items.yaml` to the default branch to turn this on. The smallest file is one line:
 
@@ -128,7 +124,14 @@ resources:
     remove: scripts/dev/database.sh remove "$VH_ADLC_ITEM"
 ```
 
-Both resource commands must be safe to run twice. They run from a copy of the default branch, so a feature branch cannot change them.
+Both resource commands must be safe to run twice. Each item needs an instance of its own: name it after `VH_ADLC_ITEM`, as above. The plugin cannot see what
+a `remove` command deletes, so one that deletes something two items share takes it from both. The commands run from a copy of the default branch, so a feature branch cannot change them.
+
+A chat whose worktree your client made has no test database on record. Tell your agents to ask for one with `set <name> --resource database`, for example in
+`AGENTS.md`. A database made in another way stays behind when the worktree goes.
+
+A chat that you want to keep using after its branch is merged must end by a word: ask it to set its work item to end only when you say so. Otherwise its
+worktree can go after the merge, while the chat waits for you.
 The [work items reference](../../plugins/vh-adlc/references/items.md#settings) describes each field.
 
 If you work on more than one host, list the ssh names of the others in `~/.config/vh-adlc/hosts`, one per line. Each host needs Bun, and the
