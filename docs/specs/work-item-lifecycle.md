@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Accepted by the owner on 2026-12-27 with Q1 B, which they narrowed the same day. Built and tested on its branch; the checks by hand on real hosts and clients (T10) and the implementation review are next."
+status_description: "Accepted by the owner on 2026-12-27 with Q1 B, which they narrowed the same day; the AC-08 measurement changed on 2026-12-28. Built, tested on Linux and tried on real hosts and clients. The gaps that review R-4 found are fixed and not reviewed again yet; macOS is untested."
 branch: feat/work-item-lifecycle
 issue: null
 goal: "Whoever starts a work item records how it ends, and one command then ends everything it owns, on every host, without an agent having to remember it."
