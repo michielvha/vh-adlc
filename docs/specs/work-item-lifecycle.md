@@ -120,9 +120,9 @@ Limits:
 - Not handled: a hand-edited file inside a path the repository lists as disposable. Listing the path says that everything in it can be made again.
 - Not handled: proof of who a chat is or who spoke a recorded word. Every chat on a host runs as the same user, so the program checks what a chat says about itself and keeps the words for you to read.
 - Work items and the branch cleanup need Git 2.36, for a list of worktrees that a line break in a path cannot cut. The other commands keep their floor.
-- Not handled: a file written in the last moment before Git removes a worktree goes with it. A commit made then stays under `refs/vh-adlc/ended/`.
+- Not handled: a file written in the last moment before Git removes a worktree goes with it. A commit made then stays under `refs/vh-adlc/ended/`, unless the repository turned off Git's own log of commits.
 - Not handled: what a repository's own `remove` command deletes. It never runs for a resource whose `create` did not succeed, but one that deletes something two items share takes it from both, so each item needs an instance of its own.
-- Not handled: on Linux, a process whose folder this user may not read does not count as working in the worktree.
+- Not handled: a process whose folder this user may not read does not count as working in the worktree. The worktree still goes only when it has nothing unsaved in it.
 - Not handled: a second store for owner questions. A question without an issue goes as a comment on the workstream's tracking issue, which gets the label.
 
 ## Design
