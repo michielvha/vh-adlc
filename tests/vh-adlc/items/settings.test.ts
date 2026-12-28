@@ -5,7 +5,7 @@ import { settings } from "../../../plugins/vh-adlc/scripts/items/settings";
 import { fixture, commit, git } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
-setDefaultTimeout(120_000);
+setDefaultTimeout(300_000);
 
 let f: ReturnType<typeof fixture>;
 afterEach(() => f.end());

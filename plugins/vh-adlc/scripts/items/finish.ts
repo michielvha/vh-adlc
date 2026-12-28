@@ -3,7 +3,7 @@ import { alone, items, lockReason, ownWork, readItem, removeItem, withScripts, w
 import { save } from "./saved";
 import { defaultBranch } from "./start";
 
-export interface Result { name: string; complete: boolean; removed: string[]; kept: string[]; also: Result[]; restore?: string; /** The branch this run ended, which other hosts may still list as origin's. */ dropped?: Dropped }
+export interface Result { name: string; complete: boolean; removed: string[]; kept: string[]; also: Result[]; restore?: string; /** The branch this run ended, which other hosts may still list as origin's. */ dropped?: Dropped; /** There was no record under this name here. */ absent?: true }
 export interface Dropped { branch: string; tip: string }
 /** `relation` marks an ending that follows from another item's, which needs no word of this item's chat. */
 export interface FinishOptions { into?: string; word?: string; relation?: boolean }
@@ -17,7 +17,7 @@ export function finish(c: Context, name: string, o: FinishOptions = {}): Result 
   return alone(c, name, () => {
     const result: Result = { name, complete: false, removed: [], kept: [], also: [] };
     let item = readItem(c, name);
-    if (!item) return { ...result, complete: true };
+    if (!item) return { ...result, complete: true, absent: true };
     const checkout = new Checkout({ repo: item.repo, repository: c.repository, run: c.run });
     let ended = item.ended;
     const tip = tipOf(checkout, item.branch);
@@ -42,7 +42,8 @@ export function finish(c: Context, name: string, o: FinishOptions = {}): Result 
     if (!ended.merged) result.restore = `git branch ${item.branch} ${recovery(item, ended.tip)}`;
     for (const other of items(c)) {
       if (other.into === name) result.also.push(finish(c, other.name, ended.merged ? {} : { word: `${name}: ${ended.how}`, relation: true }));
-      else if (other.name === item.replaces) result.also.push(finish(c, other.name, { word: `replaced by ${name}`, relation: true }));
+      // It could be made to end by a word after this one replaced it, and then it is on its own.
+      else if (other.name === item.replaces && other.ends !== "word") result.also.push(finish(c, other.name, { word: `replaced by ${name}`, relation: true }));
     }
     result.complete = !result.kept.length && result.also.every(r => r.complete);
     if (result.complete) removeItem(c, name);
@@ -69,7 +70,9 @@ export function finishReady(c: Context, owner?: string): Result[] {
     try {
       const checkout = new Checkout({ repo: item.repo, repository: c.repository, run: c.run });
       if (!item.ended && "reason" in prove(c, checkout, item, tipOf(checkout, item.branch), {})) continue;
-      results.push(finish(c, name));
+      const tip = tipOf(checkout, item.branch), result = finish(c, name);
+      results.push(result);
+      if (!result.complete) alone(c, name, () => { const now = readItem(c, name); if (now && !now.ended && now.proven !== tip) writeItem(c, { ...now, proven: tip }); });
     } catch (error) { results.push({ name, complete: false, removed: [], kept: [said(error)], also: [] }); }
   }
   return results;

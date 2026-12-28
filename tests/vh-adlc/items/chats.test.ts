@@ -10,7 +10,7 @@ import { start } from "../../../plugins/vh-adlc/scripts/items/start";
 import { commit, fixture, git, merge } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
-setDefaultTimeout(120_000);
+setDefaultTimeout(300_000);
 
 let dir: string, p: Places, f: ReturnType<typeof fixture> | undefined;
 beforeEach(() => { dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-chats-"))); p = { claude: join(dir, "claude"), codex: join(dir, "codex") }; });

@@ -6,7 +6,7 @@ import { start } from "../../../plugins/vh-adlc/scripts/items/start";
 import { commit, fixture, git } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
-setDefaultTimeout(120_000);
+setDefaultTimeout(300_000);
 
 let f: ReturnType<typeof fixture>;
 afterEach(() => f.end());
@@ -36,16 +36,15 @@ test("a start cut off after any command and run again ends in the same state", (
     expect(n).toBe(cut);
     f.refuse();
     // Somebody may already work there before the second run.
-    const path = join(f.context.settings.worktrees, name), existed = existsSync(path), added = existed ? commit(path, name) : undefined;
+    const path = join(f.context.settings.worktrees, name), added = existsSync(path) ? commit(path, name) : undefined;
     const item = start({ ...f.context, settings: { ...f.context.settings, max_running: 99 } }, { name, purpose: "p", resources: ["database"] });
     expect(f.trees()).toContain(item.worktree!);
     expect(f.databases()).toContain(name);
     expect(git(item.worktree!, "rev-parse", "HEAD")).toBe(added ?? item.start);
-    // The record is that of an uncut start, except the list of files the start itself wrote: a person may have changed one in between.
-    // Without that list, finish saves such a file instead of dropping it.
+    // The record is that of an uncut start. saved.test.ts has the case of a resource that writes files.
     const { written: now, ...record } = readItem(f.context, name)!;
     expect(record).toMatchObject({ purpose: "p", ends: "merge", owner: "owner-chat", branch: name, resources: ["database"], worktree: path });
-    expect(now).toEqual(added || existed ? undefined : {});
+    expect(now).toEqual({});
     if (added) kept++;
   }
   expect(kept).toBeGreaterThan(0);

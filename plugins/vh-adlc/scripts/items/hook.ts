@@ -6,7 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileS
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { chats, places } from "./chats";
-import { alive, items, itemName, ownWork, readItem, stateRoot, writeItem, type Chat, type Context, type Item } from "./item";
+import { alive, aways, items, itemName, ownWork, readItem, stateRoot, writeItem, type Away, type Chat, type Context, type Item } from "./item";
 
 interface Input { session_id?: string; transcript_path?: string; cwd?: string; hook_event_name?: string; stop_hook_active?: boolean; tool_input?: { command?: unknown } }
 const state = stateRoot(), at = places(), cli = join(import.meta.dir, "cli.ts"), seen = chats(at);
@@ -19,7 +19,7 @@ type Mine = Item & { folder: string };
 const all = (): Mine[] => repositories().flatMap(folder => items(records(folder, "")).map(item => ({ ...item, folder })));
 
 /** Starts `finish --ready` for the items of these responsible chats, once at a time for each checkout. */
-async function background(found: Mine[], hosts: boolean): Promise<void> {
+async function background(found: Pick<Away, "owner" | "repo" | "repository">[], hosts: boolean): Promise<void> {
   if (!found.length) return;
   const { spawn: detach } = await import("node:child_process");
   for (const key of new Set(found.map(item => `${item.owner}\n${item.repo}`))) {
@@ -38,7 +38,7 @@ function finished(mine: Mine[]): Mine[] {
   const merged = new Map<string, Set<string>>();
   return mine.filter(item => {
     if (item.into) return false;
-    if (item.ended) return true;
+    if (item.ended || (item.proven && item.proven === git(item.repo, "rev-parse", "--verify", "--quiet", `refs/heads/${item.branch}`))) return true;
     if (item.ends !== "merge") return false;
     if (!merged.has(item.repo)) merged.set(item.repo, new Set((git(item.repo, "for-each-ref", "--format=%(refname:lstrip=2)", "--merged", "refs/remotes/origin/HEAD", "refs/heads") ?? "").split("\n")));
     if (!merged.get(item.repo)!.has(item.branch)) return false;
@@ -117,7 +117,7 @@ try {
     let out: string | undefined;
     if (event === "Stop") out = await stop(input, id!);
     else if (event === "SessionStart") out = await begin(input, id!);
-    else if (event === "PostToolUse" && typeof input.tool_input?.command === "string" && merges.test(input.tool_input.command)) await background(all().filter(item => item.owner === id), true);
+    else if (event === "PostToolUse" && typeof input.tool_input?.command === "string" && merges.test(input.tool_input.command)) await background([...all(), ...repositories().flatMap(folder => aways(records(folder, "")))].filter(item => item.owner === id), true);
     if (out) writeSync(1, out + "\n");
   }
 } catch (error) {

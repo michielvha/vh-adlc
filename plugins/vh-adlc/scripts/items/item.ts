@@ -23,6 +23,8 @@ export interface Item {
   ended?: { how: string; tip: string; merged: boolean };
   /** The branch is gone too; only chats are left to archive. */
   bare?: true;
+  /** The commit that a finish proved merged while something else kept the item, so that the hook can say so without asking GitHub. */
+  proven?: string;
   /** What the hook reminded the responsible chat of already. */
   reminded?: string;
 }
@@ -75,6 +77,19 @@ export function writeItem(c: Context, item: Item): Item {
   writeFileSync(next, JSON.stringify(item, null, 2) + "\n", { mode: 0o600 });
   renameSync(next, path);
   return JSON.parse(JSON.stringify(item)) as Item;
+}
+/** An item that this host started on another one. The record is there; this only tells the merge hook here to ask that host. */
+export interface Away { host: string; name: string; owner: string; repo: string; repository: string }
+const away = (c: Context) => join(folder(c), "away");
+export function noteAway(c: Context, host: string, name: string): void {
+  mkdirSync(away(c), { recursive: true, mode: 0o700 });
+  writeFileSync(join(away(c), `${host}--${valid(name)}.json`), JSON.stringify({ host, name, owner: c.chat, repo: c.repo, repository: c.repository } satisfies Away) + "\n", { mode: 0o600 });
+}
+export const dropAway = (c: Context, host: string, name: string) => rmSync(join(away(c), `${host}--${valid(name)}.json`), { force: true });
+export function aways(c: Context): Away[] {
+  let names: string[];
+  try { names = readdirSync(away(c)); } catch { return []; }
+  return names.sort().map(n => JSON.parse(readFileSync(join(away(c), n), "utf8")) as Away);
 }
 export const removeItem = (c: Context, name: string) => rmSync(file(c, name), { force: true });
 export function items(c: Context): Item[] {

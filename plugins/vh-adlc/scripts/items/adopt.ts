@@ -1,4 +1,5 @@
-import { basename, dirname } from "node:path";
+import { lstatSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { Checkout, digest, worktrees } from "../branches/branches";
 import { said } from "./finish";
 import type { Known } from "./forge";
@@ -7,7 +8,7 @@ import { defaultBranch, start } from "./start";
 
 /** A worktree nobody registered. A person decides `ends` and `purpose`; an entry without `ends` is left alone. */
 export interface Entry {
-  host: string; name: string; group: "changed files" | "on main" | "probably replaced" | "work of its own" | "not read"; hints: string[]; ends: Ending | ""; purpose: string; resources?: string[];
+  host: string; name: string; group: "changed files" | "on main" | "probably replaced" | "work of its own"; hints: string[]; ends: Ending | ""; purpose: string; resources?: string[];
   path: string; branch: string; commit: string; last: string; commits: number; files: string;
 }
 export interface Decision { group?: string; names?: string[]; ends: Ending; purpose: string; resources?: string[] }
@@ -19,13 +20,15 @@ async function changes(paths: string[]): Promise<Map<string, string | undefined>
   await Promise.all(Array.from({ length: 8 }, async () => {
     for (let path = rest.shift(); path !== undefined; path = rest.shift()) {
       // Without optional locks Git does not refresh the index file, so reading changes nothing.
-      const child = Bun.spawn(["git", "--no-optional-locks", "-C", path, "status", "--porcelain", "-z", "--no-renames"], { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 60_000 });
+      const child = Bun.spawn(["git", "--no-optional-locks", "-C", path, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"], { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 60_000 });
       const out = await new Response(child.stdout).text();
       found.set(path, await child.exited === 0 ? out : undefined);
     }
   }));
   return found;
 }
+/** Changes with every edit, also of a file that was changed or new already. */
+const stamp = (path: string, changed: string) => changed ? digest(changed.split("\0").filter(Boolean).map(line => { try { const s = lstatSync(join(path, line.slice(3))); return `${line} ${s.size} ${s.mtimeMs}`; } catch { return line; } }).join("\0")) : "";
 function describe(changed: string): string {
   const files = changed.split("\0").filter(Boolean), names = files.map(line => line.slice(3));
   return `${files.length} changed file${files.length > 1 ? "s" : ""}, ${files.every(line => line.startsWith("??")) ? "only new ones" : "not only new ones"}: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`;
@@ -40,9 +43,10 @@ export async function unregistered(c: Context, host: string, known: Known = { pu
   return trees.map(tree => {
     const folder = basename(tree.path), name = itemName(tree.branch ?? (folder === basename(c.repo) ? basename(dirname(tree.path)) : folder), names), hints: string[] = [];
     names.add(name);
-    const entry: Entry = { host, name, group: "not read", hints, ends: "", purpose: "", path: tree.path, branch: tree.branch ?? "", commit: tree.head ?? "", last: "", commits: 0, files: "" };
+    const entry: Entry = { host, name, group: "changed files", hints, ends: "", purpose: "", path: tree.path, branch: tree.branch ?? "", commit: tree.head ?? "", last: "", commits: 0, files: "" };
     const changed = state.get(tree.path);
-    if (changed === undefined || !tree.head) return entry;
+    // Nobody can say what such a worktree holds, so it needs a decision by name, as one with changed files does.
+    if (changed === undefined || !tree.head) { hints.push(tree.prunable ? "its folder is not there: moved or deleted" : "its files could not be read"); return entry; }
     try {
       const own = lines(["log", "--no-merges", "--format=%s", tree.head, "--not", main]), merged = checkout.ok(["merge-base", "--is-ancestor", tree.head, main]);
       if (changed) hints.push(describe(changed));
@@ -53,9 +57,9 @@ export async function unregistered(c: Context, host: string, known: Known = { pu
       }
       for (const pull of known.pulls) if (tree.branch && pull.branch === tree.branch) hints.push(`pull request #${pull.number} ${pull.state}`);
       for (const [, number] of (tree.branch ?? "").matchAll(/(?<![\w.])(\d{1,6})(?![\w.])/g)) if (closed.has(Number(number))) hints.push(`issue #${number} is closed`);
-      return { ...entry, last: checkout.git(["log", "-1", "--format=%cs", tree.head]).trim(), commits: own.length, files: changed ? digest(changed) : "",
+      return { ...entry, last: checkout.git(["log", "-1", "--format=%cs", tree.head]).trim(), commits: own.length, files: stamp(tree.path, changed),
         group: changed ? "changed files" : merged ? "on main" : own.length && own.every(title => titles.has(plain(title))) ? "probably replaced" : "work of its own" };
-    } catch { return entry; }
+    } catch { hints.push("its commits could not be read"); return entry; }
   });
 }
 
@@ -63,7 +67,7 @@ export async function unregistered(c: Context, host: string, known: Known = { pu
 export function decide(list: Entry[], d: Decision): Entry[] {
   if (d.resources && !d.names) throw new Error("--resource goes with --names: a group can hold worktrees without one");
   // What is only in a worktree's files is on no branch, so nobody decides about it without naming it.
-  if (d.group === "changed files" || d.group === "not read") throw new Error(`the group "${d.group}" needs a decision for each worktree by name`);
+  if (d.group === "changed files") throw new Error(`the group "${d.group}" needs a decision for each worktree by name`);
   if (d.group !== undefined && !list.some(e => e.group === d.group)) throw new Error(`the list has no group "${d.group}"`);
   for (const name of d.names ?? []) {
     const found = list.filter(e => e.name === name || `${e.host}:${e.name}` === name).length;
@@ -82,7 +86,7 @@ export async function adopt(c: Context, list: Entry[]): Promise<{ registered: st
     if (!tree || tree.head !== entry.commit || (tree.branch ?? "") !== entry.branch) throw new Error("its commit changed since the list was written");
     const changed = state.get(entry.path);
     if (changed === undefined) throw new Error("its files cannot be read");
-    if ((changed ? digest(changed) : "") !== entry.files) throw new Error("its files changed since the list was written");
+    if (stamp(entry.path, changed) !== entry.files) throw new Error("its files changed since the list was written");
     start(c, { name: entry.name, purpose: entry.purpose, ends: entry.ends, resources: entry.resources, here: entry.path });
     result.registered.push(entry.name);
   } catch (error) { result.refused.push(`${entry.name}: ${said(error)}`); }

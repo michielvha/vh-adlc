@@ -9,7 +9,7 @@ import type { Settings } from "./item";
 
 /** What the script cannot read on another host, put in front of it: this host's settings and
  * capacity check, what GitHub said, and the entries of a list that are for that host. */
-export interface Carried { settings?: Settings; capacity: string; known?: Known; list?: Entry[]; dropped?: Dropped[] }
+export interface Carried { settings?: Settings; capacity: string; known?: Known; list?: Entry[]; dropped?: Dropped[]; away?: string[] }
 export const carried = (): Carried | undefined => (globalThis as { vhAdlcItems?: Carried }).vhAdlcItems;
 export interface Answer { host: string; value?: unknown; failed?: string }
 
@@ -18,7 +18,6 @@ export function hosts(env: Record<string, string | undefined> = process.env): st
   const file = join(env.XDG_CONFIG_HOME || join(homedir(), ".config"), "vh-adlc/hosts");
   if (!existsSync(file)) return [];
   const names = readFileSync(file, "utf8").split("\n").map(line => line.trim()).filter(line => line && !line.startsWith("#"));
-  for (const name of names) if (!/^[A-Za-z0-9][A-Za-z0-9._@-]*$/.test(name)) throw new Error(`${file}: "${name}" is not an ssh name`);
   return [...new Set(names)];
 }
 /** A path under this home as `~/...`, because homes differ between hosts. */
@@ -31,6 +30,7 @@ const quote = (word: string) => `'${word.replaceAll("'", `'\\''`)}'`;
 /** Asks all hosts at once. One that does not connect within 10 seconds is reported and holds up nothing. */
 export async function ask(names: string[], args: string[], carry: Omit<Carried, "capacity">, limit = 300_000): Promise<Answer[]> {
   if (!names.length) return [];
+  for (const name of names) if (!/^[A-Za-z0-9][A-Za-z0-9._@-]*$/.test(name)) throw new Error(`"${name}" is not an ssh name`);
   const built = await Bun.build({ entrypoints: [join(import.meta.dir, "cli.ts")], target: "bun" });
   if (!built.success) throw new Error("cannot bundle the script for other hosts");
   const load: Carried = { ...carry, capacity: readFileSync(join(import.meta.dir, "../host/capacity.sh"), "utf8") };

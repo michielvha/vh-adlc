@@ -9,7 +9,7 @@ import { archiveCodex, chats, places, stored } from "./chats";
 import { archived, dropped, finish, finishReady, forget, type Result } from "./finish";
 import { forge, known, type Forge } from "./forge";
 import { busy, capacity } from "./host";
-import { items, plain, readItem, stateRoot, type Chat, type Context, type Ending, type Settings } from "./item";
+import { aways, dropAway, items, noteAway, plain, readItem, stateRoot, type Chat, type Context, type Ending, type Settings } from "./item";
 import { ask, carried, fromHome, hosts, type Carried } from "./remote";
 import { set, take } from "./set";
 import { settings, settingsPath } from "./settings";
@@ -94,8 +94,11 @@ try {
     return { harness: m[1] as Chat["harness"], id: m[2]! };
   });
   const repo = (v.repo ?? ".").replace(/^~(?=\/|$)/, homedir()), c = context(repo, chat, v.repository, command === "status" || v.output !== undefined);
-  const other = (args: string[], names = hosts(), carry: Partial<Carried> = {}) => ask(names, [...args, "--repo", fromHome(c.repo), "--repository", c.repository, "--chat", chat], { ...(c.carry ? { settings: c.carry } : {}), ...carry });
+  const away = aways(c), everywhere = [...new Set([...hosts(), ...away.map(a => a.host)])];
+  const other = (args: string[], names = everywhere, carry: Partial<Carried> = {}) => ask(names, [...args, "--repo", fromHome(c.repo), "--repository", c.repository, "--chat", chat], { ...(c.carry ? { settings: c.carry } : {}), ...carry });
   const answer = (value: unknown, show: () => void) => { if (v.json) say(JSON.stringify(value)); else show(); };
+  /** Forgets that a host has items which it says are finished or not there. */
+  const settled = (host: string, results: Result[]): void => { for (const r of results) { if (r.complete) dropAway(c, host, r.name); settled(host, r.also); } };
   /** Tells every host that answered which branches are gone, so that none still lists one another host ended. */
   const tidy = async (results: Result[], reached: string[]) => {
     const gone = dropped(results), checkout = new Checkout({ repo: c.repo, repository: c.repository });
@@ -116,7 +119,7 @@ try {
     const here = "this host";
     if (v.output !== undefined) {
       const github = carried()?.known ? { known: carried()!.known!, unread: [] } : known(spawn, c.repository), list = await unregistered(c, here, github.known), missing = [...github.unread];
-      if (v.hosts) for (const a of await other(["adopt", "--output", "-"], hosts(), { known: github.known })) {
+      if (v.hosts) for (const a of await other(["adopt", "--output", "-"], everywhere, { known: github.known })) {
         if (a.failed !== undefined) missing.push(`${a.host}: ${a.failed}`); else list.push(...(a.value as Entry[]).map(e => ({ ...e, host: a.host })));
       }
       for (const e of list) for (const twin of list) if (twin.host !== e.host && twin.commit === e.commit && e.commit) { const hint = `same commit on ${twin.host}`; if (!e.hints.includes(hint)) e.hints.push(hint); }
@@ -135,7 +138,7 @@ try {
       const done = await adopt(c, list.filter(e => v.from === "-" || e.host === here));
       for (const host of new Set(list.filter(e => e.ends && e.host !== here && v.from !== "-").map(e => e.host))) {
         const [a] = await other(["adopt", "--from", "-"], [host], { list: list.filter(e => e.host === host) }), got = a!.value as typeof done | undefined;
-        if (got) { done.registered.push(...got.registered.map(n => `${host}:${n}`)); done.refused.push(...got.refused.map(n => `${host}:${n}`)); } else done.refused.push(`${host}: ${a!.failed}`);
+        if (got) { for (const n of got.registered) noteAway(c, host, n); done.registered.push(...got.registered.map(n => `${host}:${n}`)); done.refused.push(...got.refused.map(n => `${host}:${n}`)); } else done.refused.push(`${host}: ${a!.failed}`);
       }
       answer(done, () => { say(`registered: ${done.registered.join(", ") || "nothing"}`); for (const why of done.refused) say(`refused ${why}`); });
       if (done.refused.length) process.exitCode = 1;
@@ -143,6 +146,8 @@ try {
   } else if (command === "start" && v.host !== undefined) {
     if (v.here) throw new Error("--here registers a worktree of this host, so it does not go with --host");
     const pass = (["purpose", "base", "ends", "replaces", "waits"] as const).flatMap(key => v[key] === undefined ? [] : [`--${key}=${v[key]}`]);
+    // First, so that a merge here also reaches an item whose start gave no answer.
+    noteAway(c, v.host, name!);
     const [a] = await other(["start", given!, ...pass, ...(v.resource ?? []).map(r => `--resource=${r}`), ...(v.for ?? []).map(x => `--for=${x}`)], [v.host]);
     if (a!.failed !== undefined) throw new Error(`${v.host}: ${a!.failed}`);
     const item = a!.value as { name: string; worktree: string };
@@ -158,9 +163,10 @@ try {
     for (const one of carried()!.dropped!) forget(checkout, one);
     report([], v.json);
   } else if (v.ready) {
-    const mine = finishReady(c, v.owner), every = [...mine], reached: string[] = [];
+    const gone = (carried()?.away ?? []).filter(n => !readItem(c, n)).map((n): Result => ({ name: n, complete: true, removed: [], kept: [], also: [], absent: true }));
+    const mine = [...finishReady(c, v.owner), ...gone], every = [...mine], reached: string[] = [];
     report(mine, v.json);
-    if (v.hosts) for (const a of await other(["finish", "--ready", ...(v.owner === undefined ? [] : ["--owner", v.owner])])) { say(`${a.host}:`); if (a.failed !== undefined) { say(`  not reached: ${a.failed}`); process.exitCode = 1; } else { reached.push(a.host); every.push(...a.value as Result[]); report(a.value as Result[]); } }
+    if (v.hosts) for (const a of await other(["finish", "--ready", ...(v.owner === undefined ? [] : ["--owner", v.owner])], everywhere, { away: away.map(a => a.name) })) { say(`${a.host}:`); if (a.failed !== undefined) { say(`  not reached: ${a.failed}`); process.exitCode = 1; } else { const got = a.value as Result[]; reached.push(a.host); settled(a.host, got); every.push(...got); report(got.filter(r => !r.absent)); } }
     if (v.hosts) await tidy(every, reached);
   }
   else if (v.archived !== undefined) report(archived(c, v.archived), v.json);
@@ -170,7 +176,7 @@ try {
     report(every, v.json);
     if (v.hosts) for (const a of await other(["finish", ...names, `--word=${v.word}`])) {
       if (a.failed !== undefined) { say(`${a.host}: not reached: ${a.failed}`); process.exitCode = 1; continue; }
-      const got = a.value as Result[]; reached.push(a.host); every.push(...got); got.forEach(r => absent.delete(r.name));
+      const got = a.value as Result[]; reached.push(a.host); settled(a.host, got); every.push(...got); got.forEach(r => absent.delete(r.name));
       if (got.length) { say(`${a.host}:`); report(got); }
     }
     if (v.hosts) await tidy(every, reached);

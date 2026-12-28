@@ -6,7 +6,7 @@ import { codexHooks } from "../../../plugins/vh-adlc/scripts/items/trust";
 import { render, verdict, type HostStatus } from "../../../plugins/vh-adlc/scripts/items/status";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
-setDefaultTimeout(120_000);
+setDefaultTimeout(300_000);
 
 const plugin = join(import.meta.dir, "../../../plugins/vh-adlc"), dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });

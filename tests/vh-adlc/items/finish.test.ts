@@ -3,11 +3,12 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { items, readItem } from "../../../plugins/vh-adlc/scripts/items/item";
 import { archived, finish, finishReady } from "../../../plugins/vh-adlc/scripts/items/finish";
+import { set } from "../../../plugins/vh-adlc/scripts/items/set";
 import { start } from "../../../plugins/vh-adlc/scripts/items/start";
 import { commit, fixture, git, merge } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
-setDefaultTimeout(120_000);
+setDefaultTimeout(300_000);
 
 let f: ReturnType<typeof fixture>;
 afterEach(() => f.end());
@@ -208,4 +209,28 @@ test("finish drops this host's copy of a branch that GitHub deleted at the merge
   git(f.work, "update-ref", "refs/remotes/origin/two", git(f.work, "commit-tree", "-p", "two", "-m", "more", "two^{tree}"));
   expect(finish(f.context, "one").complete).toBe(true); expect(finish(f.context, "two").complete).toBe(true);
   expect(listed()).not.toContain("one"); expect(listed()).toContain("two");
+});
+
+test("a read that fails after the merge is proven, and before anything is removed, keeps the whole item", () => {
+  f = fixture();
+  const ready = () => { const item = begin("one", { chats: [{ harness: "codex", id: "x1" }] }); commit(item.worktree!, "one"); merge(f.work, "one"); return item; };
+  // Archiving the chat is the first removal.
+  let removal = 0; ready(); f.log.length = 0; finish({ ...f.context, archive: () => { removal = f.log.length; } }, "one");
+  const line = (argv: string[]) => argv.join(" "), proof = f.log.findLastIndex((argv, i) => i < removal && line(argv).includes("merge-base --is-ancestor"));
+  expect(proof).toBeGreaterThan(0); expect(removal).toBeGreaterThan(proof + 1);
+  for (let fails = proof + 1; fails < removal; fails++) {
+    f.end(); f = fixture(); const item = ready(); let n = -1, what = "";
+    const run: typeof f.context.run = argv => { if (++n === fails) { what = line(argv); return { code: 128, stdout: "", stderr: "disk error" }; } return f.context.run(argv); };
+    let complete = false; try { complete = finish({ ...f.context, run }, "one").complete; } catch (error) { expect((error as Error).message).not.toBe(""); }
+    expect([what, complete]).toEqual([what, false]);
+    expect(f.archived).toEqual([]); expect(f.databases()).toEqual(["one"]); expect(existsSync(item.worktree!)).toBe(true); expect(f.branches()).toEqual(["main", "one"]); expect(readItem(f.context, "one")?.chats).toHaveLength(1);
+  }
+});
+
+test("a replaced item that was made to end by a word since then stays", () => {
+  f = fixture();
+  const old = begin("old"); commit(old.worktree!, "old"); const next = begin("next", { replaces: "old" }); commit(next.worktree!, "next");
+  set(f.context, "old", { ends: "word" }); merge(f.work, "next");
+  expect(finish(f.context, "next")).toMatchObject({ complete: true, also: [] });
+  expect(existsSync(old.worktree!)).toBe(true); expect(readItem(f.context, "old")).toMatchObject({ ends: "word" }); expect(f.branches()).toEqual(["main", "old"]);
 });

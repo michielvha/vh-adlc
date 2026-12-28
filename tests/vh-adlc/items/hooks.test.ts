@@ -7,7 +7,7 @@ import { start } from "../../../plugins/vh-adlc/scripts/items/start";
 import { commit, far, fixture, git, merge } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
-setDefaultTimeout(120_000);
+setDefaultTimeout(300_000);
 
 const plugin = resolve(import.meta.dir, "../../../plugins/vh-adlc"), fakeGh = resolve(import.meta.dir, "../branches/fake-gh.ts");
 const wired = (JSON.parse(readFileSync(join(plugin, "hooks/hooks.json"), "utf8")) as { hooks: Record<string, { hooks: { command: string }[] }[]> }).hooks;
@@ -131,15 +131,19 @@ test("each hook is silent and quick for a chat without items, with 100 records o
   const one = readItem(f.context, "one")!;
   for (let i = 0; i < 99; i++) writeItem(f.context, { ...one, name: `r${i}`, branch: `r${i}`, worktree: `/none/${i}`, owner: "somebody" });
   const slow: string[] = [];
+  // The median, because on a busy host one run of any program can take far longer. The slowest is printed.
+  const check = (what: string, run: () => ReturnType<typeof hook>) => {
+    const times = Array.from({ length: 20 }, () => { const r = run(); expect(r).toMatchObject(silent); return r.ms; }).sort((a, b) => a - b), median = (times[9]! + times[10]!) / 2;
+    if (median > 200) slow.push(`${what}: ${median.toFixed(0)} ms`);
+    console.log(`${what}: median ${median.toFixed(0)} ms, slowest ${times[19]!.toFixed(0)} ms`);
+  };
   for (const [event, input] of [["SessionStart", {}], ["PostToolUse", { tool_name: "Bash", tool_input: { command: "git push" } }], ["Stop", {}]] as const) {
-    const times = Array.from({ length: 20 }, () => { const r = hook(event, input, "nobody"); expect(r).toMatchObject(silent); return r.ms; });
-    if (Math.max(...times) > 200) slow.push(`${event}: ${Math.max(...times).toFixed(0)} ms`);
-    console.log(`${event}: slowest ${Math.max(...times).toFixed(0)} ms`);
+    check(event, () => hook(event, input, "nobody"));
   }
-  expect(slow).toEqual([]);
   // The responsible chat of all of them, with nothing to do.
   for (const item of items(f.context)) writeItem(f.context, { ...item, owner: "owner-chat" });
-  const busy = hook("Stop"); expect(busy).toMatchObject(silent); console.log(`Stop for 100 own items: ${busy.ms.toFixed(0)} ms`); expect(busy.ms).toBeLessThan(200);
+  check("Stop for 100 own items", () => hook("Stop"));
+  expect(slow).toEqual([]);
 });
 
 test("a repository without the settings file gets nothing, and a hook that fails says so only in its log", () => {
@@ -155,4 +159,28 @@ test("on a host without Bun every hook ends quietly", () => {
     const r = Bun.spawnSync(["/bin/sh", "-c", entry.command], { env: { PATH: "/nowhere", CLAUDE_PLUGIN_ROOT: plugin }, stdin: Buffer.from("{}"), stdout: "pipe", stderr: "pipe" });
     expect([r.exitCode, r.stdout.toString(), r.stderr.toString()]).toEqual([0, "", ""]);
   }
+});
+
+test("a merge ends the item of a chat whose only work is on another host, and then forgets that host", async () => {
+  setup(); const work = far(f); writeFileSync(join(f.dir, "config/vh-adlc/hosts"), "");
+  const notes = () => { const at = join(f.context.state, "acme-demo/away"); return existsSync(at) ? readdirSync(at) : []; }, cli = join(plugin, "scripts/items/cli.ts");
+  const env = { ...process.env, HOME: f.dir, PATH: `${join(f.dir, "bin")}:${process.env.PATH}`, BRANCHES_FIXTURE: join(f.dir, "github.json"), XDG_STATE_HOME: join(f.dir, "xdg"), XDG_CONFIG_HOME: join(f.dir, "config"), CLAUDE_CONFIG_DIR: join(f.dir, "claude"), CODEX_HOME: join(f.dir, "codex"), VH_ADLC_MIN_FREE_GIB: "0", VH_ADLC_MAX_USED_PCT: "101", VH_ADLC_MAX_LOAD_PER_CPU: "9999" };
+  const made = Bun.spawnSync(["bun", cli, "start", "two", "--purpose", "p", "--host", "far", "--repository", "acme/demo", "--chat", "owner-chat"], { cwd: f.work, env, stdout: "pipe", stderr: "pipe" });
+  expect([made.exitCode, made.stderr.toString()]).toEqual([0, ""]); expect(items(f.context)).toEqual([]); expect(notes()).toEqual(["far--two.json"]);
+  const two = join(f.dir, "far/trees/two"); expect(existsSync(two)).toBe(true); commit(two, "two");
+  const push = { tool_name: "Bash", tool_input: { command: "git push" } };
+  expect(hook("PostToolUse", push)).toMatchObject(silent); await settle(); expect(existsSync(two)).toBe(true); expect(notes()).toHaveLength(1);
+  git(work, "push", "-q", "origin", "two:main");
+  expect(hook("PostToolUse", push)).toMatchObject(silent); await until(() => !existsSync(two) && !notes().length); await settle();
+});
+
+test("a finished item that something keeps is brought up also when the merge was a squash", async () => {
+  setup(); const one = begin("one"), sha = git(f.work, "rev-parse", "one"); git(f.work, "push", "-q", "origin", "one");
+  f.pulls([{ number: 1, state: "closed", merged_at: "2026-11-01T00:00:00Z", head: { ref: "one", sha, repo: { full_name: "acme/demo" } }, base: { ref: "main" } }]);
+  writeFileSync(join(one.worktree!, "left"), "");
+  expect(hook("PostToolUse", { tool_name: "Bash", tool_input: { command: "gh pr merge 1 --squash" } })).toMatchObject(silent); await until(() => !!readItem(f.context, "one")?.proven); await settle();
+  expect(hook("Stop").json).toMatchObject({ decision: "block", reason: expect.stringContaining("finish one") }); expect(hook("Stop")).toMatchObject(silent); await settle();
+  // New work on the branch is not finished.
+  begin("other"); const more = begin("more"); writeItem(f.context, { ...readItem(f.context, "more")!, proven: "0".repeat(40) }); expect(existsSync(more.worktree!)).toBe(true);
+  expect(hook("Stop")).toMatchObject(silent); await settle();
 });

@@ -131,7 +131,8 @@ export function worktrees(checkout: Checkout): Worktree[] {
     let branch = lines.find(l => l.startsWith("branch refs/heads/"))?.slice(18), pointed: string | undefined, admin: string | undefined;
     const head = lines.find(l => l.startsWith("HEAD "))?.slice(5), state: string[] = [];
     const prunable = flag("prunable"), problems: string[] = [], want = resolve(path, ".git");
-    if (!prunable) {
+    // Of the main checkout it only tells which branch a rebase holds, and that is known when one is checked out.
+    if (!prunable && (entries.length > 0 || !branch)) {
       const found = checkout.call(["-C", path, "rev-parse", "--absolute-git-dir"]);
       pointed = found.code === 0 && found.stdout.trim() ? found.stdout.trim() : undefined;
     }

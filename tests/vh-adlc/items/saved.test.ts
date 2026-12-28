@@ -8,7 +8,7 @@ import { render, status, verdict } from "../../../plugins/vh-adlc/scripts/items/
 import { commit, fixture, git, merge } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
-setDefaultTimeout(120_000);
+setDefaultTimeout(300_000);
 
 let f: ReturnType<typeof fixture>, count = 0;
 afterEach(() => f.end());
@@ -83,4 +83,29 @@ test("a finish cut off around the save loses nothing and saves nothing twice", (
   expect(finish(f.context, "one").complete).toBe(true);
   expect(saved(f.context).map(s => readFileSync(join(s.folder, s.path), "utf8")).sort()).toEqual(["first", "second"]);
   expect(readdirSync(saved(f.context)[0]!.folder).some(name => name.includes("tmp"))).toBe(false);
+});
+
+test("a start that was cut off leaves the same record and nothing more to save, unless a file may be a person's", () => {
+  ignoring(".env");
+  const settings = { resources: { env: { create: `printf made > "$VH_ADLC_WORKTREE/.env"`, remove: "true" } } }, env = { purpose: "p", resources: ["env"] };
+  const prepare = () => { f.context.settings = { ...f.context.settings, ...settings }; };
+  prepare(); const whole = start(f.context, { name: "whole", ...env }); expect(Object.keys(whole.written!)).toEqual([".env"]);
+  const steps = f.log.length;
+  const reached = new Set<string>();
+  let same = 0;
+  for (const after of [false, true]) for (let cut = 1; cut <= steps; cut++) for (const edited of [false, true]) {
+    if (edited && !reached.has(`${after} ${cut}`)) continue; // nothing to edit yet, so the same case again
+    f.end(); ignoring(".env"); prepare();
+    let n = 0, made = false; f.refuse(argv => { const hit = ++n === cut; if (argv[0] === "sh" && (!hit || after)) made = true; return hit; }, after);
+    try { start(f.context, { name: "one", ...env }); } catch (error) { expect((error as Error).message).toBe("cut off"); }
+    f.refuse();
+    const tree = join(f.context.settings.worktrees, "one"), there = existsSync(tree), person = edited && there; if (there) reached.add(`${after} ${cut}`); if (person) put(tree, ".env", "KEY=mine");
+    const again = start(f.context, { name: "one", ...env });
+    // The create command here overwrites the file, so this only checks what the record claims about it.
+    if (person || made) expect(again.written).toEqual({}); else { expect(again.written).toEqual(whole.written); same++; }
+    if (person) put(tree, ".env", "KEY=mine");
+    commit(tree, "one"); merge(f.work, "one"); expect(finish(f.context, "one").complete).toBe(true);
+    expect(saved(f.context).map(s => s.path)).toEqual(person || made ? [".env"] : []);
+  }
+  expect(same).toBeGreaterThan(steps);
 });

@@ -31,15 +31,16 @@ export function start(c: Context, o: StartOptions): Item {
       checkout.git(["worktree", "add", "--quiet", "--lock", "--reason", lockReason(item), ...(made ? [path, item.branch] : ["--no-track", "-b", item.branch, path, item.start])]);
       fresh = true;
     }
+    const known = item.written === undefined && !fresh ? written(c, path) : {};
     if (item.resources.length) withScripts(c, item, run => {
       for (const name of item.resources) {
         const result = run(c.settings.resources[name]!.create);
         if (result.code !== 0) throw new Error(`making ${name} failed: ${result.stderr.trim()}`);
       }
     });
-    // Only in the run that made the worktree: later a person may have changed a file already, and then it has to be kept.
-    if (!fresh) return item;
-    return writeItem(c, { ...item, written: written(c, path) });
+    if (item.written !== undefined) return item;
+    // What was there before this run may be a person's, also after a run that was cut off, so it is not listed and finish saves it.
+    return writeItem(c, { ...item, written: Object.fromEntries(Object.entries(written(c, path)).filter(([file]) => !Object.hasOwn(known, file))) });
   });
 }
 

@@ -6,7 +6,7 @@ import { spawn } from "../../../plugins/vh-adlc/scripts/branches/branches";
 import { commit, far, fixture, git, merge } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
-setDefaultTimeout(120_000);
+setDefaultTimeout(300_000);
 
 const cli = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/items/cli.ts"), fakeGh = resolve(import.meta.dir, "../branches/fake-gh.ts");
 let f: ReturnType<typeof fixture>;

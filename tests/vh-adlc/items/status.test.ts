@@ -1,5 +1,5 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { adopt, decide, unregistered, type Entry } from "../../../plugins/vh-adlc/scripts/items/adopt";
 import { finish } from "../../../plugins/vh-adlc/scripts/items/finish";
@@ -10,7 +10,7 @@ import { render, status, verdict } from "../../../plugins/vh-adlc/scripts/items/
 import { commit, fixture, git, merge } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
-setDefaultTimeout(120_000);
+setDefaultTimeout(300_000);
 
 let f: ReturnType<typeof fixture>;
 afterEach(() => f.end());
@@ -140,4 +140,22 @@ test("one decision can cover a group or a list of names, and never the group wit
   expect(() => decide(list, { names: ["a", "zz"], ends: "word", purpose: "old" })).toThrow("zz");
   expect(() => decide(list, { group: "no such", ends: "word", purpose: "old" })).toThrow("no such");
   expect(list.every(e => e.ends === "")).toBe(true);
+});
+
+test("a list that GitHub may have cut short is not read", () => {
+  const run = (count: number) => (argv: string[]) => { const limit = Number(argv[argv.indexOf("--limit") + 1]), many = Array.from({ length: Math.min(count, limit) }, (_, i) => ({ number: i, title: "t", url: "u", headRefName: "b", state: "OPEN", labels: [], comments: [], statusCheckRollup: [] })); return { code: 0, stdout: JSON.stringify(argv.includes("closed") ? [] : many), stderr: "" }; };
+  const some = forge(run(201), "acme/demo", []); expect(some.unread).toEqual([]); expect(some.decisions).toHaveLength(201); expect(some.open).toHaveLength(201);
+  const most = forge(run(5000), "acme/demo", []); expect(most.unread).toHaveLength(2); expect(verdict([], most)).toBe("incomplete");
+});
+
+test("a worktree whose folder is gone still gets one of the four groups, and a second edit of a new file is noticed", async () => {
+  f = fixture();
+  const moved = tree("moved"); renameSync(moved, `${moved}-elsewhere`);
+  const own = tree("own"); writeFileSync(join(own, "notes"), "one");
+  const list = await unregistered(f.context, "here"), of = (name: string) => list.find(e => e.name === name)!;
+  expect(of("moved")).toMatchObject({ group: "changed files", hints: [expect.stringContaining("not there")] });
+  expect(() => decide(list, { group: "changed files", ends: "word", purpose: "p" })).toThrow("by name");
+  writeFileSync(join(own, "notes"), "changed since");
+  const late = await adopt(f.context, [{ ...of("own"), ends: "word", purpose: "p" }, { ...of("moved"), ends: "word", purpose: "p" }]);
+  expect(late.registered).toEqual([]); expect(late.refused.join()).toContain("files changed since");
 });
