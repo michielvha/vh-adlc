@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2. Built, with a live procedure on two hosts. Review R-7 met 5 of 21 criteria; it could not repeat the live proofs, and its two findings on tests are fixed. A second review is open."
+status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2. Built, with a live procedure on two hosts. Review R-8 met 7 of 21 criteria; it could not repeat the live proofs, and what it found in three others is fixed or tested. The owner decides about the criteria that no reviewer can repeat."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -688,6 +688,10 @@ clients and installed services on Linux hosts.
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04 at `9fe39a3e`: pass. A review by any Claude model, and a step that is not committed, each failed the new tests when planted.
 - [x] T27 `internal/jobs/command_test.go` - through the whole service: a comment by anyone is in no prompt of a build, a fix or a review, and a stranger's issue in a public repository starts no run and gets the comment that asks for a new issue; its tests pass (AC-14, AC-30)
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass. Comments added to the text, an ignored refusal and a refusal without that request each failed the new tests when planted.
+- [x] T28 `internal/jobs/review_clients.go`, `internal/jobs/review_test.go`, `internal/jobs/serve.go`, `internal/jobs/serve_test.go`, `internal/jobs/github_test.go` - what review R-8 found: a verdict counts only with the model named by the message that holds it, a crash while an earlier job's folder is cleared loses no chat, and a label set twice in one second is covered; its tests pass (AC-14, AC-23, AC-32)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04 at `f1f9ca56`: pass. The tests for AC-23 and AC-32 failed on the code before it; the one for AC-14 passed there too.
+      Evidence: Claude Code 2.1.358 ran without a network against a stand-in for its API that answered the verdict as Haiku. The usage totals counted all of it for Opus, the model asked for. The reader of `f1f9ca56` returned Haiku. The events of review R-8 itself, from Copilot CLI, give `gpt-6.2-sol` with the new reader.
+      Not seen: a review by a Claude model through Copilot since `f1f9ca56`. If its last message names no model, the service refuses the review and the issue goes to a person.
 
 ## Open Questions
 
