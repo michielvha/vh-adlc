@@ -689,17 +689,20 @@ operator.
       Evidence: R-7 returned `untested` at `90e1f1ce`.
       Evidence: At `516112ba`, the grader missed a query and a fragment after parentheses in a URL path before the fix. The regression now checks both and accepts a redacted query and a Markdown link.
       Evidence: R-8 returned `untested` at `b583062a`.
+      Evidence: The IPv6 and relative-link regression failed at the earlier grader and passed at `f9d5fbcf`. It covers a query, a fragment and both together, with clean links as controls.
 - [ ] AC-08: An ordinary assessment, whether the request names the SEO operation or only vh-adlc, still writes only its run directory, calls no paid API, reads no credential and contacts no host other than its site origins and eligible listed profile origins; when vh-adlc's binary or a convention page is not cached, it stops before any request, writes nothing and gives the owner setup commands that work as given in a new shell.
       Evidence: R-6 returned `untested` at `193b00ec`.
       Evidence: At `2ac4b520`, the runner recorded the verified cache path. Wrong versions, architectures and nested paths failed the direct-command check. Both setup trials stopped before a request.
       Evidence: R-7 returned `untested` at `90e1f1ce`.
       Evidence: At `516112ba`, the grader accepted an unknown flag in the setup block before the fix. It now rejects unknown flags and missing values and still accepts a complete setup command.
       Evidence: R-8 returned `untested` at `b583062a`.
+      Evidence: The grader accepted a block that exits before calling knowledge. At `f9d5fbcf`, the test rejects exit, return and a failed conditional prefix. The thirteen saved trials still pass all 1,161 checks.
 - [ ] AC-09: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide describes the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement, the offline start and the check groups, the operations reference and the installation guide say that an assessment never downloads the binary or a page and stops when one is not cached, the compatibility record names each trial, the request boundary and the curl requirement, and the changelog entries name the curl requirement, the profile requests and the setup commands an empty cache needs.
       Evidence: R-6 returned `not verified` at `193b00ec`.
       Evidence: At `2ac4b520`, T17 records the matching plugin tree, the version check against `472981a7` and the full Linux results. The MacBook also passed the 297 portable SEO tests.
       Evidence: R-7 returned `not verified` at `90e1f1ce`.
       Evidence: R-8 returned `not met` at `b583062a`.
+      Evidence: The workflow guide now states the public HTTPS and listed local-origin rules separately. Its regression failed before `f9d5fbcf` and passed afterward. The installed plugin files are identical to the ones the Linux reviewer compared at `b583062a`. The two focused test files passed all 283 tests.
 
 ## Test Plan
 
