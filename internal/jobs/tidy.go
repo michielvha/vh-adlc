@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -51,7 +52,7 @@ func (s *Service) tidyJob(ctx context.Context, dir string) error {
 	if err != nil || j.Stage != stageDone {
 		return nil //nolint:nilerr // open names a folder that cannot be read.
 	}
-	if b := s.Builders[j.Builder.Harness]; b != nil && len(j.Chats) > 0 {
+	if b := s.Builders[cmp.Or(j.Builder.Harness, j.Earlier.Harness)]; b != nil && len(j.Chats) > 0 {
 		if left := b.Archive(ctx, j.Chats); len(left) < len(j.Chats) {
 			j.Chats = left
 			if err := j.save(dir); err != nil {
@@ -59,11 +60,7 @@ func (s *Service) tidyJob(ctx context.Context, dir string) error {
 			}
 		}
 	}
-	// Nothing else knows about these.
-	if len(j.Chats) > 0 {
-		return nil
-	}
-	if _, err := os.Lstat(j.Dir); j.Dir != "" && !errors.Is(err, fs.ErrNotExist) {
+	if leaves, err := j.leaves(); leaves || err != nil {
 		return err
 	}
 	over := time.Since(info.ModTime()) > keepFolders

@@ -386,9 +386,22 @@ func (s *Service) take(ctx context.Context, q Queue, dir string, j *Job) error {
 		return err
 	}
 	j.Waiting = ""
+	old := j.Before
 	if !got.OK {
+		if old != nil {
+			if leaves, err := old.leaves(); err != nil {
+				return err
+			} else if leaves {
+				*j = *old
+				return j.save(dir)
+			}
+		}
 		j.next(stageDone)
 		return os.RemoveAll(dir)
+	}
+	if old != nil {
+		j.Before = nil
+		j.Earlier = Earlier{Harness: cmp.Or(old.Builder.Harness, old.Earlier.Harness), Dir: cmp.Or(old.Dir, old.Earlier.Dir)}
 	}
 	j.Request, j.Title, j.Body = got.Request, got.Issue.Title, got.Issue.Body
 	builder, reason := j.Settings.BuilderFor(got.Issue)
@@ -506,7 +519,7 @@ func (s *Service) start(ctx context.Context, worker string, c candidate, picked 
 		Settings: c.rules.Settings, Instructions: c.rules.Instructions, ReviewInstructions: c.rules.ReviewInstructions,
 	}
 	if old != nil {
-		j.Chats = old.Chats // those that could not be archived then
+		j.Chats, j.Before = old.Chats, old
 	}
 	err = clearFolder(dir) // of an earlier job on the same issue
 	if err == nil {

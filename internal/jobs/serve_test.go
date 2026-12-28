@@ -701,3 +701,70 @@ func TestStartCutOffKeepsTheChats(t *testing.T) {
 	}
 	there(t, stuck, false)
 }
+
+// What an earlier job on the issue left is still named after a new one lost its
+// claim to another host, was refused, or never got a worktree.
+func TestStartKeepsWhatAnEarlierJobLeft(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(q *fakeQueue, h *host, i *Issue)
+		ready  bool // the record of the earlier job is back
+	}{
+		"another host has it": {func(q *fakeQueue, _ *host, _ *Issue) { q.claims[1] = "b-1" }, true},
+		"refused":             {func(q *fakeQueue, _ *host, _ *Issue) { q.distrust[1] = "the text changed" }, false},
+		"no such builder":     {func(_ *fakeQueue, _ *host, i *Issue) { i.Labels = append(i.Labels, labels.builder("two")) }, false},
+		"no worktree": {func(_ *fakeQueue, h *host, _ *Issue) {
+			h.Tree = func(string, *Job) Tree { return &fakeTree{open: errTest} }
+		}, false},
+	} {
+		for _, leaves := range []string{"chat", "worktree", "nothing"} {
+			t.Run(name+", "+leaves, func(t *testing.T) {
+				again := labelled(1, "agent-job")
+				q := newQueue(again)
+				h := newHost(t, q, "a-1")
+				h.busy, h.later = map[string]bool{}, map[string]time.Time{} // as Run does
+				c.change(q, h, q.issues[0])
+				again = *q.issues[0]
+				h.builder.stay = true
+				dir, worktree := h.folder("o/r", 1), filepath.Join(t.TempDir(), "worktree")
+				old := &Job{Repo: "o/r", Number: 1, Stage: stageDone, Ready: true, Request: "old", Builder: BuilderSettings{Harness: "one"}, Place: Place{Dir: worktree}}
+				if leaves == "chat" {
+					old.Chats = []string{"chat-1"}
+				}
+				if leaves == "worktree" {
+					plant(t, filepath.Join(worktree, "file"), "x")
+				}
+				if err := errors.Join(os.Mkdir(dir, 0o700), old.save(dir)); err != nil {
+					t.Fatal(err)
+				}
+				rules, err := h.Rules(t.Context(), "o/r")
+				if err != nil {
+					t.Fatal(err)
+				}
+				h.start(t.Context(), "a-1", candidate{repo: "o/r", issue: again, rules: rules}, false)
+				for range 5 {
+					if j, err := loadJob(dir); err == nil && j.Stage != stageDone {
+						h.advance(t.Context(), dir, 0, func(*Job) bool { return true })
+					}
+				}
+
+				q.closed = []int{1}
+				h.tidy(t.Context())
+				there(t, dir, leaves != "nothing")
+				if leaves != "nothing" {
+					if j, err := loadJob(dir); err != nil || j.Stage != stageDone || j.Ready != c.ready {
+						t.Errorf("record = %+v, %v", j, err)
+					}
+				}
+				h.builder.stay = false
+				if err := os.RemoveAll(worktree); err != nil {
+					t.Fatal(err)
+				}
+				h.tidy(t.Context())
+				there(t, dir, false)
+				if got := h.builder.put(); (leaves == "chat") != slices.Equal(got, []string{"chat-1"}) {
+					t.Errorf("archived %q", got)
+				}
+			})
+		}
+	}
+}

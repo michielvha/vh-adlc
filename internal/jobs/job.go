@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -149,6 +150,36 @@ type Job struct {
 	Delivery Delivery `json:"delivery"`
 	Left     string   `json:"left"`  // the worktree that could not be removed
 	Chats    []string `json:"chats"` // of its runs, until they are archived
+
+	// Before is the finished job whose folder this one took over. It is kept
+	// until the claim stands, because the folder is its again when it does not.
+	Before *Job `json:"before,omitempty"`
+	// Earlier is what that job left, for a job that never gets as far as
+	// having a builder and a worktree itself.
+	Earlier Earlier `json:"earlier"`
+}
+
+// Earlier names what an earlier job on the same issue left. Its chats are among
+// the job's own.
+type Earlier struct {
+	Harness string `json:"harness"` // the builder of the chats
+	Dir     string `json:"dir"`     // the worktree
+}
+
+// leaves reports whether something is still there that only the job's folder names.
+func (j *Job) leaves() (bool, error) {
+	if len(j.Chats) > 0 {
+		return true, nil
+	}
+	for _, dir := range []string{j.Dir, j.Earlier.Dir} {
+		if dir == "" {
+			continue
+		}
+		if _, err := os.Lstat(dir); !errors.Is(err, fs.ErrNotExist) {
+			return err == nil, err
+		}
+	}
+	return false, nil
 }
 
 const jobFile = "job.json"

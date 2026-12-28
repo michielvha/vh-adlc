@@ -601,25 +601,33 @@ func TestTakeWhileMadePublic(t *testing.T) {
 // request. A text that changed in that second is then refused, never built.
 func TestTakeWhileLabelledInTheSameSecond(t *testing.T) {
 	plain := func(f *fakeGitHub) { take(t, f.client(), "a-1") }
-	for _, edited := range []bool{false, true} {
+	for name, c := range map[string]struct {
+		text, by string
+		refused  bool
+	}{
+		"again":     {"first text", "writer", false},
+		"edited":    {"second text", "writer", true},
+		"by others": {"first text", "reader", true},
+	} {
 		eachRequest(t, plain, func(t *testing.T, f *fakeGitHub, at int) {
-			text := f.issue.Body
 			f.after = func(n int) error {
 				if n == at {
-					if edited {
-						f.edit("second text")
+					if c.text != f.issue.Body {
+						f.edit(c.text)
 					}
 					f.unlabel("agent-job")
-					f.label("writer", "agent-job")
+					f.label(c.by, "agent-job")
 				}
 				return nil
 			}
 			got, err := f.client().Take(t.Context(), 7, "a-1", nil)
 			if err != nil || !got.OK {
-				t.Fatalf("take = %+v, %v", got, err)
+				t.Fatalf("%s: take = %+v, %v", name, got, err)
 			}
-			if refused := got.Reason != ""; refused != (got.Issue.Body != text) {
-				t.Errorf("text %q, refused = %v (%s)", got.Issue.Body, refused, got.Reason)
+			// A label that is still there came after the last reading.
+			waiting := f.issue.Has("agent-job")
+			if (got.Reason != "") != (c.refused && !waiting) || got.Issue.Body != c.text && !waiting {
+				t.Errorf("%s: text %q, refused %q, while the new label waits: %v", name, got.Issue.Body, got.Reason, waiting)
 			}
 		})
 	}
