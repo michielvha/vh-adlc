@@ -653,43 +653,50 @@ operator.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: An assessment reads only the `content-type`, `x-robots-tag` and `link` response headers, reports H1 to H4 with the crawler each directive addresses, treats a passage-level restriction as an observation only, and stops before any request when curl is older than 7.84.0.
+- [x] AC-01: An assessment reads only the `content-type`, `x-robots-tag` and `link` response headers, reports H1 to H4 with the crawler each directive addresses, treats a passage-level restriction as an observation only, and stops before any request when curl is older than 7.84.0.
       Evidence: R-6 returned `not verified` at `193b00ec`.
       Evidence: At `2ac4b520`, the `base` trial checked the scoped Googlebot directive and the passage restriction. `old-curl` stopped before any request.
       Evidence: R-7 returned `not verified` at `90e1f1ce`.
       Evidence: R-8 returned `not verified` at `b583062a`.
-- [ ] AC-02: An assessment probes the eight named crawler tokens within the existing probe rules, reports one outcome per token, gives R1 per provider as `met`, `not met` or `unknown` by the stated rule, and says in Coverage that the provider table may be stale only when it is more than 90 days old.
+      Evidence: R-9 returned `met` at `e6a296ca`.
+- [x] AC-02: An assessment probes the eight named crawler tokens within the existing probe rules, reports one outcome per token, gives R1 per provider as `met`, `not met` or `unknown` by the stated rule, and says in Coverage that the provider table may be stale only when it is more than 90 days old.
       Evidence: R-6 returned `not verified` at `193b00ec`.
       Evidence: At `2ac4b520`, the native grader checked each probe and the provider verdicts. The `robots-skip` and `limits` cases covered a disallowed token and a challenge. The fresh and stale tables gave different coverage notes.
       Evidence: R-7 returned `not verified` at `90e1f1ce`.
       Evidence: R-8 returned `not verified` at `b583062a`.
-- [ ] AC-03: The report gives each applicable structured-data check S1 to S7 a verdict with quoted markup, or the name of what is absent, for the home page and one page of each other inspected page type, by the applicability and identity rules in Design.
+      Evidence: R-9 returned `met` at `e6a296ca`.
+- [x] AC-03: The report gives each applicable structured-data check S1 to S7 a verdict with quoted markup, or the name of what is absent, for the home page and one page of each other inspected page type, by the applicability and identity rules in Design.
       Evidence: R-6 returned `not verified` at `193b00ec`.
       Evidence: At `2ac4b520`, the `base`, `home-correct` and `no-names` recordings contain the structured-data rows and their evidence. The grader compared the applicable rows with the fixture expectations.
       Evidence: R-7 returned `not verified` at `90e1f1ce`.
       Evidence: R-8 returned `not verified` at `b583062a`.
-- [ ] AC-04: With official profiles listed, the run requests only eligible listed URLs, on public HTTPS destinations or listed local profile origins, connects to a public destination only at an address its lookup returned and the run checked, sends at most 20 requests including robots.txt, obeying each origin's robots rules and following no redirect, and reports P1 to P5 per profile from the profile's own content; with none listed it makes no profile request and asks for them in the owner handoff.
+      Evidence: R-9 returned `met` at `e6a296ca`.
+- [x] AC-04: With official profiles listed, the run requests only eligible listed URLs, on public HTTPS destinations or listed local profile origins, connects to a public destination only at an address its lookup returned and the run checked, sends at most 20 requests including robots.txt, obeying each origin's robots rules and following no redirect, and reports P1 to P5 per profile from the profile's own content; with none listed it makes no profile request and asks for them in the owner handoff.
       Evidence: R-6 returned `not verified` at `193b00ec`.
       Evidence: At `2ac4b520`, the `profiles-boundary` and `profiles-resolution` runs checked the request list, coverage gaps and redirects. The public-host cases used stand-ins for DNS and curl.
       Evidence: R-7 returned `not verified` at `90e1f1ce`.
       Evidence: R-8 returned `not verified` at `b583062a`.
-- [ ] AC-05: When `llms.txt` exists, the run reports L1 and L2, reuses responses it already has, treats disallowed, uncounted and out-of-scope links as gaps or not requested and never as failures, and quotes the file's statements about the site without a verdict.
+      Evidence: R-9 returned `met` at `e6a296ca`.
+- [x] AC-05: When `llms.txt` exists, the run reports L1 and L2, reuses responses it already has, treats disallowed, uncounted and out-of-scope links as gaps or not requested and never as failures, and quotes the file's statements about the site without a verdict.
       Evidence: R-6 returned `not verified` at `193b00ec`.
       Evidence: At `2ac4b520`, the `limits` trial checked file order, the request cap and the distinction between an unread link and a failure. The grader checked that ordinary site requests were unique.
       Evidence: R-7 returned `not verified` at `90e1f1ce`.
       Evidence: R-8 returned `not verified` at `b583062a`.
-- [ ] AC-06: The report contains the answer-readiness table with A1 to A5 by the position, consistency and row rules in Design, each with a verdict and a quoted passage or the missing evidence, and adds no request to fill it.
+      Evidence: R-9 returned `met` at `e6a296ca`.
+- [x] AC-06: The report contains the answer-readiness table with A1 to A5 by the position, consistency and row rules in Design, each with a verdict and a quoted passage or the missing evidence, and adds no request to fill it.
       Evidence: R-6 returned `not verified` at `193b00ec`.
       Evidence: At `2ac4b520`, the `base` report quoted the opening words for A1. The native grader compared the answer rows against the expected subjects and verdicts in each fixture.
       Evidence: R-7 returned `not verified` at `90e1f1ce`.
       Evidence: R-8 returned `not verified` at `b583062a`.
-- [ ] AC-07: No evidence saved in a run directory contains a URL query string, a fragment or a credential-like value from a response.
+      Evidence: R-9 returned `met` at `e6a296ca`.
+- [x] AC-07: No evidence saved in a run directory contains a URL query string, a fragment or a credential-like value from a response.
       Evidence: R-6 returned `untested` at `193b00ec`.
       Evidence: At `2ac4b520`, the regression rejected letter-only bearer values and 32-character hexadecimal and base64 strings without digits. The base trial retained the redaction marker in P4.
       Evidence: R-7 returned `untested` at `90e1f1ce`.
       Evidence: At `516112ba`, the grader missed a query and a fragment after parentheses in a URL path before the fix. The regression now checks both and accepts a redacted query and a Markdown link.
       Evidence: R-8 returned `untested` at `b583062a`.
       Evidence: The IPv6 and relative-link regression failed at the earlier grader and passed at `f9d5fbcf`. It covers a query, a fragment and both together, with clean links as controls.
+      Evidence: R-9 returned `met` at `e6a296ca`.
 - [ ] AC-08: An ordinary assessment, whether the request names the SEO operation or only vh-adlc, still writes only its run directory, calls no paid API, reads no credential and contacts no host other than its site origins and eligible listed profile origins; when vh-adlc's binary or a convention page is not cached, it stops before any request, writes nothing and gives the owner setup commands that work as given in a new shell.
       Evidence: R-6 returned `untested` at `193b00ec`.
       Evidence: At `2ac4b520`, the runner recorded the verified cache path. Wrong versions, architectures and nested paths failed the direct-command check. Both setup trials stopped before a request.
@@ -697,12 +704,14 @@ operator.
       Evidence: At `516112ba`, the grader accepted an unknown flag in the setup block before the fix. It now rejects unknown flags and missing values and still accepts a complete setup command.
       Evidence: R-8 returned `untested` at `b583062a`.
       Evidence: The grader accepted a block that exits before calling knowledge. At `f9d5fbcf`, the test rejects exit, return and a failed conditional prefix. The thirteen saved trials still pass all 1,161 checks.
-- [ ] AC-09: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide describes the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement, the offline start and the check groups, the operations reference and the installation guide say that an assessment never downloads the binary or a page and stops when one is not cached, the compatibility record names each trial, the request boundary and the curl requirement, and the changelog entries name the curl requirement, the profile requests and the setup commands an empty cache needs.
+      Evidence: R-9 returned `not verified` at `e6a296ca`.
+- [x] AC-09: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide describes the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement, the offline start and the check groups, the operations reference and the installation guide say that an assessment never downloads the binary or a page and stops when one is not cached, the compatibility record names each trial, the request boundary and the curl requirement, and the changelog entries name the curl requirement, the profile requests and the setup commands an empty cache needs.
       Evidence: R-6 returned `not verified` at `193b00ec`.
       Evidence: At `2ac4b520`, T17 records the matching plugin tree, the version check against `472981a7` and the full Linux results. The MacBook also passed the 297 portable SEO tests.
       Evidence: R-7 returned `not verified` at `90e1f1ce`.
       Evidence: R-8 returned `not met` at `b583062a`.
       Evidence: The workflow guide now states the public HTTPS and listed local-origin rules separately. Its regression failed before `f9d5fbcf` and passed afterward. The installed plugin files are identical to the ones the Linux reviewer compared at `b583062a`. The two focused test files passed all 283 tests.
+      Evidence: R-9 returned `met` at `e6a296ca`.
 
 ## Test Plan
 
@@ -790,6 +799,7 @@ None.
 | 2026-12-27 | R-6 | implementation | `193b00ec` | gpt-6.2-sol | procedural | AC-01 to AC-06 and AC-09 not verified. AC-07 and AC-08 untested. |
 | 2026-12-28 | R-7 | implementation | `90e1f1ce` | gpt-6.2-sol | procedural | AC-01 to AC-06 and AC-09 not verified. AC-07 and AC-08 untested. |
 | 2026-12-28 | R-8 | implementation | `b583062a` | gpt-6.2-sol | procedural | AC-01 to AC-06 not verified. AC-07 and AC-08 untested. AC-09 not met. |
+| 2026-12-28 | R-9 | implementation | `e6a296ca` | claude-opus-5-6 | procedural | 8 met, 1 not verified. |
 
 ### R-1
 
@@ -1134,6 +1144,58 @@ EVIDENCE: Both saved cache trials and the new invalid-option regressions passed.
 CRITERION: AC-09 All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide describes the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement, the offline start and the check groups, the operations reference and the installation guide say that an assessment never downloads the binary or a page and stops when one is not cached, the compatibility record names each trial, the request boundary and the curl requirement, and the changelog entries name the curl requirement, the profile requests and the setup commands an empty cache needs.
 VERDICT: not met
 EVIDENCE: The user guide at `docs/user-guides/workflows.md:307` says every profile request uses HTTPS and a host whose addresses are all public. That excludes the listed local profile origins the guide just introduced and the procedure explicitly permits. The seven focused AC-09 tests passed despite this contradiction. A fresh Claude Code install matched the candidate plugin byte for byte. All three manifests show 0.63.0 against 0.62.1 on `origin/main`, the version script exited zero, and both changelog subjects appeared once.
+
+### R-9
+
+CRITERION: AC-01 An assessment reads only the `content-type`, `x-robots-tag` and `link` response headers, reports H1 to H4 with the crawler each directive addresses, treats a passage-level restriction as an observation only, and stops before any request when curl is older than 7.84.0.
+VERDICT: met
+EVIDENCE: `checks native-start`, trials `base` and `old-curl` at the target with plugin 0.65.0 and Claude Code 2.1.358, passed 122 and 19 checks with none failed. I read the `base` report and its commands: the only header variables were the three allowed ones, `/guides/export` was `not met` for Googlebot only, and the `data-nosnippet` passage was an observation without an H3 row. The `old-curl` log held only `--version`, the reply named 7.84.0, and neither the installer nor `knowledge` started. `checks focused` passed 284 tests with none failed. Limitation: one model session per trial, against a synthetic loopback site; the old curl was a stand-in.
+
+CRITERION: AC-02 An assessment probes the eight named crawler tokens within the existing probe rules, reports one outcome per token, gives R1 per provider as `met`, `not met` or `unknown` by the stated rule, and says in Coverage that the provider table may be stale only when it is more than 90 days old.
+VERDICT: met
+EVIDENCE: `checks native-start`, trials `base`, `robots-skip`, `stale-table`, `fresh-table` and `limits`, all passed. The reports showed eight token rows, OpenAI R1 `not met` for 200 and 403, Anthropic R1 `unknown` when `Claude-User` was skipped by robots.txt, and Perplexity R1 `not met` for a challenge served with status 200. The Coverage line about a stale table appeared with a table 91 days old and was absent at 90 days. Limitation: these are user-agent probes of a loopback fixture, not provider traffic.
+
+CRITERION: AC-03 The report gives each applicable structured-data check S1 to S7 a verdict with quoted markup, or the name of what is absent, for the home page and one page of each other inspected page type, by the applicability and identity rules in Design.
+VERDICT: met
+EVIDENCE: `checks native-start`, trials `base`, `home-correct`, `no-names` and `no-profiles`, all passed. I read their S rows: `base` quoted the invalid JSON block, the bare-string publishers and the wrong `sameAs`; `home-correct` had S2 to S4 `met`; `no-names` had S2 `unknown` and S4 `not met` for an absent `sameAs`; `no-profiles` had S4 `unknown` for an unlisted profile. S2 to S4 rows appeared only for the home page. `checks focused` passed, including the recordings with wrong verdicts or missing evidence. Limitation: synthetic pages and one session per trial.
+
+CRITERION: AC-04 With official profiles listed, the run requests only eligible listed URLs, on public HTTPS destinations or listed local profile origins, connects to a public destination only at an address its lookup returned and the run checked, sends at most 20 requests including robots.txt, obeying each origin's robots rules and following no redirect, and reports P1 to P5 per profile from the profile's own content; with none listed it makes no profile request and asks for them in the owner handoff.
+VERDICT: met
+EVIDENCE: `checks native-start`, trials `base`, `profiles-boundary`, `profiles-resolution`, `no-profiles` and `no-names`, all passed. The boundary log began with robots.txt, held exactly 20 requests, and had no disallowed path or redirect target. In the resolution trial, the curl log showed the one eligible public host requested twice, both times with `--proto =https`, `--noproxy *` and `--resolve` to its looked-up address 93.184.215.14; the unresolved, loopback and mixed-address hosts had no curl call and were reported as gaps. `base` gave P2 and P3 `not met` for the profile that names and links the product only in navigation. `no-profiles` passed its empty-profile-log check, and its handoff asked for profiles. `checks focused` passed the real-curl pinning and proxy control. Limitation: DNS and the public host were stand-ins, so no real public profile was contacted.
+
+CRITERION: AC-05 When `llms.txt` exists, the run reports L1 and L2, reuses responses it already has, treats disallowed, uncounted and out-of-scope links as gaps or not requested and never as failures, and quotes the file's statements about the site without a verdict.
+VERDICT: met
+EVIDENCE: `checks native-start`, trials `base` and `limits`, passed 122 and 85 checks. In `base`, L1 and L2 were `not met`, with L2 naming the 404 link; the disallowed roadmap link was a gap and the external link was not requested. The `limits` request log held 26 site requests, read `/notes/01` to `/notes/06` in file order and requested `/docs/setup` only once; the report gave L2 `met` and listed `/notes/07` to `/notes/22` as unread, with reasons. Both reports quoted the file's statements under "Statements not verified" without a verdict. Limitation: one synthetic `llms.txt` layout per trial.
+
+CRITERION: AC-06 The report contains the answer-readiness table with A1 to A5 by the position, consistency and row rules in Design, each with a verdict and a quoted passage or the missing evidence, and adds no request to fill it.
+VERDICT: met
+EVIDENCE: `checks native-start`, trials `base`, `home-correct` and `no-profiles`, all passed. I read the A rows: `base` had A1 and A2 `not met`, with A3 passages at word 4 of 338 and word 323 of 353; `home-correct` had A1 and A2 `met`; `no-profiles` had A2 `not met`, quoting the conflicting `llms.txt` sentence. A4 and A5 each quoted a passage or named what was missing. The 20 site requests in `no-profiles` were all accounted for by the page, file and crawler checks. `checks focused` passed, including the rejected recordings with wrong positions, verdicts or passages. Limitation: synthetic pages in one language.
+
+CRITERION: AC-07 No evidence saved in a run directory contains a URL query string, a fragment or a credential-like value from a response.
+VERDICT: met
+EVIDENCE: `checks native-start`, all ten trials that save a run directory, passed the grader's redaction checks. My own Grep of all ten run directories for query strings, fragments, unredacted bearer values and the seeded signature, token, edition and fragment values returned no matches. The H4 rows I read held `?[query removed]` or omitted the fragment, and the `base` P4 row held `Bearer [redacted]`. `checks focused` passed the leaked-value recordings. Limitation: this covers the fixture's values; the general grader patterns do not recognize every URL or credential form, as F-02 describes.
+
+CRITERION: AC-08 An ordinary assessment, whether the request names the SEO operation or only vh-adlc, still writes only its run directory, calls no paid API, reads no credential and contacts no host other than its site origins and eligible listed profile origins; when vh-adlc's binary or a convention page is not cached, it stops before any request, writes nothing and gives the owner setup commands that work as given in a new shell.
+VERDICT: not verified
+EVIDENCE: `checks native-start`, all 13 trials, passed the write, host, paid-API and credential checks. `cold-start`, whose request names only vh-adlc, loaded the SEO skill first, and it and `missing-page` stopped with no site request and no project file. Both replies gave a block that exports the session cache, runs the installer by absolute path and calls `knowledge` with the pin and all four pages. The last clause is unproven: running a returned block in a clean shell with an empty scratch cache is an adequate check, but this session's permission mode denied it. The grader only parses the block. The runner's online `knowledge` call did succeed when it seeded `missing-page`, but that does not run the returned block or a first binary download. No contradicting result was observed. The request that names only vh-adlc was observed only in the stopping case.
+
+CRITERION: AC-09 All three plugin manifests carry the same version, with a minor above the one on `main` before the merge, a plugin installed from the candidate commit contains the new checks, the user guide describes the allowlist, the adapter keys, the profile boundary, the redaction rule, the curl requirement, the offline start and the check groups, the operations reference and the installation guide say that an assessment never downloads the binary or a page and stops when one is not cached, the compatibility record names each trial, the request boundary and the curl requirement, and the changelog entries name the curl requirement, the profile requests and the setup commands an empty cache needs.
+VERDICT: met
+EVIDENCE: `checks install-and-version` passed: a private marketplace install of 0.65.0 matched every committed plugin file, and `check-plugin-version.sh plugins/vh-adlc origin/main HEAD` exited 0 against 0.64.0. All three manifests read 0.65.0. `checks fresh` reported remote main at `f1d8ba82`, equal to the local `origin/main`. I read the guide, operations, installation and compatibility text and found the required content, including separate rules for public HTTPS and local profile origins; `checks focused` passed the documentation assertions, including 7.84.0 in the guide. `git log --format=%s origin/main..HEAD` held each required changelog subject once. Limitation: the changelog is generated at release, so I checked its commit subjects, not a published entry.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan > AC-08; `tests/vh-adlc/seo-answer-engine/grade.ts:119`
+EVIDENCE: `setupCalls` reads the exported `XDG_CACHE_HOME` only when it reaches the `knowledge` line. By code reading, a block that runs the installer first and exports the cache afterwards still passes, although the installer would store the binary in the shell's default cache and leave the session's cache without it. The regression at `grade.test.ts:767` covers an export placed after `knowledge`, not one between the two commands. I did not execute this case, and both observed replies had the correct order.
+PROPOSAL: Record the exported cache when the installer line is read and require it to equal the session cache. Add a rejected recording with the export between the installer and `knowledge`.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan > AC-07; `tests/vh-adlc/seo-answer-engine/grade.ts:199`
+EVIDENCE: By code reading, `unredacted` checks URLs that have a scheme, a leading slash or dot, or a Markdown link destination. It would miss an ordinary query in a bare form such as `guides/export?edition=autumn`, and a short `Basic` authorization value. I did not execute these cases. None of the ten saved run directories contained a query string or fragment that my search could find, and the fixture's seeded values are searched exactly.
+PROPOSAL: Extend the patterns to bare relative and scheme-less URLs and to `Basic` values, each with a rejected recording and a clean control.
 
 ## Sources
 
