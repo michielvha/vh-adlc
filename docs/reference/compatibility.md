@@ -203,6 +203,10 @@ If you orchestrate with an earlier version:
 - Run `adopt` once for the worktrees that exist already.
 
 The workstream check that was accepted on 2026-12-25 was never released, and `status` replaces it.
+
+Plugin 0.64.1 lets `set <name> --resource <resource>` make a resource for a work item that exists already. The hook registers a worktree that your client made
+for a chat as soon as the chat starts, and until now nothing could add a test database to it afterwards, so the database stayed behind. If your
+`.vh-adlc/items.yaml` names a resource, tell your agents to ask for it this way, for example in `AGENTS.md`.
 [Feature document and the list of retired rules](../specs/work-item-lifecycle.md#the-rules-in-orchestratemd)
 
 ## Antigravity
