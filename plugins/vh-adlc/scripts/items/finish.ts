@@ -34,7 +34,8 @@ export function finish(c: Context, name: string, o: FinishOptions = {}): Result 
     item = writeItem(c, { ...item, worktree: undefined, resources: [], chats: item.chats.filter(chat => chat.harness === "claude") });
     if (!o.into && !item.bare) {
       if (!dropBranch(checkout, item, ended, result)) return result;
-      item = writeItem(c, { ...item, bare: true });
+      // Only a chat can be left now. What the record still says is which item it was, whose, and why it ended.
+      item = writeItem(c, { ...item, bare: true, earlier: [], written: undefined, waits: undefined, proven: undefined });
     }
     // No program can archive a Claude chat, so the record waits until the agent says it did.
     result.kept.push(...item.chats.map(chat => `Claude chat ${chat.id} has stopped: archive it, then run finish --archived ${chat.id}`));

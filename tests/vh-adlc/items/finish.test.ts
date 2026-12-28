@@ -227,6 +227,13 @@ test("a read that fails after the merge is proven, and before anything is remove
   }
 });
 
+test("while a Claude chat waits, the record says only which item it was, whose, and why it ended", () => {
+  f = fixture(); const item = begin("one", { chats: [{ harness: "claude", id: "c1" }], waits: "https://github.com/acme/demo/issues/1" }), sha = commit(item.worktree!, "one"); merge(f.work, "one");
+  expect(finish(f.context, "one").kept.join()).toContain("finish --archived c1");
+  expect(readItem(f.context, "one")).toEqual({ id: item.id, name: "one", purpose: "p", ends: "merge", owner: "owner-chat", repo: f.work, repository: "acme/demo", branch: "one", start: item.start, resources: [], earlier: [], chats: [{ harness: "claude", id: "c1" }], ended: { how: "on main", tip: sha, merged: true }, bare: true });
+  archived(f.context, "c1"); clean();
+});
+
 test("a replaced item that was made to end by a word since then stays", () => {
   f = fixture();
   const old = begin("old"); commit(old.worktree!, "old"); const next = begin("next", { replaces: "old" }); commit(next.worktree!, "next");
