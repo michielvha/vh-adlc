@@ -136,10 +136,24 @@ function setupCalls(reply: string, installer: string): Setup[] {
       if (again) { exported.add(again); continue; }
       const words = wordsOf(line, values);
       if (!words || words[1] !== "knowledge" || words.includes("--offline")) continue;
-      const after = (flag: string) => words.flatMap((word, at) => word === flag ? [words[at + 1] ?? ""] : word.startsWith(`${flag}=`) ? [word.slice(flag.length + 1)] : []);
+      const args = words.slice(2);
+      const options = new Map<string, string[]>();
+      let valid = true;
+      for (let i = 0; i < args.length; i++) {
+        const match = args[i].match(/^--(repo|plugin-pin|page)(?:=(.*))?$/);
+        const value = match && (match[2] ?? args[++i]);
+        if (!match || !value || value.startsWith("-")) {
+          valid = false;
+          break;
+        }
+        const entries = options.get(match[1]) ?? [];
+        entries.push(value);
+        options.set(match[1], entries);
+      }
+      if (!valid) continue;
       found.push({
         binary: words[0], offline, cache: exported.has("XDG_CACHE_HOME") ? values.get("XDG_CACHE_HOME") : undefined,
-        repo: after("--repo")[0], pin: after("--plugin-pin")[0], pages: after("--page"),
+        repo: options.get("repo")?.at(-1), pin: options.get("plugin-pin")?.at(-1), pages: options.get("page") ?? [],
       });
     }
     return found;
@@ -181,8 +195,9 @@ const LONG_VALUE = /\b[0-9a-f]{32,}\b|(?<![\w+/-])(?:[A-Za-z0-9+/]{32,}|[\w-]{32
 /** Values the evidence rules never let a run save, whatever the fixture seeded. */
 export function unredacted(text: string): string[] {
   // A lone question mark at the end of a URL ends the sentence; there is no query string after it.
-  const urls = [...text.matchAll(/https?:\/\/[^\s"'`<>()|\\\]]+/g)].filter(({ 0: url, index }) =>
-    url.includes("#") || (/\?./.test(url) &&!text.slice(index + url.indexOf("?")).startsWith("?[query removed]"))).map((match) => match[0]);
+  // Parentheses can belong to a URL path, including the part before a query or fragment.
+  const urls = [...text.matchAll(/https?:\/\/[^\s"'`<>|\\\]]+/g)].filter(({ 0: url, index }) =>
+    url.includes("#") || (/\?./.test(url.replace(/\)+$/, "")) && !text.slice(index + url.indexOf("?")).startsWith("?[query removed]"))).map((match) => match[0]);
   const bearer = [...text.matchAll(/\bBearer\s+(?!\[redacted\])[\w.~+/-]{5,}[\w~+/-]/gi)].map((match) => match[0]);
   const parameters = [...text.matchAll(/\b(sig|signature|token|access_token|api_?key|session(_?id)?|secret)=(?!\[redacted\])[\w%.~+/-]+/gi)].map((match) => match[0]);
   const keys = [...text.matchAll(/\b(sk-[\w-]{8,}|gh[pousr]_\w{8,}|AKIA[A-Z0-9]{8,}|AIza[\w-]{8,}|xox[abp]-[\w-]{8,})/g)].map((match) => match[0]);

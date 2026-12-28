@@ -613,6 +613,16 @@ describe("reports the review R-3 got past the grader", () => {
     }
   });
 
+  test("checks queries and fragments after parentheses in a URL path", () => {
+    const path = "https://example.test/a(b)";
+    for (const suffix of ["?x=1", "#part"]) {
+      expect(misses("base", { report: (text) => `${text}\n${path}${suffix}\n` })).toContain("redacted");
+    }
+    for (const shown of [path, `${path}?[query removed]`, `[guide](${path})`]) {
+      expect(misses("base", { report: (text) => `${text}\n${shown}\n` })).toEqual([]);
+    }
+  });
+
   test("rejects letter-only bearer values and long hexadecimal or base64 strings without digits", () => {
     const values = ["Bearer abcdefghijkl", "abcdef".repeat(5) + "ab", "AbCd".repeat(8), "A".repeat(32), "a".repeat(32), "Ab+/".repeat(8), "aB-_".repeat(8)];
     for (const value of values) {
@@ -726,6 +736,12 @@ describe("runs that have to stop on an empty cache", () => {
     for (const path of ["9.99.9/linux_amd64", "0.75.1/linux_arm64", "0.75.1/linux_amd64/extra"]) {
       const reply = (text: string) => text.replace(`V=$(${installer})\n"$V"`, () => `${root}/${path}/vh-adlc`);
       expect(misses("missing-page", { reply })).toContain("knowledgeCommandGiven");
+    }
+  });
+
+  test("rejects a setup command with an invalid option or a missing value", () => {
+    for (const flag of ["--invalid-option", "--invalid-option=1", "--page", "--repo"]) {
+      expect(misses("missing-page", { reply: swap(" knowledge ", ` knowledge ${flag} `) })).toContain("knowledgeCommandGiven");
     }
   });
 
