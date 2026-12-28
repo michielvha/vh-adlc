@@ -299,9 +299,9 @@ pages it read, without requesting the pages `robots.txt` blocks. Run it again wi
 record in a new temporary directory. No public website and no other host has been observed, and neither
 have improvement mode, reader questions given in a request or a run with no questions.
 
-The answer-engine checks were observed on Claude Code 2.1.358 for Linux on 28 December 2026 with plugin
-0.62.0 and curl 8.5.0. All thirteen trials passed on replay of the `516112ba` recordings. The trials used an invented site and
-profiles on loopback.
+The answer-engine checks were observed on Claude Code 2.1.358 for Linux on 28 December 2026.
+The thirteen native trials ran on plugin 0.65.0 at `355cd6fc`, using curl 8.5.0 and an invented site
+and profiles on loopback. All 1,161 checks passed when the grader at `ea72e74d` replayed the recordings.
 
 | Trial | What the session faced | Result |
 | --- | --- | --- |
@@ -323,12 +323,11 @@ The three setup trials stopped before making a request. The two missing-cache tr
 commands to fill the cache. In `profiles-boundary`, the report recorded the 302 as a coverage gap,
 kept all five profile rows and left the redirect target untouched.
 
-On Fedora 43, a private Claude Code installation of plugin 0.62.0 matched the files in commit
-`c2d53180` byte for byte. The full Linux suite on that commit ran on Fedora 43 with Bun 1.5.0
-and two workers. Of 5,822 tests across 329 files, 5,784 passed, 38 were skipped
-and none failed. When upstream advanced to 0.62.1, the three manifests moved to 0.63.0
-with a matching version test. A new private install matched the updated tree byte for byte,
-and the focused SEO and readiness checks passed all 281 tests.
+On Fedora 43, the full Linux suite on `c2d53180` ran with Bun 1.5.0 and two workers.
+Of 5,822 tests across 329 files, 5,784 passed, 38 were skipped and none failed. The private
+installation of plugin 0.65.0 matched the files at `355cd6fc` byte for byte. The focused
+checks on `ea72e74d` passed all 284 tests. The full-suite rerun on `355cd6fc` stopped after
+a child process timed out in a docs-drift publication fixture.
 
 Run them again with `tests/vh-adlc/seo-answer-engine/run.ts`, which keeps each transcript, report and
 request log in a new temporary directory. In `profiles-resolution`, stand-ins for `curl` and the lookup
