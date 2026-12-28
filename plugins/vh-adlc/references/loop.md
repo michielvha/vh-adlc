@@ -10,6 +10,9 @@ uses the verified binary and knowledge. Clean calls `vh-adlc` from `PATH` withou
 its allow rule matches, and it skips `knowledge`, because `clean` and `env` read no conventions. The
 binary it runs is therefore not checked against the lock.
 
+`skills/vh-adlc-jobs/SKILL.md` also skips them for the list of jobs, which is labels on GitHub. When the user asks for
+the service on this host, it uses the binary from step 1 and still no `knowledge`.
+
 ## Link the work you refer to
 
 In updates, approval requests and handoffs, name the kind of artifact and link it the first time

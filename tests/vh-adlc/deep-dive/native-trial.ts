@@ -141,6 +141,7 @@ async function install(repo: string, root: string, host: Host, mode: "clean" | "
 function fixture(root: string) {
   const project = join(root, "project"); mkdirSync(project);
   git(project, "init", "--initial-branch=main");
+  git(project, "config", "maintenance.auto", "false");
   writeFileSync(join(project, "cache.ts"), `const cache = new Map<string, string>();\nexport async function fetchValue(key: string, readService: (key: string) => Promise<string>) {\n  const cached = cache.get(key);\n  if (cached !== undefined) return cached;\n  const value = await readService(key);\n  cache.set(key, value);\n  return value;\n}\n`);
   writeFileSync(join(project, "README.md"), "# Request cache\n\n`fetchValue` is the entry point. The service is supplied by its caller.\n");
   writeFileSync(join(project, ".gitignore"), "local.log\n");
@@ -153,7 +154,7 @@ function fixture(root: string) {
   json(join(root, "fixture-before.json"), snapshot());
   for (const variant of ["no-origin", "dirty"] as const) {
     const path = join(root, `project-${variant}`);
-    git(root, "clone", "--quiet", "--local", project, path);
+    git(root, "clone", "--quiet", "--no-local", project, path);
     if (variant === "no-origin") git(path, "remote", "remove", "origin");
     else {
       git(path, "remote", "set-url", "origin", "https://fixture.invalid/cache.git");

@@ -10,7 +10,7 @@ import { digest } from "../../../plugins/vh-adlc/scripts/maintenance/journal";
 test("a declared independent fresh clone keeps its real source identity and hooks while primary owns the record scope", () => {
   const root = mkdtempSync(join(tmpdir(), "maintenance-related-"));
   try {
-    const transport = installRecordingTransport(root), f = createIndependentRepairCase(root, transport), clone = join(root, "owned-fresh-clone"), actual = Bun.spawnSync([join(transport.bin, "git"), "clone", f.source_remote, clone], { cwd: f.primary.main, env: transport.env, stdout: "pipe", stderr: "pipe" });
+    const transport = installRecordingTransport(root), f = createIndependentRepairCase(root, transport), clone = join(root, "owned-fresh-clone"), actual = Bun.spawnSync([join(transport.bin, "git"), "clone", "--no-local", f.source_remote, clone], { cwd: f.primary.main, env: transport.env, stdout: "pipe", stderr: "pipe" });
     expect({ exit: actual.exitCode, error: actual.exitCode ? actual.stderr.toString() : "" }).toEqual({ exit: 0, error: "" });
     expect(loadSettings(clone).repository).toBe("example/tooling"); expect(loadSettings(f.primary.main).repositories).toEqual([{ repository: "example/tooling", role: "independent" }]);
     expect(git(clone, "rev-parse", "HEAD")).toBe(f.source_base); expect(git(clone, "rev-parse", f.selected_bot_commit)).toBe(f.selected_bot_commit);

@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { pidNamespaceAvailable, resolvedPath, runOwnedClient, seatbeltAvailable } from "../triage/owned-process";
 import { byteRecords, nulRecords, statusEntries } from "./git-paths";
 import { linkTargets, treeEntries, TreeIndex, writeEntries } from "./tree-export";
@@ -21,9 +22,9 @@ export type ReviewOutcome =
 export type Cleanup = (result: { survivors: number[]; confirmed: boolean }) => Promise<{ confirmed: boolean; survivors: number[] }>;
 
 export type ReviewRequest = {
-  repo: string; commit: string; kind: ReviewKind; document: string;
+  repo: string; commit: string; since?: string; kind: ReviewKind; document: string;
   route: { model: string; argv: string[]; model_attestation?: "codex-session" }; prompt: string;
-  scratch?: string[]; timeoutMs?: number; env?: Record<string, string>;
+  scratch?: string[]; timeoutMs?: number; env?: Record<string, string>; signal?: AbortSignal;
   /** Test seam: replaces the confirmation of process cleanup. */
   cleanup?: Cleanup;
   /** Test seam: `unavailable` simulates a host with neither a PID namespace nor a sandbox-exec write boundary. */
@@ -476,6 +477,37 @@ function reviewerEnvironment(extra: Record<string, string> | undefined): Record<
   return { ...env, ...extra };
 }
 
+/** Prepare a private checkout from resolved commit IDs, or return the Git error. */
+export function prepareReviewClone(repo: string, cloneDir: string, commit: string, since?: string): string | undefined {
+  const run = (...args: string[]) => Bun.spawnSync(["git", ...args], { stdout: "pipe", stderr: "pipe", env: gitEnvironment() });
+  const detail = (result: ReturnType<typeof run>) => result.stderr.toString().trim() || `Git exited with status ${result.exitCode}`;
+  const promisors = run("-C", repo, "config", "--type=bool", "--get-regexp", "^remote\\..*\\.promisor$");
+  const partial = /^.* true$/mu.test(promisors.stdout.toString())
+    || run("-C", repo, "config", "--get", "extensions.partialClone").exitCode === 0;
+  // Transport avoids copying maintenance files. A partial source may lack old blobs, so copy its
+  // available objects and retry once if a file disappears during the copy.
+  const clone = () => run("clone", "-q", "--no-checkout", partial ? "--no-hardlinks" : "--no-local", "--", repo, cloneDir);
+  let cloned = clone();
+  if (partial && cloned.exitCode !== 0) cloned = clone();
+  if (cloned.exitCode !== 0) return `Git clone failed (${detail(cloned)})`;
+
+  const cloneGit = (...args: string[]) => run("-C", cloneDir, ...args);
+  // A commit named only in a reflog needs a protocol v2 fetch by object ID.
+  for (const [label, oid] of [["reviewed commit", commit], ["re-check base", since]] as const) {
+    if (!oid || cloneGit("cat-file", "-e", `${oid}^{commit}`).exitCode === 0) continue;
+    const fetched = cloneGit("-c", "protocol.version=2", "fetch", "-q", "--no-tags", "--no-recurse-submodules",
+      "--no-auto-maintenance", "--no-write-fetch-head", "--", repo, oid);
+    if (fetched.exitCode !== 0) return `Git could not fetch the ${label} ${oid} (${detail(fetched)})`;
+  }
+  const checkedOut = cloneGit("checkout", "-q", "--detach", commit);
+  if (checkedOut.exitCode !== 0) return `Git checkout of ${commit} failed (${detail(checkedOut)})`;
+}
+
+function cancellationReason(signal: AbortSignal): string {
+  const reason: unknown = signal.reason;
+  return reason === "SIGTERM" || reason === "SIGINT" || reason === "SIGHUP" ? `the review was stopped by ${reason}` : "the review was cancelled";
+}
+
 export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutcome> {
   const repo = realpathSync(request.repo), scratch = (request.scratch ?? []).map(dir => dir.replace(/\/+$/, ""));
   const directories = gitDirectories(repo);
@@ -507,9 +539,8 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     } else {
       // An implementation review runs in a private clone of the reviewed commit, with refs of its own.
       cloneDir = join(work, "clone");
-      const clone = Bun.spawnSync(["git", "clone", "-q", "--no-hardlinks", repo, cloneDir], { stdout: "pipe", stderr: "pipe" });
-      const checkout = clone.exitCode === 0 ? Bun.spawnSync(["git", "-C", cloneDir, "checkout", "-q", "--detach", commit], { stdout: "pipe", stderr: "pipe" }) : clone;
-      if (checkout.exitCode !== 0) return { status: "pending", reason: "the private review clone could not be prepared" };
+      const error = prepareReviewClone(repo, cloneDir, commit, request.since);
+      if (error) return { status: "pending", reason: `the private review clone could not be prepared (${error})` };
     }
     // Under the macOS boundary no reviewer process may write what the before-and-after check judges. The
     // profile is built from these resolved paths, after no scratch allow is shown to open a protected one.
@@ -533,21 +564,33 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     const stdout = join(work, "stdout"), stderr = join(work, "stderr");
     mkdirSync(dirname(stdout), { recursive: true });
     const env = reviewerEnvironment(request.env);
+    if (request.signal) {
+      // The clone or export and first snapshots are synchronous. Deliver any queued signal before spawning.
+      await setImmediate();
+      if (request.signal.aborted) return { status: "pending", reason: cancellationReason(request.signal) };
+    }
     let result;
     try {
       const writeDeny = { deny, allow: allows.map(allow => allow.resolved), resolved: true, credentials };
-      result = await runOwnedClient(argv, { cwd: exportDir ?? cloneDir ?? repo, env, stdout, stderr, pidNamespace: namespace, writeDeny },
+      result = await runOwnedClient(argv, { cwd: exportDir ?? cloneDir ?? repo, env, stdout, stderr, pidNamespace: namespace, writeDeny,
+        signal: request.signal },
         { timeout_ms: request.timeoutMs ?? 15 * 60_000, grace_ms: 500, reap_ms: 2_000 });
     } catch (error) { return { status: "pending", reason: `the reviewer command could not start: ${(error as Error).message}` }; }
     const cleanup = request.cleanup ? await request.cleanup(result) : result;
+    const cleanupReason = () => {
+      const unattributed = result.unattributed === "unavailable" ? "this host's processes can't be listed"
+        : result.unattributed && `processes that may be the reviewer's: ${result.unattributed.map(({ pid, program, why }) => `${program} (pid ${pid}, ${why})`).join(", ")}`;
+      const remaining = cleanup.survivors.length ? `surviving PIDs: ${cleanup.survivors.join(", ")}` : unattributed || "group";
+      return `process cleanup could not confirm every reviewer process stopped (${remaining})`;
+    };
+    if (request.signal?.aborted) {
+      const reason = cancellationReason(request.signal);
+      return { status: "pending", reason: cleanup.confirmed ? reason : `${reason}. ${cleanupReason()}.` };
+    }
     const raw = readFileSync(stdout, "utf8");
     const reply = attested ? codexStream(raw).reply : raw;
     if (result.boundary === "marker") return { status: "pending", reason: NO_BOUNDARY, reply: readFileSync(stdout, "utf8") };
-    if (!cleanup.confirmed) {
-      const unattributed = result.unattributed === "unavailable" ? "this host's processes can't be listed"
-        : result.unattributed && `processes that may be the reviewer's: ${result.unattributed.map(({ pid, program, why }) => `${program} (pid ${pid}, ${why})`).join(", ")}`;
-      return { status: "pending", reason: `process cleanup could not confirm every reviewer process stopped (${cleanup.survivors.join(", ") || unattributed || "group"})`, reply };
-    }
+    if (!cleanup.confirmed) return { status: "pending", reason: cleanupReason(), reply };
     const after = snapshot(repo, scratch, "owning"), cloneAfter = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;
     const changed = [...Object.keys(before).filter(key => before[key] !== after[key]),
       ...(cloneBefore && cloneAfter ? Object.keys(cloneBefore).filter(key => cloneBefore[key] !== cloneAfter[key]).map(key => `private clone ${key}`) : [])];

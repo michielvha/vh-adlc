@@ -38,7 +38,7 @@ const same = (a: Operation, b: Operation) => JSON.stringify(a) === JSON.stringif
 
 type Pull = { number: number; head: string; sha: string; repository: string; base: string; merged: boolean };
 /** `lock` is the reason given to `git worktree lock`; `admin` is set only when exactly one admin directory names `<path>/.git`; `pointed` is where a present entry's `.git` leads; `state` names a rebase or bisect in progress. */
-type Worktree = { path: string; head?: string; branch?: string; locked: boolean; lock?: string; prunable: boolean; state: string[]; pointed?: string; admin?: string; problems: string[] };
+export type Worktree = { path: string; head?: string; branch?: string; locked: boolean; lock?: string; prunable: boolean; state: string[]; pointed?: string; admin?: string; problems: string[] };
 
 function object(value: unknown, what: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`unexpected ${what} shape`);
@@ -118,7 +118,7 @@ interface Observation {
 const few = (items: string[]) => items.slice(0, 3).join(", ") + (items.length > 3 ? ` and ${items.length - 3} more` : "");
 const present = (path: string) => { try { lstatSync(path); return true; } catch { return false; } };
 
-function worktrees(checkout: Checkout): Worktree[] {
+export function worktrees(checkout: Checkout): Worktree[] {
   const entries: Worktree[] = [];
   const common = resolve(checkout.root, checkout.git(["rev-parse", "--git-common-dir"]).trim());
   // A relative gitdir, as worktree.useRelativePaths writes, is relative to the admin directory.
@@ -131,7 +131,8 @@ function worktrees(checkout: Checkout): Worktree[] {
     let branch = lines.find(l => l.startsWith("branch refs/heads/"))?.slice(18), pointed: string | undefined, admin: string | undefined;
     const head = lines.find(l => l.startsWith("HEAD "))?.slice(5), state: string[] = [];
     const prunable = flag("prunable"), problems: string[] = [], want = resolve(path, ".git");
-    if (!prunable) {
+    // Of the main checkout it only tells which branch a rebase holds, and that is known when one is checked out.
+    if (!prunable && (entries.length > 0 || !branch)) {
       const found = checkout.call(["-C", path, "rev-parse", "--absolute-git-dir"]);
       pointed = found.code === 0 && found.stdout.trim() ? found.stdout.trim() : undefined;
     }
@@ -192,7 +193,7 @@ function walk(base: string, start: string, skip = new Set<string>(), w: Walk = {
 }
 
 /** Design item 1: every rule that keeps a worktree, and the ignored paths its removal would delete. */
-function inspect(checkout: Checkout, tree: Worktree, trees: Worktree[]): { reasons: string[]; ignored: Ignored[] } {
+export function inspect(checkout: Checkout, tree: Worktree, trees: Worktree[]): { reasons: string[]; ignored: Ignored[] } {
   const reasons = [...tree.problems], ignored: Ignored[] = [];
   if (tree.admin) {
     const refs = checkout.call([`--git-dir=${tree.admin}`, "for-each-ref", "refs/worktree/"]);

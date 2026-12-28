@@ -6,7 +6,15 @@
 // whose output has no conventions_repository. Every call is logged.
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
+
+export function pathWithYamlReader() {
+  // Resolve the reader before the review fixtures replace HOME and XDG_CACHE_HOME.
+  const installer = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/ensure-vh-adlc.sh");
+  const run = Bun.spawnSync(["bash", installer], { stdout: "pipe", stderr: "pipe" });
+  if (run.exitCode !== 0) throw Error(`Could not prepare the YAML reader.\n${run.stderr.toString()}`);
+  return [dirname(run.stdout.toString().trim()), process.env.PATH].join(delimiter);
+}
 
 export function pagesStub(revision = "abc", options: { fail?: boolean; pages?: Record<string, string>; repository?: string } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-pages-"))), log = join(dir, "calls.log"), source = join(dir, "source");

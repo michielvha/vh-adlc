@@ -14,6 +14,7 @@ import { commandLeaves, fileLeaves, foreignInit } from "./scenarios/host";
 
 const repo = resolve(import.meta.dir, "../..");
 const plugin = join(repo, "plugins/vh-adlc");
+const cacheOnly = process.env.VH_ADLC_TEST_INPUTS ? ["--offline"] : [];
 const flat = (text: string) => text.replace(/\s+/g, " ");
 const read = (path: string) => flat(readFileSync(join(plugin, path), "utf8"));
 const oldPin = "0c983f6793bfe35eb96ae95ad0c361c6200af44f";
@@ -33,11 +34,11 @@ const agentsPin = () => pinIn(agentsText(), /vhco-pro\/docs\/blob\/([0-9a-f]{40}
 function resolvedConvention(): string {
   const override = process.env.VH_ADLC_CONVENTION_DOCS;
   if (override) return readFileSync(join(override, "conventions/feature-documents.md"), "utf8");
-  const setup = Bun.spawnSync(["bash", join(plugin, "scripts/ensure-vh-adlc.sh")], { stdout: "pipe", stderr: "pipe" });
+  const setup = Bun.spawnSync(["bash", join(plugin, "scripts/ensure-vh-adlc.sh"), ...cacheOnly], { stdout: "pipe", stderr: "pipe" });
   if (setup.exitCode !== 0) throw new Error("verified cached binary required for proportional review checks");
   const binary = setup.stdout.toString().trim();
   const page = "conventions/feature-documents.md";
-  const run = Bun.spawnSync([binary, "knowledge", "--repo", repo, "--plugin-pin", knowledgePin(), "--page", page], { stdout: "pipe", stderr: "pipe" });
+  const run = Bun.spawnSync([binary, "knowledge", "--repo", repo, "--plugin-pin", knowledgePin(), "--page", page, ...cacheOnly], { stdout: "pipe", stderr: "pipe" });
   const report = JSON.parse(run.stdout.toString());
   if (report.result !== "answered") throw new Error(`knowledge did not answer: ${run.stdout.toString()}`);
   const cache = process.platform === "darwin" ? join(homedir(), "Library", "Caches") : process.env.XDG_CACHE_HOME || join(homedir(), ".cache");

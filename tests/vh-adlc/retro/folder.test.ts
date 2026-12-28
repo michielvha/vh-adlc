@@ -28,6 +28,7 @@ function git(cwd: string, ...args: string[]): void {
 function repository(path: string): string {
   mkdirSync(path, { recursive: true });
   git(path, "init", "-q", "-b", "main");
+  git(path, "config", "maintenance.auto", "false");
   git(path, "commit", "-q", "--allow-empty", "-m", "start");
   return path;
 }
@@ -51,7 +52,7 @@ test("every worktree of one repository resolves to the same report folder under 
 test("worktrees of a bare clone share one folder named after the bare repository", () => {
   const root = scratch(), env = { ...baseEnv, XDG_STATE_HOME: join(root, "state") };
   const source = repository(join(root, "source"));
-  git(root, "clone", "-q", "--bare", source, join(root, "tools.git"));
+  git(root, "clone", "-q", "--bare", "--no-local", source, join(root, "tools.git"));
   git(join(root, "tools.git"), "worktree", "add", "-q", join(root, "first"), "main");
   git(join(root, "tools.git"), "worktree", "add", "-q", "-b", "other", join(root, "second"));
   const first = folder(join(root, "first"), env), second = folder(join(root, "second"), env);
@@ -106,7 +107,7 @@ test("a repository name holding shell syntax or spaces reaches the folder only a
   const root = scratch(), env = { ...baseEnv, XDG_STATE_HOME: join(root, "state") };
   const source = repository(join(root, "source"));
   const hostile = "x$(touch PWNED) `id` y.git";
-  git(root, "clone", "-q", "--bare", source, join(root, hostile));
+  git(root, "clone", "-q", "--bare", "--no-local", source, join(root, hostile));
   const result = folder(join(root, hostile), env);
   const name = result.slice(join(root, "state", "vh-adlc", "retro").length + 1);
   expect(name).toMatch(/^[A-Za-z0-9._-]+-[0-9a-f]{12}\/?$/);
@@ -145,7 +146,7 @@ test("a report folder inside the checkout or its Git directory, directly or thro
 
 test("worktrees of a bare repository whose name ends in a space share one folder (R-29 F-15)", () => {
   const root = scratch(), source = repository(join(root, "source"));
-  git(root, "clone", "-q", "--bare", source, join(root, "demo.git "));
+  git(root, "clone", "-q", "--bare", "--no-local", source, join(root, "demo.git "));
   git(join(root, "demo.git "), "worktree", "add", "-q", "-b", "one", join(root, "one"));
   git(join(root, "demo.git "), "worktree", "add", "-q", "-b", "two", join(root, "two"));
   const env = { ...baseEnv, XDG_STATE_HOME: join(root, "state") };
