@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2. Built, with a live procedure on two hosts. Review R-9 met 7 of 21 criteria. The others have a residual, #497 or #493, by the decision of the owner. R-9 found one fault, fixed in bfbd8a62. No reviewer has seen that fix, so the gate for complete does not pass yet."
+status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2. Built, with a live procedure on two hosts, and released in 0.77.0. Eight of 21 criteria are ticked: seven that review R-9 met, and the update, proven with that release. The others have a residual, #497, by the decision of the owner. R-9 found one fault, fixed in bfbd8a62. The owner had it merged without another review, so the gate for complete does not pass yet."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -601,11 +601,12 @@ It leaves out issue texts, prompts, reports and findings, so its output can be p
       Evidence: review R-8: not verified.
       Residual: https://github.com/michielvha/vh-adlc/issues/497
       Evidence: review R-9: not verified.
-- [ ] AC-27: A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
+- [x] AC-27: A compatible new version on the host is running after the current jobs end, without anyone doing something. An incompatible one is not taken, and `status` says what is needed. A new version that does not start healthy leaves the service on the old one.
       Evidence: review R-7: not verified.
-      Residual: https://github.com/michielvha/vh-adlc/issues/493
       Evidence: review R-8: not verified.
       Evidence: review R-9: not verified.
+      Evidence: on 2026-12-28 an installed service on Ubuntu 24.04, aarch64, went from version 0.76.4 to the release 0.77.0 by itself, after its running job had ended, see T17.
+      Evidence: an incompatible version and one that does not start healthy were not tried with a release. `go test -race ./internal/jobs` at `bfbd8a62` covers the refusal and its reason in `status`. `TestInstallLive` at `6d466e24` covers the return after three failed starts, with real units and stand-ins for the two versions.
 - [ ] AC-28: On a system without all three guarantees proven, `install` and `serve` refuse and no job starts.
       Evidence: `go test -race ./internal/jobs` passes at `6d466e24`, with the refusal cases. The package builds for macOS and Windows.
       Evidence: review R-7: not verified.
@@ -714,7 +715,14 @@ clients and installed services on Linux hosts.
       One fault came out of this: a request to GitHub on B hung for three minutes, and a finished issue kept its running label until the next try. Requests, fetches and pushes have a time limit since `7b40be5d`.
       The owner accepted this line on 2026-12-28, in the coordinating session: "agent jobs: the live proofs are enough where a reviewer cannot repeat them; leave those criteria open with one follow-up issue". That issue is #497. It lists for each criterion what nobody has seen yet.
       Nobody has looked at the window of the app for AC-25 and AC-31. The owner's line does not name that look. It is an open point in #497, and the coordinating session still asks for it.
-      AC-27 follows after the merge. The owner typed on 2026-12-27, in the coordinating session: "agent jobs: test the real update right after the first release". So this task may close without it. AC-27 then stays unticked with a residual that names its follow-up issue until an installed service has taken the first release with jobs.
+      - AC-27, on B on 2026-12-28, after the merge, in local time. The coordinating session did it and reported what it saw.
+        - The service ran a build of `7d31044e` that calls itself 0.76.4, because a build without a version is never replaced. It was put there with `jobs update`, which nobody ran after that.
+        - 05:47:45: a long job was building. 05:48:28: the plugin was updated to 0.62.1, and `ensure-vh-adlc.sh` fetched 0.77.0. 05:48:31: a second issue got the label.
+        - The long job went through two steps and a review on 0.76.4 and was ready at 06:06:32. At 06:06:36 the journal says that a new version takes over, and at 06:06:46 that 0.77.0 serves the repository.
+        - The second issue was building at 06:07:00 on 0.77.0 and ready at 06:07:32. Each issue has one result comment and a clean review.
+        - At the end `status` named 0.77.0 and no newer version. The current binary was 0.77.0 and the previous one 0.76.4. systemd counted one restart, which is the switch.
+        - The only worker was busy when the second issue got its label, so its wait does not show that the service had stopped taking jobs.
+      The owner typed on 2026-12-27, in the coordinating session: "agent jobs: test the real update right after the first release". That was #493.
 - [x] T24 `internal/jobs/codex_test.go`, `internal/jobs/codex.go`, `internal/jobs/job.go`, `internal/jobs/pick.go` - archiving the chats of a job that ended; its tests pass (AC-31)
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04: pass; `VH_ADLC_JOBS_LIVE=1 go test -run 'Live$' ./internal/jobs` with the real Codex 0.180.0, no model: pass. The Codex app itself is T17.
 - [x] T25 `internal/jobs/tidy_test.go`, `internal/jobs/tidy.go`, `internal/jobs/tree.go`, `internal/jobs/command.go` - clearing up in the job's own steps, with a second check; its tests pass (AC-32)
