@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Accepted again by the owner on 2026-12-27 at 530728ff; implementation continues on feat/seo-answer-engine-readiness with T19 to T21, T16 and T17."
+status: complete
+status_description: "Independent Claude Code review R-10 verified all nine criteria at 4845b785. The full Fedora suite passed on that commit."
 issue: null
 branch: feat/seo-answer-engine-readiness
 goal: "A vh-adlc-seo assessment reports whether a site describes its product clearly enough for an answer engine to identify it: its entity markup, its official profiles on other hosts, its machine-readable files and three of their response headers, its user-fetcher access and its answer content, each as a named check with evidence."
@@ -780,6 +780,7 @@ operator.
       Evidence: On 28 December 2026, Claude Code 2.1.358 on sw-dev ran all thirteen native trials against plugin 0.65.0 at `355cd6fc` with curl 8.5.0. All model sessions exited cleanly and were reaped. The original grader accepted eleven runs. It flagged a read of only `XDG_CACHE_HOME` in `missing-page` and missed the relative note ranges in the `limits` coverage gaps. Both regressions failed before the grader fixes and passed afterward. The plugin files were identical across the grader changes. Replay on sw-dev and Fedora at `ea72e74d` passed all 1,161 checks across thirteen recordings. The Fedora copies are under `/tmp/vh-r9-linux-evidence-NeXCyPzq/`. Run `bun tests/vh-adlc/seo-answer-engine/run.ts --grade <batch>` for each of the three `vh-seo-answer-engine-*` directories there.
 - [x] T17 `docs/reference/compatibility.md` - the check of the plugin installed from the candidate commit and the full suite, recorded per platform; the installed files equal the committed ones and `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-09)
       Evidence: The full Fedora 43 suite passed at `c2d53180` with Bun 1.5.0, 5,784 passes, 38 skips and no failures across 329 files. The candidate version moved to 0.65.0 at `355cd6fc`, above 0.64.0 on `origin/main` at `f1d8ba82`. The updated version test failed on the previous manifests and passed once all three changed. On the review host, `diff -qr plugins/vh-adlc /tmp/vh-readiness-fedora-ijNcJEWf-rows/r9-install-zEhtMYBx/plugins/cache/vhco-tools/vh-adlc/0.65.0` checks the private install. The full Fedora rerun on `355cd6fc` stopped after a timeout in the unchanged docs-drift publisher fixture. That fixture passed on its own on Fedora at `ea72e74d` in 23.74 seconds under its existing time limit. The 284 focused tests passed on `ea72e74d`, where the plugin payload matched the tested installation byte for byte.
+      Evidence: The full Fedora 43 suite on `4845b785` finished with 5,788 passes, 38 skips and no failures across 329 files. The unchanged Linux command used Bun 1.5.0, two workers and the 60-second timeout.
 
 ## Open Questions
 
