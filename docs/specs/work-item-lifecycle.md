@@ -374,6 +374,7 @@ content, until somebody deletes it, and is not `clean` before that. Tests: `test
 | 2026-12-28 | R-1 | spec | `bdd608f3f4ed2185ec18b73cbcc8cefff6ab9207` | n/a | n/a | accepted by owner |
 | 2026-12-28 | R-1 | spec | `96bbd46724515edcd7d6b63c59d4ee1a675aa09a` | n/a | n/a | accepted by owner |
 | 2026-12-28 | R-5 | implementation | `27863c7f` | gpt-6.2-sol | procedural | Fourth pass, asked for by the owner: 7 met, 6 not met, 2 not verified; 1 should-fix. |
+| 2026-12-28 | R-1 | spec | `e83f2fc7ee143771df36a815f12a2c1a3318f1bf` | n/a | n/a | accepted by owner |
 
 ### R-1
 
