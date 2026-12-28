@@ -120,15 +120,16 @@ Independent reviews run through Antigravity's generic subagent fallback reading 
 
 ## What the plugin installs
 
-The package's twenty-three skills include the generic `vh-adlc` entry,
-eleven engineering operations and nine content operations. `vh-adlc-blog` drafts articles and promotion
+The package's twenty-five skills include the generic `vh-adlc` entry,
+eleven engineering operations and ten content operations. `vh-adlc-blog` drafts articles and promotion
 copy, `vh-adlc-diagram` draws architecture diagrams, `vh-adlc-docs-impact` reviews
 docs affected by a change, `vh-adlc-docs-drift` audits a documentation corpus,
 `vh-adlc-docs-truth` reviews factual claims, `vh-adlc-retro` runs session retrospectives, `vh-adlc-seo` assesses website search readiness,
-`vh-adlc-handoff` returns a Markdown note for continuing a task in a fresh session, and
-`vh-adlc-deep-dive` provides an optional visual learning conversation about a technical topic.
-The remaining skills are the one coordination operation, `vh-adlc-orchestrate`, and
-`vh-adlc-clean` for host cleanup. The package includes
+`vh-adlc-handoff` returns a Markdown note for continuing a task in a fresh session,
+`vh-adlc-deep-dive` provides an optional visual learning conversation about a technical topic, and
+`vh-adlc-scout` compares an outside source with your project. Scout uses Bun, Git and an authenticated `gh`.
+The remaining skills are the one coordination operation, `vh-adlc-orchestrate`,
+`vh-adlc-jobs` for the list of [agent jobs](../user-guides/agent-jobs.md) and `vh-adlc-clean` for host cleanup. The package includes
 separate feature-reviewer, prose-editor and SEO assessor definitions. Its first operation
 that needs the binary uses the [installer](../../plugins/vh-adlc/scripts/ensure-vh-adlc.sh) to fetch the
 binary version in [vh-adlc.lock.json](../../plugins/vh-adlc/vh-adlc.lock.json).

@@ -16,6 +16,16 @@ The optional cockpit has an in-client Observe view for ChatGPT desktop `26.1123.
 
 Both panes give manual `/compact` guidance. Automatic idle actions require verified owner control, native lifecycle and activity checks, and measured account benefit. Follow the [Session Cockpit evidence](../specs/session-cockpit.md) for the current host qualifications.
 
+## Learning from an outside source
+
+`vh-adlc-scout` ran in Claude Code 2.1.358 and codex-cli 0.170.0 on Linux, in this repository and in one with
+its own documentation index. All seven scenarios met their expected result in Claude Code and six did in Codex.
+In the seventh, Codex left the simplest alternative out of its proposal.
+
+Codex's automatic approval review can refuse the push to the default branch. It did so in one of seven runs.
+Codex then keeps the record as a file, says where it is and publishes it after your answer. macOS, the desktop
+apps and other hosts are untested. See the [evidence](../internal/evidence/scout-operation/README.md).
+
 ## Visual deep dive
 
 The 0.57.0 candidate passed native clean installation, upgrade from 0.56.0, installed-byte comparisons

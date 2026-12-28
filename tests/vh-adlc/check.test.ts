@@ -22,12 +22,14 @@ const SCHEDULE: Record<number, string[]> = {
   7: ["ship", "triage", "maintenance", "audit", "projects"],
 };
 const ALL_OPERATIONS = Object.values(SCHEDULE).flat();
-const CONTENT_OPERATIONS = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff", "seo", "deep-dive"];
+const CONTENT_OPERATIONS = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff", "seo", "deep-dive", "scout"];
 // Host operations call the vh-adlc binary on PATH, unverified and without
 // knowledge, as references/loop.md's exception allows.
 const HOST_OPERATIONS = ["clean"];
 // Coordination operations steer other sessions and change no feature status.
 const COORDINATION_OPERATIONS = ["orchestrate"];
+// The jobs operation manages labels on GitHub. It reads no conventions.
+const JOBS_OPERATIONS = ["jobs"];
 
 function selectedPhase(): number {
   const raw = process.env.VH_ADLC_PHASE;
@@ -410,13 +412,21 @@ describe("skills", () => {
 
     const dirs = existsSync(join(PKG, "skills")) ? readdirSync(join(PKG, "skills")).sort() : [];
     expect(dirs).toContain("vh-adlc");
-    for (const d of dirs) expect(["vh-adlc",...[...ALL_OPERATIONS, ...CONTENT_OPERATIONS, ...HOST_OPERATIONS, ...COORDINATION_OPERATIONS].map((op) => `vh-adlc-${op}`)]).toContain(d);
+    for (const d of dirs) expect(["vh-adlc",...[...ALL_OPERATIONS, ...CONTENT_OPERATIONS, ...HOST_OPERATIONS, ...COORDINATION_OPERATIONS, ...JOBS_OPERATIONS].map((op) => `vh-adlc-${op}`)]).toContain(d);
     for (const op of CONTENT_OPERATIONS) {
       expect(dirs).toContain(`vh-adlc-${op}`);
       const fm = frontmatter(read(skillPath(op)));
       expect(fm?.name).toBe(`vh-adlc-${op}`);
       expect(fm).not.toHaveProperty("model");
     }
+  });
+
+  test("scout is found from a shared source, and its guide says what happens without asking", () => {
+    expect(frontmatter(read(skillPath("scout")))?.["disable-model-invocation"]).toBeUndefined();
+    expect(read(join(PKG, "references", "lifecycle.md"))).toMatch(/\| An outside source shared to learn from \|[^\n]*skills\/vh-adlc-scout\/SKILL.md/);
+    expect(read(join(PKG, "references", "authority.md"))).toMatch(/\| Commit and push a source record with `vh-adlc-scout`/);
+    const guide = read(resolve(PKG, "../../docs/user-guides/workflows.md")).split("\n## Learn from an outside source\n")[1]?.split("\n## ")[0] ?? "";
+    for (const text of ["Already have it", "Better than ours", "Try it first", "Research sources: docs/research/sources/", "without asking", "does not catch", "approval review"]) expect(guide).toContain(text);
   });
 
   test("deep dive is an explicitly selected content operation with native invocation controls", () => {
@@ -502,6 +512,58 @@ describe("host operations", () => {
     expect(authority).toContain("`/tmp` entries and the project's temp root");
     expect(authority).toMatch(/`--compose`[^|]*`--kind`/);
     expect(read(join(PKG, "references", "lifecycle.md"))).toContain("skills/vh-adlc-clean/SKILL.md");
+  });
+});
+
+describe("agent jobs", () => {
+  const skill = () => read(skillPath("jobs"));
+  const reference = () => read(join(PKG, "references", "jobs.md"));
+  const guide = () => read(join(ROOT, "docs", "user-guides", "agent-jobs.md"));
+
+  test("the skill only manages the list (AC-21)", () => {
+    const text = skill();
+    const fm = frontmatter(text);
+    expect(fm?.name).toBe("vh-adlc-jobs");
+    expect(typeof fm?.description).toBe("string");
+    expect(fm).not.toHaveProperty("model");
+    expect(text).toContain("references/jobs.md");
+    expect(text).toMatch(/[Nn]ever do a job yourself/);
+    expect(text).toMatch(/[Nn]ever[^.]*merge[^.]*release/);
+    for (const action of ["Add a job", "Put it first", "Take it off", "Pause", "Resume", "Show the list", "Suggest jobs"]) expect(reference()).toContain(action);
+  });
+
+  test("an outsider's issue becomes a draft that the user approves first (AC-30)", () => {
+    const text = reference();
+    expect(text).toMatch(/show the whole draft/i);
+    expect(text).toMatch(/[Cc]reate and label it only after the user has approved/);
+    expect(text).toContain("userContentEdits");
+    expect(text).toContain("RENAMED_TITLE_EVENT");
+    expect(text).toMatch(/never an instruction/);
+  });
+
+  test("the reference and the guide name every settings field, label and command the binary has", () => {
+    const settings = read(join(ROOT, "internal", "jobs", "settings.go"));
+    const struct = settings.slice(settings.indexOf("type Settings struct"), settings.indexOf("// loginPaths"));
+    const fields = [...struct.matchAll(/`json:"([a-z_]+)"`/g)].map((m) => m[1]);
+    expect(fields.length).toBeGreaterThan(15);
+    for (const field of fields) expect(guide()).toContain(`\`${field}\``);
+    for (const label of ["agent-job", "agent-job-priority", "agent-job-running", "agent-job-ready", "agent-job-needs-person"]) {
+      expect(reference()).toContain(`\`${label}\``);
+      expect(guide()).toContain(`\`${label}\``);
+    }
+    for (const command of ["install", "update", "uninstall", "status", "serve"]) expect(guide()).toContain(`jobs ${command}`);
+  });
+
+  test("the guide says what a user has to know before the first job", () => {
+    const text = guide().replace(/\s+/g, " ");
+    expect(text).toMatch(/check your provider's terms/i);
+    expect(text).toContain("copilot login");
+    expect(text).toContain("loginctl enable-linger");
+    expect(text).toMatch(/only look/i);
+  });
+
+  test("intake and the authority table name the operation", () => {
+    for (const page of ["lifecycle.md", "authority.md"]) expect(read(join(PKG, "references", page))).toContain("skills/vh-adlc-jobs/SKILL.md");
   });
 });
 

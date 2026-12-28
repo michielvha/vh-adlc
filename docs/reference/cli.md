@@ -46,6 +46,7 @@ The work item commands are not in the binary. They are a script in the plugin, r
 | `settings read --stdin` | What value does the YAML settings file on stdin hold? |
 | `env [--sh]` | Where is this project's temp root? Creates it if needed. |
 | `clean [--dry-run] [--older-than <duration>] [--compose] [--kind] [--siblings]` | What did killed runs leave behind? Removes it unless `--dry-run` is given. |
+| `jobs install`, `jobs update`, `jobs uninstall`, `jobs status` and `jobs serve` | Which [agent jobs](../user-guides/agent-jobs.md) run on this host? `status` only reads; the others manage the service. |
 
 `lint` also lists, under `data.uncovered_paths`, the repository files that Scope, Design, the criteria, the
 Test Plan and Tasks name but `covers` leaves out. The list never fails the document: add the files whose
@@ -53,8 +54,8 @@ change can affect the feature. It skips directories, patterns, files cited with 
 files at the repository root or without a lowercase extension, and, outside Tasks, new files under a new
 top-level directory.
 
-Every command above except `settings read`, `env` and `clean` requires
-`--plugin-pin`, a full 40-character lowercase SHA. Those three read no
+Every command above except `settings read`, `env`, `clean` and `jobs` requires
+`--plugin-pin`, a full 40-character lowercase SHA. Those four read no
 conventions, so they need no pin, ignore one if given and report `knowledge: null`.
 Read the current value from [knowledge.md](../../plugins/vh-adlc/knowledge.md).
 `--repo <dir>` selects the repository and defaults to the current directory.
