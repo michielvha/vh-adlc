@@ -119,6 +119,10 @@ Limits:
 - Not handled: a branch rewritten before its merge that nobody recorded as replaced. `status` shows it as open.
 - Not handled: a hand-edited file inside a path the repository lists as disposable. Listing the path says that everything in it can be made again.
 - Not handled: proof of who a chat is or who spoke a recorded word. Every chat on a host runs as the same user, so the program checks what a chat says about itself and keeps the words for you to read.
+- Work items and the branch cleanup need Git 2.36, for a list of worktrees that a line break in a path cannot cut. The other commands keep their floor.
+- Not handled: a file written in the last moment before Git removes a worktree goes with it. A commit made then stays under `refs/vh-adlc/ended/`.
+- Not handled: what a repository's own `remove` command deletes. It never runs for a resource whose `create` did not succeed, but one that deletes something two items share takes it from both, so each item needs an instance of its own.
+- Not handled: on Linux, a process whose folder this user may not read does not count as working in the worktree.
 - Not handled: a second store for owner questions. A question without an issue goes as a comment on the workstream's tracking issue, which gets the label.
 
 ## Design
@@ -138,6 +142,10 @@ Each item has one JSON file on its host, in `${XDG_STATE_HOME:-~/.local/state}/v
 purpose, ending, responsible chat, checkout, worktree, branch, starting commit, chats, resources, a random ID, the pull requests merged earlier under the same branch name, and where set the parent, the item it
 replaces, the pull request or issue it waits for, and the recorded word. Everything Git or GitHub knows is read each time and never written
 there. The file is outside the repository, because it names hosts and paths.
+
+A name proves nothing, because it can be used again. So `start`, `adopt` and the hook put a mark made from the random ID into the worktree's own folder in Git and into the
+branch's Git settings. Git deletes both with the worktree and the branch, and a clone, a copy or a renamed branch has no mark that fits. The item a record replaces
+and its parent are recorded with their ID too.
 
 A script in the plugin does the work, so installing the plugin is enough: `bun <plugin>/scripts/items/cli.ts`. The proof that work
 is merged and the checks that keep a worktree come from `scripts/branches/branches.ts`.
@@ -167,16 +175,18 @@ default branch counts only when the branch's reflog shows a commit made there. S
 and the 7 days that `branches.ts` waits are not needed. A merged pull request also counts when the commits were pushed from another host, but never one that was merged before the item
 began, because a branch name can be used twice.
 
-`finish` reads everything it needs before it removes anything: the proof, the state of the worktree, and the chats. A failed read keeps
-the whole item. Then it writes the proven ending and its commit into the record, so a run that was cut off goes on without the branch. That proof holds for that commit only: when the branch has another
-one by then, the proof starts over, and Git deletes the branch only while it is still at the proven commit. After that it goes through these steps, and each can be repeated. A failure stops there, and the record keeps the rest.
+`finish` reads everything it needs before it removes anything: the marks, the proof, the state of the worktree, the chats, and the branch and open pull requests on GitHub.
+One function decides, and it needs a positive answer for each thing the item owns. A read that failed or was cut short, a mark that does not fit and a field the program does not know keep
+the whole item. Then it writes the ending and its commit into the record, so a run that was cut off goes on without the branch. A merge on record is proven again by every
+run; only a person's word is kept, for that commit. After that it goes through these steps, looks at the marks and the commit again before each, and can repeat each. A failure stops there, and the record keeps the rest.
 
 1. **Chats.** A Codex chat without a running turn is archived with `codex archive`, and its place in the archive is checked. A Claude chat is named
    with the exact ID for the archive tool. While a chat runs, the item stops here.
-2. **Resources.** The repository's `remove` command of each resource. It is always run, also when an earlier run did it already.
+2. **Resources.** Local files are saved first, because a `remove` command can take them. Then the repository's `remove` command of each resource that is on record as made. One that went
+   leaves the record.
 3. **Worktree.** Kept when it has changed or untracked files, a process inside, or any other reason in `branches.ts`. Ignored files the
    repository lists go with it; for the others see Q1. Otherwise it is unlocked and removed with plain `git worktree remove`; a refusal locks it again.
-4. **Branch.** A merged branch is deleted locally and on GitHub under the present rules. A dropped or replaced one is first kept under
+4. **Branch.** A merged branch is deleted locally and on GitHub. On GitHub only at the proven commit, at the last commit of the merged pull request, or at one that this host pushed itself. A dropped or replaced one is first kept under
    `refs/vh-adlc/ended/<name>/<commit>`. `finish` prints the `git branch` command that brings it back. These refs are never removed.
 5. **Record.** The file goes when nothing is left. While a Claude chat is not recorded as archived, the record stays with only that chat and the item's name, owner, purpose, proof and checkout in it, and
    `finish --archived` removes it.
@@ -196,7 +206,8 @@ safe to repeat; `disposable`, the ignored paths that may go; `max_running`, defa
 new ones.
 
 The resource commands run in a temporary copy of those `scripts`, taken from the same commit as the settings. So neither the item's branch nor a changed
-main checkout can bring its own version of a script. They get `VH_ADLC_REPO`, the main checkout, `VH_ADLC_ITEM` and `VH_ADLC_WORKTREE`.
+main checkout can bring its own version of a script. They get `VH_ADLC_REPO`, the main checkout, `VH_ADLC_ITEM`, `VH_ADLC_WORKTREE` and `VH_ADLC_ITEM_ID`.
+A resource is pending until its `create` succeeds. When that fails it leaves the record; when it was cut off, `finish` keeps the item until somebody asks for it again.
 
 ### Hooks
 
@@ -206,7 +217,7 @@ main checkout can bring its own version of a script. They get `VH_ADLC_REPO`, th
 | --- | --- |
 | `SessionStart` | In a worktree of an adopted repository: adds the chat to the item, or registers the worktree with the ending `chat`. Tells the chat its item and purpose, and whether another live chat works there |
 | `PostToolUse`, after `gh pr merge` or `git push` | If this chat is responsible for items, starts `finish --ready --hosts` in the background |
-| `Stop` | If this chat is responsible for items or belongs to one: when a finished one is still open and the chat can do something about it, refuses once and names the exact command. It never refuses twice in one turn |
+| `Stop` | If this chat is responsible for items or belongs to one: when a finished one is still open and the chat can do something about it, refuses once and names the exact command. It never refuses twice in one turn; the second time it starts the cleanup in the background |
 
 `SessionStart` and `Stop` also start `finish --ready` in the background for the items of the same responsible chat. So after a merge in the
 browser, a chat that was already open cleans up at the end of its next turn, whatever it did in that turn. Items of a chat that is gone wait in `status` until another chat takes them over. In a repository without the settings file, or a chat without items, a hook says nothing and ends.
