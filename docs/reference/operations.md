@@ -162,6 +162,8 @@ Measures an issue, failure or question against the live tree and reports. It nev
 | It changes | Nothing by default. On request, or with `findings_document: always`, it writes a findings document under the analysis folder and can file a short linked issue. |
 | It stops | At its verdict: act now, track (with what would change it) or reject. |
 
+See [investigate a problem](../user-guides/investigating-a-problem.md).
+
 ## Codebase care
 
 ### vh-adlc-triage
@@ -175,7 +177,7 @@ Verifies backlog issues against source and observed checks, ranks ready work and
 | It changes | An uncommitted local report. Comments, labels, closures and new issues happen only after you approve the exact batch, and each published verdict needs proof from the [confined controller](../../plugins/vh-adlc/references/triage-boundary.md). |
 | It stops | After the report. It never implements the issues it ranks. |
 
-Optional settings live in `.vh-adlc/triage.yaml`; see the [triage settings](../../plugins/vh-adlc/references/triage-settings.md).
+See [triage a backlog](../user-guides/triaging-a-backlog.md). Optional settings live in `.vh-adlc/triage.yaml`; see the [triage settings](../../plugins/vh-adlc/references/triage-settings.md).
 
 ### vh-adlc-maintenance
 
@@ -216,7 +218,7 @@ Inventories a cross-repository GitHub Project and recommends next work.
 | It changes | Nothing, unless you approve an exact batch of issue additions or single-select field updates by its digest. |
 | It stops | Before any board, view or schema change, issue edit, deletion or merge. A card grants no work authority. |
 
-See the [projects reference](../../plugins/vh-adlc/references/projects.md).
+See [plan with GitHub Projects](../user-guides/planning-with-github-projects.md) and the [projects reference](../../plugins/vh-adlc/references/projects.md).
 
 ## Documentation and content
 
@@ -339,7 +341,7 @@ Turns a session into the orchestrator for a workstream of sub-sessions.
 | It changes | Work items: it starts them, and ends finished ones with their chats, resources, worktrees and branches. Dated comments on issues. No feature status. |
 | It stops | When the host has no room or `max_running` is reached, and for every scope, acceptance, rule, merge or release decision. |
 
-See [orchestration](../concepts/orchestration.md).
+See [orchestrate many sessions](../user-guides/orchestrating-sessions.md) for how to run it, and [orchestration](../concepts/orchestration.md) for its rules.
 
 ### vh-adlc-jobs
 
@@ -376,6 +378,8 @@ prevented.
 | You give | The request, or later the news that a proposal was applied or declined. |
 | It changes | It shows a ranked report in the conversation and saves only a small structured record, so later runs can see what recurs. |
 | It stops | After the report. It applies none of its proposals. |
+
+See [run a retrospective](../user-guides/running-a-retrospective.md).
 
 A bare "what went wrong in this session?" gets a question back: a retrospective, or an investigation of a
 product defect.

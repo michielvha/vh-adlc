@@ -12,6 +12,8 @@ sessions without losing their work. What it starts is a [work item](#work-items)
 databases, worktree and branch end together when the work is done. Each sub-session still runs its own operations and gates.
 The orchestrator changes no feature status itself.
 
+To start one, follow [orchestrate many sessions](../user-guides/orchestrating-sessions.md).
+
 ```mermaid
 flowchart TB
   owner([You]) <-->|batched questions,<br/>your answers| orch[Orchestrator session]

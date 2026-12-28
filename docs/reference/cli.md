@@ -11,9 +11,10 @@ invoke the plugin's operations; direct CLI use is useful when inspecting a resul
 or integrating the checks into another tool.
 
 The binary answers mechanical questions and prints a JSON report. It does not
-edit feature documents, fetch Git refs, or run the agent workflow. Two commands
-act on the host: `env` creates a project's temp root and `clean` removes what a
-project's killed runs left behind.
+edit feature documents, fetch Git refs, or run the agent workflow. Three commands
+act on the host: `env` creates a project's temp root, `clean` removes what a
+project's killed runs left behind, and `cockpit` serves the optional
+[Session Cockpit](../get-started/installation.md#optional-session-cockpit) for a Codex chat.
 
 ## Get the binary
 
@@ -83,6 +84,17 @@ mapping keys sorted, and reports `knowledge: null`. It refuses anything outside
 its strict subset of YAML with `malformed`, `data: null` and one
 `settings-invalid` finding. The finding gives a fixed reason and, when known, a
 line number. It never holds text from the file.
+
+## Session Cockpit
+
+`cockpit` belongs to the separate **vh-adlc-cockpit** plugin and does not follow the report format or the exit
+codes below. It takes no pin.
+
+| Command | Does |
+| --- | --- |
+| `cockpit <codex://threads/ID>` | Shows the chat with that deep link, and prints the address to open. |
+| `cockpit --events-dir <directory> hooks-config` | Prints the project hook definitions for live activity, for you to review. |
+| `cockpit --help` | Lists the options. |
 
 ## Host cleanup
 
