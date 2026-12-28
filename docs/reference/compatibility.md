@@ -183,7 +183,7 @@ cleared. The handover applies only when the conventions the receiving checkout r
 needs `vhco-pro/docs` revision `bde4301` or later; on an older pin the session asks the owner. The plugin's
 fallback pin moves to that revision.
 
-Plugin 0.62.0 adds [work items](../concepts/orchestration.md#work-items), which end themselves after a merge, and shortens the orchestration procedure from
+Plugin 0.64.0 adds [work items](../concepts/orchestration.md#work-items), which end themselves after a merge, and shortens the orchestration procedure from
 83 rules to 48.
 
 From this version the plugin runs commands by itself, through three hooks: when a chat starts, after a shell command, and when a chat ends its turn. In a

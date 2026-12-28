@@ -192,7 +192,7 @@ and remind an agent that forgot. They need [Bun](https://bun.sh/) on the `PATH` 
 | When | What runs |
 | --- | --- |
 | A chat starts | In a linked worktree, the chat is told which work item it is in. A worktree without a record gets one, if the repository uses work items. Then the cleanup starts in the background |
-| A shell command with `gh pr merge` or `git push` has run | The cleanup starts in the background, also on the other hosts you listed. After any other shell command the hook ends at once |
+| A shell command with `gh pr merge` or `git push` has run | The cleanup starts in the background, also on the other hosts you listed. After any other shell command the hook ends at once, without starting Bun |
 | A chat ends its turn | If finished work is left that this chat is responsible for, the chat is asked once to end it. Otherwise the cleanup starts in the background |
 
 The cleanup is `finish --ready`. It handles only items of the same responsible chat, and only when their work is proven merged. A worktree
@@ -201,10 +201,15 @@ Codex chats, runs the `remove` commands of the settings, and deletes the worktre
 unmerged commits or a running process. `~/.local/state/vh-adlc/items/hook.log` holds what it did.
 
 A repository without `.vh-adlc/items.yaml` on its default branch has no work items, so the hooks change nothing there.
+They still run. On a Linux host, the hook after a shell command took 7.5 ms at the median, of which 3 ms is starting a shell, and about 40 ms when the
+command or its output holds "push" or "merge". At the start of a chat and the end of a turn it is about 40 ms too.
+
+A hook that fails changes nothing for the agent: it still gets the result of its command. A hook that hangs is stopped after 10 seconds, and the agent
+waits that long.
 
 - **Claude Code** runs them once the plugin is installed.
 - **Codex** skips them until you trust them. Open Codex, type `/hooks`, read the three commands of **vh-adlc** and press `t` to trust them. Codex asks
-  again after each update of the plugin, because its files changed.
+  again after each update of the plugin, because its files changed. Codex 0.179.0 loads the hooks; 0.172.0 does not.
 
 To switch them off:
 

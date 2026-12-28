@@ -1,5 +1,5 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { finish, finishReady } from "../../../plugins/vh-adlc/scripts/items/finish";
 import { items, readItem, writeItem, type Chat } from "../../../plugins/vh-adlc/scripts/items/item";
@@ -154,10 +154,36 @@ test("a repository without the settings file gets nothing, and a hook that fails
 });
 
 test("on a host without Bun every hook ends quietly", () => {
-  setup();
+  setup(); const few = join(f.dir, "few"); mkdirSync(few); for (const name of ["sh", "cat"]) symlinkSync(Bun.which(name)!, join(few, name));
   for (const groups of Object.values(wired)) for (const group of groups) for (const entry of group.hooks) {
-    const r = Bun.spawnSync(["/bin/sh", "-c", entry.command], { env: { PATH: "/nowhere", CLAUDE_PLUGIN_ROOT: plugin }, stdin: Buffer.from("{}"), stdout: "pipe", stderr: "pipe" });
+    const r = Bun.spawnSync(["/bin/sh", "-c", entry.command], { env: { PATH: few, CLAUDE_PLUGIN_ROOT: plugin }, stdin: Buffer.from('{"tool_input":{"command":"git push"}}'), stdout: "pipe", stderr: "pipe" });
     expect([r.exitCode, r.stdout.toString(), r.stderr.toString()]).toEqual([0, "", ""]);
+  }
+});
+
+test("a shell command that merges and pushes nothing does not start Bun, in any repository", () => {
+  setup(false); begin("one"); const started = join(f.dir, "started"), bun = join(f.dir, "bin/bun");
+  writeFileSync(bun, `#!/bin/sh\necho x >> "${started}"\nexec "${process.execPath}" "$@"\n`); chmodSync(bun, 0o755);
+  const after = (command: unknown, more = {}) => { const r = hook("PostToolUse", { tool_name: "Bash", tool_input: { command }, ...more }, "nobody"); expect(r).toMatchObject(silent); };
+  for (const command of ["ls", "git status", "gh pr view 1", undefined]) after(command);
+  after("ls", { tool_response: { stdout: "x".repeat(3_000_000) } });
+  expect(existsSync(started)).toBe(false);
+  // Every command that the hook acts on still reaches it, however it is written.
+  const all = ["git push", "gh pr merge 1", "gh  pr\n merge", "cd /elsewhere && git -C x push origin main", `echo "$'\\ é" && git push`];
+  for (const command of all) after(command);
+  expect(readFileSync(started, "utf8").split("\n")).toHaveLength(all.length + 1);
+});
+
+test("a hook that fails, or whose plugin folder is gone, ends without output and without an error", () => {
+  setup(); const bun = join(f.dir, "bin/bun");
+  for (const code of [1, 2, 134]) {
+    writeFileSync(bun, `#!/bin/sh\ncat > /dev/null\necho broken >&2\nexit ${code}\n`); chmodSync(bun, 0o755);
+    for (const event of ["SessionStart", "PostToolUse", "Stop"]) expect(hook(event, { tool_input: { command: "git push" } })).toMatchObject({ code: 0, out: "" });
+  }
+  // An update removes the folder of the old version while a chat still runs its hooks.
+  for (const groups of Object.values(wired)) for (const { hooks: [entry] } of groups) {
+    const r = Bun.spawnSync(["sh", "-c", entry!.command], { env: { ...process.env, CLAUDE_PLUGIN_ROOT: join(f.dir, "gone") }, stdin: Buffer.from('{"tool_input":{"command":"git push"}}'), stdout: "pipe", stderr: "pipe" });
+    expect([r.exitCode, r.stdout.toString()]).toEqual([0, ""]);
   }
 });
 
