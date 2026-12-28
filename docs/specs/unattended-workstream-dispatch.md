@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2. Built, with a live procedure on two hosts. Review R-8 met 7 of 21 criteria. The others have a residual, #497 or #493, by the decision of the owner. No reviewer has seen the fixes after R-8, so the gate for complete does not pass yet."
+status_description: "Accepted by the owner on 2026-12-28 at 6f2431c2. Built, with a live procedure on two hosts. Review R-9 met 7 of 21 criteria. The others have a residual, #497 or #493, by the decision of the owner. R-9 found one fault, fixed in bfbd8a62. No reviewer has seen that fix, so the gate for complete does not pass yet."
 issue: https://github.com/michielvha/vh-adlc/issues/320
 branch: feat/unattended-workstream-dispatch
 goal: "A coding agent, Codex first, works through labelled GitHub issues on one or more hosts, without a chat that has to stay open."
@@ -727,7 +727,12 @@ clients and installed services on Linux hosts.
       Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04 at `f1f9ca56`: pass. The tests for AC-23 and AC-32 failed on the code before it; the one for AC-14 passed there too.
       Evidence: Claude Code 2.1.358 ran without a network against a stand-in for its API that answered the verdict as Haiku. The usage totals counted all of it for Opus, the model asked for. The reader of `f1f9ca56` returned Haiku. The events of review R-8 itself, from Copilot CLI, give `gpt-6.2-sol` with the new reader.
       Evidence: the coordinating session ran `TestReviewLimitsLive` at `f1f9ca56` on Fedora with the real Copilot CLI: pass, with `claude-opus-5.6` as the author. The reader takes that name only from the message that holds the answer. The log leaves out the message itself.
-      No reviewer has seen `f1f9ca56`.
+      Review R-9 looked at `f1f9ca56`.
+- [x] T29 `internal/jobs/job.go`, `internal/jobs/serve.go`, `internal/jobs/tidy.go`, `internal/jobs/serve_test.go`, `internal/jobs/github_test.go` - what review R-9 found: the chats and the worktree that an earlier job left are still named, and the chats are still archived, after a new job on the issue lost its claim, was refused or got no worktree; its tests pass (AC-14, AC-32)
+      Evidence: `go test -race ./internal/jobs` on Ubuntu 24.04 at `bfbd8a62`: pass. On the code before it the new test for AC-32 failed for the lost claim, and also for a refused job and one without a worktree, which the review had not named.
+      Evidence: AC-14 needed no change in the code. GitHub gives times in whole seconds, so two labels in one second are one request. The test now shows that the later one decides who asked, that the newest text is judged, and that the issue is taken once.
+      Not handled: a label set again in the same second as the first one but after the worker's last reading would wait until somebody sets it again. A worker makes several requests to GitHub in between, so this needs all of them within that second.
+      No reviewer has seen `bfbd8a62`.
 
 ## Open Questions
 
