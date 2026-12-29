@@ -1101,7 +1101,7 @@ describe("answer-engine observations procedure", () => {
   test("AC-05 describes the three free export types and their limits", () => {
     const measured = flat(section(raw(SEO), "### Measured visibility"));
     for (const phrase of [
-      "Search Console generative AI performance report", "AI-referral export", "Crawler-log export",
+      "Search Console generative AI performance report", "AI-referral export", "crawler-log export",
       "reported referrer host", "whether the source verified the crawler", "historical export",
     ]) {
       expect(measured).toContain(phrase);

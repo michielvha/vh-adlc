@@ -427,6 +427,32 @@ limited conclusion.
 
 When the adapter lists Google Search Console, Bing Webmaster Tools or Bing AI Performance exports, record source, property or host, engine or surface, period, country, language, device, filters and export path. Mark unavailable dimensions as `null` in JSON with an explicit reason; never report missing data as zero or assign a country from an English answer. Keep clicks, impressions, index verdicts, referrals, provider estimates and AI citation counts separate.
 
+Read each listed export as a historical export under [Exports](#exports). Use the
+exported source path and date with each reported value. Do not query these
+sources live.
+
+For a Search Console generative AI performance report, record the property,
+period and the report's own exported metrics and dimensions. It samples Google's
+AI features and cannot be compared directly to another provider's figures.
+[Google Search Console generative AI reports](https://developers.google.com/search/blog/2026/06/gen-ai-performance-reports)
+
+For an AI-referral export from site analytics or a CDN, record its source, period,
+reported referrer host, landing page, and visits or sessions. A referrer is the
+source's record of a visit, not independent proof of where the visit came from
+or a citation. Assistants and apps often send no referrer. Last checked
+2026-12-29. Use `www.google.com` and documented local Google domains as examples
+of Google Search referrer hosts. A Google referrer alone does not identify an AI
+answer. A `chatgpt.com` campaign source is a separate signal from the HTTP
+referrer. Treat other referrer hosts as unverified. [Google Search traffic in analytics and logs](https://developers.google.com/search/docs/monitor-debug/identify-google-search-traffic/)
+
+For a crawler-log export from a server or CDN, record the source, period,
+user-agent token, path, request count, and whether the source verified the crawler.
+A user-agent token alone can be spoofed. Requests count fetches, not answers.
+[Perplexity crawler verification](https://docs.perplexity.ai/docs/resources/perplexity-crawlers)
+
+Name each missing export kind in `## Owner handoff` as a coverage gap and tell
+the owner which report or log to export.
+
 ### Campaign attribution
 
 Read the adopter's campaign records and dated exports, if available. Match the
@@ -451,6 +477,29 @@ paid API as part of assessment.
 Accept owner-supplied answer exports or an explicitly authorized provider interface under current owner approval. Record exact prompt, branded or unbranded classification, provider, exposed model or product label (or `unknown`), timestamp, search or browsing mode, language, exposed locale (or `unknown`), cited URLs, whether the brand or product was mentioned, and completed versus failed counts. Never infer a fixed prompt suite from a domain; the owner supplies or approves the suite.
 
 Compare two dated citation runs only when prompts, provider surface, language, locale and search mode match, noting any change in exposed model identity or coverage. Keep mismatched runs separate without a comparative improvement claim. Report citation frequency only within that sample using its completed denominator, never as a universal rank or causal proof that a site repair changed placement.
+
+### Prompt sheet
+
+Write `prompt-sheet.md` in the run directory when the adapter supplies a brand
+name and no owner-approved prompt suite. Propose only these prompts: `What is
+<brand>?`; each supplied category query and reader question as given; `What
+are the alternatives to <brand>?`; and `<brand> vs <that product>` for each
+product named in a supplied category query. Mark each prompt `proposed, not
+approved`.
+
+Include an empty table with these columns: prompt, branded or unbranded,
+provider surface, product or model label, date and time, search mode, language,
+locale, brand mentioned, cited URLs, completed or failed. Leave every row for
+the owner and put these instructions below the headings:
+
+1. Run each prompt once per assistant in a fresh conversation with search on.
+2. Fill in one row for each answer.
+3. List the filled file in the adapter as an owner-approved prompt suite with results.
+
+Point to the sheet in `## Owner handoff`. If no brand is supplied, write no
+sheet and say that it needs a brand name in the adapter. On a later run, read a
+filled sheet only if the adapter lists it, and treat its rows as citation
+observations under the existing rules.
 
 ### Content opportunity
 
