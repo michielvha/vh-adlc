@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised on 2026-12-29 without the running-slot changes; the advisory review of the revision is pending"
+status_description: "Revised on 2026-12-29 without the running-slot changes; its advisory review R-2 is applied, the owner's acceptance is next"
 issue: null
 branch: feat/orchestration-relay-and-stop-rules
 goal: "An orchestrator's workstream no longer loses turns to a forwarded result the receiver already had, a message that contradicts a brief, a session stopped by a limit that nobody reports, or an acceptance nobody is sure who records."
@@ -37,11 +37,13 @@ The fix is wording. A message that delivers a result says which sessions already
 only to the others. A brief changes only by a message that names the old rule and states the new one; a wider
 scope or an exception to a rule still needs your decision. A worker keeps its handoff file current, so a
 sudden stop leaves it behind. Each status pass reads the host's record of every session and tells you once
-about a stopped one. While a worker has work, the orchestrator keeps one wake-up scheduled, at most two hours
-ahead, where the host can do that.
+about a stopped one. Where the host can do it, the orchestrator keeps one wake-up scheduled: at most two hours
+ahead while a worker has work, and otherwise at the time a stopped worker's limit resets.
 
 The session that hears your acceptance records it, as you decided on 2026-12-25 (Q1: C). For a feature nobody
-has claimed yet, that can be the orchestrator. A claimed feature is accepted in its own session.
+has claimed yet, that can be the orchestrator. A claimed feature is accepted in its own session. In a
+repository that reserves features, the session that goes on after the orchestrator recorded your acceptance
+still needs your approval to take the reservation over.
 
 On 2026-12-29 you dropped the changes to how running sessions are counted, because the program now refuses to
 start one above the limit. This revision also gives the wake-up its two hours: the rule that set the time
@@ -52,8 +54,8 @@ makes the orchestrator read its conversation again. A stop is still noticed only
 a stopped orchestrator only by you where no wake-up fires. The checks below test the wording; none shows that
 a session follows it.
 
-Nothing is built. Accepting this document authorises building it on its feature branch; merging and releasing
-stay separate.
+Nothing is built. The advisory review of this revision had four findings, and all four are applied. Accepting
+this document authorises building it on its feature branch; merging and releasing stay separate.
 
 ### Background
 
@@ -122,6 +124,7 @@ Out of scope, by name:
   S-83 keeps its present words, and #310 is not settled by this feature.
 - A watcher, a command or a setting.
 - #295, checks after a merge, which has its own draft (`post-merge-watch-example.md`).
+- A shortcut for a reservation the orchestrator holds after it recorded an acceptance. The existing transfer applies.
 - Requests still in flight when the orchestrator acts on a work item, such as a test run on a commit that is
   merged meanwhile. It happened once and cost one cancelled request.
 - Not handled: a live scenario on a supported host, as in the earlier orchestration features.
@@ -155,9 +158,9 @@ sentence with that ID; the others are new. S-92 is not used.
 
 **Status pass** (`## Status pass`):
 
-- S-93: Each status pass reads the host's own record of every live sub-session, records each stopped one in the workstream ledger with the host's message and any reset time it gives, and reports each stop to the owner once.
-- S-94: A stopped sub-session keeps its work item and is not suspended until the owner's recorded word or the host's own record shows the cause gone, which the orchestrator then treats as a cleared blocker; restarting, recreating or archiving it stays under the rules for pending and failed sessions.
-- S-96: While a sub-session has runnable work and no pause applies, the orchestrator keeps one wake-up scheduled for its next status pass, at most two hours ahead, where the host can schedule one, and checks that it was registered.
+- S-93: Each status pass reads the host's own record of every live sub-session, records each stopped one in the workstream ledger with the kind of stop and any reset time but without copying the host's message, and reports each stop to the owner once.
+- S-94: A stopped sub-session keeps its work item and is not suspended; when the owner's recorded word or the host's own record shows the cause gone, the orchestrator treats that as a cleared blocker, but with no free slot it leaves the session open and checks again at the next status pass; restarting, recreating or archiving it stays under the rules for pending and failed sessions.
+- S-96: Where the host can schedule a wake-up, no pause applies and no active Goal already continues the work, the orchestrator keeps one scheduled for its next status pass, at most two hours ahead while a sub-session has runnable work and otherwise only at a known reset time of a stopped one, and checks that it was registered.
 
 **Suspending** (`## Suspending`):
 
@@ -171,21 +174,27 @@ sentence with that ID; the others are new. S-92 is not used.
 ### How the rules fit together
 
 Stops. S-93 adds one read to the status pass: why a session is idle or failed. A record that cannot be read is
-unknown, as the status pass already says, and a stop is reported once, not at every pass. S-94 does not let the
-orchestrator restart anything. It messages the same session, and only when the owner said the cause is gone or
-the host shows it, because the last error by itself does not show that a limit was reset. From there the
-present S-83 applies unchanged: the orchestrator checks the running-session limit, then tells the session to
-continue or suspends it. S-73 suspends a session without runnable work after two passes; S-94 excepts a stopped
-one, which cannot answer a request for its handoff.
+unknown, as the status pass already says, and a stop is reported once, not at every pass. The ledger gets the
+kind of stop, such as a spend limit, and the reset time. The host's message is free text that can hold a link or
+a key, and a ledger can be a public issue, so it stays in the host's record. S-94 does not let the orchestrator
+restart anything. It messages the same session, and only when the owner said the cause is gone or the host shows
+it, because the last error by itself does not show that a limit was reset.
+
+From there the present S-83 applies: the orchestrator checks the running-session limit and tells the session to
+continue. S-94 differs from it in one case. With no free slot S-83 suspends the session, and the reference does
+not suspend a failed one, whose last turn still shows the error until it runs again. So S-94 leaves it open for
+the next pass. S-94 is also the exception to S-73, which suspends a session without runnable work after two passes.
 
 Handoffs. S-95 reuses the handoff of S-75 and its file of S-76, with the same check that the directory is
 ignored, and adds only when it starts and when it is refreshed. A session that may not write keeps none. S-73
 now suspends a sub-session as soon as its one operation is finished, so S-95 matters while that operation runs.
 
-Wake-ups. S-96 covers the workstream that only waits, which has no other reason for a pass since S-18 was
-retired. Two hours is the interval S-18 had. The wake-up replaces the one before it, ends when no sub-session
-has runnable work, and yields to a paused Goal. Each one makes the orchestrator read its conversation again,
-which is why the rule asks for no shorter interval.
+Wake-ups. S-96 covers the time in which the orchestrator only waits for its workers, which has no other reason
+for a pass since S-18 was retired. Two hours is the interval S-18 had. When the only thing left is a stopped
+session, one wake-up at the reset time is enough; without a known reset time the owner, who was told of the stop,
+says when it can go on. The wake-up replaces the one before it and yields to a paused Goal, and an active Goal
+that the host continues already brings the pass. Each wake-up makes the orchestrator read its conversation again,
+so the rule asks for no shorter interval.
 
 Briefs. S-91 covers all three reported cases. The orchestrator may re-sequence and re-scope within what
 the owner already allowed. A wider scope, a merge instruction and an exception to a hook rule are the
@@ -202,7 +211,12 @@ writer: when the document's reservation is held by another session, the row wait
 reports it. The grant covers the commit. Pushing it needs the authority the repository asks for any commit of
 the orchestrator's own, as the Decision boundary already says. The session that continues the feature then runs
 `vh-adlc gate planned`, which reads the row from the document, and moves the status on a pass; it relies on
-nothing a peer told it. S-24 stays: the dated record on the issue is for the reader and changes no status.
+nothing a peer told it. It needs that commit in its own checkout first. S-24 stays: the dated record on the issue
+is for the reader and changes no status.
+
+In a repository that uses reservations, the writer entry makes the orchestrator the holder, and the session that
+continues would get `held`. It first takes the reservation over as `references/authority.md` (Transfer a
+reservation) describes, with the owner's approval for that transfer. This feature adds no shortcut.
 
 ### The authority row
 
