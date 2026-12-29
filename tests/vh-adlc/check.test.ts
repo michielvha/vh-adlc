@@ -760,11 +760,13 @@ describe("README", () => {
 // docs/specs/orchestration-cleanup-rules.md is read last and does the same.
 // docs/specs/work-item-lifecycle.md then retires the rules a program enforces or nobody needs any more: its
 // table names them, and their text must be gone from the reference.
+// docs/specs/session-context-rules.md replaces S-79 after the session hygiene document.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
 const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
 const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
 const SESSION_HYGIENE_SPEC = join(ROOT, "docs", "specs", "orchestration-session-hygiene.md");
 const CLEANUP_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-cleanup-rules.md");
+const CONTEXT_RULES_SPEC = join(ROOT, "docs", "specs", "session-context-rules.md");
 const WORK_ITEMS_SPEC = join(ROOT, "docs", "specs", "work-item-lifecycle.md");
 const WORK_ITEMS_GLOSSARY = join(ROOT, "docs", "internal", "maintenance", "orchestration-work-items.md");
 const WORKER_READY_AMENDMENT = join(ROOT, "docs", "internal", "maintenance", "orchestration-visible-workers.md");
@@ -816,7 +818,7 @@ function specSection(text: string, heading: string): string {
 function requiredSentences(): SentenceHistory {
   const superseded = [LEGACY_ASK_FIRST];
   const merged: RequiredSentence[] = [];
-  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, WORKER_READY_AMENDMENT, CLEANUP_RULES_SPEC]) {
+  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, CONTEXT_RULES_SPEC, WORKER_READY_AMENDMENT, CLEANUP_RULES_SPEC]) {
     const list = sentencesFrom(spec);
     const dupes = duplicateIds(list);
     if (dupes.length > 0) throw new Error(`duplicate required sentence IDs: ${dupes.join(", ")}`);
@@ -1112,6 +1114,21 @@ describe("workstream orchestration reference", () => {
     const withoutS85 = reference.replace(text("S-85"), "");
     expect(withoutS85).not.toBe(reference);
     expect(missingSentences(withoutS85, sentences)).toEqual(["S-85"]);
+  });
+
+  test("the session context rules replace S-79 under Suspending, and its former wording is gone (session context AC-02)", () => {
+    const listed = sentencesFrom(CONTEXT_RULES_SPEC);
+    expect(listed.map((s) => s.id)).toEqual(["S-79"]);
+    const rule = listed[0];
+    expect(rule.section).toBe("## Suspending");
+    expect(sentences.find((s) => s.id === "S-79")).toEqual(rule);
+    expect(misspelledSentences(reference, listed)).toEqual([]);
+    const former = sentencesFrom(SESSION_HYGIENE_SPEC).find((s) => s.id === "S-79");
+    if (!former) throw new Error("Missing former S-79");
+    expect(history.superseded).toContainEqual(former);
+    expect(normalise(reference)).not.toContain(normalise(former.text));
+    expect(sentenceViolations(`${reference}\n## Elsewhere\n\n${former.text}\n`, history))
+      .toEqual({ missing: [], superseded: [former] });
   });
 
   test("the clean-up rules are in their sections with exact spelling (clean-up rules AC-01)", () => {
@@ -1593,7 +1610,6 @@ describe("session hygiene follow-up after R-2", () => {
 
 // Session context rules (docs/specs/session-context-rules.md). The loop section's exact sentences come from that
 // document, so the reference cannot drift from them without a test failing.
-const CONTEXT_RULES_SPEC = join(ROOT, "docs", "specs", "session-context-rules.md");
 const LOOP_REFERENCE = join(PKG, "references", "loop.md");
 const SESSION_HEADING = "## Keep a session to one job";
 

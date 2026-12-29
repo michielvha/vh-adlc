@@ -230,7 +230,10 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
 - [x] T3 `plugins/vh-adlc/references/loop.md` - the section `Keep a session to one job` in the words of Design; T2 passes (AC-01)
       Evidence: `bun test tests/vh-adlc/check.test.ts` gives 125 pass, 1 fail; the session case passes, with its reworded copy
       failing as it should. The failure is the version check, which T8 satisfies.
-- [ ] T4 `tests/vh-adlc/check.test.ts` - this document added to the list `requiredSentences` reads after the session-hygiene document, its IDs exactly S-79, the former S-79 superseded and the exact-line check moved to the new line; fails on the current reference (AC-02)
+- [x] T4 `tests/vh-adlc/check.test.ts` - this document added to the list `requiredSentences` reads after the session-hygiene document, its IDs exactly S-79, the former S-79 superseded and the exact-line check moved to the new line; fails on the current reference (AC-02)
+      Evidence: `bun test tests/vh-adlc/check.test.ts` on the unchanged reference fails the new case and nine other sentence
+      cases, which all report S-79 as missing. The exact-line check for S-79 needed no edit: the session hygiene case reads
+      the latest wording of each ID, so it moved to the new line by itself.
 - [ ] T5 `plugins/vh-adlc/references/orchestrate.md` - S-79 replaced under Suspending; T4 passes (AC-02)
 - [ ] T6 `tests/vh-adlc/check.test.ts` - the guide section case: heading once under Orchestration, with links to the analysis and the script; fails on the current guide (AC-03)
 - [ ] T7 `docs/user-guides/configuring-a-repository.md` - the section `Hold a ceiling on session size`, written after the manual procedure of the Test Plan has run, with the client version it was seen on or the sentence that none was verified; T6 passes and the procedure's result is recorded as evidence (AC-03)
