@@ -307,6 +307,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | R-1 | spec | `ee07953a` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI: 11 should-fix, 2 nit. |
 | 2026-12-25 | R-1 | spec | `22a581b2` | n/a | n/a | accepted by owner |
+| 2026-12-29 | R-2 | spec | `cc27e294` | gpt-6.2-sol | procedural | Advisory scoped pass on the revision without the running-slot changes, run by hand through the Copilot CLI because the Codex allowance was used up, in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call: 4 should-fix. |
 
 ### R-1
 
@@ -401,3 +402,32 @@ WHERE: Context — Background
 EVIDENCE: The cited line ranges in `plugins/vh-adlc/references/orchestrate.md` support the existing slot and owner-answer wording, but “a handoff is written only when the orchestrator asks for a suspension” is too broad. The same reference accepts a handoff or state report for taken-over work (:357) and requires a stale orchestrator's handoff (:322). The local record corroborates the #310 slot discrepancy and the broader #191 relay problem, but not the draft's universal recurrence claim.
 PROPOSAL: Describe the missing piece as a current worker handoff when a turn ends without warning. Attribute the incident details and recurrence to the reported workstreams.
 
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, S-93; AC-01
+EVIDENCE: S-93 directs the orchestrator to write the host's error message into the ledger. The ledger can be a public GitHub issue (`plugins/vh-adlc/references/orchestrate.md:17`). Host error text is free-form, and `plugins/vh-adlc/references/authority.md:125-130` prohibits publishing credentials and signed URLs. The required wording does not distinguish a private diagnostic from text safe for the issue's readers.
+PROPOSAL: Record the stop category, a summary safe for the ledger's audience, and the reset time when safe to share. Leave the raw diagnostic in the host record.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, S-02, S-97 and Acceptance; AC-02
+EVIDENCE: The revised flow checks whether someone else holds the reservation before the orchestrator writes the acceptance row, but omits what happens afterward. Writer entry can create a persistent reservation for the orchestrator, and a different session then receives `held` (`plugins/vh-adlc/scripts/ownership/entry.ts:205-223`). Even if the acceptance commit is visible and `gate planned` passes, that session cannot write the status until writer authority is transferred.
+PROPOSAL: Keep Q1 option C and state how the continuing session obtains the acceptance commit and, where required, an owner-authorized reservation transfer before changing status.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, S-94 and Stops; AC-01 and AC-07
+EVIDENCE: The revised Stops paragraph sends a recovered worker through unchanged S-83. If the owner confirms the limit reset, the last turn can still be marked failed until the worker runs again. With no free slot, S-83 says to suspend it, while the existing Suspending rules expressly forbid suspending a failed session (`plugins/vh-adlc/references/orchestrate.md:76,197,209-210`).
+PROPOSAL: Keep the current slot count and limit check. State that if the cause has cleared but the worker still cannot be suspended under the existing rules, the orchestrator records the cleared blocker and leaves the worker open for rechecking.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Owner summary; Design, S-96 and Wake-ups; AC-01
+EVIDENCE: The design says S-96 covers a workstream that only waits, but S-96 ends the wake-up when no worker has runnable work. The reference defines runnable work as a step the worker can take now (`plugins/vh-adlc/references/orchestrate.md:27`). If the only worker hits a spend limit, the pass that reports the stop can also be the last pass, even on a host that can wake the orchestrator to check the reset.
+PROPOSAL: Keep the two-hour bound and honor pauses, but keep one native wake-up while an unfinished item has a stop or reset that another status pass can recheck. State when the host's existing Goal continuation already provides that pass.
