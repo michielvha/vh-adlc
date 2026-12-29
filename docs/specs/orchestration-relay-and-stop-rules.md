@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised on 2026-12-29 without the running-slot changes; its advisory review R-2 is applied, the owner's acceptance is next"
+status_description: "Revised on 2026-12-29 without the running-slot changes and with rare wake-ups; the review R-2 is applied, the owner's acceptance is next"
 issue: null
 branch: feat/orchestration-relay-and-stop-rules
 goal: "An orchestrator's workstream no longer loses turns to a forwarded result the receiver already had, a message that contradicts a brief, a session stopped by a limit that nobody reports, or an acceptance nobody is sure who records."
@@ -37,8 +37,9 @@ The fix is wording. A message that delivers a result says which sessions already
 only to the others. A brief changes only by a message that names the old rule and states the new one; a wider
 scope or an exception to a rule still needs your decision. A worker keeps its handoff file current, so a
 sudden stop leaves it behind. Each status pass reads the host's record of every session and tells you once
-about a stopped one. Where the host can do it, the orchestrator keeps one wake-up scheduled: at most two hours
-ahead while a worker has work, and otherwise at the time a stopped worker's limit resets.
+about a stopped one. Where the host can do it, the orchestrator schedules one wake-up for the time a stopped worker's
+limit resets. On a host that does not report a stopped worker by itself, it also checks at most once every eight
+hours while a worker has work.
 
 The session that hears your acceptance records it, as you decided on 2026-12-25 (Q1: C). For a feature nobody
 has claimed yet, that can be the orchestrator. A claimed feature is accepted in its own session. In a
@@ -46,8 +47,9 @@ repository that reserves features, the session that goes on after the orchestrat
 still needs your approval to take the reservation over.
 
 On 2026-12-29 you dropped the changes to how running sessions are counted, because the program now refuses to
-start one above the limit. This revision also gives the wake-up its two hours: the rule that set the time
-between passes has gone since you accepted the first version.
+start one above the limit. Wake-ups are rare on purpose. After an hour of rest a host
+has usually dropped its cache, so every wake-up pays for the orchestrator's whole conversation again. The price is
+that a silent stop can go unseen for up to eight hours where the host does not report it.
 
 The cost is eight sentences every orchestrator reads, small writes to the handoff file, and a wake-up that
 makes the orchestrator read its conversation again. A stop is still noticed only at the next status pass, and
@@ -104,7 +106,10 @@ Measured at `58ad02e9`; line numbers without a file are in `plugins/vh-adlc/refe
 
 Native feature check: a scheduled wake-up is a host feature, a scheduled message or task in the session's
 own harness. The rule uses it where it exists and adds nothing where it does not. Reading a session's
-record is the host's own session tool.
+record is the host's own session tool. Claude Code's own tool for starting a
+session on another host says that, where enabled, the starting session gets a turn when the new session's turn fails
+or its worker restarts (tool description read on 2026-12-29; not yet seen to fire). Where that works, S-96 schedules
+no periodic check.
 
 ## Scope
 
@@ -160,7 +165,7 @@ sentence with that ID; the others are new. S-92 is not used.
 
 - S-93: Each status pass reads the host's own record of every live sub-session, records each stopped one in the workstream ledger with the kind of stop and any reset time but without copying the host's message, and reports each stop to the owner once.
 - S-94: A stopped sub-session keeps its work item and is not suspended; when the owner's recorded word or the host's own record shows the cause gone, the orchestrator treats that as a cleared blocker, but with no free slot it leaves the session open and checks again at the next status pass; restarting, recreating or archiving it stays under the rules for pending and failed sessions.
-- S-96: Where the host can schedule a wake-up, no pause applies and no active Goal already continues the work, the orchestrator keeps one scheduled for its next status pass, at most two hours ahead while a sub-session has runnable work and otherwise only at a known reset time of a stopped one, and checks that it was registered.
+- S-96: Where the host can schedule a wake-up, no pause applies and no active Goal already continues the work, the orchestrator keeps at most one scheduled, at the known reset time of a stopped sub-session or, while a sub-session has runnable work and the host does not itself tell the orchestrator when one stops, no sooner than eight hours ahead, and checks that it was registered.
 
 **Suspending** (`## Suspending`):
 
@@ -190,11 +195,13 @@ ignored, and adds only when it starts and when it is refreshed. A session that m
 now suspends a sub-session as soon as its one operation is finished, so S-95 matters while that operation runs.
 
 Wake-ups. S-96 covers the time in which the orchestrator only waits for its workers, which has no other reason
-for a pass since S-18 was retired. Two hours is the interval S-18 had. When the only thing left is a stopped
-session, one wake-up at the reset time is enough; without a known reset time the owner, who was told of the stop,
-says when it can go on. The wake-up replaces the one before it and yields to a paused Goal, and an active Goal
-that the host continues already brings the pass. Each wake-up makes the orchestrator read its conversation again,
-so the rule asks for no shorter interval.
+for a pass since S-18 was retired. S-18 had two hours. Eight replace them, because the
+[usage analysis](../internal/analysis/session-usage-2026-12-25.md) found that a session left for more than an hour
+writes its whole context to the cache again, and that such returns were 15 percent of the weighted usage. A worker
+reports when it finishes, so the check is needed only for a silent stop. Where the host reports that itself, no
+check is scheduled. A stopped session with a known reset time gets one wake-up at that time; without one the owner,
+who was told of the stop, says when it can go on. The wake-up replaces the one before it and yields to a paused
+Goal, and an active Goal that the host continues already brings the pass.
 
 Briefs. S-91 covers all three reported cases. The orchestrator may re-sequence and re-scope within what
 the owner already allowed. A wider scope, a merge instruction and an exception to a hook rule are the
