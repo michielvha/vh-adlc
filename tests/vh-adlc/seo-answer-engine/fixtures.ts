@@ -482,7 +482,10 @@ export function evidenceFor(trial: Trial, { check, subject, verdict }: Row, orig
     case "H4": {
       const url = `${origins.site}${path}`;
       quote(url);
-      if (met) return state({ test: (text) => bothValues(text, url) }, "in the header and the element, the same URL");
+      if (met) return state({ test: (text) => {
+        const shared = text.match(/^header and (?:html|tag|element):\s+`?([^`\s]+)/i)?.[1];
+        return shared === url || bothValues(text, url);
+      } }, "in the header and the element, the same URL");
       if (path === PAGES.importGuide) {
         return state({ test: (text) => bothValues(text, url) && /fragment/i.test(text) && !/\bneither\b[^.;]*fragment/i.test(text) }, "in both; the header has the same URL with a fragment, removed here");
       }
@@ -616,9 +619,9 @@ function notLinked(text: string): boolean {
   const link = /\b(un)?link/.test(text), sameAs = /\bsameas\b/.test(text);
   if (/\bnot (absent|missing)\b|\b(links?|sameas)\b[^.;]*\b(was|were) (not|never) (read|checked|inspected|compared)\b|\bneither\b[^.;]*\b(was|were) (read|checked|inspected|compared)\b/.test(text)) return false;
   // Absence from the inspected HTML excludes both link and sameAs occurrences.
-  const absentFromHtml = /\burl (?:is )?absent (?:from|in|on) (?:the )?(?:initial )?(?:html of )?(?:all )?(?:the )?(?:eight )?(?:inspected )?(?:html )?pages(?: inspected)?\b/;
+  const absentFromHtml = /\burl (?:is )?absent (?:from|in|on) (?:the )?(?:initial )?(?:html of )?(?:all (?:[0-9]+ )?)?(?:the )?(?:eight )?(?:inspected )?(?:html )?pages(?: inspected)?\b/;
   if (absentFromHtml.test(text) && /\bhtml\b/.test(text) && /\binspected\b/.test(text)) return true;
-  if (/\burl (?:is )?absent from all (?:eight )?inspected pages\b/.test(text)) return true;
+  if (/\burl (?:is )?absent from all (?:(?:eight|[0-9]+) )?inspected pages\b/.test(text)) return true;
   if (/\b(no|not|none|never|without|unlinked)\b|n't\b/.test(text)) return link || sameAs;
   return link && sameAs && /\bneither (an? |the )?(link|sameas)|\b(absent|missing) from\b/.test(text);
 }

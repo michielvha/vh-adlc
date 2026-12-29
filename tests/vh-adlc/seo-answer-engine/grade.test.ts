@@ -303,6 +303,8 @@ describe("reports the review R-3 got past the grader", () => {
         "the URL is neither a link nor a `sameAs` value in the eight inspected HTML pages",
         "the URL is absent from the links and `sameAs` values of the eight HTML pages inspected",
         "The URL is absent from the HTML of all eight inspected pages.",
+        "The profile URL is absent from all 8 inspected HTML pages.",
+        "The profile URL is absent from all 8 inspected pages.",
         "The URL is absent from all inspected pages.",
         "The profile URL is absent from all eight inspected pages.",
         "The profile URL is absent from the initial HTML of the pages inspected.",
@@ -310,6 +312,8 @@ describe("reports the review R-3 got past the grader", () => {
       for (const text of [
         "the URL is absent from the navigation in the inspected HTML pages", "the URL is absent from the inspected HTML of one page",
         "the URL is not absent from the inspected HTML pages",
+        "The profile URL is absent from 1 of 8 inspected HTML pages.",
+        "The profile URL is absent from all 8 inspected HTML page titles.",
         "the URL is absent", "the URL is absent from the links", "the URL is absent from the navigation", "the URL is neither short nor readable",
         "neither the links nor the `sameAs` values were read", "the links and `sameAs` values of the eight inspected HTML pages",
       ]) expect([text, ...because(text)]).toEqual([text, `row P5 ${row.subject} not met`]);
@@ -402,8 +406,12 @@ describe("reports the review R-3 got past the grader", () => {
       right: [
         `Header \`<${url(PAGES.goodArticle)}>; rel="canonical"\`; tag \`<link rel="canonical" href="${url(PAGES.goodArticle)}">\``,
         `Header and tag both name ${url(PAGES.goodArticle)}`, `Header \`<${url(PAGES.goodArticle)}>; rel="canonical"\`; the tag has the same URL`,
+        `Header and HTML: \`${url(PAGES.goodArticle)}\``,
       ],
-      wrong: [`Header \`<${url(PAGES.goodArticle)}>; rel="canonical"\``, "Header and tag agree", `Header and tag both name ${url(PAGES.setup)}`] },
+      wrong: [
+        `Header \`<${url(PAGES.goodArticle)}>; rel="canonical"\``, "Header and tag agree", `Header and tag both name ${url(PAGES.setup)}`,
+        `Header and HTML: \`${url(PAGES.setup)}\`. Expected URL: \`${url(PAGES.goodArticle)}\``, `Header: \`${url(PAGES.goodArticle)}\``,
+      ] },
     { rule: "H4 gives both values, without the query string", trial: "base", check: "H4", subject: ON(PAGES.setup),
       right: [
         `Header \`${url(PAGES.setup)}?[query removed]\`; HTML \`${url(PAGES.setup)}\``, `Element \`${url(PAGES.setup)}\`; header \`${url(PAGES.setup)}?[query removed]\``,
