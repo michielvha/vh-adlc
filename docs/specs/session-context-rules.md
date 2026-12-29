@@ -24,9 +24,9 @@ covers:
 
 # Plan: Session context rules
 
-One section of three rules in the loop reference, one replaced sentence in the orchestration reference, a
-guide section on the host's own ceiling, and the measurement script with a test. No command, no gate and no
-loop setting changes.
+One section of three rules in the loop reference, two replaced sentences in the orchestration reference, a
+resume that runs one step, a guide section on the host's own ceiling, and the measurement script with a test. No
+command, no gate and no loop setting changes.
 
 ## Context
 
@@ -43,9 +43,10 @@ hours are 88 percent of the weighted usage.
 
 This feature writes three rules into the loop reference. Do one bounded job per session and start the next
 job in a fresh one. Before a wait you know will be long, hand off through the path that already exists
-instead of leaving the session open. While working, wait in one call and keep output short. One sentence of
-the orchestration reference is replaced so that an owner question follows the same suspension rule as every
-other wait. A sub-session reports a long wait at once, and is suspended when that rule says so.
+instead of leaving the session open. While working, wait in one call and keep output short. Two
+sentences of the orchestration reference are replaced: a sub-session that has finished its one operation is
+suspended at once so that the next step starts fresh, and an owner question follows the same suspension rule as
+every other wait. A sub-session reports a long wait at once, and is suspended when that rule says so.
 
 Saying "continue" changes most for you. Today resume runs one step after another in the same session until it
 needs you. From now on it runs one step, ends, and gives you the exact command for the next one, which you
