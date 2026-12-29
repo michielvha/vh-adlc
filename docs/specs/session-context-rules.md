@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Reopened after implementation review R-3: AC-01 was not met, because resume runs several operations in one session."
+status_description: "Revised after implementation review R-3 and advisory review R-4; waits for the owner to accept it."
 issue: null
 branch: feat/session-context-rules
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
@@ -11,6 +11,8 @@ covers:
   - docs/reference/operations.md
   - docs/reference/compatibility.md
   - docs/concepts/how-the-loop-works.md
+  - docs/concepts/orchestration.md
+  - docs/user-guides/orchestrating-sessions.md
   - docs/user-guides/configuring-a-repository.md
   - docs/internal/evidence/session-usage/measure.py
   - tests/vh-adlc/session-usage.test.ts
@@ -47,8 +49,8 @@ other wait. A sub-session reports a long wait at once, and is suspended when tha
 
 Saying "continue" changes most for you. Today resume runs one step after another in the same session until it
 needs you. From now on it runs one step, ends, and gives you the exact command for the next one, which you
-start in a fresh session. Under an orchestrator nothing changes for you: it gets that next step and starts the
-fresh session itself.
+start in a fresh session. Under an orchestrator you start nothing: it closes the finished session at once and
+starts the next step in a fresh one, unless that step needs your answer, your acceptance or your request to ship.
 
 Nothing enforces the rules. The host has its own setting that compacts a conversation at a chosen size; the
 guide says where that setting is and gives a pilot value of 400,000 tokens. A session
@@ -114,7 +116,7 @@ Today's text:
 In scope:
 
 - A section `Keep a session to one job` in the loop reference with the three rules in Design.
-- S-79 of the orchestration reference replaced.
+- S-73 and S-79 of the orchestration reference replaced.
 - `vh-adlc-resume` runs one step and ends, where it ran step after step until it needed the owner.
 - The capacity section of the loop reference sends a long wait to the new rules.
 - A section in the configuration guide on the host's compaction ceiling.
@@ -156,16 +158,24 @@ costs more the longer a session has run. Then three rules, each exactly these se
 A closing sentence: `None of this is a new authority: a fresh session passes the feature writer entry and the handoff rule like any other, and a job that is not finished is not handed over because of its size.`
 
 A job is finished at the operation's own report. Within implement that is the end of the operation, not each
-task: the tasks of one feature are one job, and the host's ceiling bounds it.
+task: the tasks of one feature are one job, and the host's ceiling bounds it. A check that an operation's own
+procedure asks for is part of that operation: when ship finds the implementation review stale, the new review it
+obtains is part of ship, and ship goes on in the same session.
 
 The capacity section before it says to report each blocked line to the owner `and wait for them to free space or
 load`. Those words become `. Work goes on once they have freed space or load; a long wait follows [Keep a session to one job](#keep-a-session-to-one-job)`.
 
 ### The resume skill
 
-In `skills/vh-adlc-resume/SKILL.md`, the sentence that starts `Carry on step by step` is replaced by exactly:
+In `skills/vh-adlc-resume/SKILL.md`, the sentence that starts `Carry on step by step` is replaced by this text:
 
-`Run that one step, then end the session's work: run `+"`next`"+` once more and report what it names, with the exact command that starts it in a fresh session. An orchestrated sub-session reports the same to its orchestrator.`
+```text
+Run that one step, then end the session's work: run `next` once more and report what it names. When it names
+an operation that needs nothing from the owner first, give the exact command that starts it in a fresh
+session. For an owner decision, an owner acceptance or `ship`, say what the owner has to do and give no
+command that presumes it. For `none`, say that nothing is left. An orchestrated sub-session sends the same
+report to its orchestrator.
+```
 
 Reading where the feature stands and running that one step count as one job. The table above the sentence keeps
 its stops for the owner. Fresh sessions cost a restart: in the measurement a session holds 76,000 tokens at its
@@ -177,7 +187,7 @@ first call and about 196,000 once it has read its working set, and the next step
 ### Telling operators
 
 This breaks a habit: one "continue" no longer carries a feature through several steps. The commit that changes
-resume has the subject `feat(vh-adlc): resume runs one step, then names the next for a fresh session`, because the
+resume has the subject `feat(vh-adlc): resume runs one step; start each next step in a fresh session`, because the
 release changelog is built from commit subjects. `docs/reference/compatibility.md` gains a short section for plugin
 0.66.0 that states the change and the action: start each next step in a fresh session with the command resume prints.
 
@@ -185,19 +195,27 @@ release changelog is built from commit subjects. `docs/reference/compatibility.m
 
 ### Required sentences
 
-S-79 replaces the sentence with that ID. It is stated exactly in the reference, on one line, under the
-section its heading names.
+S-73 and S-79 replace the sentences with those IDs. Each is stated exactly in the reference, on one line, under
+the section its heading names.
 
 **Suspending** (`## Suspending`):
 
+- S-73: Suspend a sub-session as soon as it has reported its one operation finished and its work item has a next step that needs nothing from the owner first, and any other once it has had no runnable work at two status passes in a row or for 24 hours, whichever comes first, unless the project procedure sets another `Suspend after`; waiting on another work item's merge, an owner answer, an exclusive resource's turn or a plugin release all count.
 - S-79: An owner question joins the batched owner questions and the status pass table at once, and its sub-session is suspended like any other session without runnable work, under the rule above.
 
-"The rule above" is S-73 with the project's `Suspend after`. Nothing else in the reference changes: no new
-ID, no change to Close-out, and nothing about the orchestrator's own session.
+"The rule above" is S-73 with the project's `Suspend after`. The first half of S-73 is new. Without it a
+sub-session that finished `tasks`, with `implement` ready to run, would not count as idle, and a fresh session
+could not take the feature over without the owner. Suspending it first makes the existing orchestration handover
+apply, with every check that handover already has, so no authority changes. The glossary row `Runnable work` gains
+the sentence `A sub-session that has reported its one operation finished has none.` Nothing else in the reference
+changes: no new ID, no change to Close-out, and nothing about the orchestrator's own session.
+
+`docs/concepts/orchestration.md`, `docs/user-guides/orchestrating-sessions.md` and the configuration guide say in
+their own words that a sub-session is also suspended as soon as its one operation is finished.
 [Orchestration relay and stop rules](orchestration-relay-and-stop-rules.md) adds sentences to the same section
-without touching S-79. This feature is implemented first, because that document rewrites S-20, S-71 and S-84,
+without touching S-73 or S-79. This feature is implemented first, because that document rewrites S-20, S-71 and S-84,
 which the [work item lifecycle](work-item-lifecycle.md) has since retired, and it needs a revision before
-anyone can build it. That revision then starts from the S-79 wording above.
+anyone can build it. That revision then starts from the wording above.
 
 ### The guide
 
@@ -234,8 +252,9 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
 - [ ] AC-01: The loop reference has the section `Keep a session to one job` after the capacity section, with
       the three rules and the closing sentence in the words Design gives, and nothing in the reference
       exempts an operation from them.
-- [ ] AC-02: The orchestration reference states S-79 as Design gives it under Suspending, the earlier S-79
-      wording is gone, and no sentence there says that an owner question always suspends its sub-session.
+- [ ] AC-02: The orchestration reference states S-73 and S-79 as Design gives them under Suspending, their
+      earlier wording is gone, no sentence there says that an owner question always suspends its sub-session,
+      and the two orchestration guides and the configuration guide agree with S-73.
 - [ ] AC-03: The configuration guide's section `Hold a ceiling on session size` names a Claude Code setting
       only together with the client version it was seen to take effect on and the value 400,000, or says
       that none was verified, and links the analysis and the script.
@@ -254,13 +273,13 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Two parts. `tests/vh-adlc/check.test.ts`: the heading stands once in `references/loop.md` after `## Check host capacity before any fan-out`, and each of the three rule texts and the closing sentence stands once inside that section; it fails on the reference at `ef792b46` and on a section with one rule reworded. A written read-through by the implementation reviewer of `references/loop.md`, whose capacity section must send a long wait to these rules, and of the spec, tasks, implement, review and ship skills: no sentence tells an operation to continue with another job in the same session or to keep a session open for a long wait; a sentence such as "implement continues with the next feature in the same session" fails it. |
-| AC-02 | `tests/vh-adlc/check.test.ts`: this document is added to the list `requiredSentences` reads, after the session-hygiene document; the parsed IDs of this document are exactly S-79; the active S-79 is this wording and stands under `## Suspending`; the former S-79 is in the superseded list and absent from the reference; the existing exact-line check for S-79 is updated to the new line. It fails on the reference at `ef792b46`. A read-through of `## Suspending` by the implementation reviewer: no other sentence says an owner question suspends at once. |
+| AC-01 | Two parts. `tests/vh-adlc/check.test.ts`: the heading stands once in `references/loop.md` after `## Check host capacity before any fan-out`, and each of the three rule texts and the closing sentence stands once inside that section; it fails on the reference at `ef792b46` and on a section with one rule reworded. A written read-through by the implementation reviewer of `references/loop.md`, whose capacity section must send a long wait to these rules, and of the spec, tasks, implement, review and ship skills, where the stale review ship obtains counts as part of ship: no sentence tells an operation to continue with another job in the same session or to keep a session open for a long wait; a sentence such as "implement continues with the next feature in the same session" fails it. |
+| AC-02 | `tests/vh-adlc/check.test.ts`: this document is added to the list `requiredSentences` reads, after the session-hygiene document; the parsed IDs of this document are exactly S-73 and S-79; the active wording of each is this one and stands under `## Suspending`; the former wording of each is in the superseded list and absent from the reference; the existing exact-line checks are updated. It fails on the reference at `ef792b46`. A read-through by the implementation reviewer of `## Suspending`, the handover in `references/authority.md` and the three guides: no other sentence says an owner question suspends at once, and in the case where an orchestrated sub-session has finished `tasks` on a claimed feature and `implement` is next, the texts lead to suspension, archive and a fresh session without an owner question, while a next step of owner acceptance or `ship` leads to an owner question. |
 | AC-03 | `tests/vh-adlc/check.test.ts`: the heading stands once under Orchestration and the section links `session-usage-2026-12-25.md` and `measure.py`. A written manual procedure, recorded in the criterion's evidence: on a supported Claude Code version, set the documented setting to 200,000 and see a session compact near that size, where the same client and model without the setting does not, or read the value in use from the host; then set 400,000, and name the setting and that version in the guide; when it cannot be observed, the guide says none was verified. A read-through fails a guide that names a setting without a version. |
 | AC-04 | `tests/vh-adlc/session-usage.test.ts`: writes three JSON Lines transcripts (one repeats a request ID, one has a 90-minute gap, each tool input holds the marker `MARK-IN` and each tool result `MARK-OUT`), runs `python3 -I` on the script with `--root`, and asserts exit 0, `sessions: 3`, the call count with the repeated request counted once, the four class totals, `calls after more than 60 minutes idle: 1`, and that neither marker is in the output. `python3` is required: the test fails when it is missing. |
 | AC-05 | The existing parity case in `tests/vh-adlc/check.test.ts` holds the three manifests equal. A recorded one-time check compares `plugins/vh-adlc/plugin.json` at the head with the same file at the merge base with `origin/main`: the minor is one above and the patch is zero, and an unreadable base fails it. It is no permanent case, because on `main` it would compare the version with itself. |
-| AC-06 | `tests/vh-adlc/check.test.ts`: the new resume sentence stands once under `## Continue` of the skill and `Carry on step by step` is gone; it fails on the skill at `3806d8a8`. A read-through by the implementation reviewer of the resume skill, the operations reference and the concept page: a sentence such as "then run the step after it" fails it. The rule's effect on a live session is not tested. |
-| AC-07 | `tests/vh-adlc/check.test.ts`: the compatibility reference has one section that names plugin 0.66.0, `vh-adlc-resume` and a fresh session. A recorded `git log --format=%s` of the feature branch shows the subject. |
+| AC-06 | `tests/vh-adlc/check.test.ts`: the new resume text stands once under `## Continue` of the skill and `Carry on step by step` is gone; it fails on the skill at `3806d8a8`. A read-through by the implementation reviewer of the resume skill, the operations reference and the concept page: a sentence such as "then run the step after it" fails it. The reviewer also applies the text to five results of `next`: `implement` gives a command, and `owner decision`, `owner acceptance`, `ship` and `none` give none. The rule's effect on a live session is not tested. |
+| AC-07 | `tests/vh-adlc/check.test.ts`: the compatibility reference has one section that names plugin 0.66.0 and `vh-adlc-resume`, and the implementation reviewer confirms that it tells operators to start each next step in a fresh session. A recorded `git log --format=%s` of the feature branch shows the subject on the commit that changes the skill. |
 
 ## Tasks
 
@@ -302,10 +321,11 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
       failing files were run at `3806d8a8` (163 fail). Names that failed only on this tree were rerun with the bump
       committed, and the 18 that still differed all passed when run one at a time. `scout/moved.test.ts` fails on the base
       too; main has its fix.
-- [ ] T10 `tests/vh-adlc/check.test.ts` - the resume case and the compatibility case; both fail on the current files (AC-06, AC-07)
-- [ ] T11 `plugins/vh-adlc/references/loop.md` - the capacity section sends a long wait to the new rules; `bun test tests/vh-adlc/check.test.ts` shows no failure except the two cases of T10 (AC-01)
-- [ ] T12 `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `docs/reference/operations.md`, `docs/concepts/how-the-loop-works.md`, `docs/reference/compatibility.md` - resume runs one step, and the three pages say so, in one commit with the subject Design gives; T10 passes and `git log --format=%s` is recorded (AC-06, AC-07)
-- [ ] T13 `docs/specs/session-context-rules.md` - merge `origin/main`, repeat the version comparison of AC-05 against the new merge base, and run `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/session-usage.test.ts tests/vh-adlc/scout/moved.test.ts` with no failure (AC-01 to AC-07)
+- [ ] T10 `tests/vh-adlc/check.test.ts` - the resume case, the compatibility case and the case that holds this document's IDs at S-73 and S-79; all fail on the current files (AC-02, AC-06, AC-07)
+- [ ] T11 `plugins/vh-adlc/references/loop.md` - the capacity section sends a long wait to the new rules; `bun test tests/vh-adlc/check.test.ts` shows no failure except the cases of T10 (AC-01)
+- [ ] T12 `plugins/vh-adlc/references/orchestrate.md`, `docs/concepts/orchestration.md`, `docs/user-guides/orchestrating-sessions.md`, `docs/user-guides/configuring-a-repository.md`, `tests/vh-adlc/check.test.ts` - S-73 replaced, the glossary sentence added, the three guides in agreement and the guide's pinned text updated; the sentence cases pass (AC-02)
+- [ ] T13 `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `docs/reference/operations.md`, `docs/concepts/how-the-loop-works.md`, `docs/reference/compatibility.md` - resume runs one step, and the three pages say so, in one commit with the subject Design gives; the other cases of T10 pass and `git log --format=%s` is recorded (AC-06, AC-07)
+- [ ] T14 `docs/specs/session-context-rules.md` - merge `origin/main`, repeat the version comparison of AC-05 against the new merge base, and run `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/session-usage.test.ts tests/vh-adlc/scout/moved.test.ts` with no failure (AC-01 to AC-07)
 
 ## Open Questions
 
