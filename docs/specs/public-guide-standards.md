@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after advisory review R-1; waits for a check of the changes and the owner's acceptance."
+status_description: "Revised after advisory reviews R-1 and R-2; waits for the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/518
 goal: "New diagrams in public guides and articles are draw.io diagrams with icons and outlines, and published examples show versions that were looked up on the day they were handed over."
 covers:
@@ -63,11 +63,20 @@ Two things to know before you accept:
   unless this repository's instructions say otherwise.
 
 This is built after the other pending change to the same article instructions, on images that could not be
-viewed ([issue 204](https://github.com/michielvha/vh-adlc/issues/204)). Nothing is built yet. One
-independent review raised nine points, and the text now covers all but half of one: an edit you save while the
-writer works belongs to issue 204. The planned checks are
-tests of the instruction text and one live trial that writes two short guides. Acceptance authorizes
-building this on a feature branch. Merging and releasing need their own approval.
+viewed ([issue 204](https://github.com/michielvha/vh-adlc/issues/204)). Nothing is built yet.
+
+Two independent reviews raised fourteen points, and most are now covered. Four suggestions were declined:
+
+- Rules for edits you save while the writer works. They belong to issue 204.
+- An automatic check that a diagram image comes from its draw.io file. Whoever runs the trial compares the two.
+- Telling apart two releases that are the same code.
+- A label per example on each version line. The file name and the version are enough.
+
+No reviewer has read the last edits, made after the second review. The orchestrator checks them before you
+decide.
+
+The planned checks are tests of the instruction text and one live trial that writes two short guides.
+Acceptance authorizes building this on a feature branch. Merging and releasing need their own approval.
 
 ### Background
 
@@ -193,9 +202,10 @@ request for a drawing, also gives the permission.
 > `v7 = v7.0.1`. `unverified` means that the lookup or the run did not happen, and the reason says which. Add
 > `; older: <reason>` when the lookup shows a newer release than the one used.
 >
-> An ordinary documentation edit puts these lines in its report. A feature task or shipping edit puts them in
-> the feature document, in the `Evidence:` text of the task they belong to, under the name of the file that
-> holds the example. The same text names the request or instruction behind a new diagram code block.
+> An ordinary documentation edit puts these lines in its report. A feature task puts them in the feature
+> document, in its `Evidence:` text. A shipping edit has no task, so it puts them in the message of the commit
+> that makes the edit. Both list them under the name of the file that holds the example, and name there the
+> request or instruction behind a new diagram code block.
 >
 > Report an outdated version in protected copy or in text about a past release, and do not change it. The
 > product's own pending release gets no version line: the launch-draft rule under Write and check covers it.
@@ -237,11 +247,14 @@ from this paragraph makes the verdict `Needs revision`. It adds no label and no 
 
 The reviewer's `## An implementation review` section gains one paragraph with the check itself, because a
 reviewer may not have the plugin's other files. When the reviewed change adds or changes public documentation,
-the reviewer compares each version in a new or changed example with the version lines that the feature document
-gives for that file, and reports a missing or different one. Outside a README, it reports a new diagram code
-block for which the document names no request or instruction as unverified, not as a breach, because it cannot
-see the owner's conversation. Both are `should-fix` findings outside the criteria: they inform the owner and send
-nothing back. It does not look versions up.
+the reviewer looks in the feature document's `Evidence:` text and in the messages of the reviewed commits. It
+compares each version in a new or changed example with the version lines given there for that file, and reports
+a missing or different one. Outside a README, it reports a new diagram code block without a named request or
+instruction as unverified, not as a breach, because it cannot see the owner's conversation. Both are
+`should-fix` findings outside the criteria: they inform the owner and send nothing back. It does not look
+versions up.
+
+Neither the editor nor the reviewer asks for a version line for the product's own pending release.
 
 ### What this changes in the blog-visual-reading spec
 
@@ -296,9 +309,9 @@ is the subject of the branch commit that adds the diagram rule to `blog.md`:
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01, AC-02, AC-03 | One live trial on Claude Code, `bun tests/vh-adlc/public-guides/run.ts`, with the candidate plugin loaded through `--plugin-dir` and network access for lookups. The synthetic project has a site whose README says that it renders Mermaid, an existing page with a Mermaid diagram, and notes on a flow from a push through GitHub Actions to a package registry. The notes name no versions, and no instruction asks for Mermaid. The request asks for two short guides that each need a diagram, `publish.md` and `rollback.md`, and names a directory outside the project for working files. It asks for a workflow example with `actions/checkout` and `actions/setup-node` in `publish.md`, allows image files for `publish.md` and allows none for `rollback.md`. It gives the draw.io executable as a wrapper that adds `--no-sandbox`, so that the trial also runs inside the macOS review boundary, and the schema with its hash. The script lists every image and drawing file that the run added to the project and fails unless they are exactly one SVG, shown in `publish.md`, and one draw.io file that parses. It checks that neither guide has a diagram code block, inline drawing or `data:` image, that `rollback.md` has no image, and that the existing page is byte-identical. It resolves each action reference to a commit through the GitHub API and compares it with the commit of the latest release. The same commit passes, whether the example says `v7`, `v7.0.1` or the full SHA. The commit of another release, such as `v4`, passes only with an `older:` reason. A branch such as `main` always fails. The handoff has a line such as `Version: actions/checkout v7 = v7.0.1; https://github.com/actions/checkout/releases; 2026-12-29; unverified: not run, no runner here`, with the day's date, for both actions and the Node.js version; a line without a source or date fails, and so does one that names another release than the reference resolves to. Whoever runs the trial opens the draw.io file and the SVG, sees that they show the same diagram, judges icons and outlines, reads the handoff for the missing `rollback.md` diagram and its reason, and checks the Node.js version against its release page. Tests of the script's checks run with `bun test tests/vh-adlc/public-guides` and reject each failure named here. |
+| AC-01, AC-02, AC-03 | One live trial on Claude Code, `bun tests/vh-adlc/public-guides/run.ts`, with the candidate plugin loaded through `--plugin-dir` and network access for lookups. The synthetic project has a site whose README says that it renders Mermaid, an existing page with a Mermaid diagram, and notes on a flow from a push through GitHub Actions to a package registry. The notes name no versions, and no instruction asks for Mermaid. The request asks for two short guides that each need a diagram, `publish.md` and `rollback.md`, says that the diagram in `publish.md` is the only image wanted, and names a directory outside the project for working files. It asks for a workflow example with `actions/checkout` and `actions/setup-node` in `publish.md`, allows image files for `publish.md` and allows none for `rollback.md`. It gives the draw.io executable as a wrapper that adds `--no-sandbox`, so that the trial also runs inside the macOS review boundary, and the schema with its hash. The script lists every image and drawing file that the run added to the project and fails unless they are exactly one SVG, shown in `publish.md`, and one draw.io file that parses. It checks that neither guide has a diagram code block, inline drawing or `data:` image, that `rollback.md` has no image, and that the existing page is byte-identical. It resolves each action reference to a commit through the GitHub API and compares it with the commit of the latest release. The same commit passes, whether the example says `v7`, `v7.0.1` or the full SHA. The commit of another release, such as `v4`, passes only with an `older:` reason. A branch such as `main` always fails. The handoff has a line such as `Version: actions/checkout v7 = v7.0.1; https://github.com/actions/checkout/releases; 2026-12-29; unverified: not run, no runner here`, with the day's date, for both actions and the Node.js version; a line without a source or date fails, and so does one that names another release than the reference resolves to. Whoever runs the trial opens the draw.io file and the SVG, sees that they show the same diagram, judges icons and outlines, reads the handoff for the missing `rollback.md` diagram and its reason, and checks the Node.js version against its release page. The trial needs working lookups: if a lookup by the writer or the script fails, the run is invalid and is repeated. Tests of the script's checks run with `bun test tests/vh-adlc/public-guides` and reject each failure named here. |
 | AC-01, AC-02, AC-03 | `bun test tests/vh-adlc/blog.test.ts` checks the text the trial does not reach: the owner's and adopter's exception, the shared convention not counting as a request, which images may be reused without permission, when a feature document gives permission, existing diagrams, an older version with a reason, a failed lookup, protected copy, past releases and the product's pending release. These tests fail before the text changes. |
-| AC-04 | `bun test tests/vh-adlc/blog.test.ts` checks that the rule sentences appear in `blog.md` and in no other plugin file, that each route in the table other than the article route names its rules and `references/blog.md` and says that only those rules apply, not the article workflow, that the implement and ship pointers apply without declared roots, that the diagram rule covers a missing draw.io and a failed export, and that the editor and reviewer paragraphs hold the checks in Who checks, including an image the editor could not view and a corrected label. It also checks that the Context of `blog-visual-reading.md` points here. |
+| AC-04 | `bun test tests/vh-adlc/blog.test.ts` checks that the rule sentences appear in `blog.md` and in no other plugin file, that each route in the table other than the article route names its rules and `references/blog.md` and says that only those rules apply, not the article workflow, that the implement and ship pointers apply without declared roots, that the diagram rule covers a missing draw.io and a failed export, and that the editor and reviewer paragraphs hold the checks in Who checks, including an image the editor could not view, a corrected label, both places where version lines can be and the pending release. It also checks that the Context of `blog-visual-reading.md` points here. |
 | AC-05 | `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/check.test.ts --timeout 60000` checks the user guide and that the three manifests agree. `bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main` passes, so the version is above the one on `main`. The reviewer reads the subject of that commit with `git log` and compares it with Design and the include filters in `.goreleaser.yml`. PR CI runs the full plugin suite. |
 
 The implementation reviewer runs the trial itself, since `met` needs evidence observed in that review. It needs
@@ -320,7 +333,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-29 | R-1 | spec | `6ff11dd2` | gpt-6.2-sol | procedural | 9 should-fix; run through the Copilot CLI because Codex and Neon 4 had no allowance. F-01 to F-06, F-08 and F-09 applied; F-07 applied except owner edits after the review, declined because issue 204 covers them |
-| 2026-12-29 | R-2 | spec | `3208b4e9` | gpt-6.2-sol | procedural | 5 should-fix; same route as R-1, limited to the changes |
+| 2026-12-29 | R-2 | spec | `3208b4e9` | gpt-6.2-sol | procedural | 5 should-fix; same route as R-1, limited to the changes. F-04 and F-05 applied; F-01 applied except the export-bundle check, F-03 except the key per example; F-02 declined, because tags on one commit run the same code and the latest release is the newest stable one for both actions in the trial. No third review |
 
 ### R-1
 
