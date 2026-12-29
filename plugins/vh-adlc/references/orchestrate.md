@@ -204,7 +204,7 @@ A fresh session that resumes a sub-session this orchestrator suspended takes ove
 
 A suspended sub-session keeps its place in an exclusive resource's queue, and when its turn comes the orchestrator starts its fresh session through admission instead of telling a live session.
 
-An owner question suspends its sub-session: the question joins the batched owner questions and the status pass table beside the suspended item, and no session stays open for it.
+An owner question joins the batched owner questions and the status pass table at once, and its sub-session is suspended like any other session without runnable work, under the rule above.
 
 A sub-session waiting on a permission prompt, and a pending or failed one, is not suspended: the
 Status pass and Admission rules for those states decide what happens to it.

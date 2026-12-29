@@ -234,7 +234,10 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
       Evidence: `bun test tests/vh-adlc/check.test.ts` on the unchanged reference fails the new case and nine other sentence
       cases, which all report S-79 as missing. The exact-line check for S-79 needed no edit: the session hygiene case reads
       the latest wording of each ID, so it moved to the new line by itself.
-- [ ] T5 `plugins/vh-adlc/references/orchestrate.md` - S-79 replaced under Suspending; T4 passes (AC-02)
+- [x] T5 `plugins/vh-adlc/references/orchestrate.md` - S-79 replaced under Suspending; T4 passes (AC-02)
+      Evidence: `bun test tests/vh-adlc/check.test.ts` gives 127 pass, 1 fail; every sentence case passes. The failure is the
+      version check, which T8 satisfies. `docs/concepts/orchestration.md` and the orchestration guide already describe
+      suspension by the two-pass or 24-hour rule and needed no change.
 - [ ] T6 `tests/vh-adlc/check.test.ts` - the guide section case: heading once under Orchestration, with links to the analysis and the script; fails on the current guide (AC-03)
 - [ ] T7 `docs/user-guides/configuring-a-repository.md` - the section `Hold a ceiling on session size`, written after the manual procedure of the Test Plan has run, with the client version it was seen on or the sentence that none was verified; T6 passes and the procedure's result is recorded as evidence (AC-03)
 - [ ] T8 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - all three one minor above the merge base with patch zero; the one-time comparison is recorded as evidence and `bun test tests/vh-adlc --parallel --timeout 60000` passes, apart from failures shown to exist on the base (AC-05)
