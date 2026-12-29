@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Reopened on 2026-12-29 at the owner's direction to build before the orchestration relay and stop rules."
+status_description: "Revised after advisory review R-2; waits for the owner to accept it."
 issue: null
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
 covers:
@@ -12,6 +12,7 @@ covers:
   - tests/vh-adlc/check.test.ts
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
+  - plugins/vh-adlc/.antigravity-plugin/plugin.json
 ---
 
 # Plan: Session context rules
@@ -37,7 +38,7 @@ This feature writes three rules into the loop reference. Do one bounded job per 
 job in a fresh one. Before a wait you know will be long, hand off through the path that already exists
 instead of leaving the session open. While working, wait in one call and keep output short. One sentence of
 the orchestration reference is replaced so that an owner question follows the same suspension rule as every
-other wait.
+other wait. A sub-session reports a long wait at once, and is suspended when that rule says so.
 
 Nothing enforces the rules. The host has its own setting that compacts a conversation at a chosen size; the
 guide says where that setting is and gives a pilot value of 400,000 tokens. A session
@@ -118,6 +119,10 @@ Out of scope:
 
 Not handled: a job that is itself longer than the host's ceiling; the host compacts it.
 
+Not handled: suspending an orchestrated sub-session at the start of a known long wait. It reports the wait at
+once, and S-73 decides when it is suspended, so with the default it can stay open through a 90-minute wait
+(R-2 F-01).
+
 Not handled: a rule that is read and not followed; the second measurement and a sample of handoffs are how
 the owner finds out.
 
@@ -163,6 +168,9 @@ session size`. It says in three sentences what the measurement found and links t
 script with its command. For Claude Code it names the setting that the implementer has set and seen take
 effect on a supported host, with a pilot value of 400,000 tokens, and records the client version it was
 seen on. In the model that value keeps most of the saving of 300,000 with fewer than half the handovers.
+"Take effect" means that the same client and model compacts at another size than it does without the setting,
+or that the host reports the value as the one in use; compaction near 400,000 alone proves nothing, because
+that is also the documented default on some models.
 For every other host it says that no equivalent setting was verified. If the implementer cannot make the
 setting take effect, the section says so and names no setting.
 
@@ -181,7 +189,7 @@ transcripts that are not in the repository.
 
 Text only. A session on an older plugin reads the older reference. Rolling back means reverting the loop
 section and S-79 together; a host setting an owner changed is reverted by that owner. The plugin version
-moves by one minor in both manifests.
+moves by one minor in all three manifests: portable, Claude and Antigravity.
 
 ## Acceptance Criteria
 
@@ -196,8 +204,8 @@ moves by one minor in both manifests.
 - [ ] AC-04: Run on a fixture of three small transcripts, the measurement script exits 0 and prints the
       fixture's session count, call count, four token classes and count of calls after a gap of more than 60
       minutes, and prints no text taken from the fixture's tool inputs or tool results.
-- [ ] AC-05: Both plugin manifests carry the same version, one minor above the version on the default branch
-      where the feature branch left it.
+- [ ] AC-05: The three plugin manifests carry the same version, one minor above the version on the default
+      branch where the feature branch left it.
 
 ## Test Plan
 
@@ -205,9 +213,9 @@ moves by one minor in both manifests.
 | --- | --- |
 | AC-01 | Two parts. `tests/vh-adlc/check.test.ts`: the heading stands once in `references/loop.md` after `## Check host capacity before any fan-out`, and each of the three rule texts and the closing sentence stands once inside that section; it fails on the reference at `ef792b46` and on a section with one rule reworded. A written read-through by the implementation reviewer of `references/loop.md` and the five operation skills: no sentence tells an operation to continue with another job in the same session or to keep a session open for a long wait; a sentence such as "implement continues with the next feature in the same session" fails it. |
 | AC-02 | `tests/vh-adlc/check.test.ts`: this document is added to the list `requiredSentences` reads, after the session-hygiene document; the parsed IDs of this document are exactly S-79; the active S-79 is this wording and stands under `## Suspending`; the former S-79 is in the superseded list and absent from the reference; the existing exact-line check for S-79 is updated to the new line. It fails on the reference at `ef792b46`. A read-through of `## Suspending` by the implementation reviewer: no other sentence says an owner question suspends at once. |
-| AC-03 | `tests/vh-adlc/check.test.ts`: the heading stands once under Orchestration and the section links `session-usage-2026-12-25.md` and `measure.py`. A written manual procedure, recorded in the criterion's evidence: on a supported Claude Code version, set the documented setting to 400,000, run a session past it and observe the compaction, then name the setting and that version in the guide; when it cannot be observed, the guide says none was verified. A read-through fails a guide that names a setting without a version. |
+| AC-03 | `tests/vh-adlc/check.test.ts`: the heading stands once under Orchestration and the section links `session-usage-2026-12-25.md` and `measure.py`. A written manual procedure, recorded in the criterion's evidence: on a supported Claude Code version, set the documented setting to 200,000 and see a session compact near that size, where the same client and model without the setting does not, or read the value in use from the host; then set 400,000, and name the setting and that version in the guide; when it cannot be observed, the guide says none was verified. A read-through fails a guide that names a setting without a version. |
 | AC-04 | `tests/vh-adlc/session-usage.test.ts`: writes three JSON Lines transcripts (one repeats a request ID, one has a 90-minute gap, each tool input holds the marker `MARK-IN` and each tool result `MARK-OUT`), runs `python3 -I` on the script with `--root`, and asserts exit 0, `sessions: 3`, the call count with the repeated request counted once, the four class totals, `calls after more than 60 minutes idle: 1`, and that neither marker is in the output. `python3` is required: the test fails when it is missing. |
-| AC-05 | `tests/vh-adlc/check.test.ts`: both manifests hold the same version, and its minor is one above, and its patch zero against, the version in `plugins/vh-adlc/plugin.json` at the merge base with the default branch; an unreadable base fails the case. |
+| AC-05 | The existing parity case in `tests/vh-adlc/check.test.ts` holds the three manifests equal. A recorded one-time check compares `plugins/vh-adlc/plugin.json` at the head with the same file at the merge base with `origin/main`: the minor is one above and the patch is zero, and an unreadable base fails it. It is no permanent case, because on `main` it would compare the version with itself. |
 
 ## Tasks
 
@@ -217,13 +225,16 @@ moves by one minor in both manifests.
 - [ ] T4 `tests/vh-adlc/check.test.ts` - this document added to the list `requiredSentences` reads after the session-hygiene document, its IDs exactly S-79, the former S-79 superseded and the exact-line check moved to the new line; fails on the current reference (AC-02)
 - [ ] T5 `plugins/vh-adlc/references/orchestrate.md` - S-79 replaced under Suspending; T4 passes (AC-02)
 - [ ] T6 `tests/vh-adlc/check.test.ts` - the guide section case: heading once under Orchestration, with links to the analysis and the script; fails on the current guide (AC-03)
-- [ ] T7 `docs/user-guides/configuring-a-repository.md` - the section `Hold a ceiling on session size`, written after the manual compaction procedure at 400,000 has run, with the client version it was seen on or the sentence that none was verified; T6 passes and the procedure's result is recorded as evidence (AC-03)
-- [ ] T8 `tests/vh-adlc/check.test.ts` - the version case against the merge base with the default branch; fails while the manifests are unchanged (AC-05)
-- [ ] T9 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both one minor above the default branch with patch zero; T8 and `bun test tests/vh-adlc --parallel --timeout 60000` pass (AC-05)
+- [ ] T7 `docs/user-guides/configuring-a-repository.md` - the section `Hold a ceiling on session size`, written after the manual procedure of the Test Plan has run, with the client version it was seen on or the sentence that none was verified; T6 passes and the procedure's result is recorded as evidence (AC-03)
+- [ ] T8 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - all three one minor above the merge base with patch zero; the one-time comparison is recorded as evidence and `bun test tests/vh-adlc --parallel --timeout 60000` passes, apart from failures shown to exist on the base (AC-05)
 
 ## Open Questions
 
 None.
+
+## Deferred
+
+- D-01: Suspend an orchestrated sub-session at the start of a known long wait. From: R-2 F-01, stated limit. Verdict: pending.
 
 ## Review Log
 
