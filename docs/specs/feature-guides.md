@@ -413,6 +413,7 @@ separate moment today. Design follows option A until you answer.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-29 | R-1 | spec | `83667033` | gpt-6.2-sol | procedural | 10 should-fix; run through the Copilot CLI because Codex and Neon 4 had no allowance. F-03, F-04 and F-06 to F-08 and F-10 applied. F-01 applied in part: the line quotes the reply and the whole diff is compared at merge, with a stated limit for further proof. F-02 applied for the guide PR and declined for progress PRs, whose guide belongs to the completing PR. F-05 applied by naming the published site and the public draft, with a stated limit. F-09 applied except limiting docs mode to feature guides, because the owner wants one writer with a blog and a docs mode |
+| 2026-12-29 | R-2 | spec | `c9f5b44a` | gpt-6.2-sol | procedural | 5 should-fix; same route as R-1, limited to the changes. Not yet applied |
 
 ### R-1
 
@@ -493,6 +494,51 @@ CHECKS RUN
 - Read-only `cat`, `nl`, `sed`, and `rg` inspections: read the review rules and pinned convention, reviewed the entire feature spec, and traced the findings through the skills, references, source, and test fixtures.
 - `bun test tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/blog.test.ts`: **100 passed, 0 failed**. These are baseline tests; they do not prove the proposed workflow.
 - `git rev-parse --verify --quiet refs/remotes/origin/main`: no local ref. The origin-based version check, live agent scenarios, actual GitHub behavior, and release/site publication were not run. No remote was contacted and no credentials were read.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Publication after the release; AC-05; Test Plan, AC-04 and AC-05
+EVIDENCE: `docs/specs/feature-guides.md:287-294` keeps the guide open after a failed watch, but AC-05 at line 369 permits publication after merge whenever the document names no release path. `delivery.ts:64-80` distinguishes a failed watch, a blocked watch, no watch, and an intentionally skipped watch. None proves that a release path omitted from the document does not exist. A failed watch with an empty document can therefore be treated either as a reason to wait or as permission to publish; a blocked watch with the same omission can publish a guide before a real release.
+PROPOSAL: Allow the no-release exception only when the project confirms there is no release for that merge, not when the document is silent. Make AC-05 and its proof distinguish a failed or skipped watch with an omitted release path from a confirmed merge-only feature.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Which features need a guide; Where it runs; What stops the merge; Publication after the release
+EVIDENCE: The new trigger at `docs/specs/feature-guides.md:199-207` starts guide work only if the feature needs a guide, but writing `Guide: none, <reason>` is inside that work at lines 224-226, and the merge rule at lines 267-270 requires a settled PR line even for a completed feature that needs no guide. Conversely, after the owner drops a guide under lines 243-246 and the feature merges, the merged trigger consults the document's page request rather than the PR's later waiver. If the guide PR is still open or was never created, resume can report work the owner already cancelled.
+PROPOSAL: Resolve and record the PR's guide decision before branching into guide work. Use that decision before and after merge so a documented `none` or a later owner waiver neither blocks completion nor restarts drafting.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Where it runs; What the sign-off covers; What stops the merge
+EVIDENCE: `docs/specs/feature-guides.md:202-203` treats a link to a signed-off guide PR as settled. Lines 255-260 require a changed guide to be signed off again and its steps to be rerun after a covered feature change. A new session can find the link and an old sign-off after either PR head has changed, report no guide work, and leave the merge route to discover the stale evidence later. The merge rule at lines 267-270 checks the guide diff, but does not check whether `steps run on` still applies to the feature head.
+PROPOSAL: Define “settled” using the current guide diff and applicable feature head, not just the presence of a sign-off. Route stale records back to rehearsal or sign-off on the existing guide PR, without starting a second draft.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-03 through AC-05 live scenario and AC-04/AC-05 text checks
+EVIDENCE: `docs/specs/feature-guides.md:379-380` exercises a pending sign-off and an unchanged signed guide. It checks a changed fact, a corrected typo, and a generic pre-release guide merge only by inspecting instruction text. An implementation that treats every non-pending sign-off as valid, or applies the release condition only in ship and not in the generic merge route, could pass both rows. A blanket rule rejecting all post-sign-off edits could also pass while failing AC-04's typo case.
+PROPOSAL: Add behavioral checks against the existing fixture: reject a factual edit, accept a meaning-preserving typo correction, and reject a generic guide merge before release. Assert the resulting PR states and the reason given for each refusal.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Where it runs; AC-03; Test Plan, AC-04 and AC-05
+EVIDENCE: The added split at `docs/specs/feature-guides.md:215-217` sends existing text made wrong through ship but reserves all new content for the guide PR. `vh-adlc-ship/SKILL.md:33-39,79-86` also blocks completion on incomplete documentation, and `references/docs-impact.md:86-100` treats an observed omission as incomplete. If an existing procedure needs a newly required authentication step, that step is new text and a mandatory correction. The two rules can either stop delivery before the guide step or put the same step in both PRs.
+PROPOSAL: Distinguish corrections from guide additions by purpose, not by whether the text is new. Keep new steps needed to make existing instructions accurate with the feature, and reserve the separate PR for additional guidance.
+
+CHECKS RUN
+
+- `cat`, `sed`, `nl`, and `rg`: read the review protocol, the reviewer's spec instructions, and the pinned feature-document convention; inspected the changed claims against the ship, resume, merge, delivery, review-dispatch, and blog sources and tests.
+- `git rev-parse HEAD` and `git status --short --branch`: confirmed the exact target in a clean, detached checkout.
+- `git diff 8366703328627c5bfacf685a8dea8582eca81f72 c9f5b44a8802f9e57589b95c81aa08d45a979103 -- docs/specs/feature-guides.md`: reviewed the changes outside the Review Log and used R-1 only to assess dispositions. R-1 F-01 and F-05 are stated limits; F-02 adds the shared guide-merge rule and leaves progress PRs as agreed, with a proof gap remaining; F-03 fixes the status-transition and worktree dependency but leaves state gaps; F-04 distinguishes delivery results but leaves the no-path conflict; F-06 partly resolves the documentation split; F-07 routes final edits through the writer's save and version checks; F-08 specifies shared setting dispatch and both negative cases; F-09 resolves the blog entry-point mismatch; F-10 corrects the criterion and defines a stateful merge fixture.
+- `git show HEAD:AGENTS.md`, `git show 3cfd5948c5d895f3073d7dd71f101c1c1387eb7e:docs/specs/public-guide-standards.md`, and `git show c4d7a6adb0bcc150c551200f2bca1dd33e253786:docs/specs/blog-image-gaps-and-owner-edits.md`: read the product profile and verified the predecessor rules from local Git objects.
+- `bun test tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/blog.test.ts`: 100 passed, 0 failed. These are baseline tests; the proposed scenarios, remote version check, GitHub behavior, and live release and site publication were not verified.
 
 ## Sources
 
