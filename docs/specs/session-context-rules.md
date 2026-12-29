@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "T1 to T14 are built and R-5 returned all seven criteria as met."
+status: complete
+status_description: "Built, and R-5 returned all seven criteria as met at 6c8c4fe4; not pushed, waiting for the owner's ship request."
 issue: null
 branch: feat/session-context-rules
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
