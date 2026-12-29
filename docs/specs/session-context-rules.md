@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-29 at 30bf6a09; tasks written. Built before the orchestration relay and stop rules."
+status: in-progress
+status_description: "Claimed on 2026-12-29; building T1 to T8 on the feature branch."
 issue: null
+branch: feat/session-context-rules
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
 covers:
   - plugins/vh-adlc/references/loop.md
