@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-26 at cc25a998 after advisory review R-2; implementation waits until the companion readiness feature is implemented."
+status: in-progress
+status_description: "Started implementation after SEO answer-engine readiness merged."
 issue: null
+branch: feat/seo-answer-engine-observations
 goal: "A vh-adlc-seo assessment records, from free sources only, whether search retrieval and AI answers surface the site for the adopter's queries, stores each observation in a form a later run can compare, and reports answer-engine visibility as its own dimension."
 covers:
   - plugins/vh-adlc/skills/vh-adlc-seo/
