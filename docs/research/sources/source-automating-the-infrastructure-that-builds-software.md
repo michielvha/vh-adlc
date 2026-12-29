@@ -6,8 +6,8 @@ received: "2026-12-29"
 urls:
   - https://mettlecrew.openmettle.dev/articles/the-next-evolution-of-software-engineering/
 follow_ups:
-  - https://github.com/michielvha/vh-adlc/issues/52
-  - https://github.com/michielvha/vh-adlc/issues/474
+  - https://github.com/michielvha/vh-adlc/issues/52#issuecomment-8171811365
+  - https://github.com/michielvha/vh-adlc/issues/474#issuecomment-8171811316
 ---
 
 Zarren Spry's [MettleCrew essay](https://mettlecrew.openmettle.dev/articles/the-next-evolution-of-software-engineering/), published on 27 December 2026, describes what changes when coding agents produce work faster than an engineer can review it. The article and its diagram descriptions were readable. The page showed no discussion, revision history or reuse license. The [companion article](https://mettlecrew.openmettle.dev/articles/beyond-one-developer-with-a-claude-subscription/) and the [schema 6 architecture and verification notes](https://mettlecrew.openmettle.dev/) describe supervised single-owner pilots and a multi-developer console still in development. Those are the author's reports. The linked [tool-output experiment](https://openmettle.dev/articles/one-byte-five-tokens/) used scripted offline reads and measured tool replies. It supplies no end-to-end throughput or human review measurements.
@@ -26,7 +26,7 @@ Zarren Spry's [MettleCrew essay](https://mettlecrew.openmettle.dev/articles/the-
 
 No product or workflow trial was run. The essay contains illustrative cases and gives no baseline for how often a review queue saturates or a consumer mismatch escapes.
 
-## Proposed follow-ups
+## Follow-ups
 
-- Add a measurement case to [observability issue #52](https://github.com/michielvha/vh-adlc/issues/52). Compare two manual intake rates with the same checks and approval policy. Capture the number and age of candidates waiting for a human, active review time, repeated attempts, and independently verified and accepted outcomes. A manual tally on a small set of pilot runs is enough to start. Owner decision pending.
-- Add a consumer-visible case to [acceptance trial #474](https://github.com/michielvha/vh-adlc/issues/474). Compare the producer-only example with a fixture that verifies what the consumer shows for a real zero and an unavailable source. Reuse the current spec approval. Owner decision pending.
+- The measurement case is in the [comment on observability issue #52](https://github.com/michielvha/vh-adlc/issues/52#issuecomment-8171811365). Compare two manual intake rates with the same checks and approval policy. Capture the number and age of candidates waiting for a human, active review time, repeated attempts, and independently verified and accepted outcomes. A manual tally on a small set of pilot runs is enough to start. The owner approved the comment.
+- The consumer-visible case is in the [comment on acceptance trial #474](https://github.com/michielvha/vh-adlc/issues/474#issuecomment-8171811316). Compare the producer-only example with a fixture that verifies what the consumer shows for a real zero and an unavailable source. Reuse the current spec approval. The owner approved the comment.
