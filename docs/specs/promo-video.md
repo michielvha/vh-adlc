@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "The owner accepted the reviewed scope at 3cdc9ac9 on 2026-12-29."
+status: in-progress
+status_description: "Implementation started on the approved local promo-video workflow."
 issue: null
+branch: feat/promo-video-workflow
 goal: "A vh-adlc user can turn approved product footage and a short brief into an editable, reviewable launch video on their own machine."
 covers:
   - plugins/vh-adlc/skills/vh-adlc-promo-video/
