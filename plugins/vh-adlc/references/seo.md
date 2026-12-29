@@ -574,11 +574,12 @@ assessment.
 
 The run directory is `<output location>/<YYYY-MM-DD>-<host>`, created with
 `mkdir -m 700` without `-p`, adding `-2`, `-3` and so on when the name exists. It
-holds `report.md` (`## Summary`, `## Findings`, `## Coverage`, `## Historical`,
-`## Owner handoff`), `findings.json` (ranked; each with `rank`, `urls`, `impact`,
-`confidence`, `observation`, `validation`, `evidence`), and `source-coverage.json`
-(each with `source`, `status` of `used`, `historical` or `gap`, `date` and
-`outcome`).
+holds `report.md` (`## Summary`, `## Findings`, `## Answer-engine visibility`,
+`## Coverage`, `## Historical`, `## Owner handoff`), `findings.json` (ranked;
+each with `rank`, `urls`, `impact`, `confidence`, `observation`, `validation`,
+`evidence`, `dimension`), `source-coverage.json` (each with `source`, `status` of
+`used`, `historical` or `gap`, `date` and `outcome`) and `observations.json`.
+A run with a proposed prompt suite also holds `prompt-sheet.md`.
 
 A finding's `evidence` names, for each page it rests on, the URL, the request time
 and the status code curl printed, and quotes the element or directive the finding
@@ -605,6 +606,77 @@ If a write fails after the directory exists, the run reports what it saved and
 where. A run never changes an earlier run directory. Create no file outside the run
 directory, a temporary or scratch file included; pass a script to its interpreter on
 standard input.
+
+### observations.json and comparison
+
+Write an object containing `origins`, the site origins assessed in this run, and
+`observations`, one entry per completed observation. Write an empty array when
+there are none. Each entry has the common fields and the fields for its kind.
+Use `null` for an unknown JSON value and show it as `unknown` in the report.
+
+An entry's `origin` is the assessed origin it concerns. In a multi-origin run,
+search or citation entries use `all` unless the request or adapter ties the
+input to one origin. An export the adapter lists for `all` uses that value.
+It covers every origin in the file's `origins` and no others.
+
+| Kind | Fields |
+| --- | --- |
+| common | `kind`, `date`, `origin`, `limits` |
+| `search` | `query`, `query_origin` (`brand`, `category query` or `reader question`), `tool`, `locale`, ordered `results` with `url`, `host` and `title`, `site_position`, `answer_names_brand` |
+| `citation` | `source_path`, `prompt`, `branded`, `provider_surface`, `model_label`, `search_mode`, `language`, `locale`, `brand_mentioned`, `cited_urls`, `completed` |
+| `search-console-ai` | `source_path`, `property`, `period`, `rows` as exported |
+| `referral` | `source_path`, `period`, `referrer_host`, `landing_page`, `visits` |
+| `crawler` | `source_path`, `period`, `token`, `path`, `requests`, `verified` |
+
+Look for an earlier `observations.json` in sibling run directories in the
+same output location. Select the parseable file with at least one shared origin
+from the latest date in the directory name, breaking ties by the highest numeric
+suffix. Name directories with missing or unparseable files in `## Coverage`.
+Read only the selected directory's `observations.json` for evidence. Keep all
+earlier directories byte for byte unchanged.
+
+Use or quote an earlier entry only if the current run assesses its origin.
+For `all`, the current run must assess every origin in the earlier file.
+When an entry has a `source_path`, the current adapter must still list that
+path for every origin it covers. A path listed for `all` covers the current
+origins. A path listed for just one origin does not cover another. Do not place
+excluded entry values in the report. State the reason the entry is not comparable.
+
+Compare search observations only for the same query, tool and covered origins,
+with equal, non-null locales. Compare citation observations only for the same
+prompt, provider surface, language, locale and search mode. The citation
+`source_path` is an authority check and does not determine whether two
+authorized entries match. Report other kinds for the current run alone.
+
+For each matching pair, say what was observed on each date without attributing
+a cause. List nonmatching observations with their reason, and call this run
+the baseline when there is no eligible earlier file.
+
+### Answer-engine visibility report
+
+Put `## Answer-engine visibility` after `## Findings` and before `## Coverage`
+in `report.md`. Include the search observations table, the name-check result,
+any citation observations from a filled sheet, the earlier-run comparison and
+one used or missing line per free export kind.
+
+Assign every finding one `dimension`: `crawl and indexing`, `entity`,
+`answer content`, `answer-engine visibility` or `content opportunity`.
+Rate each dimension in `## Summary` as `ready`, `needs work` or
+`insufficient evidence` with one reason.
+
+For answer-engine visibility, give two separate counts. Retrieval is the number
+of completed category-query and reader-question searches where the site appeared
+out of all such completed searches. Assistant answers counts completed citation
+observations that mentioned the brand out of all completed citation observations.
+Use `no observation` for a count with no completed observations. Display brand
+searches in the section and exclude them from the retrieval count.
+
+Rate answer-engine visibility `needs work` when either count contains a
+completed miss. Otherwise rate it `ready` when both counts have at least one
+completed observation. In all other cases rate it `insufficient evidence` and
+name the missing kind. On-site checks do not determine this rating. Rank a
+finding that every searched category query missed the site with measurement
+gaps, ahead of content opportunities.
 
 ## Improvement mode
 
