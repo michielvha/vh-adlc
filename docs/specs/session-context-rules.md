@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Accepted by the owner on 2026-12-29 at 972985de; building T10 to T14."
+status_description: "T1 to T14 are built; the implementation review of all seven criteria is next."
 issue: null
 branch: feat/session-context-rules
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
@@ -259,11 +259,14 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
 - [ ] AC-03: The configuration guide's section `Hold a ceiling on session size` names a Claude Code setting
       only together with the client version it was seen to take effect on and the value 400,000, or says
       that none was verified, and links the analysis and the script.
-- [ ] AC-04: Run on a fixture of three small transcripts, the measurement script exits 0 and prints the
+- [x] AC-04: Run on a fixture of three small transcripts, the measurement script exits 0 and prints the
       fixture's session count, call count, four token classes and count of calls after a gap of more than 60
       minutes, and prints no text taken from the fixture's tool inputs or tool results.
-- [ ] AC-05: The three plugin manifests carry the same version, one minor above the version on the default
+      Evidence: `bun test tests/vh-adlc/session-usage.test.ts` passes at `62e5cc2f`.
+- [x] AC-05: The three plugin manifests carry the same version, one minor above the version on the default
       branch where the feature branch left it.
+      Evidence: at `62e5cc2f` the merge base with `origin/main` is `5977871f`; its manifests read 0.65.1 and the head's
+      read 0.66.0.
 - [ ] AC-06: `vh-adlc-resume` runs at most one operation in a session and then reports the next step with the
       command that starts it, in the words Design gives; no sentence in the skill tells the session to go on to
       a further operation, and the operations reference and the loop concept page say the same.
@@ -338,7 +341,13 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
       feature branch shows `feat(vh-adlc): resume runs one step; start each next step in a fresh session` on the commit
       that changes the skill. `docs/get-started/first-feature.md` said that resume continues from the next step; it
       changed in the same commit.
-- [ ] T14 `docs/specs/session-context-rules.md` - merge `origin/main`, repeat the version comparison of AC-05 against the new merge base, and run `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/session-usage.test.ts tests/vh-adlc/scout/moved.test.ts` with no failure (AC-01 to AC-07)
+- [x] T14 `docs/specs/session-context-rules.md` - merge `origin/main`, repeat the version comparison of AC-05 against the new merge base, and run `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/session-usage.test.ts tests/vh-adlc/scout/moved.test.ts` with no failure (AC-01 to AC-07)
+      Evidence: on 2026-12-29 `origin/main` at `5977871f` was merged in `62e5cc2f`; it is the new merge base, and all three
+      manifests read 0.65.1 there and 0.66.0 at the head. The three files give 136 pass, 0 fail. A serial run of these and
+      the other test files that read the changed references (25 files) gave 534 pass, 9 fail, all in
+      `loop/owner-asks-live.test.ts`, which this branch does not change and which fails the same nine cases at `5977871f`.
+      With `TMPDIR` set to its resolved path, 27 pass and 1 fails on both, on a `SHLVL` variable the case does not allow.
+      The full suite was not run here; CI runs it on the pull request.
 
 ## Open Questions
 
