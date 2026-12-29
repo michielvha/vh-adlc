@@ -1,0 +1,35 @@
+[
+  {
+    "rank": 1,
+    "urls": ["https://tarnkeep.example/"],
+    "impact": "medium",
+    "confidence": "low",
+    "observation": "Inference: the name Tarnkeep may collide with similar names in search. One search for the brand name returned no result on https://tarnkeep.example and two results on other sites whose titles contain a near match, \"Tarn Keep\" and \"TarnKeeps\". Suggestion: pair the brand with its product category in page titles and descriptions. The run saved no page response, so the current title and description are unknown and may already do this.",
+    "validation": "Read the home page's title and meta description and check whether they name the product category beside Tarnkeep. After any change, search for Tarnkeep again and record the results and the locale. This run's locale is unknown, so its search cannot serve as the earlier half of a dated comparison.",
+    "evidence": [
+      {
+        "source": "observations.json, search observation",
+        "query": "Tarnkeep",
+        "tool": "WebSearch",
+        "date": "2026-12-29T09:00:00Z",
+        "locale": null,
+        "site_origin_results": 0,
+        "recorded_results": 3,
+        "matching_results": [
+          {
+            "url": "https://cottages.example/tarn-keep",
+            "title": "Tarn Keep holiday cottages by the lake",
+            "match": "The title contains \"Tarn Keep\", which differs from the brand name by a space."
+          },
+          {
+            "url": "https://angling.example/clubs/northern",
+            "title": "TarnKeeps angling club fixtures",
+            "match": "The title contains \"TarnKeeps\", which differs from the brand name in case and a plural s."
+          }
+        ],
+        "limits": "One sample from one tool. It is not a Google or Bing ranking. An answer engine may retrieve different results."
+      }
+    ],
+    "dimension": "entity"
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "rank": 1,
+    "urls": ["https://tarnkeep.example/"],
+    "impact": "Unknown in size. Someone who already knows the name may not reach the site through this search tool. One sample cannot show how often that happens.",
+    "confidence": "High that this one search did not return the site. Low for any wider conclusion: it is one sample from one tool, the locale is unknown, and it is not a Google or Bing ranking.",
+    "observation": "The one recorded search for the brand name \"Tarnkeep\" returned three results, none of them on https://tarnkeep.example. The record does not show the cause and does not establish that the site is missing from any index.",
+    "validation": "Check https://tarnkeep.example/ with URL Inspection in Google Search Console and with URL Inspection in Bing Webmaster Tools. Then send the same query to the same tool in a later run, with the locale recorded.",
+    "evidence": "observations.json, observations[0]: query \"Tarnkeep\", tool WebSearch, date 2026-12-29T09:00:00Z, locale null, site_position null, answer_names_brand false. Results in order: \"Ten walks around mountain lakes\" (https://walks.example/lakes), \"How a castle keep was built\" (https://castles.example/keeps), \"What is a glacial tarn?\" (https://geology.example/tarns). No request time or status code for the site is saved in the record.",
+    "dimension": "answer-engine visibility"
+  }
+]
