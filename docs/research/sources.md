@@ -44,3 +44,12 @@ status: active
 | <a id="recovered-sources-and-project-records"></a>[Recovered sources and project records](sources/source-recovered-sources.md) | Open: no verdict was recorded. The table says what each recovered source informed. | 2026-12-14 |  |
 | <a id="semantic-gravity-fields-sgf"></a>[Semantic Gravity Fields (SGF)](sources/source-semantic-gravity-fields.md) | No: it helps only when we host our own models. Look again if that starts. | 2026-12-14 |  |
 | <a id="sources-to-recover"></a>[Sources to recover](sources/source-sources-to-recover.md) | Open: no verdict was recorded. The original post behind the short link is still unverified. | 2026-12-14 | [michielvha/vh-adlc#274](https://github.com/michielvha/vh-adlc/issues/274) |
+
+## Camofox, DeepSeek Harness and cheaper implementation
+
+Received 2026-12-29 as a [r/LocalLLaMA post on DeepSeek Harness](https://www.reddit.com/r/LocalLLaMA/comments/1vw10m3/deepseek_harness_is_insanely_good/). The thread could not be opened, because Claude Code's fetch tool refuses reddit.com. Its claims are unverified, and the notes below come from the projects' own pages.
+
+- Camofox is a separate browser server with a disguised fingerprint, in two MIT-licensed versions: [jo-inc](https://github.com/jo-inc/camofox-browser) and [redf0x1](https://github.com/redf0x1/camofox-browser), which ships skills for Claude Code and Codex. Neither page reports measured results or CAPTCHA solving. The question for vh-adlc is how an agent reads a page its fetch tool refuses, as in [#494](https://github.com/michielvha/vh-adlc/issues/494).
+- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) is an MIT-licensed developer preview that announces breaking changes. It has skills, subagents and a headless mode. No support was added; [#176](https://github.com/michielvha/vh-adlc/issues/176) covers other hosts.
+
+The owner chose Sonnet for implementation in the adopting repositories, with specs on Opus and reviews on Codex, and accepted the [session context rules](../specs/session-context-rules.md).
