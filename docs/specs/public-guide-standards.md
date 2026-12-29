@@ -35,19 +35,19 @@ A public guide written with the plugin had two faults. Its diagrams were Mermaid
 draw.io diagrams with icons and outlines. Its workflow example used old versions of two GitHub actions,
 written from memory.
 
-After this change, a new or replaced diagram in a public guide, article or README is drawn in draw.io,
-with an icon for each component and an outline around each named platform. Mermaid is used only when you, or
-the project's own instructions, ask for it. Internal documents may use Mermaid as before, and existing
-diagrams stay as they are until someone asks to convert them.
+After this change, a new or replaced diagram in a public guide or article is drawn in draw.io, with an icon
+for each component and an outline around each named platform. Mermaid is used only when you, or the
+project's own instructions, ask for it. READMEs and internal documents may use Mermaid as before, and
+existing diagrams stay as they are until someone asks to convert them.
 
 Creating images still needs your permission, as today. Without permission, or on a machine where draw.io
 cannot run, the writer reports the missing diagram and draws nothing in its place. You will therefore
 sometimes get a guide without a diagram, and a note saying why.
 
-Every version in a new or changed example is looked up at its official source on the day the work is handed
-over. The writer uses the newest stable version, runs the example with it where it can, and gives you one
-line per version with the source, the date and whether the example ran. An older version needs a reason.
-Wording you asked to keep and text about a past release are reported, never changed.
+Every version in a new or changed example, in a README too, is looked up at its official source on the day
+the work is handed over. The writer uses the newest stable version, runs the example with it where it can,
+and gives you one line per version with the source, the date and whether the example ran. An older version
+needs a reason. Wording you asked to keep and text about a past release are reported, never changed.
 
 The rules cover articles, ordinary documentation edits, and features that write public documentation. The
 independent article editor and the feature reviewer check that they were followed. The editor cannot go
@@ -58,8 +58,8 @@ Two things to know before you accept:
 - The shared documentation convention recommends Mermaid for small diagrams. For public pages this rule
   takes precedence. That convention lives in another repository and is not changed here; a one-line correction
   there is a sensible follow-up.
-- vh-adlc's own README and guides use Mermaid today. They stay, but a new diagram there would be draw.io
-  too, unless this repository's instructions say otherwise.
+- vh-adlc's own guides use Mermaid today. Those diagrams stay, but a new one in a guide would be draw.io,
+  unless this repository's instructions say otherwise.
 
 This is built after the other pending change to the same article instructions, on images that could not be
 viewed ([issue 204](https://github.com/michielvha/vh-adlc/issues/204)). Nothing is built yet. The checks are
@@ -129,17 +129,18 @@ work is handed over.
 | Public documentation | Articles, guides, reference pages and READMEs written for the people who use a product, on a site or in a repository. Specs, investigations, maintenance records, contributor notes and agent instructions are internal documents. |
 | Version line | The handoff line that records one version in an example: what it is, where it was looked up, when, and whether the example ran with it. |
 
-READMEs count because their readers are the product's users too.
+The version rule covers all public documentation. The diagram rule leaves out READMEs: issue 518 asks for
+guides and articles, and GitHub renders Mermaid in a README.
 
-### Diagrams in public documentation
+### Diagrams in public guides and articles
 
 `blog.md` gains this subsection directly after `### Asset and quote integrity`:
 
-> ### Diagrams in public documentation
+> ### Diagrams in public guides and articles
 >
-> This rule covers every new or replaced diagram in public documentation, whichever procedure writes it:
-> articles, guides, reference pages and READMEs for a product's users. Internal documents, such as specs,
-> investigations and contributor notes, may use any format.
+> This rule covers every new or replaced diagram in an article, guide or reference page for a product's users,
+> whichever procedure writes it. A README and internal documents, such as specs, investigations and contributor
+> notes, may use any format.
 >
 > Make the diagram through `skills/vh-adlc-diagram/SKILL.md`, including a small flow, a sequence or a CI
 > handoff: draw.io source, an official mark or functional icon for each component, and an outline for each
@@ -169,9 +170,9 @@ request for a drawing, also gives the permission.
 
 > ## Versions in published examples
 >
-> This rule covers every new or changed example in public documentation, whichever procedure writes it. It
-> applies to each version the example names: an action, package, tool, image or runtime. A label that names no
-> version, such as `ubuntu-latest`, needs no lookup.
+> This rule covers every new or changed example in public documentation, READMEs included, whichever procedure
+> writes it. It applies to each version the example names: an action, package, tool, image or runtime. A label
+> that names no version, such as `ubuntu-latest`, needs no lookup.
 >
 > Look each version up at its registry or release page on the day of the handoff or, for a feature task, the
 > day the task is committed. Never write one from memory.
@@ -216,19 +217,20 @@ The writer gives the blog editor the version lines and the request or instructio
 block. `## Independent edit` in `blog.md` adds both to what the writer supplies, and `## Handoff` adds the
 version lines to what the owner gets.
 
-The editor's instructions gain one paragraph. Unless the supplied request or instruction asks for it, a diagram
-code block that the run added or redrew is an `other` entry under `Presentation repairs`. So is a new draw.io diagram with a component without an
-icon or a named platform without an outline. For each version in a new or changed example, the editor looks
-for the version line and compares its name and version with the example. It reports a missing or different one
-under `Exceptions`. It cannot look a version up and says nothing about whether it is the newest. Each of
-these makes the verdict `Needs revision`. It adds no label and no return line.
+The editor's instructions gain one paragraph. Outside a README, unless the supplied request or instruction
+asks for it, a diagram code block that the run added or redrew is an `other` entry under `Presentation
+repairs`. So is a new draw.io diagram with a component without an icon or a named platform without an
+outline. For each version in a new or changed example, the editor looks for the version line and compares
+its name and version with the example. It reports a missing or different one under `Exceptions`. It cannot
+look a version up and says nothing about whether it is the newest. Each of these makes the verdict `Needs
+revision`. It adds no label and no return line.
 
 The reviewer's `## An implementation review` section gains one paragraph with the check itself, because a
 reviewer may not have the plugin's other files. When the reviewed change adds or changes public
-documentation, the reviewer reports as `should-fix` a new diagram code block that no request, instruction or
-accepted document asks for, and a version in a new or changed example without a version line in the task's
-evidence. These are ordinary findings outside the criteria: they inform the owner and send nothing back. It
-does not look versions up.
+documentation, the reviewer reports as `should-fix` a new diagram code block outside a README that no
+request, instruction or accepted document asks for, and a version in a new or changed example without a
+version line in the task's evidence. These are ordinary findings outside the criteria: they inform the owner
+and send nothing back. It does not look versions up.
 
 ### What this changes in the blog-visual-reading spec
 
@@ -237,7 +239,7 @@ one of its rules: under Asset and quote integrity, "With permission it uses the 
 inside the authorized destination" now holds for images other than diagrams. A diagram goes through the
 diagram procedure, also when a presentation revision adds or replaces one. In `blog.md` that sentence becomes:
 
-> With permission, make a diagram as Diagrams in public documentation says and any other image with the
+> With permission, make a diagram as Diagrams in public guides and articles says and any other image with the
 > host's image capability, inside the authorized destination.
 
 Everything else there stays: the image permission rule and its list of drawings, the treatment and its
@@ -267,9 +269,10 @@ plugin manifests move to the next version, which the orchestrator assigns; a pla
 The new default is a breaking change for an adopter who gives image permission and relies on Mermaid. The
 operator action is one line in the project's own instructions, for example "Use Mermaid for diagrams in public
 documentation". The release notes are built from commit subjects that start with `feat:` and similar
-(`.goreleaser.yml:53-70`), so the squash commit's subject is the changelog entry:
+(`.goreleaser.yml:53-70`). Branches land with merge commits, which keep their commits, so the changelog entry
+is the subject of the branch commit that adds the diagram rule to `blog.md`:
 
-`feat(blog): draw new public diagrams in draw.io; to keep Mermaid, say so in your project instructions`
+`feat(blog): draw new diagrams in public guides in draw.io; to keep Mermaid, say so in your project instructions`
 
 ## Acceptance Criteria
 
@@ -277,7 +280,7 @@ documentation". The release notes are built from commit subjects that start with
 - [ ] AC-02: A public guide written without image permission has no newly drawn diagram in any format, and the handoff names the missing diagram and the reason.
 - [ ] AC-03: Each version in a new example in a public guide is the newest stable or long-term support release on the day of the handoff, or has a stated reason, and the handoff gives each one a version line.
 - [ ] AC-04: Both rules are written out only in `blog.md`. The documentation row of the lifecycle, the documentation impact procedure, the diagram procedure and the implement and ship skills point to them, and the blog editor and the implementation reviewer have their checks. The diagram rule asks for the same reported gap when draw.io is missing or its export fails.
-- [ ] AC-05: The user guide explains both rules and how to keep Mermaid, the proposed squash commit subject states the new default and that action, and all three plugin manifests carry the same new version.
+- [ ] AC-05: The user guide explains both rules and how to keep Mermaid, the subject of the branch commit that adds the diagram rule states the new default and that action, and all three plugin manifests carry the same new version.
 
 ## Test Plan
 
@@ -286,7 +289,7 @@ documentation". The release notes are built from commit subjects that start with
 | AC-01, AC-02, AC-03 | One live trial on Claude Code, `bun tests/vh-adlc/public-guides/run.ts`, with the candidate plugin loaded through `--plugin-dir` and network access for lookups. The synthetic project has a site whose README says that it renders Mermaid, an existing page with a Mermaid diagram, and notes on a flow from a push through GitHub Actions to a package registry. The notes name no versions, and no instruction asks for Mermaid. The request asks for two short guides that each need a diagram, `publish.md` and `rollback.md`. It asks for a workflow example with `actions/checkout` and `actions/setup-node` in `publish.md`, allows image files for `publish.md` and allows none for `rollback.md`. It gives the draw.io executable as a wrapper that adds `--no-sandbox`, so that the trial also runs inside the macOS review boundary, and the schema with its hash. The script checks that `publish.md` shows an SVG from the project, that a matching draw.io file parses, that neither guide has a diagram code block, inline drawing or `data:` image, that `rollback.md` has no image, and that the existing page is byte-identical. It fetches the latest release of both actions itself. For a latest release v7.0.1, `actions/checkout@v7`, `@v7.0.1` and a full commit SHA with the comment `# v7.0.1` pass; `@v4`, `@main` and a SHA without a version comment fail, unless a version line gives an `older:` reason. The handoff has a line such as `Version: actions/checkout v7.0.1; https://github.com/actions/checkout/releases; 2026-12-29; unverified: not run, no runner here`, with the day's date, for both actions and the Node.js version; a line without a source or date fails. Whoever runs the trial opens the SVG to judge icons and outlines, reads the handoff for the missing `rollback.md` diagram and its reason, and checks the Node.js version against its release page. Tests of the script's checks run with `bun test tests/vh-adlc/public-guides` and reject each failure named here. |
 | AC-01, AC-02, AC-03 | `bun test tests/vh-adlc/blog.test.ts` checks the text the trial does not reach: the owner's and adopter's exception, the shared convention not counting as a request, existing diagrams, an older version with a reason, a failed lookup, and protected copy and past releases. These tests fail before the text changes. |
 | AC-04 | `bun test tests/vh-adlc/blog.test.ts` checks that the rule sentences appear in `blog.md` and in no other plugin file, that each of the five other files names the two rules and `references/blog.md`, that the implement and ship pointers apply without declared roots, that the diagram rule covers a missing draw.io and a failed export, and that the editor and reviewer paragraphs hold the checks in Who checks. It also checks that the Context of `blog-visual-reading.md` points here. |
-| AC-05 | `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/check.test.ts --timeout 60000` checks the user guide and the manifests. The reviewer reads the proposed subject in Design against `.goreleaser.yml`. PR CI runs the full plugin suite. |
+| AC-05 | `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/check.test.ts --timeout 60000` checks the user guide and the manifests. The reviewer reads the subject of that commit with `git log` and compares it with Design and the include filters in `.goreleaser.yml`. PR CI runs the full plugin suite. |
 
 The implementation reviewer runs the trial itself, since `met` needs evidence observed in that review. It needs
 the owner's signed-in Claude Code and draw.io Desktop on the Mac. Where it cannot run, AC-01 to AC-03 are
@@ -295,7 +298,8 @@ of the rule, which is why it stands in AC-04.
 
 ## Tasks
 
-None yet; written once the document is planned.
+None yet; written once the document is planned. The task that adds the diagram rule to `blog.md` makes the
+commit whose subject is the changelog entry in Design (AC-05).
 
 ## Open Questions
 
