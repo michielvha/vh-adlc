@@ -72,6 +72,24 @@ stalls or fails with no space left on device. Count what you are about to add: s
 each check out the repository and build images need far more room than one. A btrfs host can report
 free space while its metadata is full, which the check catches and `df` alone does not.
 
+## Keep a session to one job
+
+Every model call sends the whole conversation again. So each call costs more the longer a session has run.
+
+1. Do one bounded job in a session: one operation on one work item, or one investigation, review or batch.
+   When the job is reported, the session's work is over; the next job starts in a fresh session that reads
+   the feature document, the ledger or the handoff note.
+2. Before a wait you know will last more than an hour, for an owner's answer, a merge, a release or a long
+   job, do not keep the session open for it: a standalone session reports where the work stands and ends,
+   and an orchestrated sub-session reports the wait to its orchestrator, which suspends it under its own
+   rules.
+3. While a job runs, wait for it in one call that returns when it finishes or when your next required check
+   is due, and ask commands for the part you need, the failing lines, a count or a summary, instead of
+   their whole output.
+
+None of this is a new authority: a fresh session passes the feature writer entry and the handoff rule like
+any other, and a job that is not finished is not handed over because of its size.
+
 ## 1. Get the binary
 
 Audit entry overrides this section's online bootstrap, including when selected through lifecycle

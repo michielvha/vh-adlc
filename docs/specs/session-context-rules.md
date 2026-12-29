@@ -227,7 +227,9 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
 - [x] T2 `tests/vh-adlc/check.test.ts` - the loop section case: heading once and after the capacity section, three rules and the closing sentence once inside it; fails on the current reference and on a copy with one rule reworded (AC-01)
       Evidence: `bun test tests/vh-adlc/check.test.ts -t "session context"` failed on the reference at the claim commit with
       `the heading does not stand once`. The case holds its own copy with one rule reworded, which T3 lets it reach.
-- [ ] T3 `plugins/vh-adlc/references/loop.md` - the section `Keep a session to one job` in the words of Design; T2 passes (AC-01)
+- [x] T3 `plugins/vh-adlc/references/loop.md` - the section `Keep a session to one job` in the words of Design; T2 passes (AC-01)
+      Evidence: `bun test tests/vh-adlc/check.test.ts` gives 125 pass, 1 fail; the session case passes, with its reworded copy
+      failing as it should. The failure is the version check, which T8 satisfies.
 - [ ] T4 `tests/vh-adlc/check.test.ts` - this document added to the list `requiredSentences` reads after the session-hygiene document, its IDs exactly S-79, the former S-79 superseded and the exact-line check moved to the new line; fails on the current reference (AC-02)
 - [ ] T5 `plugins/vh-adlc/references/orchestrate.md` - S-79 replaced under Suspending; T4 passes (AC-02)
 - [ ] T6 `tests/vh-adlc/check.test.ts` - the guide section case: heading once under Orchestration, with links to the analysis and the script; fails on the current guide (AC-03)
