@@ -1642,3 +1642,31 @@ describe("session context rules in the loop reference", () => {
     expect(sessionSectionProblems(reworded)).toEqual([`not once in the section: ${sessionRules()[0]}`]);
   });
 });
+
+const CONFIGURING_GUIDE = join(ROOT, "docs", "user-guides", "configuring-a-repository.md");
+const CEILING_HEADING = "### Hold a ceiling on session size";
+
+// ceilingSectionProblems lists what the guide lacks of the section on the host's compaction ceiling. Fenced
+// examples are dropped first: one of them holds its own "## Orchestration" line.
+function ceilingSectionProblems(guide: string): string[] {
+  const prose = guide.replace(/^```[\s\S]*?^```$/gm, "");
+  if (prose.split("\n").filter((line) => line === CEILING_HEADING).length !== 1) return ["the heading does not stand once"];
+  const orchestration = referenceSection(prose, "## Orchestration").split("\n");
+  const start = orchestration.indexOf(CEILING_HEADING);
+  if (start < 0) return ["the section is not under Orchestration"];
+  const end = orchestration.findIndex((line, i) => i > start && /^### /.test(line));
+  const section = orchestration.slice(start + 1, end < 0 ? undefined : end).join("\n");
+  return ["session-usage-2026-12-25.md", "measure.py"]
+    .filter((file) => !new RegExp(`\\]\\([^)]*/${file.replaceAll(".", "\\.")}(?:#[^)]*)?\\)`).test(section))
+    .map((file) => `no link to ${file}`);
+}
+
+describe("session context rules in the configuration guide", () => {
+  test("the guide has the ceiling section under Orchestration with the analysis and the script (session context AC-03)", () => {
+    const guide = read(CONFIGURING_GUIDE);
+    expect(ceilingSectionProblems(guide)).toEqual([]);
+    const unlinked = guide.replaceAll("measure.py)", "other.py)");
+    expect(unlinked).not.toBe(guide);
+    expect(ceilingSectionProblems(unlinked)).toEqual(["no link to measure.py"]);
+  });
+});
