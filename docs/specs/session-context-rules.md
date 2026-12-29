@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Claimed on 2026-12-29; building T1 to T8 on the feature branch."
+status: draft
+status_description: "Reopened after implementation review R-3: AC-01 was not met, because resume runs several operations in one session."
 issue: null
 branch: feat/session-context-rules
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
