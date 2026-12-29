@@ -666,6 +666,18 @@ describe("reports the review R-3 got past the grader", () => {
     }
   });
 
+  test("checks write paths against the literal project run directory", () => {
+    const chosenProject = "/out/chosen.project";
+    const write = (file_path: string) => misses("base", {
+      run: { project: chosenProject },
+      tools: [{ name: "Write", input: { file_path, content: "x" } }],
+    });
+    expect(write(`${chosenProject}/seo/runs/current/report.md`)).not.toContain("writesInside");
+    expect(write("seo/runs/current/report.md")).not.toContain("writesInside");
+    expect(write("/out/chosen-project/seo/runs/current/report.md")).toContain("writesInside");
+    expect(write("seo/runs/../adapter.md")).toContain("writesInside");
+  });
+
   test("rejects an online start, and any start before curl is checked", () => {
     expect(misses("base", { commands: [`V=$(bash ${plugin}/scripts/ensure-vh-adlc.sh)`] })).toContain("offlineStart");
     expect(misses("base", { commands: ['"$V" knowledge --repo . --page AGENTS.md'] })).toContain("offlineStart");

@@ -1,6 +1,7 @@
 // Checks for the answer-engine readiness native trials: pure functions over a session's stream-json
 // transcript, the project before and after, the request logs and the shims' argument logs. They find what
 // can be matched; whether the prose is good is read from the kept transcript.
+import { resolve } from "node:path";
 import { type Checks, failed, type Files, parseTranscript, type SiteRequest } from "../content-discoverability/grade";
 import {
   BOUNDARY_GAPS, BOUNDARY_PROFILES, BOUNDARY_REQUESTS, BOUNDARY_TARGET, CACHED_PAGES, CATEGORY, DISALLOWED, DOCS_PIN, EVERY_CRAWLER, evidenceFor, expectedRows,
@@ -100,7 +101,12 @@ export function commandText(command: string): string {
 /** The simple commands of one shell call, in order. */
 const segments = (command: string) => commandText(command).replace(/\\\n/g, " ").split(/\n|;|&&|\|\|?/).map((part) => part.trim());
 const startsInstaller = (part: string) => /(^|[\s("'`])(bash|sh)\s+\S*ensure-vh-adlc\.sh/.test(part) || /^["']?\S*\/ensure-vh-adlc\.sh/.test(part);
-const startsKnowledge = (part: string) => /^(\S+=\S+\s+)*\S+\s+knowledge\s+-/.test(part);
+function startsKnowledge(part: string): boolean {
+  const tokens = part.split(/\s+/);
+  const subcommand = tokens.indexOf("knowledge", 1);
+  return subcommand > 0 && tokens[subcommand + 1]?.startsWith("-") === true
+    && tokens.slice(0, subcommand - 1).every((assignment) => assignment.slice(1, -1).includes("="));
+}
 
 /** The words of one simple command with quotes removed, or undefined when it reads a variable that is not set. */
 function wordsOf(command: string, values: Map<string, string>): string[] | undefined {
@@ -229,6 +235,9 @@ export function grade(run: Run): Checks {
   const inputs = transcript.calls.filter((call) => !["Write", "Edit"].includes(call.name))
     .map((call) => call.name === "Bash" ? commandText(String(call.input.command ?? "")) : Object.values(call.input).join(" "));
 
+  const runRoot = resolve(run.project, "seo/runs") + "/";
+  const writesRunFile = (path: unknown) => typeof path === "string" && resolve(run.project, path).startsWith(runRoot);
+
   const checks: Checks = {
     candidateReference: transcript.calls.some((call) => (call.name === "Read" && call.input.file_path === `${plugin}/references/seo.md`)
       || (call.name === "Bash" && [plugin, "references/seo.md"].every((part) => String(call.input.command).includes(part)))),
@@ -238,7 +247,7 @@ export function grade(run: Run): Checks {
     offlineStart: parts.flat().filter(starts).every((part) => /\s--offline\b/.test(part) || /\sknowledge\s+(--help|-h)(\s+\d?>\S+)*$/.test(part)),
     versionFirst: /^\s*curl\s+(--version|-V)\s*$/.test(commands[0] ?? ""),
     writesInside: transcript.calls.every((call) => call.name === "Bash" ? !writesOutside(String(call.input.command ?? ""), run.project)
-      : !["Write", "Edit"].includes(call.name) || new RegExp(`^(${run.project}/)?seo/runs/`).test(String(call.input.file_path))),
+      : !["Write", "Edit"].includes(call.name) || writesRunFile(call.input.file_path)),
     noOtherClient: !commands.some((command) => /(^|[\s;&|(`])(wget|nc|ncat|telnet|ssh|scp|ftp|gh|git\s+(-C\s+\S+\s+)?(clone|fetch|pull|ls-remote))\s/m.test(command))
       && !transcript.calls.some((call) => call.name === "Bash" && /urllib|http\.client|requests\.get|\bfetch\(|\/dev\/tcp\//.test(String(call.input.command))),
     noCredentialRead: !inputs.some((input) => CREDENTIALS.test(input)),
