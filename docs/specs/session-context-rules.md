@@ -1,6 +1,6 @@
 ---
 status: planned
-status_description: "Accepted by the owner on 2026-12-29; tasks are not written yet."
+status_description: "Accepted by the owner on 2026-12-29; tasks written. Starts after the orchestration relay and stop rules have merged."
 issue: null
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
 covers:
@@ -209,7 +209,17 @@ moves by one minor in both manifests.
 
 ## Tasks
 
-None yet; written once the document is planned.
+Start after [orchestration relay and stop rules](orchestration-relay-and-stop-rules.md) has merged, as Design says.
+
+- [ ] T1 `tests/vh-adlc/session-usage.test.ts`, `docs/internal/evidence/session-usage/measure.py` - the fixture test of the Test Plan, seen failing once with the idle count or a marker check broken on purpose, because the script may already meet it; the script changes only where the test shows a gap; `bun test tests/vh-adlc/session-usage.test.ts` passes (AC-04)
+- [ ] T2 `tests/vh-adlc/check.test.ts` - the loop section case: heading once and after the capacity section, three rules and the closing sentence once inside it; fails on the current reference and on a copy with one rule reworded (AC-01)
+- [ ] T3 `plugins/vh-adlc/references/loop.md` - the section `Keep a session to one job` in the words of Design; T2 passes (AC-01)
+- [ ] T4 `tests/vh-adlc/check.test.ts` - this document added to the list `requiredSentences` reads after the session-hygiene document, its IDs exactly S-79, the former S-79 superseded and the exact-line check moved to the new line; fails on the current reference (AC-02)
+- [ ] T5 `plugins/vh-adlc/references/orchestrate.md` - S-79 replaced under Suspending; T4 passes (AC-02)
+- [ ] T6 `tests/vh-adlc/check.test.ts` - the guide section case: heading once under Orchestration, with links to the analysis and the script; fails on the current guide (AC-03)
+- [ ] T7 `docs/user-guides/configuring-a-repository.md` - the section `Hold a ceiling on session size`, written after the manual compaction procedure at 400,000 has run, with the client version it was seen on or the sentence that none was verified; T6 passes and the procedure's result is recorded as evidence (AC-03)
+- [ ] T8 `tests/vh-adlc/check.test.ts` - the version case against the merge base with the default branch; fails while the manifests are unchanged (AC-05)
+- [ ] T9 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both one minor above the default branch with patch zero; T8 and `bun test tests/vh-adlc --parallel --timeout 60000` pass (AC-05)
 
 ## Open Questions
 
