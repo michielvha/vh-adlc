@@ -760,11 +760,13 @@ describe("README", () => {
 // docs/specs/orchestration-cleanup-rules.md is read last and does the same.
 // docs/specs/work-item-lifecycle.md then retires the rules a program enforces or nobody needs any more: its
 // table names them, and their text must be gone from the reference.
+// docs/specs/session-context-rules.md replaces S-73 and S-79 after the session hygiene document.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
 const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
 const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
 const SESSION_HYGIENE_SPEC = join(ROOT, "docs", "specs", "orchestration-session-hygiene.md");
 const CLEANUP_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-cleanup-rules.md");
+const CONTEXT_RULES_SPEC = join(ROOT, "docs", "specs", "session-context-rules.md");
 const WORK_ITEMS_SPEC = join(ROOT, "docs", "specs", "work-item-lifecycle.md");
 const WORK_ITEMS_GLOSSARY = join(ROOT, "docs", "internal", "maintenance", "orchestration-work-items.md");
 const WORKER_READY_AMENDMENT = join(ROOT, "docs", "internal", "maintenance", "orchestration-visible-workers.md");
@@ -816,7 +818,7 @@ function specSection(text: string, heading: string): string {
 function requiredSentences(): SentenceHistory {
   const superseded = [LEGACY_ASK_FIRST];
   const merged: RequiredSentence[] = [];
-  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, WORKER_READY_AMENDMENT, CLEANUP_RULES_SPEC]) {
+  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, CONTEXT_RULES_SPEC, WORKER_READY_AMENDMENT, CLEANUP_RULES_SPEC]) {
     const list = sentencesFrom(spec);
     const dupes = duplicateIds(list);
     if (dupes.length > 0) throw new Error(`duplicate required sentence IDs: ${dupes.join(", ")}`);
@@ -1114,6 +1116,24 @@ describe("workstream orchestration reference", () => {
     expect(missingSentences(withoutS85, sentences)).toEqual(["S-85"]);
   });
 
+  test("the session context rules replace S-73 and S-79 under Suspending, and their former wording is gone (session context AC-02)", () => {
+    const listed = sentencesFrom(CONTEXT_RULES_SPEC);
+    expect(listed.map((s) => s.id)).toEqual(["S-73", "S-79"]);
+    for (const rule of listed) {
+      expect(rule.section).toBe("## Suspending");
+      expect(sentences.find((s) => s.id === rule.id)).toEqual(rule);
+    }
+    expect(misspelledSentences(reference, listed)).toEqual([]);
+    for (const { id } of listed) {
+      const former = sentencesFrom(SESSION_HYGIENE_SPEC).find((s) => s.id === id);
+      if (!former) throw new Error(`Missing former ${id}`);
+      expect(history.superseded).toContainEqual(former);
+      expect(normalise(reference)).not.toContain(normalise(former.text));
+      expect(sentenceViolations(`${reference}\n## Elsewhere\n\n${former.text}\n`, history))
+        .toEqual({ missing: [], superseded: [former] });
+    }
+  });
+
   test("the clean-up rules are in their sections with exact spelling (clean-up rules AC-01)", () => {
     const listed = sentencesFrom(CLEANUP_RULES_SPEC).filter((s) => !retiredIds().includes(s.id));
     expect(listed.map((s) => s.id).sort()).toEqual(["S-50", "S-88"]);
@@ -1139,9 +1159,14 @@ describe("workstream orchestration reference", () => {
   });
 
   test("carries the session hygiene glossary rows verbatim (session hygiene AC-02)", () => {
-    const rows = glossaryRows(SESSION_HYGIENE_SPEC);
+    // docs/specs/session-context-rules.md adds one sentence to the Runnable work row.
+    const added = read(CONTEXT_RULES_SPEC).match(/The glossary row `Runnable work` gains\s+the sentence `([^`]+)`/)?.[1];
+    if (!added) throw new Error("the document does not give the glossary sentence");
+    const former = glossaryRows(SESSION_HYGIENE_SPEC);
+    const rows = former.map((row) => (row.startsWith("| Runnable work |") ? row.replace(/ \|$/, ` ${added} |`) : row));
     expect(rows.map((r) => r.split(" | ")[0])).toEqual(["| Runnable work", "| Suspended", "| Pending owner conversation"]);
     expect(missingGlossaryRows(reference, rows)).toEqual([]);
+    expect(missingGlossaryRows(reference, former)).toEqual([former[0]]);
     for (const row of rows) {
       const deleted = reference.replace(row + "\n", "");
       expect(deleted).not.toBe(reference);
@@ -1301,7 +1326,7 @@ const PINNED_HANDOFF = "A session cannot see whether another session is still wr
 
 // The guide's Admission, Status passes, Plugin upgrades and Close-out sections, pinned the same way (session hygiene AC-07, R-5).
 const PINNED_GUIDE: Record<string, string> = {
-  "## Status passes": "The orchestrator reads `status --hosts` before it starts new work and before it reports to you. It shows, in this order: - what waits for you, with the exact reply where one is recorded; - what could not be read, such as a host that did not answer; the result is then `incomplete`, never `clean`; - finished work that still has something left, with the reason and the next command; - open work, with a conflict, failing checks, a cleared blocker, or commits that are not pushed; - worktrees that nobody registered. The orchestrator checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free. It reports sessions waiting on a permission prompt, without answering the prompt. A session that has had no runnable work for two passes or 24 hours is suspended: it writes a handoff, the orchestrator records it in the ledger and archives the session, keeping its worktree and branch. When the blocker clears, the host shows the session archived and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.",
+  "## Status passes": "The orchestrator reads `status --hosts` before it starts new work and before it reports to you. It shows, in this order: - what waits for you, with the exact reply where one is recorded; - what could not be read, such as a host that did not answer; the result is then `incomplete`, never `clean`; - finished work that still has something left, with the reason and the next command; - open work, with a conflict, failing checks, a cleared blocker, or commits that are not pushed; - worktrees that nobody registered. The orchestrator checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free. It reports sessions waiting on a permission prompt, without answering the prompt. A session that has finished its one operation, with a next step that needs nothing from you first, is suspended at once. Any other is suspended once it has had no runnable work for two passes or 24 hours, unless your project sets another limit. A suspended session writes a handoff, and the orchestrator records it in the ledger and archives the session, keeping its worktree and branch. Once the host shows the session archived, any blocker has cleared and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.",
   "## Plugin upgrades: suspend and resume": "A session is stale when the plugin version it runs differs from the version installed locally, which happens once you update the plugin. Claude Code compares the two and reports `plugin.stale`; Codex cannot, so there the session is stale once you confirm that its running version differs from the one installed in its profile. A stale session writes nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval, and resumes the work in a fresh session once the host shows the stale session archived and the release has landed. ```mermaid sequenceDiagram participant O as Orchestrator participant S as Stale sub-session participant N as Fresh session O->>S: Send your handoff S-->>O: Handoff (worktree, branch, next step) O->>O: Record the handoff in the ledger O->>S: Archive, keeping worktree and branch O->>O: Wait until the host shows S archived O->>N: Start through admission (read-only) O->>O: Record N's session ID and the handover N-->>O: Report actual checkout root while read-only O->>O: Verify session identity and intended worktree alt Identity and checkout verified O->>N: Your ledger entry is ready N->>N: Check the entry and the archive, then continue else Unknown or mismatch O->>O: Keep N read-only and reconcile the entry end ``` The orchestrator sends a ready message only after verifying the fresh session's read-only checkout-root report and identity against the ledger. An unknown or mismatched check keeps the worker read-only for reconciliation. The fresh session takes the feature over under the [orchestration handover](../../plugins/vh-adlc/references/authority.md#handoff): your request to orchestrate counts as the handover for a session the same orchestrator suspended, for the same feature. It waits read-only for the ready message, checks its ledger entry and the archive, and asks you only when a check fails or its checkout pins conventions older than the handover. Any other change of writer still needs you in the receiving session. If the orchestrator itself is stale, it sends you its handoff and stops steering. You start the replacement orchestrator first, and it collects the reports again.",
   "## Admission": "Before starting any work, the orchestrator checks: 1. **Proportion.** The work has a harm statement, and machinery out of proportion to the harm goes to you first. 2. **Gates.** If the next gate the work reaches is blocked for everyone, it waits. 3. **Exclusive resources.** One heavy job at a time on each. The `start` command checks the rest, and refuses when the host has no room or when `max_running` items of this orchestrator already have a running chat. Nothing overrides that, not even an urgent request from you. For each admitted work item the orchestrator uses an independent host worker session. It uses owner-visible sessions where supported and groups the workers by workstream where the host supports and permits grouping. The ledger records the actual session identity and owned worktree, and the worker verifies its checkout before it can change assigned work. A Goal continues the orchestrator's coordination. If visibility or grouping is unavailable the orchestrator reports that limitation; if independent workers are unavailable the work stays queued. A session that stays pending without a worker is a capacity signal. The orchestrator records it, starts nothing new until another session is archived, and never archives running sessions to recover from overload.",
   "## Close-out": "A sub-session ends in one of three ways: - **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you said the work is abandoned. A session's own report of \"done\" is not enough. `finish` then ends the whole work item. - **Taken over.** Another session carries the feature on, in the same worktree or in a new item that replaces this one. - **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. Its worktree, branch and uncommitted changes stay for the session that resumes it. When you ask for a general clean-up, your pick covers only the host and session ID in the list you got. It does not say the work is abandoned, so for open work the orchestrator asks you that separately. Before any archive, the orchestrator reads the session's latest events. While you have an unsettled exchange there, the session stays open and the status pass lists it; a read that fails leaves it open until a later pass reads it. Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge, the orchestrator removes only what it created and no open work needs, then reports what it removed and kept.",
@@ -1588,5 +1613,123 @@ describe("session hygiene follow-up after R-2", () => {
     // R-5 F-02: every archive waits for a successful event read and for any owner conversation to settle.
     expect(closeOut).toContain(normalise("Before any archive, the orchestrator reads the session's latest events."));
     expect(closeOut).toContain(normalise("a read that fails leaves it open until a later pass reads it"));
+  });
+});
+
+// Session context rules (docs/specs/session-context-rules.md). The loop section's exact sentences come from that
+// document, so the reference cannot drift from them without a test failing.
+const LOOP_REFERENCE = join(PKG, "references", "loop.md");
+const SESSION_HEADING = "## Keep a session to one job";
+
+// sessionRules reads the three numbered rules and the closing sentence from the document's Design.
+function sessionRules(): string[] {
+  const design = specSection(read(CONTEXT_RULES_SPEC), "### The loop reference");
+  const rules = [...design.matchAll(/^\d\. `([^`]+)`$/gm)].map((match) => match[1]);
+  const closing = design.match(/^A closing sentence: `([^`]+)`$/m)?.[1];
+  if (rules.length !== 3 || !closing) throw new Error("the document does not give three rules and a closing sentence");
+  return [...rules, closing];
+}
+
+// sessionSectionProblems lists what the loop reference lacks of the session section.
+function sessionSectionProblems(reference: string): string[] {
+  const headings = reference.split("\n").filter((line) => line.startsWith("## "));
+  if (headings.filter((heading) => heading === SESSION_HEADING).length !== 1) return ["the heading does not stand once"];
+  const problems: string[] = [];
+  if (headings[headings.indexOf(SESSION_HEADING) - 1] !== "## Check host capacity before any fan-out") problems.push("the section does not follow the capacity section");
+  const section = flat(referenceSection(reference, SESSION_HEADING));
+  for (const sentence of sessionRules()) if (section.split(sentence).length !== 2) problems.push(`not once in the section: ${sentence}`);
+  return problems;
+}
+
+describe("session context rules in the loop reference", () => {
+  test("the loop reference holds the three rules and the closing sentence after the capacity section (session context AC-01)", () => {
+    const reference = read(LOOP_REFERENCE);
+    expect(sessionSectionProblems(reference)).toEqual([]);
+    const reworded = reference.replace("Do one bounded job in a session", "Do one large job in a session");
+    expect(reworded).not.toBe(reference);
+    expect(sessionSectionProblems(reworded)).toEqual([`not once in the section: ${sessionRules()[0]}`]);
+  });
+});
+
+const RESUME_SKILL = join(PKG, "skills", "vh-adlc-resume", "SKILL.md");
+
+// resumeText reads the replacement text of the resume skill from the document's Design.
+function resumeText(): string {
+  const text = specSection(read(CONTEXT_RULES_SPEC), "### The resume skill").match(/^```text\n([\s\S]+?)\n```$/m)?.[1];
+  if (!text) throw new Error("the document does not give the resume text");
+  return flat(text);
+}
+
+// resumeProblems lists what the skill lacks of running one step and ending.
+function resumeProblems(skill: string): string[] {
+  const problems: string[] = [];
+  if (flat(referenceSection(skill, "## Continue")).split(resumeText()).length !== 2) problems.push("the one-step text does not stand once under Continue");
+  if (flat(skill).includes("Carry on step by step")) problems.push("the skill still carries on step by step");
+  return problems;
+}
+
+describe("session context rules in the resume skill", () => {
+  test("resume runs one step and names the next in the words of the document (session context AC-06)", () => {
+    const skill = read(RESUME_SKILL);
+    expect(resumeProblems(skill)).toEqual([]);
+    expect(resumeProblems(`${skill}\nCarry on step by step.\n`)).toEqual(["the skill still carries on step by step"]);
+    const reworded = skill.replace("Run that one step", "Run that step");
+    expect(reworded).not.toBe(skill);
+    expect(resumeProblems(reworded)).toEqual(["the one-step text does not stand once under Continue"]);
+  });
+});
+
+// resumeNotices lists the compatibility sections that tell an operator of plugin 0.66.0 about resume.
+function resumeNotices(page: string): string[] {
+  return page
+    .split(/^(?=## )/m)
+    .filter((section) => section.startsWith("## ") && section.includes("0.66.0") && section.includes("vh-adlc-resume"))
+    .map((section) => section.split("\n")[0]);
+}
+
+describe("session context rules in the compatibility reference", () => {
+  test("one section tells operators about resume from plugin 0.66.0 (session context AC-07)", () => {
+    const page = read(join(ROOT, "docs", "reference", "compatibility.md"));
+    const notices = resumeNotices(page);
+    expect(notices.length).toBe(1);
+    expect(resumeNotices(page.replaceAll("0.66.0", "0.0.0"))).toEqual([]);
+  });
+});
+
+const CONFIGURING_GUIDE = join(ROOT, "docs", "user-guides", "configuring-a-repository.md");
+const CEILING_HEADING = "### Hold a ceiling on session size";
+
+// ceilingSectionProblems lists what the guide lacks of the section on the host's compaction ceiling. The guide
+// describes Orchestration through a fenced example of the project procedure's "## Orchestration" section, so
+// "under Orchestration" means after that example and before the guide's next heading of its own level.
+function ceilingSectionProblems(guide: string): string[] {
+  const lines = guide.split("\n");
+  // The guide's own headings, outside fenced examples.
+  let fenced = false;
+  const headings = lines.flatMap((line, index) => {
+    if (line.startsWith("```")) fenced = !fenced;
+    return !fenced && /^##+ /.test(line) ? [{ line, index }] : [];
+  });
+  const found = headings.filter((heading) => heading.line === CEILING_HEADING);
+  if (found.length !== 1) return ["the heading does not stand once"];
+  const start = found[0].index;
+  const parent = headings.findLast((heading) => heading.index < start && heading.line.startsWith("## "));
+  if (!parent || !lines.slice(parent.index, start).includes("## Orchestration")) return ["the section is not under Orchestration"];
+  const end = headings.find((heading) => heading.index > start)?.index;
+  const section = lines.slice(start + 1, end).join("\n");
+  return ["session-usage-2026-12-25.md", "measure.py"]
+    .filter((file) => !new RegExp(`\\]\\([^)]*/${file.replaceAll(".", "\\.")}(?:#[^)]*)?\\)`).test(section))
+    .map((file) => `no link to ${file}`);
+}
+
+describe("session context rules in the configuration guide", () => {
+  test("the guide has the ceiling section under Orchestration with the analysis and the script (session context AC-03)", () => {
+    const guide = read(CONFIGURING_GUIDE);
+    expect(ceilingSectionProblems(guide)).toEqual([]);
+    const unlinked = guide.replaceAll("measure.py)", "other.py)");
+    expect(unlinked).not.toBe(guide);
+    expect(ceilingSectionProblems(unlinked)).toEqual(["no link to measure.py"]);
+    const moved = `${guide.replace(`${CEILING_HEADING}\n`, "")}\n${CEILING_HEADING}\n`;
+    expect(ceilingSectionProblems(moved)).toEqual(["the section is not under Orchestration"]);
   });
 });
