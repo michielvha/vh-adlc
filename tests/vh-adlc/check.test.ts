@@ -1646,16 +1646,24 @@ describe("session context rules in the loop reference", () => {
 const CONFIGURING_GUIDE = join(ROOT, "docs", "user-guides", "configuring-a-repository.md");
 const CEILING_HEADING = "### Hold a ceiling on session size";
 
-// ceilingSectionProblems lists what the guide lacks of the section on the host's compaction ceiling. Fenced
-// examples are dropped first: one of them holds its own "## Orchestration" line.
+// ceilingSectionProblems lists what the guide lacks of the section on the host's compaction ceiling. The guide
+// describes Orchestration through a fenced example of the project procedure's "## Orchestration" section, so
+// "under Orchestration" means after that example and before the guide's next heading of its own level.
 function ceilingSectionProblems(guide: string): string[] {
-  const prose = guide.replace(/^```[\s\S]*?^```$/gm, "");
-  if (prose.split("\n").filter((line) => line === CEILING_HEADING).length !== 1) return ["the heading does not stand once"];
-  const orchestration = referenceSection(prose, "## Orchestration").split("\n");
-  const start = orchestration.indexOf(CEILING_HEADING);
-  if (start < 0) return ["the section is not under Orchestration"];
-  const end = orchestration.findIndex((line, i) => i > start && /^### /.test(line));
-  const section = orchestration.slice(start + 1, end < 0 ? undefined : end).join("\n");
+  const lines = guide.split("\n");
+  // The guide's own headings, outside fenced examples.
+  let fenced = false;
+  const headings = lines.flatMap((line, index) => {
+    if (line.startsWith("```")) fenced = !fenced;
+    return !fenced && /^##+ /.test(line) ? [{ line, index }] : [];
+  });
+  const found = headings.filter((heading) => heading.line === CEILING_HEADING);
+  if (found.length !== 1) return ["the heading does not stand once"];
+  const start = found[0].index;
+  const parent = headings.findLast((heading) => heading.index < start && heading.line.startsWith("## "));
+  if (!parent || !lines.slice(parent.index, start).includes("## Orchestration")) return ["the section is not under Orchestration"];
+  const end = headings.find((heading) => heading.index > start)?.index;
+  const section = lines.slice(start + 1, end).join("\n");
   return ["session-usage-2026-12-25.md", "measure.py"]
     .filter((file) => !new RegExp(`\\]\\([^)]*/${file.replaceAll(".", "\\.")}(?:#[^)]*)?\\)`).test(section))
     .map((file) => `no link to ${file}`);
@@ -1668,5 +1676,7 @@ describe("session context rules in the configuration guide", () => {
     const unlinked = guide.replaceAll("measure.py)", "other.py)");
     expect(unlinked).not.toBe(guide);
     expect(ceilingSectionProblems(unlinked)).toEqual(["no link to measure.py"]);
+    const moved = `${guide.replace(`${CEILING_HEADING}\n`, "")}\n${CEILING_HEADING}\n`;
+    expect(ceilingSectionProblems(moved)).toEqual(["the section is not under Orchestration"]);
   });
 });

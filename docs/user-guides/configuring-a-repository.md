@@ -99,6 +99,37 @@ is not in `AGENTS.md`. vh-adlc reads it as is. One section has a fixed shape, `#
 Missing fields keep the defaults: suspension after two idle passes or 24 hours, and handoff files in
 `.tmp/` when Git ignores it.
 
+### Hold a ceiling on session size
+
+Every model call sends the conversation again, so a session costs more the longer it runs. In
+[a measurement of 61 Claude Code sessions on one host](../internal/analysis/session-usage-2026-12-25.md),
+reading the cached conversation again was 97 percent of all tokens, half of the sessions peaked above 386,000
+tokens, and the sessions open for more than four hours took 88 percent of the weighted usage. To measure your
+own host, run `python3 -I docs/internal/evidence/session-usage/measure.py` in a vh-adlc checkout, which runs
+[this script](../internal/evidence/session-usage/measure.py).
+
+The loop's rules keep a session to one job, and one long job can still grow large. In Claude Code, set
+`autoCompactWindow` in `~/.claude/settings.json`, and the host compacts the conversation as it nears that size.
+Try 400,000 as a pilot value:
+
+```json
+{
+  "autoCompactWindow": 400000
+}
+```
+
+This was checked on Claude Code 2.1.358 with Opus 4.8. `/autocompact` with no argument reported
+`200k tokens (from settings)` with the key at 200,000, `400k tokens (from settings)` at 400,000 and
+`auto (400k tokens)` without it. No session was filled far enough to watch it compact. On that model the
+automatic window is already 400,000, so the key only fixes the value there. Run `/autocompact` with no argument
+to see which window your own session uses.
+
+The pilot value comes from the analysis, which modelled handing over to a fresh session, not compaction. In
+that model a 400,000 limit saved 36 percent of weighted usage with 57 handovers, and a 300,000 limit saved 40
+percent with 133.
+
+For any other host, no equivalent setting was verified.
+
 ## Turn on work items
 
 A [work item](../concepts/orchestration.md#work-items) keeps the chats, test database, worktree and branch of one piece of work together, and

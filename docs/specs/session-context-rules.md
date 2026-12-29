@@ -241,7 +241,16 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
 - [x] T6 `tests/vh-adlc/check.test.ts` - the guide section case: heading once under Orchestration, with links to the analysis and the script; fails on the current guide (AC-03)
       Evidence: `bun test tests/vh-adlc/check.test.ts -t "ceiling section"` failed on the guide at the claim commit with
       `the heading does not stand once`.
-- [ ] T7 `docs/user-guides/configuring-a-repository.md` - the section `Hold a ceiling on session size`, written after the manual procedure of the Test Plan has run, with the client version it was seen on or the sentence that none was verified; T6 passes and the procedure's result is recorded as evidence (AC-03)
+- [x] T7 `docs/user-guides/configuring-a-repository.md` - the section `Hold a ceiling on session size`, written after the manual procedure of the Test Plan has run, with the client version it was seen on or the sentence that none was verified; T6 passes and the procedure's result is recorded as evidence (AC-03)
+      Evidence: the manual procedure ran on 2026-12-29 with Claude Code 2.1.358 and `claude-opus-4-8`, from an empty
+      directory, as `claude -p "/autocompact" --setting-sources project,local --settings <json> --output-format json`
+      (no model call, cost 0). The host reported `auto (400k tokens)` for `{}`, `200k tokens (from settings)` for
+      `{"autoCompactWindow":200000}` and `400k tokens (from settings)` for `{"autoCompactWindow":400000}`. With
+      `--setting-sources user` it reported the owner's existing 400000 `(from settings)`; `~/.claude/settings.json`
+      had the same hash before and after. So the value is verified as the one in use; no session was filled to watch
+      compaction. The guide has no Orchestration heading of its own, only the one inside its fenced example, so the
+      section stands after that example, and the T6 case, which had assumed such a heading, was corrected to say so.
+      `bun test tests/vh-adlc/check.test.ts` then gives 128 pass, 1 fail, the version check that T8 satisfies.
 - [ ] T8 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - all three one minor above the merge base with patch zero; the one-time comparison is recorded as evidence and `bun test tests/vh-adlc --parallel --timeout 60000` passes, apart from failures shown to exist on the base (AC-05)
 
 ## Open Questions
