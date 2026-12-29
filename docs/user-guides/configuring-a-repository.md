@@ -97,7 +97,8 @@ is not in `AGENTS.md`. vh-adlc reads it as is. One section has a fixed shape, `#
 ```
 
 Missing fields keep the defaults: suspension after two idle passes or 24 hours, and handoff files in
-`.tmp/` when Git ignores it.
+`.tmp/` when Git ignores it. `Suspend after` sets how long an idle sub-session waits. A sub-session that has
+finished its one operation does not wait: it is suspended at once when its next step needs nothing from you.
 
 ### Hold a ceiling on session size
 
