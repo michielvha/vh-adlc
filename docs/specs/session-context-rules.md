@@ -324,6 +324,7 @@ None.
 | 2026-12-29 | R-2 | spec | `82e3157f` | gpt-6.2-sol | procedural | Advisory scoped pass on the build order, run by hand through the Copilot CLI because the Codex allowance was used up; the event log names the model in every call: 4 should-fix. |
 | 2026-12-29 | R-2 | spec | `30bf6a09` | n/a | n/a | accepted by owner |
 | 2026-12-29 | R-3 | implementation | `25e74aef` | gpt-6.2-sol | procedural | Run by hand through the Copilot CLI because the Codex allowance was used up, in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call: AC-01 not met, AC-02 to AC-05 met, 1 should-fix. |
+| 2026-12-29 | R-4 | spec | `e00e9bb8` | gpt-6.2-sol | procedural | Advisory scoped pass after R-3, run by hand through the Copilot CLI because the Codex allowance was used up; the event log names the model in every call: 4 should-fix. |
 
 ### R-1
 
@@ -483,6 +484,36 @@ SEVERITY: should-fix
 WHERE: Plugin 0.66.0 release notes
 EVIDENCE: The new loop rule changes the operator workflow: after an operation reports, starting the next operation in the same session is no longer supported. The reviewed changes contain no release-note text that tells operators what to do instead.
 PROPOSAL: Add release-note text telling operators to start the next operation in a fresh session and use the feature document, ledger or handoff note to pick it up.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, The resume skill and The orchestration reference; AC-06; Test Plan, AC-06; Tasks, T12
+EVIDENCE: After an orchestrated resume finishes `tasks`, it can report `implement` as immediately runnable. Reporting it does not make the worker eligible for suspension under `plugins/vh-adlc/references/orchestrate.md:25-28,189-215`. The owner-free writer handover applies only to a worker the same orchestrator suspended and archived (`plugins/vh-adlc/references/authority.md:271-297`). The planned edit can pass AC-06's proof while the new worker still needs an owner handoff before its first write, contrary to the summary.
+PROPOSAL: State when the orchestrator can start the next writer without the owner and when it must stop for a handoff. Add a proof scenario for an immediately runnable next operation on a claimed feature.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, The resume skill; AC-06; Test Plan, AC-06; Tasks, T10 and T12
+EVIDENCE: The replacement requires an exact command for whatever `next` returns, but the pinned convention's `next` rules return `owner decision`, `owner acceptance` and `none`, and the existing resume table also stops before `ship` without an explicit request (`plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:45-58`). The exact-text check can pass even if resume invents a command for `none` or presents `ship` as authorized. The replacement also contains literal `+` and quote characters around the inline `next` token.
+PROPOSAL: Give unambiguous replacement text that prints an invocation only for a runnable operation and otherwise reports the existing stop or required owner action. Check a runnable result and the owner-decision, acceptance, ship and none results.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, The loop reference; Test Plan, AC-01; Tasks, T11
+EVIDENCE: `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:81-86` directs ship to obtain a stale implementation review using the review skill, then continue shipping in the same session. That skill has its own record, commit and next-step report (`plugins/vh-adlc/skills/vh-adlc-review/SKILL.md:66-82`). T11's capacity edit leaves this path unchanged, and Design does not say whether that review is a check within ship or a separate job that ends the session.
+PROPOSAL: Define the stale-review path explicitly: either keep it as a check within ship without entering a second operation, or hand it off and resume ship in a fresh session. Name that path in the AC-01 read-through.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Telling operators; AC-07; Test Plan, AC-07; Tasks, T10 and T12
+EVIDENCE: `.goreleaser.yml:53-65` confirms that the proposed `feat` subject qualifies for the generated changelog. But that subject only describes resume naming the next step; it does not explicitly tell operators to start the next loop operation in a fresh session, as R-3 F-01 requested. The fuller action is planned only for the compatibility page, and AC-07's proof would accept a page that mentions the three required terms but tells operators to continue in the same session.
+PROPOSAL: Put the required operator action in the generated release-note text itself. Verify that the qualifying subject belongs to the commit carrying the change and that the compatibility page gives the same instruction.
 
 ## Sources
 
