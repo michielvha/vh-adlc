@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-29; tasks written. Starts after the orchestration relay and stop rules have merged."
+status: draft
+status_description: "Reopened on 2026-12-29 at the owner's direction to build before the orchestration relay and stop rules."
 issue: null
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
 covers:
