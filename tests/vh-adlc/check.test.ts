@@ -760,7 +760,7 @@ describe("README", () => {
 // docs/specs/orchestration-cleanup-rules.md is read last and does the same.
 // docs/specs/work-item-lifecycle.md then retires the rules a program enforces or nobody needs any more: its
 // table names them, and their text must be gone from the reference.
-// docs/specs/session-context-rules.md replaces S-79 after the session hygiene document.
+// docs/specs/session-context-rules.md replaces S-73 and S-79 after the session hygiene document.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
 const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
 const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
@@ -1116,19 +1116,22 @@ describe("workstream orchestration reference", () => {
     expect(missingSentences(withoutS85, sentences)).toEqual(["S-85"]);
   });
 
-  test("the session context rules replace S-79 under Suspending, and its former wording is gone (session context AC-02)", () => {
+  test("the session context rules replace S-73 and S-79 under Suspending, and their former wording is gone (session context AC-02)", () => {
     const listed = sentencesFrom(CONTEXT_RULES_SPEC);
-    expect(listed.map((s) => s.id)).toEqual(["S-79"]);
-    const rule = listed[0];
-    expect(rule.section).toBe("## Suspending");
-    expect(sentences.find((s) => s.id === "S-79")).toEqual(rule);
+    expect(listed.map((s) => s.id)).toEqual(["S-73", "S-79"]);
+    for (const rule of listed) {
+      expect(rule.section).toBe("## Suspending");
+      expect(sentences.find((s) => s.id === rule.id)).toEqual(rule);
+    }
     expect(misspelledSentences(reference, listed)).toEqual([]);
-    const former = sentencesFrom(SESSION_HYGIENE_SPEC).find((s) => s.id === "S-79");
-    if (!former) throw new Error("Missing former S-79");
-    expect(history.superseded).toContainEqual(former);
-    expect(normalise(reference)).not.toContain(normalise(former.text));
-    expect(sentenceViolations(`${reference}\n## Elsewhere\n\n${former.text}\n`, history))
-      .toEqual({ missing: [], superseded: [former] });
+    for (const { id } of listed) {
+      const former = sentencesFrom(SESSION_HYGIENE_SPEC).find((s) => s.id === id);
+      if (!former) throw new Error(`Missing former ${id}`);
+      expect(history.superseded).toContainEqual(former);
+      expect(normalise(reference)).not.toContain(normalise(former.text));
+      expect(sentenceViolations(`${reference}\n## Elsewhere\n\n${former.text}\n`, history))
+        .toEqual({ missing: [], superseded: [former] });
+    }
   });
 
   test("the clean-up rules are in their sections with exact spelling (clean-up rules AC-01)", () => {
@@ -1640,6 +1643,51 @@ describe("session context rules in the loop reference", () => {
     const reworded = reference.replace("Do one bounded job in a session", "Do one large job in a session");
     expect(reworded).not.toBe(reference);
     expect(sessionSectionProblems(reworded)).toEqual([`not once in the section: ${sessionRules()[0]}`]);
+  });
+});
+
+const RESUME_SKILL = join(PKG, "skills", "vh-adlc-resume", "SKILL.md");
+
+// resumeText reads the replacement text of the resume skill from the document's Design.
+function resumeText(): string {
+  const text = specSection(read(CONTEXT_RULES_SPEC), "### The resume skill").match(/^```text\n([\s\S]+?)\n```$/m)?.[1];
+  if (!text) throw new Error("the document does not give the resume text");
+  return flat(text);
+}
+
+// resumeProblems lists what the skill lacks of running one step and ending.
+function resumeProblems(skill: string): string[] {
+  const problems: string[] = [];
+  if (flat(referenceSection(skill, "## Continue")).split(resumeText()).length !== 2) problems.push("the one-step text does not stand once under Continue");
+  if (flat(skill).includes("Carry on step by step")) problems.push("the skill still carries on step by step");
+  return problems;
+}
+
+describe("session context rules in the resume skill", () => {
+  test("resume runs one step and names the next in the words of the document (session context AC-06)", () => {
+    const skill = read(RESUME_SKILL);
+    expect(resumeProblems(skill)).toEqual([]);
+    expect(resumeProblems(`${skill}\nCarry on step by step.\n`)).toEqual(["the skill still carries on step by step"]);
+    const reworded = skill.replace("Run that one step", "Run that step");
+    expect(reworded).not.toBe(skill);
+    expect(resumeProblems(reworded)).toEqual(["the one-step text does not stand once under Continue"]);
+  });
+});
+
+// resumeNotices lists the compatibility sections that tell an operator of plugin 0.66.0 about resume.
+function resumeNotices(page: string): string[] {
+  return page
+    .split(/^(?=## )/m)
+    .filter((section) => section.startsWith("## ") && section.includes("0.66.0") && section.includes("vh-adlc-resume"))
+    .map((section) => section.split("\n")[0]);
+}
+
+describe("session context rules in the compatibility reference", () => {
+  test("one section tells operators about resume from plugin 0.66.0 (session context AC-07)", () => {
+    const page = read(join(ROOT, "docs", "reference", "compatibility.md"));
+    const notices = resumeNotices(page);
+    expect(notices.length).toBe(1);
+    expect(resumeNotices(page.replaceAll("0.66.0", "0.0.0"))).toEqual([]);
   });
 });
 

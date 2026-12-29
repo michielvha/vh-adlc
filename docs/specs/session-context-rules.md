@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-29 at 972985de; T10 to T14 are left to build."
+status: in-progress
+status_description: "Accepted by the owner on 2026-12-29 at 972985de; building T10 to T14."
 issue: null
 branch: feat/session-context-rules
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
@@ -322,7 +322,10 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
       failing files were run at `3806d8a8` (163 fail). Names that failed only on this tree were rerun with the bump
       committed, and the 18 that still differed all passed when run one at a time. `scout/moved.test.ts` fails on the base
       too; main has its fix.
-- [ ] T10 `tests/vh-adlc/check.test.ts` - the resume case, the compatibility case and the case that holds this document's IDs at S-73 and S-79; all fail on the current files (AC-02, AC-06, AC-07)
+- [x] T10 `tests/vh-adlc/check.test.ts` - the resume case, the compatibility case and the case that holds this document's IDs at S-73 and S-79; all fail on the current files (AC-02, AC-06, AC-07)
+      Evidence: `bun test tests/vh-adlc/check.test.ts` on 2026-12-29 gives 120 pass, 12 fail, all on the unchanged files.
+      The resume case reports that the one-step text is missing and that the skill still carries on step by step, the
+      compatibility case finds no section, and the S-73 and S-79 case and the sentence cases report S-73 as missing.
 - [ ] T11 `plugins/vh-adlc/references/loop.md` - the capacity section sends a long wait to the new rules; `bun test tests/vh-adlc/check.test.ts` shows no failure except the cases of T10 (AC-01)
 - [ ] T12 `plugins/vh-adlc/references/orchestrate.md`, `docs/concepts/orchestration.md`, `docs/user-guides/orchestrating-sessions.md`, `docs/user-guides/configuring-a-repository.md`, `tests/vh-adlc/check.test.ts` - S-73 replaced, the glossary sentence added, the three guides in agreement and the guide's pinned text updated; the sentence cases pass (AC-02)
 - [ ] T13 `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `docs/reference/operations.md`, `docs/concepts/how-the-loop-works.md`, `docs/reference/compatibility.md` - resume runs one step, and the three pages say so, in one commit with the subject Design gives; the other cases of T10 pass and `git log --format=%s` is recorded (AC-06, AC-07)
