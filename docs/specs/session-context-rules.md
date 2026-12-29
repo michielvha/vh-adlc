@@ -202,11 +202,15 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
 - [ ] AC-03: The configuration guide's section `Hold a ceiling on session size` names a Claude Code setting
       only together with the client version it was seen to take effect on and the value 400,000, or says
       that none was verified, and links the analysis and the script.
-- [ ] AC-04: Run on a fixture of three small transcripts, the measurement script exits 0 and prints the
+- [x] AC-04: Run on a fixture of three small transcripts, the measurement script exits 0 and prints the
       fixture's session count, call count, four token classes and count of calls after a gap of more than 60
       minutes, and prints no text taken from the fixture's tool inputs or tool results.
-- [ ] AC-05: The three plugin manifests carry the same version, one minor above the version on the default
+      Evidence: `bun test tests/vh-adlc/session-usage.test.ts` passes, and failed with the idle count broken and with
+      each marker leaked (T1).
+- [x] AC-05: The three plugin manifests carry the same version, one minor above the version on the default
       branch where the feature branch left it.
+      Evidence: `git show 3806d8a8:<manifest>` gives 0.65.1 and each of the three manifests at this commit gives 0.66.0;
+      the parity case in `check.test.ts` passes.
 
 ## Test Plan
 
@@ -251,7 +255,13 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
       compaction. The guide has no Orchestration heading of its own, only the one inside its fenced example, so the
       section stands after that example, and the T6 case, which had assumed such a heading, was corrected to say so.
       `bun test tests/vh-adlc/check.test.ts` then gives 128 pass, 1 fail, the version check that T8 satisfies.
-- [ ] T8 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - all three one minor above the merge base with patch zero; the one-time comparison is recorded as evidence and `bun test tests/vh-adlc --parallel --timeout 60000` passes, apart from failures shown to exist on the base (AC-05)
+- [x] T8 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - all three one minor above the merge base with patch zero; the one-time comparison is recorded as evidence and `bun test tests/vh-adlc --parallel --timeout 60000` passes, apart from failures shown to exist on the base (AC-05)
+      Evidence: on 2026-12-29 all three manifests went from 0.65.1 at the merge base `3806d8a8` to 0.66.0.
+      `bun test tests/vh-adlc --parallel --timeout 60000` on this tree gave 5869 pass, 11 skip, 203 fail, 36 errors on a
+      Mac under load from a virtual machine. None of the failures is in `check.test.ts` or `session-usage.test.ts`. The 29
+      failing files were run at `3806d8a8` (163 fail). Names that failed only on this tree were rerun with the bump
+      committed, and the 18 that still differed all passed when run one at a time. `scout/moved.test.ts` fails on the base
+      too; main has its fix.
 
 ## Open Questions
 
