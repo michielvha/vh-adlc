@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: complete
 status_description: "Built; R-9 returned all seven criteria as met at f805ab4a. Being shipped on the owner's request of 2026-12-29."
 issue: null
 branch: feat/session-context-rules
