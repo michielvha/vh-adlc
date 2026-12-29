@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "T1 to T14 are built; the implementation review of all seven criteria is next."
+status_description: "T1 to T14 are built and R-5 returned all seven criteria as met."
 issue: null
 branch: feat/session-context-rules
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
@@ -250,15 +250,18 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: The loop reference has the section `Keep a session to one job` after the capacity section, with
+- [x] AC-01: The loop reference has the section `Keep a session to one job` after the capacity section, with
       the three rules and the closing sentence in the words Design gives, and nothing in the reference
       exempts an operation from them.
-- [ ] AC-02: The orchestration reference states S-73 and S-79 as Design gives them under Suspending, their
+      Evidence: R-5 returned `met` at `6c8c4fe4`.
+- [x] AC-02: The orchestration reference states S-73 and S-79 as Design gives them under Suspending, their
       earlier wording is gone, no sentence there says that an owner question always suspends its sub-session,
       and the two orchestration guides and the configuration guide agree with S-73.
-- [ ] AC-03: The configuration guide's section `Hold a ceiling on session size` names a Claude Code setting
+      Evidence: R-5 returned `met` at `6c8c4fe4`.
+- [x] AC-03: The configuration guide's section `Hold a ceiling on session size` names a Claude Code setting
       only together with the client version it was seen to take effect on and the value 400,000, or says
       that none was verified, and links the analysis and the script.
+      Evidence: R-5 returned `met` at `6c8c4fe4`.
 - [x] AC-04: Run on a fixture of three small transcripts, the measurement script exits 0 and prints the
       fixture's session count, call count, four token classes and count of calls after a gap of more than 60
       minutes, and prints no text taken from the fixture's tool inputs or tool results.
@@ -267,11 +270,13 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
       branch where the feature branch left it.
       Evidence: at `62e5cc2f` the merge base with `origin/main` is `5977871f`; its manifests read 0.65.1 and the head's
       read 0.66.0.
-- [ ] AC-06: `vh-adlc-resume` runs at most one operation in a session and then reports the next step with the
+- [x] AC-06: `vh-adlc-resume` runs at most one operation in a session and then reports the next step with the
       command that starts it, in the words Design gives; no sentence in the skill tells the session to go on to
       a further operation, and the operations reference and the loop concept page say the same.
-- [ ] AC-07: The compatibility reference tells operators that resume stops after one step from plugin 0.66.0 and
+      Evidence: R-5 returned `met` at `6c8c4fe4`.
+- [x] AC-07: The compatibility reference tells operators that resume stops after one step from plugin 0.66.0 and
       what to do instead, and the commit that makes the change has the subject Design gives.
+      Evidence: R-5 returned `met` at `6c8c4fe4`.
 
 ## Test Plan
 
@@ -368,6 +373,7 @@ None.
 | 2026-12-29 | R-3 | implementation | `25e74aef` | gpt-6.2-sol | procedural | Run by hand through the Copilot CLI because the Codex allowance was used up, in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call: AC-01 not met, AC-02 to AC-05 met, 1 should-fix. |
 | 2026-12-29 | R-4 | spec | `e00e9bb8` | gpt-6.2-sol | procedural | Advisory scoped pass after R-3, run by hand through the Copilot CLI because the Codex allowance was used up; the event log names the model in every call: 4 should-fix. |
 | 2026-12-29 | R-4 | spec | `972985de` | n/a | n/a | accepted by owner |
+| 2026-12-29 | R-5 | implementation | `6c8c4fe4` | gpt-6.2-sol | procedural | Run by hand through the Copilot CLI because the Codex allowance was used up, in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call: AC-01 to AC-07 met, 1 should-fix. |
 
 ### R-1
 
@@ -557,6 +563,43 @@ SEVERITY: should-fix
 WHERE: Design, Telling operators; AC-07; Test Plan, AC-07; Tasks, T10 and T12
 EVIDENCE: `.goreleaser.yml:53-65` confirms that the proposed `feat` subject qualifies for the generated changelog. But that subject only describes resume naming the next step; it does not explicitly tell operators to start the next loop operation in a fresh session, as R-3 F-01 requested. The fuller action is planned only for the compatibility page, and AC-07's proof would accept a page that mentions the three required terms but tells operators to continue in the same session.
 PROPOSAL: Put the required operator action in the generated release-note text itself. Verify that the qualifying subject belongs to the commit carrying the change and that the compatibility page gives the same instruction.
+
+### R-5
+
+CRITERION: AC-01 The loop reference has the section `Keep a session to one job` after the capacity section, with the three rules and the closing sentence in the words Design gives, and nothing in the reference exempts an operation from them.
+VERDICT: met
+EVIDENCE: At `6c8c4fe4`, the Bun AC-01 check passed for placement and exact wording and rejected a reworded rule. I read `references/loop.md` and the spec, tasks, implement, review and ship skills. The capacity section sends long waits to the new rules, and the reference exempts no operation. None of those skills instructs a session to start another job or stay open for a known long wait. Implement's tasks are one job, and a stale review obtained by ship is a check within ship.
+
+CRITERION: AC-02 The orchestration reference states S-73 and S-79 as Design gives them under Suspending, their earlier wording is gone, no sentence there says that an owner question always suspends its sub-session, and the two orchestration guides and the configuration guide agree with S-73.
+VERDICT: met
+EVIDENCE: At `6c8c4fe4`, the Bun AC-02 check passed for both exact sentences under Suspending and rejected the former wording. I read Suspending, the handoff in `references/authority.md`, the orchestration concept and user guide, and the configuration guide. A claimed feature whose `tasks` operation ends with `implement` ready is suspended and archived, then resumes in a fresh session without another owner handoff once the ledger and archive checks pass. Owner acceptance and `ship` go to the owner; the question is recorded at once, but it does not itself trigger immediate suspension.
+
+CRITERION: AC-03 The configuration guide's section `Hold a ceiling on session size` names a Claude Code setting only together with the client version it was seen to take effect on and the value 400,000, or says that none was verified, and links the analysis and the script.
+VERDICT: met
+EVIDENCE: At `6c8c4fe4`, the Bun AC-03 check passed. I read the section and checked both link targets. It names `autoCompactWindow`, Claude Code 2.1.358 and the 400,000-token pilot. In disposable settings, `claude -p /autocompact` on 2.1.358 with Opus 4.8 reported `1m tokens (default for this model)` without the key, `200k tokens (from settings)` at 200,000 and `400k tokens (from settings)` at 400,000. This verifies the active setting, not a live compaction. The default differed from the guide's observation.
+
+CRITERION: AC-04 Run on a fixture of three small transcripts, the measurement script exits 0 and prints the fixture's session count, call count, four token classes and count of calls after a gap of more than 60 minutes, and prints no text taken from the fixture's tool inputs or tool results.
+VERDICT: met
+EVIDENCE: At `6c8c4fe4`, `bun test tests/vh-adlc/session-usage.test.ts` passed in the targeted run. The test ran the real script with `python3 -I` on three transcripts and checked exit 0, three sessions, nine calls after deduplication, 45 uncached input tokens, 450 cache writes, 4,500 cache reads, 45,000 output tokens and one call after more than 60 minutes idle. Neither tool input nor tool result marker appeared in stdout or stderr.
+
+CRITERION: AC-05 The three plugin manifests carry the same version, one minor above the version on the default branch where the feature branch left it.
+VERDICT: met
+EVIDENCE: At `6c8c4fe4`, the Bun manifest parity check passed. `git merge-base HEAD origin/main` returned `5977871fde97d64d59ad8b53e4cd975d1de90046`. I read all three manifests with `git show` at both commits: each moved from 0.65.1 to 0.66.0.
+
+CRITERION: AC-06 `vh-adlc-resume` runs at most one operation in a session and then reports the next step with the command that starts it, in the words Design gives; no sentence in the skill tells the session to go on to a further operation, and the operations reference and the loop concept page say the same.
+VERDICT: met
+EVIDENCE: At `6c8c4fe4`, the Bun AC-06 check passed for the exact replacement and rejected the former continuation wording. I read the resume skill, the operations reference and the loop concept page. None instructs the session to run a second operation. Applying the report rule to the five `next` results, `implement` gives the command for a fresh session; `owner decision`, `owner acceptance` and `ship` give the required owner action without a command; `none` says nothing remains. No live agent session was tested.
+
+CRITERION: AC-07 The compatibility reference tells operators that resume stops after one step from plugin 0.66.0 and what to do instead, and the commit that makes the change has the subject Design gives.
+VERDICT: met
+EVIDENCE: At `6c8c4fe4`, the Bun AC-07 check passed. I read `docs/reference/compatibility.md`: from 0.66.0, resume ends after one step and operators start the next in a fresh session with the printed command when one is given. `git log --format=%s origin/main..HEAD -- plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md` returned `feat(vh-adlc): resume runs one step; start each next step in a fresh session` for `89e32864`, the commit that changes the skill.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/user-guides/configuring-a-repository.md:122-126`
+EVIDENCE: The guide says the Opus 4.8 automatic window is already 400,000 and pinning it only fixes that value. On Claude Code 2.1.358 with Opus 4.8 and disposable settings, `/autocompact` reported an automatic window of 1 million and an active configured window of 400,000. The pilot lowered the active window on this host.
+PROPOSAL: Keep 400,000 as the pilot, but describe the automatic window as an observation rather than a fixed model default. Tell operators to compare their own automatic and configured windows.
 
 ## Sources
 
