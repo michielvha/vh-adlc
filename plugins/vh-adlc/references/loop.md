@@ -65,12 +65,13 @@ temp directory and read its last line:
 bash "<plugin directory>/scripts/host/capacity.sh" "<checkout>" "${TMPDIR:-/tmp}"
 ```
 
-On `capacity: blocked`, start nothing new. Report each blocked line to the owner and wait for them to
-free space or load. Do not delete shared host data to make room, and do not retry on another path of
-the same filesystem. Run the check again before every later wave of fan-out, and as soon as a command
-stalls or fails with no space left on device. Count what you are about to add: several sessions that
-each check out the repository and build images need far more room than one. A btrfs host can report
-free space while its metadata is full, which the check catches and `df` alone does not.
+On `capacity: blocked`, start nothing new. Report each blocked line to the owner. Work goes on once they
+have freed space or load; a long wait follows [Keep a session to one job](#keep-a-session-to-one-job). Do
+not delete shared host data to make room, and do not retry on another path of the same filesystem. Run the
+check again before every later wave of fan-out, and as soon as a command stalls or fails with no space left
+on device. Count what you are about to add: several sessions that each check out the repository and build
+images need far more room than one. A btrfs host can report free space while its metadata is full, which the
+check catches and `df` alone does not.
 
 ## Keep a session to one job
 

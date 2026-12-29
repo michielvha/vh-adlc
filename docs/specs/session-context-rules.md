@@ -326,7 +326,9 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
       Evidence: `bun test tests/vh-adlc/check.test.ts` on 2026-12-29 gives 120 pass, 12 fail, all on the unchanged files.
       The resume case reports that the one-step text is missing and that the skill still carries on step by step, the
       compatibility case finds no section, and the S-73 and S-79 case and the sentence cases report S-73 as missing.
-- [ ] T11 `plugins/vh-adlc/references/loop.md` - the capacity section sends a long wait to the new rules; `bun test tests/vh-adlc/check.test.ts` shows no failure except the cases of T10 (AC-01)
+- [x] T11 `plugins/vh-adlc/references/loop.md` - the capacity section sends a long wait to the new rules; `bun test tests/vh-adlc/check.test.ts` shows no failure except the cases of T10 (AC-01)
+      Evidence: `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/host-capacity.test.ts` on 2026-12-29 shows the same
+      12 failures as T10 and no others.
 - [ ] T12 `plugins/vh-adlc/references/orchestrate.md`, `docs/concepts/orchestration.md`, `docs/user-guides/orchestrating-sessions.md`, `docs/user-guides/configuring-a-repository.md`, `tests/vh-adlc/check.test.ts` - S-73 replaced, the glossary sentence added, the three guides in agreement and the guide's pinned text updated; the sentence cases pass (AC-02)
 - [ ] T13 `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `docs/reference/operations.md`, `docs/concepts/how-the-loop-works.md`, `docs/reference/compatibility.md` - resume runs one step, and the three pages say so, in one commit with the subject Design gives; the other cases of T10 pass and `git log --format=%s` is recorded (AC-06, AC-07)
 - [ ] T14 `docs/specs/session-context-rules.md` - merge `origin/main`, repeat the version comparison of AC-05 against the new merge base, and run `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/session-usage.test.ts tests/vh-adlc/scout/moved.test.ts` with no failure (AC-01 to AC-07)
