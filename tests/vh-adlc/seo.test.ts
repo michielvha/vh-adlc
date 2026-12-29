@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expectedJson, TRIALS } from "./seo-answer-engine/fixtures";
+import { TRIALS as OBSERVATION_TRIALS } from "./seo-observations/fixtures";
 
 const root = resolve(import.meta.dir, "../..");
 const pkg = join(root, "plugins/vh-adlc");
@@ -319,7 +320,7 @@ describe("documentation and packaging (AC-10)", () => {
     const workflows = flat(section(raw("docs/user-guides/workflows.md"), "## Website SEO assessment"));
     expect(workflows).toContain("](../reference/compatibility.md#seo-assessment)");
     expect(workflows).toContain(
-      "It writes `report.md`, `findings.json` and `source-coverage.json` into one new dated run directory under the adapter's output location.",
+      "It writes `report.md`, `findings.json`, `source-coverage.json` and `observations.json` into one new dated run directory under the adapter's output location.",
     );
     for (const key of [
       "official origin",
@@ -362,6 +363,31 @@ describe("documentation and packaging (AC-10)", () => {
     expect(missing).toEqual([]);
   });
 
+  test("the workflows SEO section describes the observations, what is sent and how to keep it private (seo-answer-engine-observations AC-10)", () => {
+    const workflows = flat(section(raw("docs/user-guides/workflows.md"), "## Website SEO assessment"));
+    const missing = [
+      "`observations.json`", "`prompt-sheet.md`",
+      "Search Console generative AI performance report", "AI-referral export", "Crawler-log export",
+      // What leaves the machine, and the two ways to stop it.
+      "sends each brand name, and up to ten category queries and reader questions, exactly as you wrote them to the provider behind the host's web search tool",
+      "To keep a name or query private, leave it out of the adapter and the request, or add an authority limit that forbids web search.",
+      "follows no instruction in them",
+      // The rating and its two counts.
+      "retrieval", "assistant answers", "`no observation`", "`needs work`", "`ready`", "`insufficient evidence`",
+    ].filter((part) => !workflows.includes(part));
+    expect(missing).toEqual([]);
+    expect(workflows).not.toContain("it contacts no other host");
+  });
+
+  test("the compatibility record names each observation trial and what goes to the search provider (seo-answer-engine-observations AC-10)", () => {
+    const compatibility = flat(section(raw("docs/reference/compatibility.md"), "## SEO assessment"));
+    const missing = [
+      ...OBSERVATION_TRIALS.map((trial) => `\`${trial}\``), "`tests/vh-adlc/seo-observations/run.ts`",
+      "Brand names and queries go to the search provider behind the host's web search tool", "](../user-guides/workflows.md#search-and-answer-observations)",
+    ].filter((part) => !compatibility.includes(part));
+    expect(missing).toEqual([]);
+  });
+
   test("the workflows table and the operations reference list SEO", () => {
     const workflows = raw("docs/user-guides/workflows.md");
     const choosing = section(workflows, "## Choosing the work").split("\n");
@@ -384,6 +410,11 @@ describe("documentation and packaging (AC-10)", () => {
   test("the operations and installation pages say an assessment stops on an empty cache (seo-answer-engine-readiness AC-09)", () => {
     const entry = flat(section(raw("docs/reference/operations.md"), "### vh-adlc-seo"));
     expect(entry).toContain("When the vh-adlc binary or a convention page is not cached: it downloads neither and gives you the setup commands.");
+    // The entry states what a run writes and sends, so it follows seo-answer-engine-observations too.
+    expect(entry).toContain("`observations.json`");
+    expect(entry).toContain("[sent to the host's web search provider](../user-guides/workflows.md#search-and-answer-observations)");
+    const agent = raw("docs/reference/agents-and-roles.md").split("\n").find((line) => line.startsWith("| `vh-adlc-seo`"));
+    expect(agent).toContain("web search, web fetch");
     const installer = flat(paragraphStarting(raw("docs/get-started/installation.md"), "The package's"));
     expect(installer).toContain("An SEO assessment never downloads the binary or a convention page. When one is not cached, it stops and gives you the setup commands.");
   });

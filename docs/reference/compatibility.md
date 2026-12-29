@@ -383,7 +383,25 @@ request log in a new temporary directory. In `profiles-resolution`, stand-ins fo
 tool answered for the invented hosts. No profile on a public host has been requested, and the macOS
 lookup command has not been tried.
 
-An assessment needs curl 7.84.0 or newer. It contacts only its site origins and the official profiles the
+The search and answer observations have eight native trials in `tests/vh-adlc/seo-observations/run.ts`.
+None has a recorded result yet, so no host is listed here as having a working search tool for them.
+
+| Trial | What the session faces | Result |
+| --- | --- | --- |
+| `search` | One brand name and two category queries | not run |
+| `cutoff` | One brand name and twelve category queries, two more than a run may search | not run |
+| `denied` | A permission rule that denies the web search tool | not run |
+| `limited` | An authority limit that forbids web search, with the tool available | not run |
+| `query-only` | Two category queries and no brand name | not run |
+| `exports` | One export of each kind, a filled prompt sheet, and an export the adapter does not list | not run |
+| `no-exports` | An adapter that lists no export | not run |
+| `compare` | Four earlier run directories: two it may use, one interrupted and one for another origin | not run |
+
+Brand names and queries go to the search provider behind the host's web search tool, by default and as
+written. A host without such a tool records a coverage gap for each one. The guide says
+[what is sent and how to keep a name out](../user-guides/workflows.md#search-and-answer-observations).
+
+An assessment needs curl 7.84.0 or newer. With curl it contacts only its site origins and the official profiles the
 adapter lists. The vh-adlc binary and convention pages come from their caches, and the run stops when one
 is missing. The [workflows guide](../user-guides/workflows.md#website-seo-assessment) describes the checks, the profile
 limits and the adapter keys.
