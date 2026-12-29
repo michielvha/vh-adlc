@@ -1026,23 +1026,27 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
   }
 });
 
-describe("release version (seo-answer-engine-readiness AC-09)", () => {
-  // The version on main before this feature merged. Move it up only if main reaches a new minor first.
-  const PRE_MERGE = "0.64.0";
+describe("release version (seo-answer-engine-observations AC-10, seo-answer-engine-readiness AC-09)", () => {
+  // The version on main before seo-answer-engine-observations merged. Move it up only if main reaches a new minor first.
+  // It is above the 0.64.0 that seo-answer-engine-readiness recorded, so it keeps that feature's rule too.
+  const PRE_MERGE = "0.65.0";
   const MANIFESTS = ["plugin.json", ".claude-plugin/plugin.json", ".antigravity-plugin/plugin.json"].map((path) => `plugins/vh-adlc/${path}`);
-  const shipsFeature = (versions: string[]) => {
-    const [major, minor] = versions[0].split(".").map(Number), [oldMajor, oldMinor] = PRE_MERGE.split(".").map(Number);
+  const shipsFeature = (versions: string[], recorded: string) => {
+    const [major, minor] = versions[0].split(".").map(Number), [oldMajor, oldMinor] = recorded.split(".").map(Number);
     return versions.every((version) => version === versions[0]) && (major > oldMajor || (major === oldMajor && minor > oldMinor));
   };
 
   test("all three manifests carry one version, a minor above the one before the merge", () => {
-    expect(MANIFESTS.map((path) => JSON.parse(raw(path)).version as string)).toSatisfy(shipsFeature);
+    const versions = MANIFESTS.map((path) => JSON.parse(raw(path)).version as string);
+    expect({ versions, ships: shipsFeature(versions, PRE_MERGE) }).toEqual({ versions, ships: true });
   });
 
   test("the version rule accepts a later patch and refuses a patch-only bump or a manifest that differs", () => {
-    for (const version of ["0.65.0", "0.65.1", "1.0.0"]) expect(shipsFeature([version, version, version])).toBe(true);
-    expect(shipsFeature(["0.64.1", "0.64.1", "0.64.1"])).toBe(false);
-    expect(shipsFeature(["0.65.0", "0.65.0", "0.64.0"])).toBe(false);
+    for (const version of ["0.62.0", "0.62.1", "1.0.0"]) expect(shipsFeature([version, version, version], "0.61.0")).toBe(true);
+    expect(shipsFeature(["0.61.1", "0.61.1", "0.61.1"], "0.61.0")).toBe(false);
+    for (const at of [0, 1, 2]) {
+      expect(shipsFeature(["0.62.0", "0.62.0", "0.62.0"].map((version, index) => index === at ? "0.62.1" : version), "0.61.0")).toBe(false);
+    }
   });
 });
 
