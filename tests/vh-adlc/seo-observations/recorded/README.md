@@ -34,9 +34,9 @@ bun tests/vh-adlc/seo-observations/run.ts --record
 
 For each case the runner starts a new session in a temporary project. The project holds the adapter and
 one run directory with that case's `observations.json`, and the request asks for the report step alone.
-The session gets no search tool, fetch tool or shell. The runner copies the two files only when the
-session completed, `observations.json` is unchanged and the text holds no path from this machine. It
-grades both cases afterwards and exits 1 when either fails. Keep a failed recording's temporary directory
-until its cause is known, and do not commit its files.
+The session gets no search tool, fetch tool or shell. The runner checks that the session completed,
+`observations.json` is unchanged and the text holds no path from this machine, then grades the name
+check. It copies a case's files only when all of that passes, and exits 1 when a case fails. Keep a
+failed recording's temporary directory until its cause is known.
 
 Record again after a change to the report rules in `plugins/vh-adlc/references/seo.md`.
