@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "The first independent review is recorded and its seven findings are addressed in the proposed design. Owner acceptance is pending."
+status: planned
+status_description: "The owner accepted the reviewed scope at 3cdc9ac9 on 2026-12-29."
 issue: null
 goal: "A vh-adlc user can turn approved product footage and a short brief into an editable, reviewable launch video on their own machine."
 covers:
@@ -76,6 +76,7 @@ None identified for the local first version.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-29 | R-1 | spec | `6daa7bd2c0a6a03a5204d34cf078b409971e869a` | gpt-6.2-sol | procedural | Seven should-fix findings addressed in this draft |
+| 2026-12-29 | R-1 | spec | `3cdc9ac91562e3cb6161f99dbaa07e3abbdfaff4` | n/a | n/a | accepted by owner |
 
 ### R-1
 
