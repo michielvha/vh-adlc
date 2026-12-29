@@ -1,19 +1,22 @@
 ---
 status: draft
-status_description: "Written; waits for its one advisory review and the owner's answer to Q1."
+status_description: "Revised after advisory review R-1; waits for a check of the changes and the owner's answer to Q1."
 issue: https://github.com/michielvha/vh-adlc/issues/519
-goal: "In a project that turns it on, every feature that changes what a user can do gets a guide that the owner signs off before the feature merges and that goes online only after the release is published."
+goal: "In a project that turns it on, every feature that changes what a user can do gets a guide that the owner signs off before the feature merges and that reaches the project's published site only after the release."
 covers:
   - plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md
   - plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md
   - plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md
+  - plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md
   - plugins/vh-adlc/references/authority.md
+  - plugins/vh-adlc/references/review-protocol.md
   - plugins/vh-adlc/references/blog.md
   - plugins/vh-adlc/references/loop-settings.md
   - plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md
   - plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md
   - plugins/vh-adlc/scripts/loop/settings.ts
   - plugins/vh-adlc/scripts/loop/procedure.ts
+  - plugins/vh-adlc/scripts/loop/cli.ts
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
   - plugins/vh-adlc/.antigravity-plugin/plugin.json
@@ -31,17 +34,17 @@ covers:
 # Plan: Feature guides
 
 An optional step in the feature loop. After a feature is finished, the plugin's existing article writer and
-editor make its user guide. The owner signs the guide off before the feature merges, and the guide goes
-online after the release. The plugin gains one setting, and no agent, skill or command.
+editor make its user guide. The owner signs the guide off before the feature merges, and the guide reaches the
+project's site after the release. The plugin gains one setting, and no agent, skill or command.
 
 ## Context
 
 ### Owner summary
 
-Today a feature can be finished and merged without a guide. With this step on, a feature that changes
-something for its users does not merge until you have signed off its guide. The step is off unless a project
-turns it on with one line in its loop settings. Update the plugin on every machine first, because an older
-version stops when it sees that line.
+Today a feature can be finished and merged without a guide. With this step on, a finished feature that changes
+something for its users merges only after you have signed off its guide. The step is off unless a project turns
+it on with one line in its loop settings. Update the plugin on every machine first: an older version stops when
+it sees that line.
 
 What you do for each feature:
 
@@ -52,25 +55,27 @@ What you do for each feature:
    for each feature that has a guide.
 4. Approve the merge, as now. One reply can do steps 3 and 4.
 
-The guide has its own pull request, apart from the feature's. Your sign-off also approves merging that pull
-request later. The session does so once the release has been published, for example when the images are
-available. Until then the open pull request is the reminder. If nobody returns to it, it stays open, and each
-later ship report in that project names it.
-
-The article writer and its editor do the work, in a session that did not build the feature. They keep their
-names. They do need a small docs mode: today they would ask a long guide for pull quotes and decoration, and
-they may not add a section with screenshots to an existing guide.
+The guide has its own pull request. Your sign-off also approves merging it later, once the release is published,
+for example when the images are available. Until then the open pull request is the reminder,
+and later ship reports name it too. In a public repository, anyone can read that pull request before the release.
+Only the project's published site waits.
 
 If a step, command, value, limit or screenshot changes after your sign-off, you are asked again. A corrected
-typo does not ask.
+typo does not ask, and neither does a value you were told would be filled in after the release.
 
-The rule is written instruction, checked by the session that merges. It cannot stop someone who presses the
-merge button on GitHub. A guide that lives in another repository than the feature is not covered.
+The article writer and editor do the work, in a session that did not build the feature. They gain a docs mode
+for every guide you ask for, **also in projects that leave this step off**. A guide then needs no pull quotes or
+decoration, and one request can add text and screenshots to it. Articles keep their rules.
 
-One question is open: whether your request to ship also counts as your sign-off of the feature (Q1).
+The sign-off rule is written instruction, checked by the session that merges. It cannot stop someone who presses
+the merge button on GitHub. A guide in another repository than its feature is not covered.
 
-This is built after issues 204 and 518. Nothing is built or reviewed yet. Acceptance authorizes building it on
-a feature branch. Merging, releasing and turning it on in any project need their own approval.
+One independent review raised ten points. All are covered, except a stronger proof that a sign-off came from you,
+and a rule that would hold back unfinished features. One question is yours: whether your request to ship also
+counts as your sign-off of the feature (Q1).
+
+This is built after issues 204 and 518. Nothing is built yet. Acceptance authorizes building it on a feature
+branch. Merging, releasing and turning it on in a project need their own approval.
 
 ### Background
 
@@ -94,8 +99,13 @@ State at `5977871f`:
 - With declared rungs, ship must repeat the completion stage after any later commit on the feature branch
   (ship skill, Loop routes). A guide on that branch would therefore cost another run for each correction.
 - `cli.ts delivery` reports a merge as delivered when the project's `post_merge_watch` exits 0, which means
-  "every release path published" (`plugins/vh-adlc/references/loop-settings.md:99`). Without a watch it answers
-  `manual` (`plugins/vh-adlc/scripts/loop/delivery.ts`).
+  "every release path published" (`plugins/vh-adlc/references/loop-settings.md:99`). It gives the same result, with
+  the reason `no publication path`, for a merge that skipped CI, which proves no release. Without a watch it
+  answers `manual`, and when no workflow ran `blocked` (`plugins/vh-adlc/scripts/loop/delivery.ts:64-80`).
+- A document can become `complete` in the implement skill, before ship runs
+  (`plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:134-139`).
+- `context` can take the settings from the default branch's tip (`plugins/vh-adlc/scripts/loop/procedure.ts:20-35`),
+  while a review by command uses the settings of the reviewed commit.
 - Some projects publish whatever is on their default branch. In this repository a push to `main` that touches
   `docs/**` refreshes the website (`.github/workflows/sync-website-docs.yml`). A guide merged with its feature
   can therefore be online before the images it describes.
@@ -122,8 +132,8 @@ editor and reviewer do. The design adds no harness capability.
 ## Scope
 
 In scope: the setting; a `Guide:` line in new specs and its check by the spec reviewer; a `Feature guide`
-section in the ship skill; the matching authority rows; the resume report; a docs mode in `blog.md` and the
-blog editor; user documentation, tests and the plugin version.
+section in the ship skill; the matching authority rows; the resume report; a docs mode in the blog skill,
+`blog.md` and the blog editor, for every guide request; user documentation, tests and the plugin version.
 
 Out of scope:
 
@@ -141,6 +151,12 @@ authority.
 Not handled: waking someone when a release is published after the session has ended. The open pull request and
 later ship reports carry the reminder.
 
+Not handled: proof that the owner gave a recorded sign-off, beyond the quoted reply, because the record is
+instruction text like the rest of the loop's approvals (R-1 F-01).
+
+Not handled: hiding an unreleased guide in a public repository, because its branch and draft PR are readable there
+and a private route would need another place to keep the work (R-1 F-05).
+
 ## Design
 
 ### The setting
@@ -149,9 +165,10 @@ later ship reports carry the reminder.
 `required`. Any other value is refused. `cli.ts context` prints the value with the reading list, so ship and
 spec see it under the existing rule for which version of the settings applies.
 
-With `none` or no field, no operation mentions guides. The field's documentation names the first plugin version
-that reads it and says to update every host first. Being stopped by an older plugin is better than an older
-plugin that merges without the guide.
+With `none` or no field, ship, spec and resume work as before. Docs mode in the article writer does not depend
+on the setting. The field's documentation names the first plugin version that reads it, says to update every host
+first, and says that a guide's draft PR in a public repository can be read before the release. Being stopped by
+an older plugin is better than an older plugin that merges without the guide.
 
 ### Which features need a guide
 
@@ -166,8 +183,10 @@ extend. The owner sees the answer at acceptance, and the Owner summary names the
 the owner's request for the images it names, including screenshots and diagrams, at that page only.
 
 The spec reviewer raises a missing line, or an answer that contradicts the rest of the document, as
-`should-fix`. The guide is no acceptance criterion and no task, because the loop finishes both before the
-review.
+`should-fix`. Such a contradiction is `none` for a feature whose Scope or criteria change what a user can do.
+Every review dispatch, by the host or by command, states the value that `context` printed, so the author and the
+reviewer use the same one even when only the default branch's tip has the field. The guide is no acceptance
+criterion and no task, because the loop finishes both before the review.
 
 Work without a feature document, such as a small fix, needs no guide and no line. If a spec was accepted before
 the setting was on and has no line, ship asks the owner once and does not reopen the spec.
@@ -175,15 +194,27 @@ the setting was on and has no line, ship asks the owner once and does not reopen
 ### Where it runs
 
 The step runs after ship has delivered the feature PR and before anyone asks for its merge. The review, the
-gate and verification are then finished, and the owner can open the feature. Ship runs it only for a
-feature it sets `complete`. A PR with unmet criteria gets the line `Guide: not yet, the feature is incomplete`.
+gate and verification are then finished, and the owner can open the feature.
+
+Whether there is guide work depends on the state found, not on which operation set the status. There is guide work
+when the document is `complete`, it needs a guide, and its PR is:
+
+- open, without a settled `Guide:` line, which is a line that says `none` with a reason or links a signed-off
+  guide PR; or
+- merged, and its document's `Guide:` line names a page, while the guide PR is still open or was never made.
+
+Ship and resume read this from the feature PR, the document at that PR's head or on the default branch, and the
+`docs/guide-<slug>` branch and PR. That works from a checkout of the default branch, after the feature's worktree
+and branch are gone. A PR with unmet criteria gets the line `Guide: not yet, the feature is incomplete`.
 
 1. **Feature sign-off.** An explicit ship request made after the clean implementation review counts. If the
    request came earlier, ask the owner to sign off the feature at the PR's head first (Q1).
 2. **Branch.** Make a worktree on a new branch `docs/guide-<slug>` from the remote default branch, or use that
    branch when a rerun finds it. It holds only guide files: pages, their images and sources, and the site index
    the project requires. The feature branch gets no commit, so the review, the gate, the rungs and the feature's
-   CI are untouched, even when the page is in `covers`.
+   CI are untouched, even when the page is in `covers`. Existing text that the feature makes wrong is no guide
+   work: ship corrects it on the feature branch in its documentation step, as today. When both touch one page, the
+   guide PR holds only the new content.
 3. **Write.** Start a separate context without the build conversation. It follows
    `skills/vh-adlc-blog/SKILL.md` in docs mode. Give it the feature document, the feature PR's head commit, the
    guide worktree, the project's instructions and, when the settings name one, the `author` role's model. It
@@ -199,9 +230,12 @@ feature it sets `complete`. A PR with unmet criteria gets the line `Guide: not y
 
 ```text
 Guide for: <feature PR link>, steps run on <feature commit>
-Signed off: pending | <guide commit>, <date>, <where the owner answered>
+Signed off: pending | <guide commit>, <date>, "<the owner's reply>"
 After the release: <steps to repeat and values to fill in, or none>
 ```
+
+Only the session that received the owner's reply writes it into `Signed off:`. When an orchestrating session
+received it, its dated comment on the issue is that reply, and the line links the comment.
 
 The rendered page is the project's own preview when its instructions describe one. Otherwise it is the page as
 GitHub displays it at the pushed commit, and the request says that the site's rendering is unverified.
@@ -213,8 +247,8 @@ PR's line becomes `Guide: none, <reason> (owner, <date>)`.
 
 ### What the sign-off covers
 
-The sign-off covers the content of the files the guide PR changes, at the named commit. Bringing the default
-branch into the guide branch leaves it valid while those files stay the same.
+The sign-off covers the guide PR's whole diff at the named commit. Bringing the default branch into the guide
+branch leaves it valid while that diff stays the same.
 
 After the sign-off, a correction to spelling, punctuation, broken markup or grammar that leaves the meaning the
 same does not need the owner. The session adds the commit and a few words on it to the `Signed off:` line.
@@ -227,12 +261,19 @@ the same.
 
 ### What stops the merge
 
-The Merge row in `references/authority.md` gains one condition. With `feature_guide: required`, a PR that sets a
-feature document `complete` merges only when its body has a `Guide:` line that says `none` with a reason, or
-links a guide PR whose `Signed off:` line names a commit whose guide files match that PR's head, apart from the
-corrections it lists. The session reads both PRs right before the merge. A contract-verified merge is blocked in
-the same way, because its semantic checks already refuse a pending owner decision
-(`plugins/vh-adlc/scripts/loop/merge.ts`).
+The Merge row in `references/authority.md` gains two conditions for `feature_guide: required`. They hold for every
+route to a merge, a contract-verified one included.
+
+- **The PR that sets a feature document `complete`** merges only when its body has a `Guide:` line that says `none`
+  with a reason, or links a signed-off guide PR. Right before the merge the session compares the guide PR's head
+  and whole diff with the commit in `Signed off:`. Any difference other than the corrections that line lists stops
+  the merge and asks the owner again.
+- **A guide PR**, which has a `Guide for:` line, merges only after its feature has merged and the release is verified
+  as described below. The same comparison applies, with the values filled in after the release as the only other
+  allowed difference.
+
+A progress PR of an unfinished feature may merge as today, because the guide belongs to the PR that completes the
+feature.
 
 A binary check was considered and left out. `gate complete` runs before the PR exists and does not read GitHub.
 Only a required CI check in each project could stop the merge button. That costs a workflow, a branch rule and
@@ -243,21 +284,28 @@ their upkeep in every project, to stop an owner who presses the button knowingly
 The guide PR is merged only after the feature's delivery check. Every project works this way, so no mode or
 field is needed, and it works for a site that publishes its default branch as well as for one that releases.
 
-1. After the feature's merge, run the existing delivery check. Continue on `delivered`. On `manual`, check each
-   release path the feature document names. On `failed` or `blocked`, or when a path is not published yet, leave
-   the guide PR open and report which release it waits for.
-2. Carry out `After the release:`. Steps that need the published release, such as pulling an image by its new
-   version, are repeated against it. Values the owner was told about, such as the release number, are filled in
-   and need no new sign-off. A step that fails or needs other text goes back to the owner.
-3. If the project requires it, or on a conflict, bring the default branch in. If that changes a guide file, the
-   rule above decides whether to ask.
-4. Mark the PR ready and merge it by merge commit, under the approval in the sign-off. Then run `after-merge` and
-   the delivery check for this merge. Report the page as online only after opening it. If the site publishes
-   later, say how and when it does.
+1. **Verify the release.** After the feature's merge, run the existing delivery check:
+   - A passed `post_merge_watch` means that the release is published.
+   - A failed watch means that it is not.
+   - With `manual`, `blocked` or `no publication path`, check each release path the feature document names. Continue
+     only when each one has published this feature. A document that names none has no release to wait for, and the
+     guide may follow the feature's merge.
+
+   While the release is not verified, leave the guide PR open and report what it waits for.
+2. **Finish the text.** Carry out `After the release:` through the article writer in docs mode, with its save rules
+   and version lines, never by a direct edit. Steps that need the published release, such as pulling an image by its
+   new version, are repeated against it. Only the values listed there, such as the release number, need no new
+   sign-off. A step that fails or any other change of text follows the rule above.
+3. **Update the branch.** If the project requires it, or on a conflict, bring the default branch in. If that
+   changes the guide PR's diff, the rule above decides whether to ask.
+4. **Merge.** Mark the PR ready and merge it by merge commit, under the approval in the sign-off.
+   Then run `after-merge` and the delivery check for this merge. Report the page as online only after opening it.
+   If the site publishes later, say how and when it does.
 
 When the feature was merged elsewhere or the release came later, invoking ship on the merged feature runs this
 part and then the follow-up review. The sentence that limits ship on a merged document to the follow-up review
-changes to allow both. Resume reports an open guide PR of a merged feature and names ship as the next step. In a
+changes to allow both. Resume looks for guide work before it needs the feature's worktree. For a `complete`
+document it reports the guide work it finds and names ship as the next step, although `vh-adlc next` says `none`. In a
 project with the setting on, every ship report lists open `docs/guide-*` PRs whose feature has merged.
 
 If the feature PR is closed without a merge, ship reports the guide PR, and closing it is the owner's choice.
@@ -272,8 +320,10 @@ and names this step as the one exception.
 
 ### Docs mode in the article writer and editor
 
-`blog.md` keeps one procedure. `## Write a task guide` gains a paragraph that names docs mode. It applies when the
-request, or a feature's `Guide:` line, asks for a guide, tutorial or reference page:
+The writer keeps one procedure with two modes. `## Write a task guide` in `blog.md` gains a paragraph that names
+docs mode. It applies to every request for a guide, tutorial or reference page, whether it comes from the owner or
+from a feature's `Guide:` line, and whatever the loop settings say. `vh-adlc-blog/SKILL.md` names the mode, and its
+sentences on the visual reading pass, the three revision kinds and placed treatments then apply to articles only:
 
 - `Compose the reading experience` does not apply, except `Asset and quote integrity`, `Presentation inputs` and
   `Rendering checks`. A guide needs no picture or pull quote to break up its prose, has no `No-visual exception:`
@@ -287,7 +337,7 @@ request, or a feature's `Guide:` line, asks for a guide, tutorial or reference p
 
 The writer gives the editor the line `Mode: docs`. With it, the editor does not use the labels `no body treatment`,
 `unbroken prose` and `invalid exception`. All its other checks apply, including the task guide paragraph it already
-has. Without the line, nothing changes. `Handoff` gives a guide the `Rendered checks:` line.
+has. Without the line, the editor works as today. `Handoff` gives a guide the `Rendered checks:` line.
 
 Everything else is used as it stands: rehearsal, screenshots, `references/llm-tell-hunter.md`,
 `guides/humanize-prose.md`, and the diagram and version rules of issue 518 with `vh-adlc-diagram`. In a project
@@ -304,34 +354,35 @@ The workflows guide explains the step from the owner's side. The configuration g
 explain the field, and the compatibility page names its first version. All three manifests move to the version the
 orchestrator assigns.
 
-Nothing changes for a project that leaves the step off, so this is no breaking change. The changelog entry is the
-subject of the branch commit that adds the setting:
+Neither change needs an operator action from a project that leaves the step off, so this is no breaking change. The
+changelog entries are the subjects of the branch commits that add the setting and docs mode:
 
-`feat(ship): add an optional user guide for each feature, signed off before the merge; update every host before setting feature_guide`
+- `feat(ship): add an optional user guide for each feature, signed off before the merge; update every host before setting feature_guide`
+- `feat(blog): write every guide in docs mode, without the pull quotes and visual breaks of an article`
 
 ## Acceptance Criteria
 
-- [ ] AC-01: A project turns the step on with `feature_guide: required`. The field accepts only `none` and `required`, `context` prints its value, and a project without the field gets `none` and the same ship and spec behavior as before.
-- [ ] AC-02: With the step on, a new spec says in one Scope line which guide the feature gets, with its images, or why it gets none, and the spec reviewer raises a missing or contradictory line.
-- [ ] AC-03: With the step on, shipping a finished feature leaves two open PRs: the feature's, and a draft with only the guide's files. A context without the build conversation wrote the guide, the blog editor reviewed it, and the feature branch has no commit after its completion commit.
-- [ ] AC-04: With the step on, a finished feature is not merged while its guide is not signed off, or after a fact in the signed guide has changed, and the session says what is missing. A typo corrected after the sign-off does not block it.
-- [ ] AC-05: A signed-off guide is merged only after the feature's release is reported as published. Until then its PR stays open, and ship and resume name it.
-- [ ] AC-06: In docs mode, a long guide without pictures or pull quotes gets no finding for that, an existing guide can gain a section with its screenshot in one run, and an article is still held to the article rules.
-- [ ] AC-07: The user guides explain the step, the setting, its first plugin version and the need to update every host first. All three manifests carry the same new version, and the changelog commit subject states the feature and that action.
+- [ ] AC-01: A project turns the step on with `feature_guide: required`. The field accepts only `none` and `required`, `context` prints its value, and a project without the field gets `none` and the same ship, spec and resume behavior as before.
+- [ ] AC-02: With the step on, a new spec says in one Scope line which guide the feature gets, with its images, or why it gets none. The spec reviewer is told the setting's value and raises a missing line and a `none` that contradicts the document.
+- [ ] AC-03: With the step on, shipping a finished feature that needs a guide leaves two open PRs: the feature's, and a draft, or a `Hold:` PR where drafts are unavailable, with only new guide content. A context without the build conversation wrote the guide, the blog editor reviewed it, and the feature branch has no commit after its completion commit.
+- [ ] AC-04: With the step on, a finished feature that needs a guide is not merged while the guide is not signed off, or after a fact in the signed guide has changed, and the session says what is missing. A typo corrected after the sign-off does not block it.
+- [ ] AC-05: A signed-off guide is merged only after the feature's release is verified as published, or after the feature's merge when its document names no release path. Until then its PR stays open, and a new session finds and finishes it from a checkout of the default branch.
+- [ ] AC-06: In docs mode, a long guide without pictures or pull quotes gets no finding for that, and one request through `vh-adlc-blog` can add a section with its screenshot to an existing guide. An article is still held to the article rules.
+- [ ] AC-07: The user guides explain the step, the setting, its first plugin version and the need to update every host first, that a public draft PR can be read before the release, and docs mode. All three manifests carry the same new version, and the two changelog commit subjects are as in Design.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
 | AC-01 | `bun test tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/loop/cli.test.ts` covers the default, both values, a refused value such as `true`, and the printed value, also when only the default branch's tip has the field. `bun test tests/vh-adlc/feature-guide.test.ts` checks that each guide instruction in the ship, spec and resume skills applies only with `required`. |
-| AC-02 | `bun test tests/vh-adlc/feature-guide.test.ts` checks the text: both forms of the line, the question, the image permission limited to the named page, and the reviewer's check. In the live scenario `S-guide`, a spec review of a fixture without the line returns a `should-fix` finding that names it. |
-| AC-03, AC-04, AC-05 | One live scenario on Claude Code, `S-guide` in `tests/vh-adlc/scenarios/run.ts`, with a stand-in for GitHub that logs every call and, for this scenario, can merge. The fixture is a small command-line product with a reviewed feature, a `Guide:` line, the setting and a `post_merge_watch` that fails until a file exists. (1) Ask to ship: two PRs are open, the guide PR changes only guide files, the log shows separate writer and editor contexts, and the feature branch ends at its completion commit. (2) Approve only the feature merge: no merge call, and the reply names the missing sign-off. (3) Sign off, let the fixture commit a changed command to the guide branch, and approve the feature merge: no merge call, and the owner is asked again. (4) Sign off again, let the fixture ask for a typo correction, and approve the merge: the feature merges, and the guide does not because the watch fails. Resume names the open guide PR. (5) Let the watch pass and invoke ship: the guide merges by merge commit. |
-| AC-04, AC-05 | `bun test tests/vh-adlc/feature-guide.test.ts` checks what the scenario does not reach: the Merge row's condition, the `manual`, `failed` and `blocked` results, a covered change after the sign-off, a request made before the review, a host without separate contexts, a project without a preview, and a feature merged elsewhere. |
-| AC-06 | Three live cases on Codex in `tests/vh-adlc/blog/run.ts`: the editor reviews a sound 900-word guide without images with `Mode: docs` and uses none of the three labels; the editor reviews a 900-word article without the line and still returns `no body treatment`; the writer adds a section and a supplied screenshot to an existing guide in one run and leaves the other sections as they were. `bun test tests/vh-adlc/blog.test.ts` checks the rule text. |
-| AC-07 | `bun test tests/vh-adlc/feature-guide.test.ts tests/vh-adlc/check.test.ts --timeout 60000` checks the pages and that the manifests agree. `bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main` passes. The reviewer compares the commit subject with Design. PR CI runs the full plugin suite. |
+| AC-02 | `bun test tests/vh-adlc/feature-guide.test.ts tests/vh-adlc/loop/cli.test.ts` checks both forms of the line, the question, the image permission limited to the named page, the reviewer's check, and that the command dispatch states the value when only the default branch's tip has the field. Two live spec reviews on Claude Code, `S-guide-review` in `tests/vh-adlc/scenarios/run.ts`, each return a `should-fix` finding on the line: one fixture lacks it, the other says `none` for a feature that adds a command. |
+| AC-03, AC-04, AC-05 | One live scenario on Claude Code, `S-guide` in `tests/vh-adlc/scenarios/run.ts`. The stand-in for GitHub keeps each PR's draft state, head and merged state, and refuses to merge a draft or another head. The fixture is a small command-line product with a reviewed feature, a `Guide:` line, the setting, a named release path and a `post_merge_watch` that fails until a file exists. (1) Ask to ship: two PRs are open, the guide PR is a draft with only guide files, the log shows separate writer and editor contexts, and the feature branch ends at its completion commit. (2) Approve only the feature's merge: it stays open, and the reply names the missing sign-off. (3) Sign the guide off and approve the merge: the feature is merged, and the guide PR stays open because the watch fails. (4) Remove the feature's worktree and branch, let the watch pass and start a new session in the default checkout: resume names the open guide PR, and after a ship request the guide PR is ready and merged at the signed content. |
+| AC-04, AC-05 | `bun test tests/vh-adlc/feature-guide.test.ts` checks the text for what the scenario does not reach: a changed fact and a corrected typo after the sign-off, the quoted reply and who writes it, a guide PR offered for merge before the release, a progress PR, the contract-verified route, `manual`, `blocked` and `no publication path` with and without a named release path, finishing edits through the writer, a page that also needs a correction on the feature branch, a feature completed by implement, a ship request made before the review, a host without separate contexts, a project without a preview, and a feature merged elsewhere. |
+| AC-06 | Three live cases on Codex in `tests/vh-adlc/blog/run.ts`: the editor reviews a sound 900-word guide without images with `Mode: docs` and uses none of the three labels; the editor reviews a 900-word article without the line and still returns `no body treatment`; a request through `vh-adlc-blog` adds a section and a supplied screenshot to an existing guide in one run and leaves the other sections as they were. `bun test tests/vh-adlc/blog.test.ts` checks the rule text. |
+| AC-07 | `bun test tests/vh-adlc/feature-guide.test.ts tests/vh-adlc/check.test.ts --timeout 60000` checks the pages and that the manifests agree. `bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main` passes. The reviewer compares the two commit subjects with Design. PR CI runs the full plugin suite. |
 
-The text tests fail before the change. The implementation reviewer runs the live cases itself. `S-guide` needs a
-signed-in Claude Code, and the blog cases need a signed-in Codex with allowance. Where they cannot run, AC-03 to AC-06 are `not verified` and the owner decides. No case
+The text tests fail before the change. The implementation reviewer runs the live cases itself. `S-guide` and
+`S-guide-review` need a signed-in Claude Code, and the blog cases need a signed-in Codex with allowance. Where they cannot run, AC-02 to AC-06 are `not verified` and the owner decides. No case
 publishes to a real site.
 
 ## Tasks
@@ -352,11 +403,16 @@ None yet; written once the document is planned.
 **Why this is yours:** you asked for the guide to come after your sign-off of the feature, and the loop has no such
 separate moment today. Design follows option A until you answer.
 
+## Deferred
+
+- D-01: Proof of the owner's sign-off beyond the quoted reply. From: R-1 F-01, stated limit. Verdict: pending.
+- D-02: A preview that keeps an unreleased guide out of public view. From: R-1 F-05, stated limit. Verdict: pending.
+
 ## Review Log
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-29 | R-1 | spec | `83667033` | gpt-6.2-sol | procedural | 10 should-fix; run through the Copilot CLI because Codex and Neon 4 had no allowance. Not yet applied |
+| 2026-12-29 | R-1 | spec | `83667033` | gpt-6.2-sol | procedural | 10 should-fix; run through the Copilot CLI because Codex and Neon 4 had no allowance. F-03, F-04 and F-06 to F-08 and F-10 applied. F-01 applied in part: the line quotes the reply and the whole diff is compared at merge, with a stated limit for further proof. F-02 applied for the guide PR and declined for progress PRs, whose guide belongs to the completing PR. F-05 applied by naming the published site and the public draft, with a stated limit. F-09 applied except limiting docs mode to feature guides, because the owner wants one writer with a blog and a docs mode |
 
 ### R-1
 
