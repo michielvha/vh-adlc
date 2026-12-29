@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised after implementation review R-3 and advisory review R-4; waits for the owner to accept it."
+status: planned
+status_description: "Accepted by the owner on 2026-12-29 at 972985de; T10 to T14 are left to build."
 issue: null
 branch: feat/session-context-rules
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
@@ -346,6 +346,7 @@ None.
 | 2026-12-29 | R-2 | spec | `30bf6a09` | n/a | n/a | accepted by owner |
 | 2026-12-29 | R-3 | implementation | `25e74aef` | gpt-6.2-sol | procedural | Run by hand through the Copilot CLI because the Codex allowance was used up, in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call: AC-01 not met, AC-02 to AC-05 met, 1 should-fix. |
 | 2026-12-29 | R-4 | spec | `e00e9bb8` | gpt-6.2-sol | procedural | Advisory scoped pass after R-3, run by hand through the Copilot CLI because the Codex allowance was used up; the event log names the model in every call: 4 should-fix. |
+| 2026-12-29 | R-4 | spec | `972985de` | n/a | n/a | accepted by owner |
 
 ### R-1
 
