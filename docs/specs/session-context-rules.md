@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised once after advisory review R-1; waits for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-29; tasks are not written yet."
 issue: null
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
 covers:
@@ -220,6 +220,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | R-1 | spec | `ef792b46` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI, read-only and without network: 13 should-fix, 1 nit. The reviewer did not read the three documentation pages in Sources and did not run the measurement script. |
+| 2026-12-29 | R-1 | spec | `8aae83f1` | n/a | n/a | accepted by owner |
 
 ### R-1
 
