@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised after advisory review R-2; waits for the owner to accept it."
+status: planned
+status_description: "Accepted by the owner on 2026-12-29 at 30bf6a09; tasks written. Built before the orchestration relay and stop rules."
 issue: null
 goal: "A session run through the loop does one bounded job and then ends, hands off before a long idle wait instead of resuming later, and anyone can measure on their own host what sessions carried."
 covers:
@@ -243,6 +243,7 @@ None.
 | 2026-12-25 | R-1 | spec | `ef792b46` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI, read-only and without network: 13 should-fix, 1 nit. The reviewer did not read the three documentation pages in Sources and did not run the measurement script. |
 | 2026-12-29 | R-1 | spec | `8aae83f1` | n/a | n/a | accepted by owner |
 | 2026-12-29 | R-2 | spec | `82e3157f` | gpt-6.2-sol | procedural | Advisory scoped pass on the build order, run by hand through the Copilot CLI because the Codex allowance was used up; the event log names the model in every call: 4 should-fix. |
+| 2026-12-29 | R-2 | spec | `30bf6a09` | n/a | n/a | accepted by owner |
 
 ### R-1
 
