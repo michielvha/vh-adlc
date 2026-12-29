@@ -11,7 +11,7 @@ Choose the client you use to work on a local Git repository. Check
 versions. A successful installation does not establish that every workflow works
 on that host.
 
-The binary requires Git 2.35 or newer, and its `clean` command Git 2.45. With Git 2.38 or newer, merging the
+The binary requires Git 2.35 or newer, its [work items](../concepts/orchestration.md#work-items) and branch cleanup Git 2.36, and its `clean` command Git 2.45. With Git 2.38 or newer, merging the
 default branch into a feature branch does not make its implementation review stale by itself. The installer uses Bash, curl, tar, and a
 SHA-256 utility (`sha256sum` or `shasum`). It downloads releases for Linux and
 macOS on amd64 and arm64; you do not need Go to use the plugin.
@@ -120,15 +120,16 @@ Independent reviews run through Antigravity's generic subagent fallback reading 
 
 ## What the plugin installs
 
-The package's twenty-three skills include the generic `vh-adlc` entry,
-eleven engineering operations and nine content operations. `vh-adlc-blog` drafts articles and promotion
+The package's twenty-five skills include the generic `vh-adlc` entry,
+eleven engineering operations and ten content operations. `vh-adlc-blog` drafts articles and promotion
 copy, `vh-adlc-diagram` draws architecture diagrams, `vh-adlc-docs-impact` reviews
 docs affected by a change, `vh-adlc-docs-drift` audits a documentation corpus,
 `vh-adlc-docs-truth` reviews factual claims, `vh-adlc-retro` runs session retrospectives, `vh-adlc-seo` assesses website search readiness,
-`vh-adlc-handoff` returns a Markdown note for continuing a task in a fresh session, and
-`vh-adlc-deep-dive` provides an optional visual learning conversation about a technical topic.
-The remaining skills are the one coordination operation, `vh-adlc-orchestrate`, and
-`vh-adlc-clean` for host cleanup. The package includes
+`vh-adlc-handoff` returns a Markdown note for continuing a task in a fresh session,
+`vh-adlc-deep-dive` provides an optional visual learning conversation about a technical topic, and
+`vh-adlc-scout` compares an outside source with your project. Scout uses Bun, Git and an authenticated `gh`.
+The remaining skills are the one coordination operation, `vh-adlc-orchestrate`,
+`vh-adlc-jobs` for the list of [agent jobs](../user-guides/agent-jobs.md) and `vh-adlc-clean` for host cleanup. The package includes
 separate feature-reviewer, prose-editor and SEO assessor definitions. Its first operation
 that needs the binary uses the [installer](../../plugins/vh-adlc/scripts/ensure-vh-adlc.sh) to fetch the
 binary version in [vh-adlc.lock.json](../../plugins/vh-adlc/vh-adlc.lock.json).
@@ -184,6 +185,46 @@ Install **vh-adlc-cockpit** from the **vhco-tools** marketplace in the desktop a
 The cockpit starts in Observe. The desktop adapters show telemetry and manual compaction guidance while automatic actions remain unavailable. For the Codex live-activity setup, generate the project hook definitions with `vh-adlc cockpit --events-dir <private-directory> hooks-config` and review them in Codex before enabling them.
 
 Remove **vh-adlc-cockpit** from the same marketplace to remove the optional pane. Stop any open Codex launcher and remove the cockpit recorder entries you added to the project. The core **vh-adlc** plugin has a separate installation.
+
+## Hooks
+
+The plugin brings three hooks: commands that your client runs by itself. They clean up [work items](../concepts/orchestration.md#work-items) after a merge
+and remind an agent that forgot. They need [Bun](https://bun.sh/) on the `PATH` and do nothing without it.
+
+| When | What runs |
+| --- | --- |
+| A chat starts | In a linked worktree, the chat is told which work item it is in. A worktree without a record gets one, if the repository uses work items. Then the cleanup starts in the background |
+| A shell command with `gh pr merge` or `git push` has run | The cleanup starts in the background, also on the other hosts you listed. After any other shell command the hook ends at once, without starting Bun |
+| A chat ends its turn | If finished work is left that this chat is responsible for, the chat is asked once to end it. Otherwise the cleanup starts in the background |
+
+The cleanup is `finish --ready`. It handles only items of the same responsible chat, and only when their work is proven merged. A worktree
+that the client made for a chat also ends when that chat is archived and its commit is on the default branch. The cleanup then archives their
+Codex chats, runs the `remove` commands of the settings, and deletes the worktree and the branch, on GitHub too. It keeps anything with changed files,
+unmerged commits or a running process, and anything it cannot prove to be the item's own. `~/.local/state/vh-adlc/items/hook.log` holds what it did.
+
+A repository without `.vh-adlc/items.yaml` on its default branch has no work items, so the hooks change nothing there.
+They still run. On a Linux host, the hook after a shell command took 7.5 ms at the median, of which 3 ms is starting a shell, and about 40 ms when the
+command or its output holds "push" or "merge". At the start of a chat and the end of a turn it is about 40 ms too.
+
+A hook that fails changes nothing for the agent: it still gets the result of its command. A hook that hangs is stopped after 10 seconds, and the agent
+waits that long.
+
+- **Claude Code** runs them once the plugin is installed.
+- **Codex** skips them until you trust them. Open Codex, type `/hooks`, read the three commands of **vh-adlc** and press `t` to trust them. Codex asks
+  again after each update of the plugin, because its files changed. Codex 0.179.0 loads the hooks; 0.172.0 does not.
+
+To switch them off:
+
+- **For one repository**: do not add `.vh-adlc/items.yaml`. If it is there already, end the items first, then remove the file.
+- **In Claude Code**: set `"disableAllHooks": true` in `~/.claude/settings.json`. This stops the hooks of every plugin; Claude Code has no switch for one hook.
+- **In Codex**: do not trust them, or disable them in `/hooks`.
+
+Without the hooks, the agent runs `finish --ready --hosts` after a merge itself.
+
+The automated tests of the hooks and the work item commands run on Linux and macOS. By hand they were tried on Linux only.
+
+To check, ask `Use vh-adlc-orchestrate to show the status`. It says when Codex skips the hooks. Other clients have no hooks from this plugin, so
+there the agent runs the cleanup itself after a merge.
 
 ## Host cleanup
 

@@ -15,7 +15,12 @@ mkdir -p "$out"
 full=$(git -C "$repo" rev-parse --verify "$commit^{commit}") || { echo "unknown commit $commit" >&2; exit 2; }
 controller=$(mktemp -d "${TMPDIR:-/tmp}/vh-run-review.XXXXXX")
 trap 'rm -rf "$controller"' EXIT
-git clone -q --no-hardlinks "$repo" "$controller/clone" && git -C "$controller/clone" checkout -q --detach "$full" || fail "could not check out $full"
+git clone -q --no-local "$repo" "$controller/clone" || fail "could not check out $full"
+if ! git -C "$controller/clone" cat-file -e "$full^{commit}" 2>/dev/null; then
+  git -C "$controller/clone" -c protocol.version=2 fetch -q --no-tags --no-recurse-submodules \
+    --no-auto-maintenance --no-write-fetch-head "$repo" "$full" || fail "could not check out $full"
+fi
+git -C "$controller/clone" checkout -q --detach "$full" || fail "could not check out $full"
 cli="$controller/clone/plugins/vh-adlc/scripts/loop/cli.ts"
 binary=$(bash "$controller/clone/plugins/vh-adlc/scripts/ensure-vh-adlc.sh") || fail "no verified vh-adlc binary"
 # Every measurement must succeed, or two identical partial snapshots could pass the comparison. Like the

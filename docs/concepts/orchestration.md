@@ -7,14 +7,17 @@ nav_order: 6
 # Orchestration
 
 Large workstreams run as many sessions at once, one per issue or feature. `vh-adlc-orchestrate` turns one
-session into the orchestrator: it admits work the host can carry, keeps a ledger, relays your decisions
-and closes sessions without losing their work. Each sub-session still runs its own operations and gates.
+session into the orchestrator: it starts work the host can carry, relays your decisions and closes
+sessions without losing their work. What it starts is a [work item](#work-items), so its sessions, test
+databases, worktree and branch end together when the work is done. Each sub-session still runs its own operations and gates.
 The orchestrator changes no feature status itself.
+
+To start one, follow [orchestrate many sessions](../user-guides/orchestrating-sessions.md).
 
 ```mermaid
 flowchart TB
   owner([You]) <-->|batched questions,<br/>your answers| orch[Orchestrator session]
-  orch -->|edits| ledger[(Workstream ledger<br/>a tracking issue)]
+  orch -->|start, finish, status| ledger[(Work item records<br/>and issue comments)]
   orch -->|start, message| s1[Sub-session A<br/>worktree A]
   orch -->|start, message| s2[Sub-session B<br/>worktree B]
   orch -->|start, message| s3[Sub-session C<br/>worktree C]
@@ -26,18 +29,55 @@ flowchart TB
 
 | Term | Meaning |
 | --- | --- |
-| Workstream ledger | The one durable record of every sub-session: work item, worktree, state, blockers, next step, merge order, queues and handoffs. It lives in a tracking issue you name. Only the orchestrator writes it. |
-| Batch | The sub-sessions started together between two capacity checks. |
+| Work item | One piece of work and everything made for it: chats, resources, a worktree and a branch. |
+| Ending | How an item ends: `merge`, `chat` or `word`. |
+| Responsible chat | The chat that started the item, usually the orchestrator, or the one that took it over. |
+| Resource | Something a repository's own command makes for an item, such as a test database. |
+| Workstream ledger | The records of the work items, which `status` shows. Handoffs, your answers and resource queues are comments on the issues. |
 | Heavy job | A run that loads the host for minutes or more: a full test suite, an image build, a cluster run. |
 | Exclusive resource | Something only one heavy job may use at a time, such as a single test cluster. |
-| Status pass | One sweep over every sub-session and every recorded blocker. |
+| Status pass | One run of `status --hosts` and acting on what it shows. |
 | Emergency stop | Interrupting a session about to destroy data, push to a protected branch or exhaust the host. Nothing else qualifies. |
+
+## Work items
+
+Starting a piece of work writes down what it is for, what belongs to it and how it ends. There are three ways:
+
+- **`merge`**: its code is merged. This is the usual one.
+- **`chat`**: a worktree that a client made for a chat ends when that chat is archived and its commit is on the default branch.
+- **`word`**: somebody says so. Use it for a reserved test database, a preview or a release checkout, which look empty and are still needed.
+
+```mermaid
+flowchart LR
+  start["start<br/>branch, worktree,<br/>test database"] --> work[Work and review]
+  work --> merge[Merge]
+  merge --> finish["finish<br/>chats, database,<br/>worktree, branch"]
+  work -->|dropped or replaced| finish
+  finish -->|changed files, or still in use| kept[Kept, with the reason]
+```
+
+After a merge, one command ends everything that merge contained, on all your hosts. If the agent forgets, the plugin's hooks run it, or
+remind the agent once. When a new attempt replaces an old one, the old one ends with it.
+
+Nothing is forced. Everything is read before the first removal, and what is removed must be proven merged and proven to be this item's: a branch or
+worktree that only has the same name stays. Changed files and work in use are kept, with the reason. A branch that is dropped or replaced can be brought back.
+Worktrees that nobody registered are reported and never removed. A local file such as `.env` that cannot be made again is moved to
+`~/.local/state/vh-adlc/saved/`, and `status` names it until you delete it.
+
+Codex chats are archived by the command. Claude chats have no public command for that, so the agent archives them with its own tool, from
+the exact list it gets.
+
+Ask for the status at any time. It shows every host, what is left and why, and what waits for your decision:
+
+```text
+Use vh-adlc-orchestrate to show the status of all hosts.
+```
 
 ## What the orchestrator decides, and what it asks
 
 | The orchestrator decides alone | It asks you |
 | --- | --- |
-| Sequencing and batch membership | Scope, accepting or parking a feature |
+| Sequencing and which items start together | Scope, accepting or parking a feature |
 | Applying a recorded decision of yours to the case it names | Any change to, or bending of, a repository rule |
 | Pausing its own admissions | Merging, unless the PR is a [contract-verified change](authority.md#contract-verified-merge) |
 | Messaging sub-sessions | Releasing |
@@ -49,36 +89,17 @@ under the close-out rules. It never writes a claimed feature document.
 
 ## Admission
 
-Before starting any work, the orchestrator checks, in this order:
+Before starting any work, the orchestrator checks:
 
 1. **Proportion.** The work has a harm statement, and machinery out of proportion to the harm goes to
    you first.
 2. **Gates.** If the next gate the work reaches is blocked for everyone, it waits.
-3. **Capacity and live sessions.** `scripts/host/capacity.sh` on the checkout and the temp directory
-   passes, and a start stays within any live-session limit the project sets. Nothing
-   overrides `capacity: blocked`, not even an urgent request from you.
-4. **Batch limit.** At most three new sessions per batch, unless the project procedure sets another
-   limit.
-5. **Exclusive resources.** One heavy job at a time on each.
+3. **Exclusive resources.** One heavy job at a time on each.
+
+The `start` command checks the rest, and refuses when the host has no room or when `max_running` items of this orchestrator
+already have a running chat. Nothing overrides that, not even an urgent request from you.
 
 For each admitted work item the orchestrator uses an independent host worker session. It uses owner-visible sessions where supported and groups the workers by workstream where the host supports and permits grouping. The ledger records the actual session identity and owned worktree, and the worker verifies its checkout before it can change assigned work. A Goal continues the orchestrator's coordination. If visibility or grouping is unavailable the orchestrator reports that limitation; if independent workers are unavailable the work stays queued.
-
-Batches ramp up. The next batch starts only when every session in the current one has reported its first
-step or been recorded as pending or failed, or as stale before its first step, at least 10 minutes after
-the last start, and after a fresh capacity check. The wait exists because
-the check reads the one-minute load average, which lags sessions that have not started building yet.
-
-A session is recorded as stale before its first step once the ledger holds its state report and the release
-it waits for. It then no longer holds up the next batch, but its own batch does not count toward the ramp.
-
-With a project batch limit of nine, the ramp looks like this:
-
-```mermaid
-flowchart LR
-  b1[Batch of 3] -->|all reported, 10 min,<br/>check passed first time| b2[Batch of up to 6]
-  b2 -->|counted toward the ramp| b3[Batch of up to 9]
-  b2 -->|a member pending or failed,<br/>or stale before its first step,<br/>or check failed first| back[Next batch back to 3]
-```
 
 A session that stays pending without a worker is a capacity signal. The orchestrator records it, starts
 nothing new until another session is archived, and never archives running sessions to recover from
@@ -104,25 +125,19 @@ sequenceDiagram
 
 ## Status passes
 
-The orchestrator runs a status pass before every admission, after every sub-session report, and at least
-every two hours while any sub-session is active or the ledger holds suspended work. Each pass:
+The orchestrator reads `status --hosts` before it starts new work and before it reports to you. It shows, in this order:
 
-- re-reads the repository context and checks its own plugin version;
-- records each sub-session's state on the host: working, idle, pending, failed or archived;
-- reads every recorded blocker at the source that clears it: the PR or issue with the forge CLI, the
-  ledger's queue for an exclusive resource, an owner answer in the ledger, or the plugin release; a read
-  that fails is unknown, never "merged" or "clear";
-- checks the running-session limit before it tells a dependent session that its blocker cleared, and
-  suspends that session instead when no slot is free;
-- archives finished sub-sessions, starts suspending the idle and the stale, and resends an undelivered
-  ready message only after verifying the recorded worker identity and read-only checkout-root report against
-  the ledger's intended worktree; an unknown or mismatched check keeps the worker read-only for reconciliation;
-- reports sessions waiting on a permission prompt, without answering the prompt;
-- ends with one table of every sub-session and every open question for you, or one line saying nothing
-  waits on you.
+- what waits for you, with the exact reply where one is recorded;
+- what could not be read, such as a host that did not answer; the result is then `incomplete`, never `clean`;
+- finished work that still has something left, with the reason and the next command;
+- open work, with a conflict, failing checks, a cleared blocker, or commits that are not pushed;
+- worktrees that nobody registered.
 
-At most three sub-sessions with runnable work run at once, unless your project procedure sets another
-`Running-session limit`. A session that has had no runnable work for two passes or 24 hours is
+The orchestrator checks the running-session limit before it tells a dependent session that its blocker cleared, and
+suspends that session instead when no slot is free. It reports sessions waiting on a permission prompt, without answering the
+prompt.
+
+A session that has had no runnable work for two passes or 24 hours is
 suspended: it writes a handoff, the orchestrator records it in the ledger and archives the session,
 keeping its worktree and branch. When the blocker clears, the host shows the session archived and a slot
 is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.
@@ -200,33 +215,13 @@ replacement orchestrator first, and it collects the reports again.
 A sub-session ends in one of three ways:
 
 - **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you
-  said the work is abandoned. A session's own report of "done" is not enough. It is archived once its
-  cleanup has finished.
-- **Taken over.** Another session carries the feature on. It may be archived early, but only once its
-  handoff is in the ledger and only in a way that keeps its worktree, branch and uncommitted changes.
-  When you approved recreating a pending or failed session and the host shows its worker never started, the
-  orchestrator's own record that it found no worktree, branch or uncommitted changes replaces the handoff.
-  It checks again right before the archive.
-- **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. It may
-  be archived before the work is finished, but only once its handoff, naming its worktree, is in the
-  ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that
-  resumes it.
+  said the work is abandoned. A session's own report of "done" is not enough. `finish` then ends the whole work item.
+- **Taken over.** Another session carries the feature on, in the same worktree or in a new item that replaces this one.
+- **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. Its worktree, branch and
+  uncommitted changes stay for the session that resumes it.
 
-On every route, an archive that might remove a worktree, branch or uncommitted changes the session kept,
-or whose effect the orchestrator cannot tell, waits: the session stays open and the orchestrator asks you.
-
-If open work needs a git-ignored file whose only copy is in a host-managed worktree, the worker copies that
-one file to a private local directory you approved. Until the copy matches the file as it is now, or you say
-the file is no longer needed, the session stays open and the orchestrator asks you. This never permits
-copying a credential, or committing, pushing or uploading an ignored file.
-
-When you ask for a general clean-up, the orchestrator first lists every candidate with its host, exact
-session ID, work item link and work state, read from the forge in that turn. A closed PR that was not merged
-and a state it could not read are shown as such. Your pick covers only the host and session ID in that list.
+When you ask for a general clean-up, your pick covers only the host and session ID in the list you got.
 It does not say the work is abandoned, so for open work the orchestrator asks you that separately.
-
-Right before any archive, the orchestrator reads that exact session again, and the forge too when the
-archive rests on it. If the session is gone or a read fails, it archives nothing.
 
 Before any archive, the orchestrator reads the session's latest events. While you have an unsettled
 exchange there, the session stays open and the status pass lists it; a read that fails leaves it open
@@ -237,10 +232,9 @@ the orchestrator removes only what it created and no open work needs, then repor
 
 ## Project settings
 
-A repository sets its specifics in the `## Orchestration` section of its project procedure: ledger
-location, tracking issues, exclusive resources, heavy jobs, worktree provisioning, batch limit,
-live-session limit, status pass interval, running-session limit, how long a session may wait before it is
-suspended, and the scratch directory for handoff files. See
-[configuring a repository](../user-guides/configuring-a-repository.md#write-the-project-procedure).
+`.vh-adlc/items.yaml` turns work items on and holds the limit of running items, the folder for worktrees and the commands for test
+databases. The `## Orchestration` section of the project procedure holds the tracking issues, exclusive resources, heavy jobs, how long a
+session may wait before it is suspended, and the scratch directory for handoff files. See
+[configuring a repository](../user-guides/configuring-a-repository.md#turn-on-work-items).
 The [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md) holds every rule and the
 incidents that produced them.

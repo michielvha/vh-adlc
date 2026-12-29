@@ -6,7 +6,7 @@ issue: null
 
 # Property-based testing pilot
 
-Measured on 2026-12-18. The question is whether adding generated property checks gives vh-adlc and Stackweaver enough additional defect detection to justify adopting the technique in the shared test strategy. The [research source index](../../research/sources.md#property-based-testing-for-agent-authored-software) records the owner's LinkedIn screenshots, the article cited in the reply, the article's other sources, empirical studies and tools. The conclusions below come from primary sources read and experiments run in this investigation.
+Measured on 2026-12-18. The question is whether adding generated property checks gives vh-adlc and Stackweaver enough additional defect detection to justify adopting the technique in the shared test strategy. The [research source index](../../research/sources/source-property-based-testing.md) records the owner's LinkedIn screenshots, the article cited in the reply, the article's other sources, empirical studies and tools. The conclusions below come from primary sources read and experiments run in this investigation.
 
 ## Verdict
 

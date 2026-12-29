@@ -89,22 +89,63 @@ is not in `AGENTS.md`. vh-adlc reads it as is. One section has a fixed shape, `#
 ```markdown
 ## Orchestration
 
-- Ledger location: https://github.com/OWNER/REPO/issues/120
 - Tracking issues: https://github.com/OWNER/REPO/issues/121 (merge order)
 - Exclusive resources: the kind test cluster
 - Heavy jobs: `make test-e2e`, `make images`
-- Worktree provisioning: `scripts/new-worktree.sh <branch>`
-- Batch limit: 6
-- Live-session limit: 12
-- Status pass interval: 90 minutes
-- Running-session limit: 4
 - Suspend after: 3 status passes or 12 hours
 - Scratch directory: `.scratch/`
 ```
 
-Missing fields keep the defaults: batches of three, a status pass at least every two hours, three
-sub-sessions with runnable work at once, suspension after two idle passes or 24 hours, handoff files in
-`.tmp/` when Git ignores it, and a question to you for the ledger location.
+Missing fields keep the defaults: suspension after two idle passes or 24 hours, and handoff files in
+`.tmp/` when Git ignores it.
+
+## Turn on work items
+
+A [work item](../concepts/orchestration.md#work-items) keeps the chats, test database, worktree and branch of one piece of work together, and
+ends them together. Commit `.vh-adlc/items.yaml` to the default branch to turn this on. The smallest file is one line:
+
+```yaml
+schema_version: 1
+```
+
+This one also sets the limit of running items, the folder for worktrees, what may be thrown away, and a test database for each item that asks for one:
+
+```yaml
+schema_version: 1
+max_running: 4
+worktrees: ../demo-wt
+disposable:
+  - .tmp/
+scripts:
+  - scripts/dev/
+resources:
+  database:
+    create: scripts/dev/database.sh create "$VH_ADLC_ITEM"
+    remove: scripts/dev/database.sh remove "$VH_ADLC_ITEM"
+```
+
+Both resource commands must be safe to run twice. Each item needs an instance of its own: name it after `VH_ADLC_ITEM`, as above. The plugin cannot see what
+a `remove` command deletes, so one that deletes something two items share takes it from both. The commands run from a copy of the default branch, so a feature branch cannot change them.
+
+A chat whose worktree your client made has no test database on record. Tell your agents to ask for one with `set <name> --resource database`, for example in
+`AGENTS.md`. A database made in another way stays behind when the worktree goes.
+
+A chat that you want to keep using after its branch is merged must end by a word: ask it to set its work item to end only when you say so. Otherwise its
+worktree can go after the merge, while the chat waits for you.
+The [work items reference](../../plugins/vh-adlc/references/items.md#settings) describes each field.
+
+If you work on more than one host, list the ssh names of the others in `~/.config/vh-adlc/hosts`, one per line. Each host needs Bun, and the
+repository at the same place under the home folder.
+
+Then sort the worktrees you have already. Ask:
+
+```text
+Use vh-adlc-orchestrate to list my present worktrees in groups, and ask me what to do with each group.
+```
+
+If some of them already have a test database, say which: the list cannot know, and a database that nobody names stays behind when its worktree ends.
+
+Nothing is removed by that. Work you say is needed gets a purpose and an ending; the rest stays listed until you decide.
 
 ## Declare verification rungs
 

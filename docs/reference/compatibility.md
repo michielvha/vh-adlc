@@ -16,6 +16,16 @@ The optional cockpit has an in-client Observe view for ChatGPT desktop `26.1123.
 
 Both panes give manual `/compact` guidance. Automatic idle actions require verified owner control, native lifecycle and activity checks, and measured account benefit. Follow the [Session Cockpit evidence](../specs/session-cockpit.md) for the current host qualifications.
 
+## Learning from an outside source
+
+`vh-adlc-scout` ran in Claude Code 2.1.358 and codex-cli 0.170.0 on Linux, in this repository and in one with
+its own documentation index. All seven scenarios met their expected result in Claude Code and six did in Codex.
+In the seventh, Codex left the simplest alternative out of its proposal.
+
+Codex's automatic approval review can refuse the push to the default branch. It did so in one of seven runs.
+Codex then keeps the record as a file, says where it is and publishes it after your answer. macOS, the desktop
+apps and other hosts are untested. See the [evidence](../internal/evidence/scout-operation/README.md).
+
 ## Visual deep dive
 
 The 0.57.0 candidate passed native clean installation, upgrade from 0.56.0, installed-byte comparisons
@@ -173,6 +183,45 @@ cleared. The handover applies only when the conventions the receiving checkout r
 needs `vhco-pro/docs` revision `bde4301` or later; on an older pin the session asks the owner. The plugin's
 fallback pin moves to that revision.
 
+Plugin 0.64.0 adds [work items](../concepts/orchestration.md#work-items), which end themselves after a merge, and shortens the orchestration procedure from
+83 rules to 48.
+
+From this version the plugin runs commands by itself, through three hooks: when a chat starts, after a shell command, and when a chat ends its turn. In a
+repository with `.vh-adlc/items.yaml` they start a background cleanup, which can archive Codex chats and delete test databases, worktrees and branches of
+work that is proven merged, and the empty worktree of an archived chat. In other repositories they change nothing. Claude Code runs them after the update without asking; Codex asks you to trust them
+first. [What runs, when, and how to switch it off](../get-started/installation.md#hooks)
+
+If you orchestrate with an earlier version:
+
+- Add `.vh-adlc/items.yaml` as [configuring a repository](../user-guides/configuring-a-repository.md#turn-on-work-items) describes, install Bun, and trust the
+  hooks in Codex, again after each plugin update.
+- Move `Running-session limit` to `max_running` in that file. Remove `Ledger location`, `Worktree provisioning`, `Batch limit`, `Live-session limit` and
+  `Status pass interval` from the `## Orchestration` section; nothing reads them.
+- Start and end work with `start` and `finish`, and read `status --hosts`, instead of keeping a hand-written ledger table. Growing batches, the ten-minute wait
+  and the two-hour status pass are gone: `start` refuses when the host has no room or the limit is reached.
+- Archive only what `finish` names or you picked. The rules about when a session may be archived are checks of `finish` now.
+- Run `adopt` once for the worktrees that exist already.
+
+The workstream check that was accepted on 2026-12-25 was never released, and `status` replaces it.
+
+Use plugin 0.64.1 or later for work items. In 0.64.0, `finish` and the hooks could remove work that was not proven merged, or that belonged to
+another item: when a branch, worktree or item name was used again, when a read of Git or GitHub was cut short, and when the default branch was rewritten
+during an interrupted cleanup. Now each worktree and branch carries a mark of its item, `finish` reads everything before the first removal, and it proves the merge
+again in every run. What it cannot prove, it keeps and names. For you this changes:
+
+- Work items and the branch cleanup need Git 2.36.
+- An item that 0.64.0 started has no marks, so it is kept. Look at its worktree, then run `start <name> --here --purpose <the same purpose>` in it.
+- A branch on GitHub at a commit that was neither merged nor pushed from this host keeps the item. A dropped branch stays on GitHub.
+- A worktree that a client made for a chat goes only when its commit is on the default branch, and a worktree that somebody locked is kept.
+  The lock that Claude Code puts on a chat's worktree holds until that chat is recorded as archived.
+- A resource whose `create` failed is not on record. When `create` was interrupted, `finish` keeps the item until you ask for the resource again.
+- The resource commands also get `VH_ADLC_ITEM_ID`, which no two items share.
+
+The same version lets `set <name> --resource <resource>` make a resource for a work item that exists already. The hook registers a worktree that your client made
+for a chat as soon as the chat starts, and until now nothing could add a test database to it afterwards, so the database stayed behind. If your
+`.vh-adlc/items.yaml` names a resource, tell your agents to ask for it this way, for example in `AGENTS.md`.
+[Feature document and the list of retired rules](../specs/work-item-lifecycle.md#the-rules-in-orchestratemd)
+
 ## Antigravity
 
 On macOS with plugin 0.56.0, verified operations are binary bootstrap (`scripts/ensure-vh-adlc.sh`),
@@ -188,7 +237,7 @@ Host configuration and known limits on Antigravity:
   parent-scoped handoff rule in the
   [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md#plugin-upgrades).
 - `manage_subagents` `kill` removes host-managed `share` and `branch` workspaces. Workstreams that
-  suspend and resume sub-sessions should use `Worktree provisioning` (external worktrees on disk with
+  suspend and resume sub-sessions should use [work items](../concepts/orchestration.md#work-items) (external worktrees on disk with
   `Workspace: "inherit"`) so each worktree, branch and uncommitted change stays on disk; see the
   [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md#the-brief).
 - On macOS hosts where an outer Seatbelt sandbox prevents `sandbox-exec` from nesting, setting

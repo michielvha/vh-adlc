@@ -96,7 +96,10 @@ describe("cleanup", () => {
   test("an absent group is reported as absent, not as a failed signal", async () => {
     const dir = scratch();
     const result = await runOwnedClient(["bash", "-c", "exit 0"], { cwd: dir, env: env(), stdout: join(dir, "o"), stderr: join(dir, "e") }, limits);
-    for (const record of result.signals.filter(s => !s.accepted)) expect(record.error).toBe("ESRCH");
+    // While a finished group exits, macOS can answer a late signal with EPERM; the group must still be confirmed gone.
+    const refusals = process.platform === "darwin" ? ["ESRCH", "EPERM"] : ["ESRCH"];
+    for (const record of result.signals.filter(s => !s.accepted)) expect(refusals).toContain(record.error ?? "");
+    expect(result.group_absent).toBe(true);
   });
 });
 

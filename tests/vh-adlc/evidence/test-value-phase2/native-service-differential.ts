@@ -6,10 +6,10 @@ const [oldModule, newModule] = process.argv.slice(2);
 const O = (await import(oldModule)).nativeServiceProgram, N = (await import(newModule)).nativeServiceProgram;
 const root = mkdtempSync(join(tmpdir(), "diff-"));
 const g = (...a: string[]) => { const r = Bun.spawnSync(["git", ...a]); if (r.exitCode) throw Error(r.stderr.toString()); return r.stdout.toString().trim(); };
-const repo = join(root, "r"); g("init", "-q", "-b", "main", repo); writeFileSync(join(repo, "big.txt"), "é\0\n".repeat(Number(process.env.BIG ?? 200000))); g("-C", repo, "add", "."); g("-C", repo, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "-m", "x ü");
+const repo = join(root, "r"); g("init", "-q", "-b", "main", repo); g("-C", repo, "config", "maintenance.auto", "false"); writeFileSync(join(repo, "big.txt"), "é\0\n".repeat(Number(process.env.BIG ?? 200000))); g("-C", repo, "add", "."); g("-C", repo, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "-m", "x ü");
 const bigBytes = readFileSync(join(repo, "big.txt"));
 const head = g("-C", repo, "rev-parse", "HEAD"), tree = g("-C", repo, "rev-parse", "HEAD^{tree}"), blob = g("-C", repo, "rev-parse", "HEAD:big.txt"), origin = join(root, "o.git");
-g("clone", "-q", "--bare", repo, origin);
+g("clone", "-q", "--bare", "--no-local", repo, origin);
 const z = "f".repeat(40);
 const pr = { number: 5, id: 7, title: "t", body: "ü\n", draft: true, state: "open", labels: [], base: { ref: "main" }, head: { ref: "b", sha: head } };
 const base = { commit: head, tree, publication_commit: head, repository_id: 10, git_source: origin, git_executable: Bun.which("git"), repository_identity: { id: 10, full_name: "fixture/docs" },
@@ -30,7 +30,7 @@ const git: string[][] = [["-C", repo, "ls-remote", url], ["-C", repo, "ls-remote
 let n = 0, bad = 0, truncated = 0, biggest = 0;
 const codes: Record<string, number> = {};
 function run(program: (s: string, c: string) => string, name: string, argv: string[], state: any) {
-  const d = join(root, "w"); rmSync(d, { recursive: true, force: true }); mkdirSync(d); rmSync(origin, { recursive: true, force: true }); g("clone", "-q", "--bare", repo, origin);
+  const d = join(root, "w"); rmSync(d, { recursive: true, force: true }); mkdirSync(d); rmSync(origin, { recursive: true, force: true }); g("clone", "-q", "--bare", "--no-local", repo, origin);
   const s = join(d, "s.json"), c = join(d, "c"), p = join(d, name); writeFileSync(s, JSON.stringify(state)); writeFileSync(p, program(s, c), { mode: 0o755 });
   const r = Bun.spawnSync([process.execPath, p, ...argv], { stdout: "pipe", stderr: "pipe", env: { ...process.env, NO_COLOR: "1" } });
   const clean = (x: string) => x.replace(/x-ratelimit-reset: \d+/, "x-ratelimit-reset: T");

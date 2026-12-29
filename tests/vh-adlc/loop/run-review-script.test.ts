@@ -25,7 +25,7 @@ function runReview(thread: string | undefined, logs: string[], locked = false) {
     if (run.exitCode !== 0) throw Error(run.stderr.toString());
     return run.stdout.toString().trim();
   };
-  git("init", "-q", "-b", "main"); git("add", "-A"); git("commit", "-q", "-m", "fixture");
+  git("init", "-q", "-b", "main"); git("config", "maintenance.auto", "false"); git("add", "-A"); git("commit", "-q", "-m", "fixture");
   const commit = git("rev-parse", "HEAD");
   const outcome = JSON.stringify({ status: "ready", model: "m", ...(thread ? { thread_id: thread } : {}), target: commit, records: "NO FINDINGS\n" });
   const fakes = { codex: "echo codex-fake", bash: "echo /fake/vh-adlc",

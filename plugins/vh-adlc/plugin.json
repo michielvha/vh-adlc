@@ -14,6 +14,7 @@
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png"
       },
+      "hooks": "./hooks/hooks.json",
       "requires_local_executor": true
     }
   }

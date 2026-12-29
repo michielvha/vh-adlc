@@ -5,7 +5,8 @@ import { join, resolve } from "node:path";
 
 const repo = resolve(import.meta.dir, "../..");
 const pin = "0e52f51f01b84eda75a976763c42d8ec0a07b544";
-const setup = Bun.spawnSync(["bash", join(repo, "plugins/vh-adlc/scripts/ensure-vh-adlc.sh")], { stdout: "pipe", stderr: "pipe" });
+const cacheOnly = process.env.VH_ADLC_TEST_INPUTS ? ["--offline"] : [];
+const setup = Bun.spawnSync(["bash", join(repo, "plugins/vh-adlc/scripts/ensure-vh-adlc.sh"), ...cacheOnly], { stdout: "pipe", stderr: "pipe" });
 if (setup.exitCode !== 0) throw new Error("verified cached binary required for Owner summary compatibility tests");
 const binary = setup.stdout.toString().trim();
 const retained = process.env.VH_OWNER_SUMMARY_TRIAL_DIR;
@@ -20,7 +21,7 @@ function git(cwd: string, ...args: string[]): string {
   return result.stdout.toString().trim();
 }
 function check(cwd: string, command: string, ...args: string[]): Record<string, unknown> {
-  const result = Bun.spawnSync([binary, command, ...args, "--repo", cwd, "--plugin-pin", pin], { stdout: "pipe", stderr: "pipe" });
+  const result = Bun.spawnSync([binary, command, ...args, "--repo", cwd, "--plugin-pin", pin, ...cacheOnly], { stdout: "pipe", stderr: "pipe" });
   return record(JSON.parse(result.stdout.toString()));
 }
 function record(value: unknown): Record<string, unknown> {

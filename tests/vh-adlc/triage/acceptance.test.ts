@@ -7,6 +7,7 @@ import { boundaryCommand, commandWorkspace, committedComponent, engineeringInput
 import { fixture, git } from "./fixtures";
 import{verificationRecord}from"../../../plugins/vh-adlc/scripts/triage/verification";
 import { loadSettings } from "../../../plugins/vh-adlc/scripts/triage/settings";
+import { checkerInputs, checkerOfflineProxy } from "../fixtures/checker-inputs";
 const projects: ReturnType<typeof fixture>[]=[];
 afterEach(()=>{for(const f of projects.splice(0)) f.dispose();});
 const plugin=resolve(import.meta.dir,"../../../plugins/vh-adlc");
@@ -193,7 +194,18 @@ test("the real boundary process denies outside input, credentials, egress and mu
 
 
 test("native knowledge input uses the released binary's answered contract and verified pages",async()=>{
-  const f=setup();f.export();await engineeringInputs(f.output,f.root,plugin);
+  const f=setup();f.export();
+  const proxy = Object.entries(checkerInputs ? checkerOfflineProxy : {});
+  const previous = proxy.map(([name]) => [name, process.env[name]] as const);
+  try {
+    for (const [name, value] of proxy) process.env[name] = value;
+    await engineeringInputs(f.output,f.root,plugin);
+  } finally {
+    for (const [name, value] of previous) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
   const record=JSON.parse(readFileSync(join(f.output,"knowledge.json"),"utf8"));
   expect(record.result.command).toBe("knowledge");expect(record.result.result).toBe("answered");
   expect(record.revision).toMatch(/^[a-f0-9]{40}$/);
