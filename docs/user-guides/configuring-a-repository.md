@@ -120,10 +120,10 @@ Try 400,000 as a pilot value:
 ```
 
 This was checked on Claude Code 2.1.358 with Opus 4.8. `/autocompact` with no argument reported
-`200k tokens (from settings)` with the key at 200,000, `400k tokens (from settings)` at 400,000 and
-`auto (400k tokens)` without it. No session was filled far enough to watch it compact. On that model the
-automatic window is already 400,000, so the key only fixes the value there. Run `/autocompact` with no argument
-to see which window your own session uses.
+`200k tokens (from settings)` with the key at 200,000 and `400k tokens (from settings)` at 400,000. No session
+was filled far enough to watch it compact. Without the key, do not count on a limit: on four hosts, with clients
+2.1.354 and 2.1.358, the window without it was 400,000 tokens in some cases and one million in others, and on
+one host it changed within a day. Run `/autocompact` with no argument on each host to see the window in use.
 
 The pilot value comes from the analysis, which modelled handing over to a fresh session, not compaction. In
 that model a 400,000 limit saved 36 percent of weighted usage with 57 handovers, and a 300,000 limit saved 40
