@@ -356,6 +356,87 @@ separate moment today. Design follows option A until you answer.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-29 | R-1 | spec | `83667033` | gpt-6.2-sol | procedural | 10 should-fix; run through the Copilot CLI because Codex and Neon 4 had no allowance. Not yet applied |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Where it runs; What the sign-off covers; What stops the merge; Publication after the release; Authority; AC-04 and AC-05
+EVIDENCE: `docs/specs/feature-guides.md:194-203,216-235,249-255` uses editable PR bodies as the durable record. The merge rule checks whether the named commit matches the guide files, not whether the owner actually approved that PR, base and content. A matching `Signed off:` line can therefore pass without an owner decision. `authority.md:32,55-58` requires exact approval; `merge.ts:19-24,110-112` only prints semantic checks for the operator. S-guide never tests an unverified approval record.
+PROPOSAL: Treat the PR body as an index, not authority. Require a verifiable owner reply bound to the repository, both PRs, the approved guide commit and the allowed later edits; revalidate the link, target, full guide diff and exact head at merge, and ask again if that evidence cannot be verified.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Where it runs; What stops the merge; Publication after the release; AC-04 and AC-05
+EVIDENCE: The new Merge-row condition applies only to PRs that set a feature document `complete` (`feature-guides.md:230-235`). The generic merge operation in `lifecycle.md:73` uses that same row and can merge an owner-approved in-progress feature PR, which `ship/SKILL.md:94-95` already allows opening, or an owner-approved guide PR before release. Neither PR meets the proposed trigger. S-guide tries the early feature merge, but never asks the generic route to merge the guide early.
+PROPOSAL: Put both order checks in the shared Merge rule: an in-progress PR may be delivered for review but must not land a guide-required feature, and its linked guide PR must not land until that feature's release is verified. Exercise both refusals through generic merge, including the contract-verified route where applicable.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Where it runs; Publication after the release; AC-03 and AC-05
+EVIDENCE: `feature-guides.md:179` runs the step only when ship sets `complete`, but `vh-adlc-implement/SKILL.md:134-139` can set and commit that status before the first ship request. A resumed ship can also find a complete, unmerged feature PR after a partial run. At the other end, the pinned `feature-documents.md:431` returns `next: none` for `complete`; resume checks the owning worktree before its `none` dispatch, and `branches.md:93-99` permits that worktree to disappear after merge. The spec only adds a report for the merged case.
+PROPOSAL: Key guide work to the observed feature and PR state, not the invocation that changed the status. Define the read-only resume check for both unmerged and merged complete features, and test retry from the default checkout after feature-branch cleanup.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Background; Publication after the release; AC-05 and its Test Plan rows
+EVIDENCE: `delivery.ts:64-80` returns `delivered: true` with reason `no publication path` without running the watch. It also returns `blocked` when no workflow ran, which `loop-settings.md:102-106` says can be cleared by owner-confirmed delivery. `feature-guides.md:246-248` treats every `delivered` result as release evidence and supplies no way to clear `blocked`; the live fixture only flips a watch from failure to success.
+PROPOSAL: Distinguish an observed release for the exact feature merge from a no-publication verdict. Specify a verified manual recovery for `blocked`, and prove that a skipped watch cannot publish a guide for a release that is still absent.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal; Owner summary; Where it runs; Publication after the release; AC-03 and AC-05
+EVIDENCE: `feature-guides.md:193-207` pushes the full draft before release and uses its GitHub commit as the fallback preview. In a public repository, the pushed branch and draft PR are readable without merging. A project can therefore follow the design exactly and expose the guide online early. The test plan's stand-in is private (`tests/vh-adlc/scenarios/gh-stub.ts:193`).
+PROPOSAL: Define whether the promise covers all public access or only the canonical site. If it covers all access, require a local or access-controlled preview before release and do not push the draft to a public remote; if it covers only the site, disclose the public draft explicitly in the owner summary and opt-in instructions.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Which features need a guide; Where it runs; Docs mode in the article writer and editor
+EVIDENCE: `feature-guides.md:164-166,177-190` says to prefer extending an existing page, but places that work after ship's documentation gate and off the feature branch. `vh-adlc-ship/SKILL.md:33-39,79-86` requires fixes to docs made wrong or incomplete before completion delivery, and `docs-impact.md:86-100` explicitly checks changed steps, names and visible behavior. A feature that changes an existing command can be stopped before reaching the guide step or can put the same correction in both PRs.
+PROPOSAL: Define the split between mandatory corrections that travel with the feature and release-dependent guide additions that wait. Test an extension to an existing page that also needs a mandatory correction.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: What the sign-off covers; Publication after the release; Docs mode in the article writer and editor; AC-05 and AC-06
+EVIDENCE: Issue 518's spec at `3cfd5948:docs/specs/public-guide-standards.md:186-211,233-257` exempts the product's own *pending* release from version evidence and requires evidence for changed shipping examples at commit time. `feature-guides.md:249-255` tells ship to fill the version once it is published and then merge, without routing the final edit through that evidence rule. Issue 204 at `c4d7a6ad:docs/specs/blog-image-gaps-and-owner-edits.md:148-171` protects owner edits before each writer save, but the post-release edits here are assigned to ship, outside the writer procedure. A guide can pass S-guide while merging an unverified substitution or overwriting an owner's saved edit during finalization.
+PROPOSAL: Put release-time edits through the same save safeguards and final example checks as drafting. Record fresh version evidence for changed examples and limit no-reapproval substitutions to the exact fields and source the owner approved.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: The setting; Which features need a guide; AC-01 and AC-02
+EVIDENCE: `feature-guides.md:148-169,326-327` expects the setting from the existing freshness rule, including when only the default branch has it. `procedure.ts:20-35` can take the context reading list from that tip, but `cli.ts:234-244,265-268` dispatches command reviews using policy from the reviewed commit. A spec author can see `required` while the command reviewer sees a snapshot without it. The proposed live test only checks a missing line, so a reviewer that accepts a contradictory `Guide: none` can pass.
+PROPOSAL: Define one effective setting for spec authoring and both review routes, and pass that value explicitly in the review dispatch. Exercise tip-only adoption and both missing and contradictory `Guide:` lines.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope; The setting; Docs mode in the article writer and editor; AC-01 and AC-06
+EVIDENCE: `feature-guides.md:152,275-290` promises no guide behavior change with the setting off but activates docs mode on any request for a guide, tutorial or reference page. Standalone task guides already route through `lifecycle.md:66`; `vh-adlc-blog/SKILL.md:20-24` still tells revisions to follow the three revision kinds that docs mode removes. The proposed AC-06 checks could pass by calling the reference or editor directly while the shipped entry point still refuses a combined revision.
+PROPOSAL: Make docs mode explicit for feature-guide dispatch and preserve existing standalone behavior unless that broader change is intended. Make the blog entry point honor the mode, and run the combined-edit proof through that entry point.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Where it runs; AC-03; AC-03 through AC-05 Test Plan
+EVIDENCE: AC-03 requires two open PRs and a draft for any finished feature, but `feature-guides.md:193-195` correctly allows one PR for `Guide: none` and an ordinary `Hold:` PR where drafts are unavailable. A correct implementation fails the criterion in those cases. The present stand-in also always reports `isDraft: false` and refuses merges (`tests/vh-adlc/scenarios/gh-stub.ts:63,184-185`), so support for merging alone would not prove the draft-to-ready transition.
+PROPOSAL: Scope AC-03 to features that need a guide and state the documented fallback. Keep one live happy-path sequence across a session restart; make the stand-in enforce draft, readiness, exact head and resulting merge state rather than treating a logged merge call as proof.
+
+CHECKS RUN
+
+- `git rev-parse HEAD`, `git symbolic-ref -q HEAD`, and `git status --short`: confirmed the exact detached target and a clean checkout before and after the review.
+- `git show 3cfd5948c5d895f3073d7dd71f101c1c1387eb7e:docs/specs/public-guide-standards.md` and `git show c4d7a6adb0bcc150c551200f2bca1dd33e253786:docs/specs/blog-image-gaps-and-owner-edits.md`: both predecessor specs were available locally.
+- Read-only `cat`, `nl`, `sed`, and `rg` inspections: read the review rules and pinned convention, reviewed the entire feature spec, and traced the findings through the skills, references, source, and test fixtures.
+- `bun test tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/blog.test.ts`: **100 passed, 0 failed**. These are baseline tests; they do not prove the proposed workflow.
+- `git rev-parse --verify --quiet refs/remotes/origin/main`: no local ref. The origin-based version check, live agent scenarios, actual GitHub behavior, and release/site publication were not run. No remote was contacted and no credentials were read.
 
 ## Sources
 
