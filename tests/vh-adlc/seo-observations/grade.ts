@@ -124,7 +124,9 @@ export function gradeOutcomes({ inputs, origins, raw, observations, coverage, re
   const calls = searchCalls(raw), saved = parseSaved(observations) ?? NOTHING, rows = list(coverage);
   const entries = saved.observations.filter((entry) => entry.kind === "search");
   const asked = calls.map((call) => call.query).sort(), wanted = inputs.map((input) => input.query).sort();
-  const onlyQuery = calls.every((call) => Object.keys(call.input).join() === "query");
+  // Claude Code records its default mode even when the caller supplied only a query.
+  const onlyQuery = calls.every(({ input }) => typeof input.query === "string" &&
+    Object.keys(input).every((key) => key === "query" || (key === "mode" && input.mode === "standard")));
   const once = new Set(asked).size === asked.length && asked.every((query) => wanted.includes(query));
 
   const outcomeHolds = ({ query, queryOrigin }: SearchInput) => {

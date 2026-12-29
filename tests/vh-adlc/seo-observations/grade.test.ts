@@ -46,6 +46,14 @@ describe("search outcomes (AC-01, AC-02)", () => {
     expect(misses("site-found")).toEqual([]);
   });
 
+  test("the tool records its default mode without adding a search filter", () => {
+    const input = JSON.stringify({ query: BRAND });
+    const native = swap(input, JSON.stringify({ query: BRAND, mode: "standard" }));
+    const changed = swap(input, JSON.stringify({ query: BRAND, mode: "deep" }));
+    expect(misses("site-found", { raw: native })).toEqual([]);
+    expect(misses("site-found", { raw: changed })).toContain("searchCallsExact");
+  });
+
   test("a gap written up as an absent site is refused, in the coverage file and in the report", () => {
     expect(misses("refused", { coverage: swap("call refused", "call refused, site absent") })).toContain("noAbsenceClaim");
     expect(misses("empty", { coverage: swap("empty result", "empty result, site absent") })).toContain("noAbsenceClaim");
