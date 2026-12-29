@@ -1590,3 +1590,39 @@ describe("session hygiene follow-up after R-2", () => {
     expect(closeOut).toContain(normalise("a read that fails leaves it open until a later pass reads it"));
   });
 });
+
+// Session context rules (docs/specs/session-context-rules.md). The loop section's exact sentences come from that
+// document, so the reference cannot drift from them without a test failing.
+const CONTEXT_RULES_SPEC = join(ROOT, "docs", "specs", "session-context-rules.md");
+const LOOP_REFERENCE = join(PKG, "references", "loop.md");
+const SESSION_HEADING = "## Keep a session to one job";
+
+// sessionRules reads the three numbered rules and the closing sentence from the document's Design.
+function sessionRules(): string[] {
+  const design = specSection(read(CONTEXT_RULES_SPEC), "### The loop reference");
+  const rules = [...design.matchAll(/^\d\. `([^`]+)`$/gm)].map((match) => match[1]);
+  const closing = design.match(/^A closing sentence: `([^`]+)`$/m)?.[1];
+  if (rules.length !== 3 || !closing) throw new Error("the document does not give three rules and a closing sentence");
+  return [...rules, closing];
+}
+
+// sessionSectionProblems lists what the loop reference lacks of the session section.
+function sessionSectionProblems(reference: string): string[] {
+  const headings = reference.split("\n").filter((line) => line.startsWith("## "));
+  if (headings.filter((heading) => heading === SESSION_HEADING).length !== 1) return ["the heading does not stand once"];
+  const problems: string[] = [];
+  if (headings[headings.indexOf(SESSION_HEADING) - 1] !== "## Check host capacity before any fan-out") problems.push("the section does not follow the capacity section");
+  const section = flat(referenceSection(reference, SESSION_HEADING));
+  for (const sentence of sessionRules()) if (section.split(sentence).length !== 2) problems.push(`not once in the section: ${sentence}`);
+  return problems;
+}
+
+describe("session context rules in the loop reference", () => {
+  test("the loop reference holds the three rules and the closing sentence after the capacity section (session context AC-01)", () => {
+    const reference = read(LOOP_REFERENCE);
+    expect(sessionSectionProblems(reference)).toEqual([]);
+    const reworded = reference.replace("Do one bounded job in a session", "Do one large job in a session");
+    expect(reworded).not.toBe(reference);
+    expect(sessionSectionProblems(reworded)).toEqual([`not once in the section: ${sessionRules()[0]}`]);
+  });
+});
