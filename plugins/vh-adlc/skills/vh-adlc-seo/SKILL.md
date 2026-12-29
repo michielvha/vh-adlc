@@ -10,9 +10,31 @@ This skill runs in the current session: read `agents/vh-adlc-seo.agent.md` and
 follow them. Read the adopter's SEO adapter; its domains, markets and output
 location stay outside the shared package.
 
-Resolve the verified binary with `scripts/ensure-vh-adlc.sh` through Bash, then
-request `conventions/documentation.md`, `conventions/feature-documents.md` and
-`guides/humanize-prose.md` with `knowledge`, using the plugin pin in `knowledge.md`.
+Start in this order, which replaces the online start in `references/loop.md`:
+
+1. Run `curl --version` by itself, as the run's first shell command.
+   Below 7.84.0, stop there: name the version the run needs, and start neither the
+   installer nor `knowledge`.
+2. Resolve the verified binary from its cache:
+   `bash <plugin root>/scripts/ensure-vh-adlc.sh --offline`.
+3. Request `conventions/documentation.md`, `conventions/feature-documents.md` and
+   `guides/humanize-prose.md` with `knowledge --offline`, using the plugin pin in
+   `knowledge.md`. When the repository's instructions link a page of the pinned docs,
+   `AGENTS.md` included, request it with `knowledge` too; never fetch it with `curl`.
+
+An assessment contacts no host for its own binary or pages. When the binary or a page is
+not cached, stop before any site request and give the owner the setup commands: the
+installer and the same `knowledge` call, both without `--offline`. Never run them yourself
+during an assessment. Give them as one block that works as given in a new shell:
+
+- Set a variable from the installer's output and call the binary through it, or call a
+  cached binary by its absolute path. Never call a bare `vh-adlc`: the one on `PATH` may be
+  unverified.
+- Give `knowledge` the assessed repository with `--repo`, the pin from `knowledge.md` with
+  `--plugin-pin`, and every page the run needs that is not known to be cached.
+- Write absolute paths and use no variable the block does not set. When this session's
+  environment sets `XDG_CACHE_HOME`, export the same value first.
+
 Read the resolved pages and report their revision. Use the knowledge failure handling
 in `references/loop.md`. The run adds no onboarding files. Without a repository pin
 it works with the plugin pin and reports the missing pin. An SEO assessment is a
@@ -23,6 +45,8 @@ directory, and edits the report's prose with `guides/humanize-prose.md`.
 
 When the request or adapter supplies reader questions or unbranded category queries,
 the report maps them to the inspected pages under Question coverage in `references/seo.md`.
+When the adapter lists official profiles, the run reads them within the limits under
+Official profiles in `references/seo.md`; it requests no other host outside the site.
 
 ## Assessment versus improvement mode
 

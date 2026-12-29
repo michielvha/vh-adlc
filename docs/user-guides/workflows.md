@@ -269,7 +269,15 @@ posting stay outside the operation. The full procedure is in the
 ```
 
 The session reads `robots.txt` first, fetches the site's own pages with `curl` within its rules, and
-reads only the dated exports your SEO adapter lists. It writes `report.md`, `findings.json` and
+reads only the dated exports your SEO adapter lists. It needs curl 7.84.0 or newer and stops before any
+request with an older one.
+
+An assessment downloads neither the vh-adlc binary nor the convention pages. It starts both the installer
+and `knowledge` with `--offline`. On a new machine, or after an update that needs a newer binary or newer
+pages, it stops before any request and gives you the setup commands. Run those once, then start the
+assessment again.
+
+It writes `report.md`, `findings.json` and
 `source-coverage.json` into one new dated run directory under the adapter's output location. Each finding has affected URLs, impact,
 confidence, a validation step and its evidence. A source the run cannot use is a coverage gap, never an
 invented zero.
@@ -281,10 +289,43 @@ authority limits on what the run may do. The assessment never edits the adapter,
 No paid API is called. Keep the host's approval prompts on, paid-provider credentials out of reach, and
 every paid-provider connector disabled in `/mcp` or denied by a `deny` rule for its `mcp__<server>`
 tools. The run asks you to confirm this before any request. Do not confirm while `/mcp` is still
-loading or unavailable. Response headers are not checked, and a redirected robots.txt leaves its origin
-a coverage gap.
+loading or unavailable. A redirected robots.txt leaves its origin a coverage gap.
 
-Assessment runs also check AI-search provider crawler rules, bounded diagnostic homepage probes (detecting WAF blocks such as HTTP 403 while respecting `robots.txt` disallows), entity and JSON-LD alignment, answer-first positioning, optional `llms.txt` and IndexNow readiness, and a provider registration checklist in `## Owner handoff`. Use `vh-adlc-seo improve <repository and scope>` (or an equivalent explicit repair request) to route reproduced repository fixes through bounded maintenance or an accepted consumer feature; defects caused outside the repository (such as Cloudflare WAF, CDN or DNS settings) remain in `## Owner handoff` unless managed as code in the repository.
+The report gives each named check a verdict of met, not met or unknown, with its evidence:
+
+| Checks | What they cover |
+| --- | --- |
+| H1 to H4 | Content types, `noindex`, snippet restrictions and canonicals, in headers and in the page |
+| R1 | Whether a provider's search crawler and user fetcher get the same answer from the home page |
+| S1 to S7 | Whether the JSON-LD parses, identifies the product and its publisher, and agrees with the page |
+| P1 to P5 | Whether each official profile is reachable, names and describes the product, and is linked both ways |
+| L1 and L2 | The content type and the links of an optional `llms.txt` |
+| A1 to A5 | Whether pages define the product, describe it consistently, answer questions early, compare it fairly and show dates |
+
+None of these checks promises a better ranking or a citation. The run reads three response headers,
+`content-type`, `x-robots-tag` and `link`, and only the first instance of a repeated one. It asks for the
+home page once with each of eight web-search and AI-search crawler and fetcher names, unless `robots.txt`
+disallows that name. The answers show how the site treats the name, for example a firewall's HTTP 403.
+They are not visits by the real crawlers.
+
+To have profiles on other hosts checked, add two optional keys to the adapter:
+
+- official profiles: the URL and kind of each page you control elsewhere, such as a source repository,
+  package registry, directory listing, knowledge base or community page;
+- local profile origins: loopback or private origins that may be read as profiles. Leave this out unless
+  you test with fixtures.
+
+A public profile request goes only to a listed HTTPS page on a host whose addresses are all public.
+The run connects to the address it checked. A listed local profile origin can instead serve a listed
+page over HTTP. The run obeys the origin's `robots.txt`, follows no redirect or link, and sends at most
+20 profile requests, `robots.txt` included. Other listed profiles are coverage gaps. With no profiles
+listed, it contacts no other host and asks for them in `## Owner handoff`.
+
+Quoted evidence is short. URLs in it lose their query string and fragment, and anything that looks like a
+credential becomes `[redacted]`. Read the report before you share it, because these are instructions to
+the session and nothing enforces them.
+
+The report also covers IndexNow readiness and has a provider registration checklist in `## Owner handoff`. Use `vh-adlc-seo improve <repository and scope>` (or an equivalent explicit repair request) to route reproduced repository fixes through bounded maintenance or an accepted consumer feature; defects caused outside the repository (such as Cloudflare WAF, CDN or DNS settings) remain in `## Owner handoff` unless managed as code in the repository.
 
 When your request or adapter lists reader questions or unbranded category queries, the report maps each
 one to the pages the run read: answered, partial, absent in inspected pages, or unknown when a page that

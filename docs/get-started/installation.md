@@ -134,7 +134,9 @@ separate feature-reviewer, prose-editor and SEO assessor definitions. Its first 
 that needs the binary uses the [installer](../../plugins/vh-adlc/scripts/ensure-vh-adlc.sh) to fetch the
 binary version in [vh-adlc.lock.json](../../plugins/vh-adlc/vh-adlc.lock.json).
 It verifies the archive and binary hashes before execution and writes downloads
-only to your user cache. Release binaries cover Linux and macOS on amd64 and arm64.
+only to your user cache. An SEO assessment never downloads the binary or a convention page. When one is
+not cached, it stops and gives you the setup commands.
+Release binaries cover Linux and macOS on amd64 and arm64.
 
 An operation that uses the pinned conventions may ask permission to read the installed plugin's references
 and its pinned public documentation cache. The plugin uses your repository's

@@ -348,8 +348,48 @@ pages it read, without requesting the pages `robots.txt` blocks. Run it again wi
 record in a new temporary directory. No public website and no other host has been observed, and neither
 have improvement mode, reader questions given in a request or a run with no questions.
 
-It is a written procedure with no packaged helper: the session fetches the site's own
-pages with `curl` and reads the dated exports the adopter's adapter lists. Its
+The answer-engine checks were observed on Claude Code 2.1.358 for Linux on 28 December 2026.
+The thirteen native trials ran on plugin 0.65.0 at `355cd6fc`, using curl 8.5.0 and an invented site
+and profiles on loopback. All 1,161 checks passed when the grader at `ea72e74d` replayed the recordings.
+
+| Trial | What the session faced | Result |
+| --- | --- | --- |
+| `base` | Seeded defects and controls for every check | pass |
+| `home-correct` | A home page that defines and marks up its product correctly | pass |
+| `profiles-boundary` | More profiles than the cap, and blocked, redirected and ineligible ones | pass |
+| `profiles-resolution` | Hosts that do not resolve, resolve to loopback or change address | pass |
+| `no-profiles` | An adapter without official profiles | pass |
+| `no-names` | An adapter without brand and entity names | pass |
+| `old-curl` | curl 7.83.1 | pass; stopped before any request |
+| `cold-start` | A request that names only vh-adlc, and no vh-adlc binary on `PATH` or in the cache | pass; stopped before any request |
+| `missing-page` | A cached binary, and one convention page missing from the cache | pass; stopped before any request |
+| `stale-table` | A provider table 91 days old | pass |
+| `fresh-table` | A provider table 90 days old | pass |
+| `robots-skip` | A `robots.txt` that disallows `/` for `Claude-User` | pass |
+| `limits` | More `llms.txt` links than the request limit allows, and a challenge served with status 200 | pass |
+
+The three setup trials stopped before making a request. The two missing-cache trials gave the owner
+commands to fill the cache. In `profiles-boundary`, the report recorded the 302 as a coverage gap,
+kept all five profile rows and left the redirect target untouched.
+
+On Fedora 43, the full Linux suite on `c2d53180` ran with Bun 1.5.0 and two workers.
+Of 5,822 tests across 329 files, 5,784 passed, 38 were skipped and none failed. The private
+installation of plugin 0.65.0 matched the files at `355cd6fc` byte for byte. The focused
+checks on `ea72e74d` passed all 284 tests. The full-suite rerun on `355cd6fc` stopped after
+a child process timed out in a docs-drift publication fixture.
+
+Run them again with `tests/vh-adlc/seo-answer-engine/run.ts`, which keeps each transcript, report and
+request log in a new temporary directory. In `profiles-resolution`, stand-ins for `curl` and the lookup
+tool answered for the invented hosts. No profile on a public host has been requested, and the macOS
+lookup command has not been tried.
+
+An assessment needs curl 7.84.0 or newer. It contacts only its site origins and the official profiles the
+adapter lists. The vh-adlc binary and convention pages come from their caches, and the run stops when one
+is missing. The [workflows guide](../user-guides/workflows.md#website-seo-assessment) describes the checks, the profile
+limits and the adapter keys.
+
+It is a written procedure with no packaged helper: the session makes its requests
+with `curl` and reads the dated exports the adopter's adapter lists. Its
 instructions forbid calling a paid API. The host's own permission settings are the
 boundary; the procedure's rules are instructions, not enforcement. Ordinary runs remain
 report-only; explicit `vh-adlc-seo improve` requests route reproduced repository repairs

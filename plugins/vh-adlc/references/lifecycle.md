@@ -23,8 +23,10 @@ invoking investigation never becomes permission to implement a repair.
    metadata, then offline knowledge for the exact normalized `knowledge_pages`. Missing prerequisites
    get the setup/onboarding handoff; never fall back online. If audit intent is ambiguous, defer bootstrap
    and resolve that scope first. Configuration alone does not choose audit. Clear non-audit requests
-   use the ordinary installer and knowledge procedure. Read all resolved pinned pages and report the
-   revision; local instructions still apply. A cached page is not a framework task record.
+   use the ordinary installer and knowledge procedure. An SEO request starts in the order the SEO skill
+   gives, offline: read that skill before any command that could use the network, and never fetch a page
+   the repository's instructions link, its pinned `AGENTS.md` included, with `curl`. Read all resolved
+   pinned pages and report the revision; local instructions still apply. A cached page is not a framework task record.
    For a documentation-impact request, or a feature request continuing through implement/ship,
    apply the entry preflight in `references/docs-impact.md` before the first knowledge request or
    repository write. Inspect root `AGENTS.md` at committed HEAD for the raw marker first. Clearly
