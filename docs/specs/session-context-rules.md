@@ -40,7 +40,7 @@ the orchestration reference is replaced so that an owner question follows the sa
 other wait.
 
 Nothing enforces the rules. The host has its own setting that compacts a conversation at a chosen size; the
-guide says where that setting is and gives a pilot value, which is the one decision left to you. A session
+guide says where that setting is and gives a pilot value of 400,000 tokens. A session
 cannot read its own size, so the rules are written around jobs and waits, which a session can see, and the
 host setting holds the size.
 
@@ -159,7 +159,8 @@ the same section without touching S-79; this feature is implemented after it.
 `docs/user-guides/configuring-a-repository.md`, under Orchestration, gains a section `Hold a ceiling on
 session size`. It says in three sentences what the measurement found and links the analysis and the
 script with its command. For Claude Code it names the setting that the implementer has set and seen take
-effect on a supported host, with the pilot value from Q1, and records the client version it was seen on.
+effect on a supported host, with a pilot value of 400,000 tokens, and records the client version it was
+seen on. In the model that value keeps most of the saving of 300,000 with fewer than half the handovers.
 For every other host it says that no equivalent setting was verified. If the implementer cannot make the
 setting take effect, the section says so and names no setting.
 
@@ -188,7 +189,7 @@ moves by one minor in both manifests.
 - [ ] AC-02: The orchestration reference states S-79 as Design gives it under Suspending, the earlier S-79
       wording is gone, and no sentence there says that an owner question always suspends its sub-session.
 - [ ] AC-03: The configuration guide's section `Hold a ceiling on session size` names a Claude Code setting
-      only together with the client version it was seen to take effect on and the value from Q1, or says
+      only together with the client version it was seen to take effect on and the value 400,000, or says
       that none was verified, and links the analysis and the script.
 - [ ] AC-04: Run on a fixture of three small transcripts, the measurement script exits 0 and prints the
       fixture's session count, call count, four token classes and count of calls after a gap of more than 60
@@ -202,7 +203,7 @@ moves by one minor in both manifests.
 | --- | --- |
 | AC-01 | Two parts. `tests/vh-adlc/check.test.ts`: the heading stands once in `references/loop.md` after `## Check host capacity before any fan-out`, and each of the three rule texts and the closing sentence stands once inside that section; it fails on the reference at `ef792b46` and on a section with one rule reworded. A written read-through by the implementation reviewer of `references/loop.md` and the five operation skills: no sentence tells an operation to continue with another job in the same session or to keep a session open for a long wait; a sentence such as "implement continues with the next feature in the same session" fails it. |
 | AC-02 | `tests/vh-adlc/check.test.ts`: this document is added to the list `requiredSentences` reads, after the session-hygiene document; the parsed IDs of this document are exactly S-79; the active S-79 is this wording and stands under `## Suspending`; the former S-79 is in the superseded list and absent from the reference; the existing exact-line check for S-79 is updated to the new line. It fails on the reference at `ef792b46`. A read-through of `## Suspending` by the implementation reviewer: no other sentence says an owner question suspends at once. |
-| AC-03 | `tests/vh-adlc/check.test.ts`: the heading stands once under Orchestration and the section links `session-usage-2026-12-25.md` and `measure.py`. A written manual procedure, recorded in the criterion's evidence: on a supported Claude Code version, set the documented setting to the value from Q1, run a session past it and observe the compaction, then name the setting and that version in the guide; when it cannot be observed, the guide says none was verified. A read-through fails a guide that names a setting without a version. |
+| AC-03 | `tests/vh-adlc/check.test.ts`: the heading stands once under Orchestration and the section links `session-usage-2026-12-25.md` and `measure.py`. A written manual procedure, recorded in the criterion's evidence: on a supported Claude Code version, set the documented setting to 400,000, run a session past it and observe the compaction, then name the setting and that version in the guide; when it cannot be observed, the guide says none was verified. A read-through fails a guide that names a setting without a version. |
 | AC-04 | `tests/vh-adlc/session-usage.test.ts`: writes three JSON Lines transcripts (one repeats a request ID, one has a 90-minute gap, each tool input holds the marker `MARK-IN` and each tool result `MARK-OUT`), runs `python3 -I` on the script with `--root`, and asserts exit 0, `sessions: 3`, the call count with the repeated request counted once, the four class totals, `calls after more than 60 minutes idle: 1`, and that neither marker is in the output. `python3` is required: the test fails when it is missing. |
 | AC-05 | `tests/vh-adlc/check.test.ts`: both manifests hold the same version, and its minor is one above, and its patch zero against, the version in `plugins/vh-adlc/plugin.json` at the merge base with the default branch; an unreadable base fails the case. |
 
@@ -212,18 +213,7 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: Which pilot value should the guide give for the host's compaction ceiling?
-
-**Recommendation:** A. On the recorded week it keeps most of the modelled saving with fewer than half the interruptions.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. 400,000** | In the model, 57 handovers over 61 sessions and about 36 percent less weighted usage; a handover there pays for itself after 8 calls | Sessions between 300,000 and 400,000 keep reading history a little longer |
-| **B. 300,000** | In the model, about 40 percent less weighted usage | 133 handovers, more than twice as many compactions, each of which is a large request and loses detail; pays for itself only after 16 calls |
-
-**Why this is yours:** it trades usage against interruptions, on a model of one week on one host, and it is
-a value for your hosts. The value appears only in the guide section and in AC-03's procedure; the answer is
-written there.
+None.
 
 ## Review Log
 
