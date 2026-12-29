@@ -333,7 +333,11 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
       Evidence: the session hygiene glossary case, changed first to expect the added sentence, failed on the unchanged
       reference. `bun test tests/vh-adlc/check.test.ts` on 2026-12-29 then gives 130 pass, 2 fail: the resume and
       compatibility cases that T13 satisfies.
-- [ ] T13 `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `docs/reference/operations.md`, `docs/concepts/how-the-loop-works.md`, `docs/reference/compatibility.md` - resume runs one step, and the three pages say so, in one commit with the subject Design gives; the other cases of T10 pass and `git log --format=%s` is recorded (AC-06, AC-07)
+- [x] T13 `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `docs/reference/operations.md`, `docs/concepts/how-the-loop-works.md`, `docs/reference/compatibility.md` - resume runs one step, and the three pages say so, in one commit with the subject Design gives; the other cases of T10 pass and `git log --format=%s` is recorded (AC-06, AC-07)
+      Evidence: `bun test tests/vh-adlc/check.test.ts` on 2026-12-29 gives 132 pass, 0 fail. `git log --format=%s` on the
+      feature branch shows `feat(vh-adlc): resume runs one step; start each next step in a fresh session` on the commit
+      that changes the skill. `docs/get-started/first-feature.md` said that resume continues from the next step; it
+      changed in the same commit.
 - [ ] T14 `docs/specs/session-context-rules.md` - merge `origin/main`, repeat the version comparison of AC-05 against the new merge base, and run `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/session-usage.test.ts tests/vh-adlc/scout/moved.test.ts` with no failure (AC-01 to AC-07)
 
 ## Open Questions
