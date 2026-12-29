@@ -65,7 +65,10 @@ A plain editing recipe is enough to place clips on a timeline. A versioned manif
 
 ## Tasks
 
-None yet. Tasks follow acceptance.
+- [ ] T1 `plugins/vh-adlc/skills/vh-adlc-promo-video/scripts/` and `tests/vh-adlc/promo-video/` - add fixture checks that reject an unsafe media path, preserve an existing bundle, and prove that concurrent final placement produces one complete bundle; implement the manifest preflight and atomic bundle placement so those checks pass (AC-03)
+- [ ] T2 `plugins/vh-adlc/skills/vh-adlc-promo-video/scripts/` and `tests/vh-adlc/promo-video/` - prove a mixed still and motion export, exact decoded review frames and changed-caption replay; implement the local renderer and evidence bundle so the fixture passes without a native editor (AC-01, AC-02)
+- [ ] T3 `plugins/vh-adlc/skills/vh-adlc-promo-video/SKILL.md`, `plugins/vh-adlc/references/lifecycle.md`, `docs/reference/operations.md`, `docs/reference/compatibility.md`, `docs/user-guides/workflows.md` and `tests/vh-adlc/check.test.ts` - expose the installed content operation, document native capture and local render, and check discovery and the ready-versus-revision handoff in the candidate package (AC-01, AC-04)
+- [ ] T4 `tests/vh-adlc/promo-video/` and this document - run both example cuts from separate briefs, verify the installed entry point and local replay, and record small and full playback review evidence (AC-01, AC-02, AC-04)
 
 ## Open Questions
 
