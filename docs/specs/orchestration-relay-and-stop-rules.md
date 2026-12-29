@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Claimed on 2026-12-29 for implementation of T1 to T6"
+status: draft
+status_description: "Reopened on 2026-12-29 to drop the running-slot changes the program now enforces"
 issue: null
 branch: feat/orchestration-relay-and-stop-rules
 goal: "An orchestrator's workstream no longer loses turns to a forwarded result the receiver already had, a message that contradicts a brief, a session stopped by a limit that nobody reports, an acceptance nobody is sure who records, or a running-session count that admits one too many."
