@@ -11,7 +11,9 @@ status: active
 
 | Source | Verdict and reason | Received | Follow-ups |
 | --- | --- | --- | --- |
+| [Aether Flash](sources/source-aether-flash.md) | No: the app runs on Apple Silicon only and is days old. The model inside it works without the app. | 2026-12-29 |  |
 | [Automating the Infrastructure That Builds Software](sources/source-automating-the-infrastructure-that-builds-software.md) | Try it first: measure the wait for human review and test an acceptance example where a passing producer leaves its consumer showing stale data. | 2026-12-29 | [michielvha/vh-adlc#52](https://github.com/michielvha/vh-adlc/issues/52#issuecomment-8171811365), [michielvha/vh-adlc#474](https://github.com/michielvha/vh-adlc/issues/474#issuecomment-8171811316) |
+| [DeepSeek Harness and Camofox](sources/source-deepseek-harness-and-camofox.md) | Open: no new host was added. Camofox is a last resort for pages an ordinary browser cannot read. | 2026-12-29 | [michielvha/vh-adlc#517](https://github.com/michielvha/vh-adlc/issues/517), [michielvha/vh-adlc#176](https://github.com/michielvha/vh-adlc/issues/176) |
 | [Your Queue Is Your Agentic SDLC](sources/source-your-queue-is-your-agentic-sdlc.md) | Better than ours: jobs wait for the jobs they depend on. Agent jobs know only priority and age. | 2026-12-28 | [michielvha/vh-adlc#502](https://github.com/michielvha/vh-adlc/issues/502), [michielvha/vh-adlc#476](https://github.com/michielvha/vh-adlc/issues/476#issuecomment-8138304136) |
 | <a id="yash-bhosales-ai-software-factory"></a>[Yash Bhosale's AI Software Factory](sources/source-yash-bhosale-ai-software-factory.md) | Open: no verdict was recorded. It asks whether a reviewer can tell when a repair changed the check that first failed. | 2026-12-26 | [michielvha/vh-adlc#353](https://github.com/michielvha/vh-adlc/issues/353) |
 | <a id="acceptance-tests-at-spec-approval"></a>[Acceptance tests at spec approval](sources/source-acceptance-tests-at-spec-approval.md) | Try it first: a trial asks whether showing the decisive assertion at spec approval catches costly mistakes. | 2026-12-22 | [michielvha/vh-adlc#474](https://github.com/michielvha/vh-adlc/issues/474) |
@@ -44,12 +46,3 @@ status: active
 | <a id="recovered-sources-and-project-records"></a>[Recovered sources and project records](sources/source-recovered-sources.md) | Open: no verdict was recorded. The table says what each recovered source informed. | 2026-12-14 |  |
 | <a id="semantic-gravity-fields-sgf"></a>[Semantic Gravity Fields (SGF)](sources/source-semantic-gravity-fields.md) | No: it helps only when we host our own models. Look again if that starts. | 2026-12-14 |  |
 | <a id="sources-to-recover"></a>[Sources to recover](sources/source-sources-to-recover.md) | Open: no verdict was recorded. The original post behind the short link is still unverified. | 2026-12-14 | [michielvha/vh-adlc#274](https://github.com/michielvha/vh-adlc/issues/274) |
-
-## Camofox, DeepSeek Harness and cheaper implementation
-
-Received 2026-12-29 as a [r/LocalLLaMA post on DeepSeek Harness](https://www.reddit.com/r/LocalLLaMA/comments/1vw10m3/deepseek_harness_is_insanely_good/). The thread could not be opened, because Claude Code's fetch tool refuses reddit.com. Its claims are unverified, and the notes below come from the projects' own pages.
-
-- Camofox is a separate browser server with a disguised fingerprint, in two MIT-licensed versions: [jo-inc](https://github.com/jo-inc/camofox-browser) and [redf0x1](https://github.com/redf0x1/camofox-browser), which ships skills for Claude Code and Codex. Neither page reports measured results or CAPTCHA solving. The question for vh-adlc is how an agent reads a page its fetch tool refuses, as in [#494](https://github.com/michielvha/vh-adlc/issues/494).
-- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) is an MIT-licensed developer preview that announces breaking changes. It has skills, subagents and a headless mode. No support was added; [#176](https://github.com/michielvha/vh-adlc/issues/176) covers other hosts.
-
-The owner chose Sonnet for implementation in the adopting repositories, with specs on Opus and reviews on Codex, and accepted the [session context rules](../specs/session-context-rules.md).
