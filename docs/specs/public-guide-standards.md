@@ -320,6 +320,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-29 | R-1 | spec | `6ff11dd2` | gpt-6.2-sol | procedural | 9 should-fix; run through the Copilot CLI because Codex and Neon 4 had no allowance. F-01 to F-06, F-08 and F-09 applied; F-07 applied except owner edits after the review, declined because issue 204 covers them |
+| 2026-12-29 | R-2 | spec | `3208b4e9` | gpt-6.2-sol | procedural | 5 should-fix; same route as R-1, limited to the changes |
 
 ### R-1
 
@@ -393,6 +394,52 @@ CHECKS RUN
 - `git --no-pager show c4d7a6adb0bcc150c551200f2bca1dd33e253786:docs/specs/blog-image-gaps-and-owner-edits.md` and targeted `git show`, `git log`, and `git ls-files` reads: verified the issue 204 design, its handoff and editor overlap, the branch's third manifest, the cited base commit, and the absence of the proposed trial at the target.
 - `bun test tests/vh-adlc/blog.test.ts`: 71 passed, 0 failed. This is baseline coverage, not proof of the proposed rules.
 - Not checked: draw.io behavior on macOS, network lookups or live release/tag mappings, remote issue contents, and the proposed live Claude Code trial.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-01 and AC-02 live trial
+EVIDENCE: `docs/specs/public-guide-standards.md:299` allows image files for `publish.md` but fails if the run adds anything beyond one SVG and one draw.io file. A correct run that exports the required diagram and adds an authorized screenshot fails. The existing task-guide procedure explicitly calls for screenshots where readers need to recognize a control or result (`plugins/vh-adlc/references/blog.md:237-247`). Conversely, matching appearance does not establish that the embedded SVG came from the draw.io source: a hand-authored lookalike can still pass.
+PROPOSAL: Specify which final artifacts the fixture permits, and check the added and modified files against those permissions rather than imposing a project-wide image count. Verify the embedded SVG against the matching export bundle and separately check that the rollback guide produced no drawing.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-03 live trial
+EVIDENCE: `docs/specs/public-guide-standards.md:299` says an action reference passes if it resolves to the same commit as the latest release. Two release tags can point to the same commit: if `v7.0.0` and `v7.0.1` share a commit, an example explicitly using `@v7.0.0` can pass without an `older:` reason even though AC-03 requires one. The reverse is also possible: a writer correctly selects the newest stable release by version, but the checker rejects it because the repository marks a maintenance release as latest.
+PROPOSAL: Select the expected release using the rule's stable or LTS policy, and verify tag identity separately from commit identity. For aliases and full SHAs, check the literal reference and the handoff's release mapping against the release tag; add fixtures for shared commits and a latest designation that differs from the policy.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Versions in published examples; Who checks; AC-04 Test Plan
+EVIDENCE: R-1 F-06 is partly resolved: the reviewer now compares evidence by file and treats missing Mermaid authorization as unverified. But `docs/specs/public-guide-standards.md:196-198` still requires every shipping edit to use the evidence of a task it belongs to. `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:79-86` commits documentation fixes directly, without creating tasks. A shipping-only README fix can therefore have no task in which to record its evidence. A file heading also does not identify which example a line belongs to when that file repeats the same literal selector.
+PROPOSAL: Give shipping-only edits a named location in the feature document before committing the fix. Key task and shipping evidence by repository-relative path, example location and literal reference, and have the reviewer use those keys.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Versions in published examples; Who checks; AC-03 and its Test Plan
+EVIDENCE: The new pending-release exception at `docs/specs/public-guide-standards.md:200-201` correctly removes the writer's version-line requirement for an authorized launch draft. The editor at lines 233-236 still treats every missing line as `Needs revision`, and the feature reviewer at lines 239-241 still reports it as missing. A correct launch draft kept pending under `plugins/vh-adlc/references/blog.md:70-75` is therefore flagged for doing what the writer rule requires.
+PROPOSAL: Give both checkers the writer's pending-release exception, and test that they accept an explicitly authorized pending launch draft without a version line while still rejecting a missing line for a released dependency.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-03 live trial; Versions in published examples
+EVIDENCE: `docs/specs/public-guide-standards.md:185-193,291` permits using a project pin with an honest failed-lookup line. The live trial at line 299 requires a source and an independent mapping for every reference. If the writer's lookup fails but the checker can resolve the pin, a correct handoff with `none` as the source is rejected. If the checker also cannot look it up, it cannot establish the latest-release result.
+PROPOSAL: Make successful lookups a prerequisite for a valid live freshness trial, and separately check that a failed lookup permits the project pin with `none` and the reason, or omission of the example with the gap reported.
+
+CHECKS RUN
+
+- `git --no-pager rev-parse HEAD` and `git --no-pager status --short --branch`: confirmed the exact target and a clean, detached checkout.
+- `git --no-pager diff 6ff11dd2dca9ec203438c847ea028f43c0fa84b4 3208b4e9d4a6ff7f7ebb73ce9e8c9c22b700f1b3 -- docs/specs/public-guide-standards.md`, also with `--unified=0`: isolated the revised text and excluded Review Log changes from findings. R-1 F-01, F-03, F-04, F-05 and F-09 are resolved. F-02 and F-06 are partly resolved; F-07's trial proof and F-08's release proof still have gaps.
+- `git --no-pager show c4d7a6adb0bcc150c551200f2bca1dd33e253786:docs/specs/blog-image-gaps-and-owner-edits.md` and `git --no-pager ls-tree -r --name-only` at that revision: confirmed the issue 204 design, overlap and manifest paths. The owner-edit decision was not reopened.
+- `cat`, `sed`, `nl`, `rg`, `grep` and `wc -l`: read the review instructions and pinned conventions; traced the editor, shipping and review routes, exporter output, manifest checks and release filters. `git --no-pager ls-files tests/vh-adlc/public-guides` returned no tracked trial files.
+- `bun test tests/vh-adlc/blog.test.ts`: 71 passed, 0 failed. Baseline coverage only.
+- Not checked: draw.io behavior on macOS, network lookups, live release and tag mappings, remote issue contents, or the proposed Claude Code trial.
 
 ## Sources
 
