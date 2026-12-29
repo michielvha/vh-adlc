@@ -151,8 +151,10 @@ section its heading names.
 
 "The rule above" is S-73 with the project's `Suspend after`. Nothing else in the reference changes: no new
 ID, no change to Close-out, and nothing about the orchestrator's own session.
-[Orchestration relay and stop rules](orchestration-relay-and-stop-rules.md) is planned and adds sentences to
-the same section without touching S-79; this feature is implemented after it.
+[Orchestration relay and stop rules](orchestration-relay-and-stop-rules.md) adds sentences to the same section
+without touching S-79. This feature is implemented first, because that document rewrites S-20, S-71 and S-84,
+which the [work item lifecycle](work-item-lifecycle.md) has since retired, and it needs a revision before
+anyone can build it. That revision then starts from the S-79 wording above.
 
 ### The guide
 
@@ -208,8 +210,6 @@ moves by one minor in both manifests.
 | AC-05 | `tests/vh-adlc/check.test.ts`: both manifests hold the same version, and its minor is one above, and its patch zero against, the version in `plugins/vh-adlc/plugin.json` at the merge base with the default branch; an unreadable base fails the case. |
 
 ## Tasks
-
-Start after [orchestration relay and stop rules](orchestration-relay-and-stop-rules.md) has merged, as Design says.
 
 - [ ] T1 `tests/vh-adlc/session-usage.test.ts`, `docs/internal/evidence/session-usage/measure.py` - the fixture test of the Test Plan, seen failing once with the idle count or a marker check broken on purpose, because the script may already meet it; the script changes only where the test shows a gap; `bun test tests/vh-adlc/session-usage.test.ts` passes (AC-04)
 - [ ] T2 `tests/vh-adlc/check.test.ts` - the loop section case: heading once and after the capacity section, three rules and the closing sentence once inside it; fails on the current reference and on a copy with one rule reworded (AC-01)
