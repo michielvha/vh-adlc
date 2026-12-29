@@ -7,6 +7,10 @@ goal: "A session run through the loop does one bounded job and then ends, hands 
 covers:
   - plugins/vh-adlc/references/loop.md
   - plugins/vh-adlc/references/orchestrate.md
+  - plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md
+  - docs/reference/operations.md
+  - docs/reference/compatibility.md
+  - docs/concepts/how-the-loop-works.md
   - docs/user-guides/configuring-a-repository.md
   - docs/internal/evidence/session-usage/measure.py
   - tests/vh-adlc/session-usage.test.ts
@@ -40,6 +44,11 @@ job in a fresh one. Before a wait you know will be long, hand off through the pa
 instead of leaving the session open. While working, wait in one call and keep output short. One sentence of
 the orchestration reference is replaced so that an owner question follows the same suspension rule as every
 other wait. A sub-session reports a long wait at once, and is suspended when that rule says so.
+
+Saying "continue" changes most for you. Today resume runs one step after another in the same session until it
+needs you. From now on it runs one step, ends, and gives you the exact command for the next one, which you
+start in a fresh session. Under an orchestrator nothing changes for you: it gets that next step and starts the
+fresh session itself.
 
 Nothing enforces the rules. The host has its own setting that compacts a conversation at a chosen size; the
 guide says where that setting is and gives a pilot value of 400,000 tokens. A session
@@ -106,6 +115,8 @@ In scope:
 
 - A section `Keep a session to one job` in the loop reference with the three rules in Design.
 - S-79 of the orchestration reference replaced.
+- `vh-adlc-resume` runs one step and ends, where it ran step after step until it needed the owner.
+- The capacity section of the loop reference sends a long wait to the new rules.
 - A section in the configuration guide on the host's compaction ceiling.
 - The measurement script at `docs/internal/evidence/session-usage/measure.py`, with a test.
 
@@ -123,6 +134,9 @@ Not handled: a job that is itself longer than the host's ceiling; the host compa
 Not handled: suspending an orchestrated sub-session at the start of a known long wait. It reports the wait at
 once, and S-73 decides when it is suspended, so with the default it can stay open through a 90-minute wait
 (R-2 F-01).
+
+Not handled: a project procedure that hands one operation straight to the next, as Stackweaver's hands
+implement to ship. A project's own rule applies beside these, and changing it is that project's decision.
 
 Not handled: a rule that is read and not followed; the second measurement and a sample of handoffs are how
 the owner finds out.
@@ -143,6 +157,29 @@ A closing sentence: `None of this is a new authority: a fresh session passes the
 
 A job is finished at the operation's own report. Within implement that is the end of the operation, not each
 task: the tasks of one feature are one job, and the host's ceiling bounds it.
+
+The capacity section before it says to report each blocked line to the owner `and wait for them to free space or
+load`. Those words become `. Work goes on once they have freed space or load; a long wait follows [Keep a session to one job](#keep-a-session-to-one-job)`.
+
+### The resume skill
+
+In `skills/vh-adlc-resume/SKILL.md`, the sentence that starts `Carry on step by step` is replaced by exactly:
+
+`Run that one step, then end the session's work: run `+"`next`"+` once more and report what it names, with the exact command that starts it in a fresh session. An orchestrated sub-session reports the same to its orchestrator.`
+
+Reading where the feature stands and running that one step count as one job. The table above the sentence keeps
+its stops for the owner. Fresh sessions cost a restart: in the measurement a session holds 76,000 tokens at its
+first call and about 196,000 once it has read its working set, and the next step needs that set anyway.
+
+`docs/reference/operations.md` (`vh-adlc-resume`) says under `It stops` that it stops after one step, and
+`docs/concepts/how-the-loop-works.md` says that resume runs the next step and names the one after it.
+
+### Telling operators
+
+This breaks a habit: one "continue" no longer carries a feature through several steps. The commit that changes
+resume has the subject `feat(vh-adlc): resume runs one step, then names the next for a fresh session`, because the
+release changelog is built from commit subjects. `docs/reference/compatibility.md` gains a short section for plugin
+0.66.0 that states the change and the action: start each next step in a fresh session with the command resume prints.
 
 ### The orchestration reference
 
@@ -197,36 +234,33 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
 - [ ] AC-01: The loop reference has the section `Keep a session to one job` after the capacity section, with
       the three rules and the closing sentence in the words Design gives, and nothing in the reference
       exempts an operation from them.
-      Evidence: R-3 returned not met. The exact-text case passes, but the capacity section of the loop reference has a
-      session wait for the owner, and `skills/vh-adlc-resume/SKILL.md` has one session run successive operations.
-- [x] AC-02: The orchestration reference states S-79 as Design gives it under Suspending, the earlier S-79
+- [ ] AC-02: The orchestration reference states S-79 as Design gives it under Suspending, the earlier S-79
       wording is gone, and no sentence there says that an owner question always suspends its sub-session.
-      Evidence: R-3 returned met; the sentence cases in `check.test.ts` pass, and the reviewer's read-through of
-      Suspending found no sentence that suspends on an owner question at once.
-- [x] AC-03: The configuration guide's section `Hold a ceiling on session size` names a Claude Code setting
+- [ ] AC-03: The configuration guide's section `Hold a ceiling on session size` names a Claude Code setting
       only together with the client version it was seen to take effect on and the value 400,000, or says
       that none was verified, and links the analysis and the script.
-      Evidence: R-3 returned met; the guide case passes, and the reviewer repeated the `/autocompact` procedure on
-      Claude Code 2.1.358 with the same three reports (T7).
-- [x] AC-04: Run on a fixture of three small transcripts, the measurement script exits 0 and prints the
+- [ ] AC-04: Run on a fixture of three small transcripts, the measurement script exits 0 and prints the
       fixture's session count, call count, four token classes and count of calls after a gap of more than 60
       minutes, and prints no text taken from the fixture's tool inputs or tool results.
-      Evidence: `bun test tests/vh-adlc/session-usage.test.ts` passes, and failed with the idle count broken and with
-      each marker leaked (T1).
-- [x] AC-05: The three plugin manifests carry the same version, one minor above the version on the default
+- [ ] AC-05: The three plugin manifests carry the same version, one minor above the version on the default
       branch where the feature branch left it.
-      Evidence: `git show 3806d8a8:<manifest>` gives 0.65.1 and each of the three manifests at this commit gives 0.66.0;
-      the parity case in `check.test.ts` passes.
+- [ ] AC-06: `vh-adlc-resume` runs at most one operation in a session and then reports the next step with the
+      command that starts it, in the words Design gives; no sentence in the skill tells the session to go on to
+      a further operation, and the operations reference and the loop concept page say the same.
+- [ ] AC-07: The compatibility reference tells operators that resume stops after one step from plugin 0.66.0 and
+      what to do instead, and the commit that makes the change has the subject Design gives.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Two parts. `tests/vh-adlc/check.test.ts`: the heading stands once in `references/loop.md` after `## Check host capacity before any fan-out`, and each of the three rule texts and the closing sentence stands once inside that section; it fails on the reference at `ef792b46` and on a section with one rule reworded. A written read-through by the implementation reviewer of `references/loop.md` and the five operation skills: no sentence tells an operation to continue with another job in the same session or to keep a session open for a long wait; a sentence such as "implement continues with the next feature in the same session" fails it. |
+| AC-01 | Two parts. `tests/vh-adlc/check.test.ts`: the heading stands once in `references/loop.md` after `## Check host capacity before any fan-out`, and each of the three rule texts and the closing sentence stands once inside that section; it fails on the reference at `ef792b46` and on a section with one rule reworded. A written read-through by the implementation reviewer of `references/loop.md`, whose capacity section must send a long wait to these rules, and of the spec, tasks, implement, review and ship skills: no sentence tells an operation to continue with another job in the same session or to keep a session open for a long wait; a sentence such as "implement continues with the next feature in the same session" fails it. |
 | AC-02 | `tests/vh-adlc/check.test.ts`: this document is added to the list `requiredSentences` reads, after the session-hygiene document; the parsed IDs of this document are exactly S-79; the active S-79 is this wording and stands under `## Suspending`; the former S-79 is in the superseded list and absent from the reference; the existing exact-line check for S-79 is updated to the new line. It fails on the reference at `ef792b46`. A read-through of `## Suspending` by the implementation reviewer: no other sentence says an owner question suspends at once. |
 | AC-03 | `tests/vh-adlc/check.test.ts`: the heading stands once under Orchestration and the section links `session-usage-2026-12-25.md` and `measure.py`. A written manual procedure, recorded in the criterion's evidence: on a supported Claude Code version, set the documented setting to 200,000 and see a session compact near that size, where the same client and model without the setting does not, or read the value in use from the host; then set 400,000, and name the setting and that version in the guide; when it cannot be observed, the guide says none was verified. A read-through fails a guide that names a setting without a version. |
 | AC-04 | `tests/vh-adlc/session-usage.test.ts`: writes three JSON Lines transcripts (one repeats a request ID, one has a 90-minute gap, each tool input holds the marker `MARK-IN` and each tool result `MARK-OUT`), runs `python3 -I` on the script with `--root`, and asserts exit 0, `sessions: 3`, the call count with the repeated request counted once, the four class totals, `calls after more than 60 minutes idle: 1`, and that neither marker is in the output. `python3` is required: the test fails when it is missing. |
 | AC-05 | The existing parity case in `tests/vh-adlc/check.test.ts` holds the three manifests equal. A recorded one-time check compares `plugins/vh-adlc/plugin.json` at the head with the same file at the merge base with `origin/main`: the minor is one above and the patch is zero, and an unreadable base fails it. It is no permanent case, because on `main` it would compare the version with itself. |
+| AC-06 | `tests/vh-adlc/check.test.ts`: the new resume sentence stands once under `## Continue` of the skill and `Carry on step by step` is gone; it fails on the skill at `3806d8a8`. A read-through by the implementation reviewer of the resume skill, the operations reference and the concept page: a sentence such as "then run the step after it" fails it. The rule's effect on a live session is not tested. |
+| AC-07 | `tests/vh-adlc/check.test.ts`: the compatibility reference has one section that names plugin 0.66.0, `vh-adlc-resume` and a fresh session. A recorded `git log --format=%s` of the feature branch shows the subject. |
 
 ## Tasks
 
@@ -268,6 +302,10 @@ moves by one minor in all three manifests: portable, Claude and Antigravity.
       failing files were run at `3806d8a8` (163 fail). Names that failed only on this tree were rerun with the bump
       committed, and the 18 that still differed all passed when run one at a time. `scout/moved.test.ts` fails on the base
       too; main has its fix.
+- [ ] T10 `tests/vh-adlc/check.test.ts` - the resume case and the compatibility case; both fail on the current files (AC-06, AC-07)
+- [ ] T11 `plugins/vh-adlc/references/loop.md` - the capacity section sends a long wait to the new rules; `bun test tests/vh-adlc/check.test.ts` shows no failure except the two cases of T10 (AC-01)
+- [ ] T12 `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `docs/reference/operations.md`, `docs/concepts/how-the-loop-works.md`, `docs/reference/compatibility.md` - resume runs one step, and the three pages say so, in one commit with the subject Design gives; T10 passes and `git log --format=%s` is recorded (AC-06, AC-07)
+- [ ] T13 `docs/specs/session-context-rules.md` - merge `origin/main`, repeat the version comparison of AC-05 against the new merge base, and run `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/session-usage.test.ts tests/vh-adlc/scout/moved.test.ts` with no failure (AC-01 to AC-07)
 
 ## Open Questions
 
