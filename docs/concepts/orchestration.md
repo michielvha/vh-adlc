@@ -138,7 +138,8 @@ suspends that session instead when no slot is free. It reports sessions waiting 
 prompt.
 
 A session that has finished its one operation, with a next step that needs nothing from you first, is
-suspended at once. Any other is suspended once it has had no runnable work for two passes or 24 hours.
+suspended at once. Any other is suspended once it has had no runnable work for two passes or 24 hours,
+unless your project sets another limit.
 A suspended session writes a handoff, and the orchestrator records it in the ledger and archives the
 session, keeping its worktree and branch. Once the host shows the session archived, any blocker has
 cleared and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its
