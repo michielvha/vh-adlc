@@ -1,0 +1,17 @@
+{
+  "origins": ["https://tarnkeep.example"],
+  "observations": [
+    {
+      "kind": "search", "date": "2026-12-29T09:01:00Z", "origin": "https://tarnkeep.example", "limits": "One sample from one tool. It is not a Google or Bing ranking.",
+      "query": "how to install a self-hosted config store", "query_origin": "category query", "tool": "WebSearch", "locale": null,
+      "results": [{ "url": "https://tarnkeep.example/guides/install", "host": "tarnkeep.example", "title": "Install a self-hosted config store" }],
+      "site_position": 1, "answer_names_brand": true
+    },
+    {
+      "kind": "citation", "date": "2026-12-01T10:00:00Z", "origin": "https://tarnkeep.example", "limits": "One answer from one assistant.",
+      "source_path": "seo/exports/prompt-sheet.md", "prompt": "What is Tarnkeep?", "branded": true, "provider_surface": "Fixture assistant",
+      "model_label": "Fixture model", "search_mode": "on", "language": "en", "locale": "en-BE", "brand_mentioned": true,
+      "cited_urls": ["https://tarnkeep.example/"], "completed": true
+    }
+  ]
+}
