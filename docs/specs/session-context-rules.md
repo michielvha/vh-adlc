@@ -231,6 +231,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | R-1 | spec | `ef792b46` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI, read-only and without network: 13 should-fix, 1 nit. The reviewer did not read the three documentation pages in Sources and did not run the measurement script. |
 | 2026-12-29 | R-1 | spec | `8aae83f1` | n/a | n/a | accepted by owner |
+| 2026-12-29 | R-2 | spec | `82e3157f` | gpt-6.2-sol | procedural | Advisory scoped pass on the build order, run by hand through the Copilot CLI because the Codex allowance was used up; the event log names the model in every call: 4 should-fix. |
 
 ### R-1
 
@@ -331,6 +332,36 @@ SEVERITY: nit
 WHERE: Context, Background; Design, The measurement and Upgrade and rollback
 EVIDENCE: The cited capacity, report, suspension, owner-question and portable-handoff locations lead to the intended text. The small mismatches are in the surrounding descriptions: `--since` filters on the first counted request's UTC timestamp, not the session's independently recorded start, and the supplied reproduction command has no date filter. Removing only the new loop section also leaves the separately changed report sentence and orchestration rules in effect.
 PROPOSAL: Describe `--since` by the timestamp it actually uses and distinguish running the method from reproducing the private cohort. Describe rollback as reverting the related reference edits together, with any adopter setting reverted separately by its owner.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, The loop reference rule 2 and The orchestration reference; Test Plan, AC-01 and AC-02
+EVIDENCE: Rule 2 says an orchestrated worker does not stay open for a known wait over an hour, but defers suspension to S-73. At `plugins/vh-adlc/references/orchestrate.md:189-197`, S-73 waits for two status passes without runnable work or 24 hours, whichever comes first, unless the project overrides it. A worker can report a known 90-minute wait and remain open through the entire wait without violating S-73. The exact-text checks and read-throughs can still pass.
+PROPOSAL: State which rule controls suspension for a known long wait. If S-73 still controls, narrow the promised outcome to reporting the wait promptly and suspending when S-73 permits it. Add the 90-minute case to the proof.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Upgrade and rollback; AC-05; Test Plan, AC-05; Tasks, T8 and T9
+EVIDENCE: The plan bumps only the portable and Claude manifests. `tests/vh-adlc/check.test.ts:259-284` requires matching versions across those two and `.antigravity-plugin/plugin.json`. An implementation that makes exactly the two planned edits fails the full suite required by T9.
+PROPOSAL: Bump all three manifests together and verify their version parity.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-05; Tasks, T8 and T9
+EVIDENCE: The proposed permanent test compares the checked-out version with the merge base of the default branch. The checker also runs on pushes to `main` (`.github/workflows/ci.yml:5-9,38-44,89-93`). Once `main` contains the feature and the default-branch ref points to that checkout, the test compares the version with itself and rejects the correct bump.
+PROPOSAL: Verify the exact minor bump once against the recorded feature fork commit. Keep the existing branch-aware version gate and manifest parity check in the permanent suite.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, The guide; AC-03 and its Test Plan row; Tasks, T7
+EVIDENCE: Observing compaction after setting the pilot value to 400,000 does not show that the setting took effect. The cited analysis at `docs/internal/analysis/session-usage-2026-12-25.md:127-130` identifies a supported model configuration that reportedly compacts at 400,000 by default. On that configuration, an ignored setting could pass the rehearsal and be published as verified.
+PROPOSAL: Observe a change from the same client and model's default using a distinct setting value, or inspect a host-reported effective override. If neither establishes that the setting works, keep the existing unverified outcome.
 
 ## Sources
 
