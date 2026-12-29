@@ -309,6 +309,80 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-29 | R-1 | spec | `6ff11dd2` | gpt-6.2-sol | procedural | 9 should-fix; run through the Copilot CLI because Codex and Neon 4 had no allowance |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Diagrams in public guides and articles; What this changes in the blog-visual-reading spec; AC-02 and AC-04
+EVIDENCE: `docs/specs/public-guide-standards.md:145-165` tells writers to find and reuse a maintained source-project image, treats an accepted feature document naming the diagram as permission, and leaves the existing permission rule in place. `plugins/vh-adlc/references/blog.md:137-149` and `docs/specs/blog-visual-reading.md:140-142` permit only supplied or pre-existing project assets without image permission and treat remote-only assets as missing. A writer could interpret the new rule as permission to import a remote diagram into a site checkout. `blog.md:11-14` requires separate write authority for that checkout.
+PROPOSAL: Limit reuse without image permission to unchanged supplied or pre-existing project assets. State explicitly where an accepted feature grants image permission, require it to cover the intended destination, and include these conditions in the text proof.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Versions in published examples; Owner summary; AC-03 and its Test Plan rows
+EVIDENCE: `docs/specs/public-guide-standards.md:177-193` requires a release lookup for each named version and an `older:` reason if it is not newest, but also allows a local pin when the lookup fails and an explicitly requested draft for an unreleased product version. In the first case the writer cannot know whether the pin is older; in the second there is no release to look up, and `blog.md:70-75` says to keep publication pending. The same record does not distinguish an example selector such as `22.x` or an image digest from the exact release it resolved to.
+PROPOSAL: Record the literal selector and the resolved release or digest separately when they differ, and define honest evidence for a failed lookup or a pending release. Require `older:` only when the comparison is known, and keep pending launch drafts out of publication-ready proof.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: One home, and how each route reaches it; AC-04 and its Test Plan row
+EVIDENCE: The route table at `docs/specs/public-guide-standards.md:203-212` omits Bootstrap or onboarding. That is a separate lifecycle row at `plugins/vh-adlc/references/lifecycle.md:76`, and the pinned `guides/bootstrap-rust-project.md:40-49` directs the writer to adapt the README. A bootstrap that adds a versioned install example can follow every instruction on its route and never reach the version rule.
+PROPOSAL: Add the narrow version-rule pointer to the bootstrap/onboarding route for public examples and include that route in AC-04's proof. Do not load the article workflow or apply the diagram rule to READMEs.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: What this changes in the blog-visual-reading spec; Who checks; AC-04
+EVIDENCE: `docs/specs/public-guide-standards.md:237-248` keeps `blog-visual-reading.md` as the authority, says one of its normative rules changes, and proposes changing only its Context. The normative text at `docs/specs/blog-visual-reading.md:140-142` would still prescribe the host image capability for diagrams. Separately, `public-guide-standards.md:160-161,220-222` preserves the format for label or step corrections but tells the editor to reject a diagram code block the run “redrew”; a permitted label correction can be flagged as a replacement.
+PROPOSAL: Either revise the normative presentation rule or explicitly identify the new feature as superseding that exact sentence. Give the editor the same new-or-replaced test as the writer, excluding in-place label and step corrections.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Who checks; Order with issue 204; AC-04 and its Test Plan row
+EVIDENCE: `docs/specs/public-guide-standards.md:216-233` gives the editor version lines and the request behind code diagrams, but no independently inspectable preview for the icon and outline check. The `Read`, `Grep`, `Glob` editor must report `unverified image` when it cannot view an asset, and must not infer the contents from a caption (`plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md:4,43-49,79-82`). Issue 204 at `c4d7a6ad`, lines 129-144, reinforces that rule. A correct SVG can therefore be uninspectable without being defective.
+PROPOSAL: Give the editor a viewable preview tied to the exact SVG, or have it use the existing `unverified image` outcome. Test that an unseen image is not reported as missing icons or outlines.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Versions in published examples; Who checks; One home, and how each route reaches it; AC-04
+EVIDENCE: `docs/specs/public-guide-standards.md:184-190,208,228-233` applies the rule to shipping edits but makes the reviewer look only in task evidence. The command dispatch passes the target and document, not the owner conversation or a private handoff (`plugins/vh-adlc/scripts/loop/cli.ts:59-84`). A correct shipping-only edit can have no task evidence, and a reviewer cannot tell an undocumented exception from a Mermaid request it never received. Conversely, an unrelated version line in task evidence can satisfy a presence-only check.
+PROPOSAL: Require review-readable evidence for feature and shipping edits that ties each version line or exception to the affected path and example. Have the reviewer compare the literal reference and report unavailable authorization as unverified, not as proof that no request existed.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-01 and AC-02; live trial row; Order with issue 204
+EVIDENCE: The trial at `docs/specs/public-guide-standards.md:289` checks a project SVG, a parseable draw.io file and no image in `rollback.md`. A wrong run can hand-author a plausible SVG, put an unrelated parseable draw.io file beside it, and draw an unlinked rollback SVG. It can pass the written checks. The trial also never exercises issue 204's rule for a change after the editor sees the candidate, so a kept owner edit can leave a stale version line or stale diagram assessment in the final handoff.
+PROPOSAL: Verify that the embedded SVG came from the matching source and inspect the output tree for unauthorized diagram artifacts, not just page markup. Require the final handoff to identify evidence made stale by a preserved owner edit, without overriding issue 204's preservation or open-repair rules.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-03 live trial row
+EVIDENCE: `docs/specs/public-guide-standards.md:289` lets a full commit SHA pass with a matching release comment, without checking that the SHA belongs to that release. It also lets `@main` pass with `older:`, although a moving branch is not an older release. The row can accept a major alias whose resolved release was never checked, and a correctly verified SHA can fail solely because its release mapping appears in the handoff rather than an inline comment.
+PROPOSAL: Resolve tags and SHAs independently and compare the selected release with the handoff, including the Node selector and resolved release. Make a mismatched SHA/comment and `@main` with `older:` explicit must-fail cases; allow a verified SHA-to-release mapping in the handoff.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-04 and AC-05 Test Plan rows
+EVIDENCE: The AC-04 row at `docs/specs/public-guide-standards.md:291` checks that pointers name the rules and `blog.md`, but a pointer that also tells the writer to run the entire article procedure can pass. The existing manifest test at `tests/vh-adlc/check.test.ts:341-368` bumps temporary copies and checks their resulting versions. That test can pass with all three committed manifests still at the old version.
+PROPOSAL: Assert that the pointers import only the two rules. Check the three committed manifest values against the assigned new version or the pre-feature baseline, not just against each other or the bump helper.
+
+CHECKS RUN
+
+- `git rev-parse HEAD`, `git status --short`, `git status --short --branch`, `git symbolic-ref -q HEAD`, and `git diff --quiet HEAD -- docs/specs/public-guide-standards.md`: confirmed the requested commit, detached HEAD, and an unchanged checkout.
+- `cat`, `sed`, `nl`, `rg`, `wc -l`, and `ls` on the review instructions, pinned cache, spec, source, and tests: verified the review format, routing, presentation rules, agent inputs, release filters, and test assertions. A few broad reads exceeded the output limit; narrower reads recovered the relevant sections. Some guessed paths were absent; the tracked lifecycle and skill files supplied the route evidence.
+- `git --no-pager show c4d7a6adb0bcc150c551200f2bca1dd33e253786:docs/specs/blog-image-gaps-and-owner-edits.md` and targeted `git show`, `git log`, and `git ls-files` reads: verified the issue 204 design, its handoff and editor overlap, the branch's third manifest, the cited base commit, and the absence of the proposed trial at the target.
+- `bun test tests/vh-adlc/blog.test.ts`: 71 passed, 0 failed. This is baseline coverage, not proof of the proposed rules.
+- Not checked: draw.io behavior on macOS, network lookups or live release/tag mappings, remote issue contents, and the proposed live Claude Code trial.
 
 ## Sources
 
