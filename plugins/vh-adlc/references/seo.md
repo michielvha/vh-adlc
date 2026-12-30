@@ -491,10 +491,12 @@ are the alternatives to <brand>?`; and `<brand> vs <that product>` for each
 product named in a supplied category query. Mark each prompt `proposed, not
 approved`.
 
-Include an empty table with these columns: prompt, branded or unbranded,
+Include a results table with only its header and Markdown separator. Use these
+columns: prompt, branded or unbranded,
 provider surface, product or model label, date and time, search mode, language,
-locale, brand mentioned, cited URLs, completed or failed. Leave every row for
-the owner and put these instructions below the headings:
+locale, brand mentioned, cited URLs, completed or failed. Keep the proposed prompts
+above this table. Leave the prompt and classification cells, and all answer data,
+for the owner to enter. Put these instructions below the headings:
 
 1. Run each prompt once per assistant in a fresh conversation with search on.
 2. Fill in one row for each answer.

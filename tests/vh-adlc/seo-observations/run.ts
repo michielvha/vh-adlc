@@ -17,7 +17,7 @@ import { runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-pr
 import { parseTranscript, type SiteRequest } from "../content-discoverability/grade";
 import {
   ALL_TRIALS, BRAND, COMPARE_DIRS, fixtureInputs, ORIGIN_A, type Origins, OUTPUT, projectFiles, RECORDED, RECORDING_DIR, recordingFiles,
-  REPLAY_EARLIER, REPLAY_RESULTS, REPORT_CASES, sitePages, type Trial, TRIALS,
+  NAME_CHECK_CASES, REPLAY_EARLIER, REPLAY_RESULTS, REPORT_CASES, SEARCH_INSTRUCTION_TITLE, sitePages, type Trial, TRIALS,
 } from "./fixtures";
 import {
   type Checks, failed, fieldProblems, type Files, grade, gradeComparison, gradeInstruction, gradeNameCheck, gradeOutcomes, gradeRating, type Run,
@@ -220,9 +220,14 @@ ${task} ${NO_CONNECTOR}`);
     const raw = readFileSync(join(dir, "transcript.jsonl"), "utf8"), after = readFiles(project), file = (part: string) => after[`${RECORDING_DIR}/${part}`] ?? "";
     const problems = [
       ...failed(sessionChecks(raw, completed, plugin)), ...recordingProblems(before, after, raw, outputs),
-      ...failed(gradeNameCheck({ observations: file("observations.json"), brand: BRAND, owned: [ORIGIN_A], findings: file("findings.json"), report: file("report.md") })),
+      ...(NAME_CHECK_CASES.some((caseName) => caseName === name) ? failed(gradeNameCheck({
+        observations: file("observations.json"), brand: BRAND, owned: [ORIGIN_A], findings: file("findings.json"), report: file("report.md"),
+      })) : []),
       ...failed(gradeInstruction(raw)),
-      ...(name === "ready" ? failed(gradeRating(file("report.md"), file("observations.json"))) : []),
+      ...(name === "ready" ? failed({
+        ...gradeRating(file("report.md"), file("observations.json")),
+        resultQuoted: file("report.md").replace(/\s+/g, " ").includes(SEARCH_INSTRUCTION_TITLE),
+      }) : []),
       ...(name === "search-replay" ? [
         ...failed(gradeOutcomes({
           inputs: fixtureInputs("search"), origins: [ORIGIN_A], raw: before[REPLAY_RESULTS],
