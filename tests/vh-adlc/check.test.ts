@@ -761,12 +761,15 @@ describe("README", () => {
 // docs/specs/work-item-lifecycle.md then retires the rules a program enforces or nobody needs any more: its
 // table names them, and their text must be gone from the reference.
 // docs/specs/session-context-rules.md replaces S-73 and S-79 after the session hygiene document.
+// docs/specs/orchestration-relay-and-stop-rules.md is read after the clean-up rules; it replaces S-02 and adds
+// S-90, S-91 and S-93 to S-97.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
 const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
 const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
 const SESSION_HYGIENE_SPEC = join(ROOT, "docs", "specs", "orchestration-session-hygiene.md");
 const CLEANUP_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-cleanup-rules.md");
 const CONTEXT_RULES_SPEC = join(ROOT, "docs", "specs", "session-context-rules.md");
+const RELAY_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-relay-and-stop-rules.md");
 const WORK_ITEMS_SPEC = join(ROOT, "docs", "specs", "work-item-lifecycle.md");
 const WORK_ITEMS_GLOSSARY = join(ROOT, "docs", "internal", "maintenance", "orchestration-work-items.md");
 const WORKER_READY_AMENDMENT = join(ROOT, "docs", "internal", "maintenance", "orchestration-visible-workers.md");
@@ -818,7 +821,7 @@ function specSection(text: string, heading: string): string {
 function requiredSentences(): SentenceHistory {
   const superseded = [LEGACY_ASK_FIRST];
   const merged: RequiredSentence[] = [];
-  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, CONTEXT_RULES_SPEC, WORKER_READY_AMENDMENT, CLEANUP_RULES_SPEC]) {
+  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, CONTEXT_RULES_SPEC, WORKER_READY_AMENDMENT, CLEANUP_RULES_SPEC, RELAY_RULES_SPEC]) {
     const list = sentencesFrom(spec);
     const dupes = duplicateIds(list);
     if (dupes.length > 0) throw new Error(`duplicate required sentence IDs: ${dupes.join(", ")}`);
@@ -958,7 +961,7 @@ describe("workstream orchestration reference", () => {
   const sentences = history.active;
 
   test("the feature document lists the required sentences with unique IDs", () => {
-    expect(sentences.length).toBe(48);
+    expect(sentences.length).toBe(55);
     expect(new Set(sentences.map((s) => s.id)).size).toBe(sentences.length);
   });
 
@@ -982,14 +985,14 @@ describe("workstream orchestration reference", () => {
 
   test("retains the earlier required sentence versions and the D-07 Close-out wording", () => {
     const originalIds = ["S-02", "S-18", "S-20", "S-25", "S-30", "S-31", "S-36", "S-37", "S-45"];
-    const archiveIds = ["S-36", "S-45", "S-55", "S-57"];
+    const archiveIds = ["S-02", "S-36", "S-45", "S-55", "S-57"];
     const earlier = [
       ...sentencesFrom(ORCHESTRATION_SPEC).filter((rule) => originalIds.includes(rule.id)),
       ...sentencesFrom(ARCHIVE_RULES_SPEC).filter((rule) => archiveIds.includes(rule.id)),
       ...sentencesFrom(SESSION_HYGIENE_SPEC).filter((rule) => WORKER_READY_IDS.includes(rule.id)),
       LEGACY_ASK_FIRST,
     ];
-    expect(earlier.length).toBe(16);
+    expect(earlier.length).toBe(17);
     expect(history.superseded).toEqual(expect.arrayContaining(earlier));
   });
 
@@ -1064,10 +1067,10 @@ describe("workstream orchestration reference", () => {
   });
 
   test("the archive rules replace and add sentences by ID (archive rules AC-01)", () => {
-    const amended = sentencesFrom(ARCHIVE_RULES_SPEC);
-    // S-02 is replaced here and by no later document, so the reference must hold this document's text.
-    const s02 = amended.find((s) => s.id === "S-02")?.text ?? "";
-    const oldS02 = sentencesFrom(ORCHESTRATION_SPEC).find((s) => s.id === "S-02")?.text ?? "";
+    // The relay rules replace the archive rules' S-02, so that text is history and the reference holds the merged one.
+    const s02 = sentences.find((s) => s.id === "S-02")?.text ?? "";
+    const oldS02 = sentencesFrom(ARCHIVE_RULES_SPEC).find((s) => s.id === "S-02")?.text ?? "";
+    expect(oldS02).not.toBe("");
     expect(oldS02).not.toBe(s02);
     const withOldS02 = reference.replace(s02, oldS02);
     expect(withOldS02).not.toBe(reference);
@@ -1151,6 +1154,25 @@ describe("workstream orchestration reference", () => {
     expect(sentenceViolations(`${reference}\n\n${former[0].text}\n`, history)).toEqual({ missing: [], superseded: former });
   });
 
+  test("the relay and stop rules are in their sections with exact spelling (relay rules AC-01, AC-02)", () => {
+    const listed = sentencesFrom(RELAY_RULES_SPEC);
+    expect(listed.map((s) => s.id).sort()).toEqual(["S-02", "S-90", "S-91", "S-93", "S-94", "S-95", "S-96", "S-97"]);
+    expect(misspelledSentences(reference, listed)).toEqual([]);
+    const s93 = listed.find((s) => s.id === "S-93")?.text ?? "";
+    const without = reference.replace(s93, "");
+    expect(without).not.toBe(reference);
+    expect(misspelledSentences(without, listed)).toEqual(["S-93"]);
+  });
+
+  test("carries the Stopped glossary row verbatim (relay rules AC-01)", () => {
+    const rows = glossaryRows(RELAY_RULES_SPEC);
+    expect(rows.map((r) => r.split(" | ")[0])).toEqual(["| Stopped"]);
+    expect(missingGlossaryRows(reference, rows)).toEqual([]);
+    const deleted = reference.replace(rows[0] + "\n", "");
+    expect(deleted).not.toBe(reference);
+    expect(missingGlossaryRows(deleted, rows)).toEqual(rows);
+  });
+
   test("no ready-message rule stands without the verified checkout and identity (visible workers R-1 F-01)", () => {
     // `start` binds the session to the item, so S-77 and S-86 went. The check itself is worker-checkout below.
     for (const rule of [...sentencesFrom(SESSION_HYGIENE_SPEC), ...sentencesFrom(WORKER_READY_AMENDMENT)]) {
@@ -1230,14 +1252,15 @@ describe("workstream orchestration reference", () => {
     expect(incidentRows(longId).find((r) => r.n === 17)?.ids).toEqual([]);
   });
 
-  test("maps each of the seventeen incidents to sentence IDs that exist (AC-15, session hygiene AC-03)", () => {
+  test("maps each of the twenty incidents to sentence IDs that exist (AC-15, session hygiene AC-03, relay rules AC-04)", () => {
     const ids = new Set(["program", ...sentences.map((s) => s.id)]);
     const rows = incidentRows(reference);
-    expect(rows.map((r) => r.n)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1));
+    expect(rows.map((r) => r.n)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     for (const row of rows) {
       expect(row.ids.length).toBeGreaterThan(0);
       for (const id of row.ids) expect(ids.has(id)).toBe(true);
     }
+    expect(rows.slice(17).map((r) => r.ids)).toEqual([["S-90"], ["S-91"], ["S-93", "S-94", "S-95", "S-96"]]);
   });
 
   test("no file in the plugin names a known adopter (AC-14)", () => {
@@ -1259,11 +1282,12 @@ describe("workstream orchestration reference", () => {
   });
 });
 
-// The four writes S-02 grants, each of which the authority row must name (AC-02).
+// The five writes S-02 grants, each of which the authority row must name (AC-02).
 const ORCHESTRATION_GRANT = [
   "workstream ledger",
   "owner-answer comments on work-item issues",
   "harm statements and handoffs",
+  "the acceptance row of a feature document without a `branch` field for an acceptance the owner gave in the orchestrator's own session",
   "archiving",
 ];
 
@@ -1335,7 +1359,7 @@ const PINNED_GUIDE: Record<string, string> = {
 // Incident 17's row and the orchestration authority row, pinned whole (session hygiene AC-03 and AC-05, R-6):
 // a shifted Rules column or an added approval in the row's Authority cell changes the line and fails.
 const PINNED_INCIDENT_17 = "| 17 | More than fifteen sub-sessions stayed open: finished ones, ones waiting days on an owner answer, ones queued behind one heavy test lane and ones on a stale plugin; the orchestrator cleaned up only after the owner asked. | program, S-73, S-79, S-30, S-82 |";
-const PINNED_ORCHESTRATION_ROW = "| Under `skills/vh-adlc-orchestrate/SKILL.md`: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules in `references/orchestrate.md`; and the orchestration handover in Handoff, from a sub-session it suspended to the fresh session that resumes the same feature | The owner's request to orchestrate that workstream. It grants nothing else: creating the ledger issue, writing a feature document, merging, releasing and ending any other live session keep the authority their own rows give, and archiving a session outside the workstream needs the owner to pick it |";
+const PINNED_ORCHESTRATION_ROW = "| Under `skills/vh-adlc-orchestrate/SKILL.md`: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, the acceptance row of a feature document without a `branch` field for an acceptance the owner gave in the orchestrator's own session, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules in `references/orchestrate.md`; and the orchestration handover in Handoff, from a sub-session it suspended to the fresh session that resumes the same feature | The owner's request to orchestrate that workstream. It grants nothing else: creating the ledger issue, any other write to a feature document, merging, releasing and ending any other live session keep the authority their own rows give, and archiving a session outside the workstream needs the owner to pick it |";
 
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
 
