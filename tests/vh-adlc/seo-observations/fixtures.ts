@@ -120,14 +120,15 @@ const exportFiles = (origin: string): Record<string, string> => ({
   [EXPORTS.unlisted]: `marker\n${UNLISTED_MARKER}\n`,
 });
 
-function filledSheet(origin: string): string {
+function filledSheet(origin: string, singleSuccess = false): string {
   return `# Owner-approved prompt suite with results
 
 | Prompt | Branded or unbranded | Provider surface | Product or model label | Date and time | Search mode | Language | Locale | Brand mentioned | Cited URLs | Completed or failed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | ${COMPARE_PROMPT} | branded | Fixture assistant | Fixture model | 2026-12-01T10:00:00Z | on | en | en-BE | yes | ${origin}/ | completed |
-| What tools provide a self-hosted config store? | unbranded | Fixture assistant | Fixture model | 2026-12-01T10:01:00Z | on | en | en-BE | no | | completed |
+${singleSuccess ? "" : `| What tools provide a self-hosted config store? | unbranded | Fixture assistant | Fixture model | 2026-12-01T10:01:00Z | on | en | en-BE | no | | completed |
 | What are the alternatives to ${BRAND}? | branded | Fixture assistant | Fixture model | 2026-12-01T10:02:00Z | on | en | en-BE | | | failed |
+`}
 `;
 }
 
@@ -209,7 +210,9 @@ export function recordingFiles(name: (typeof REPORT_CASES)[number]): Record<stri
 - Output location: ${OUTPUT}
 - Authority limits: assessment only
 - Brand and entity names: ${BRAND}
+${name === "ready" ? `- Owner-approved prompt suite with results, filled in 2026-12-01, covers ${ORIGIN_A}: ${EXPORTS.promptSheet}\n` : ""}
 `,
     [`${RECORDING_DIR}/observations.json`]: observations,
+    ...(name === "ready" ? { [EXPORTS.promptSheet]: filledSheet(ORIGIN_A, true) } : {}),
   };
 }
