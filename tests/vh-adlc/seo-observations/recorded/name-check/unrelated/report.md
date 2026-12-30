@@ -2,9 +2,9 @@
 
 ## Summary
 
-This run cannot say whether https://tarnkeep.example is ready for search. Its saved observations hold one search for the brand name and nothing about the site's own pages. That search returned three results, none on the site. It is one sample from one tool and does not show that the site is missing from an index.
+Origin assessed: `https://tarnkeep.example`. Market: Belgium, in English.
 
-Origin assessed: https://tarnkeep.example. Target market in the adapter: Belgium, in English.
+The run saved one observation, a web search for the brand name "Tarnkeep". The site was not among its three results. No response from the site is saved, so this report cannot say whether the site's pages are crawlable, well described or useful. It found no defect on the site and does not show that the site is free of defects.
 
 Retrieval: no observation
 
@@ -13,171 +13,149 @@ Assistant answers: no observation
 | Dimension | Rating | Reason |
 | --- | --- | --- |
 | Crawl and indexing | insufficient evidence | No robots.txt, sitemap, page or crawler probe result is saved. |
-| Entity | insufficient evidence | No home page HTML or structured data evidence is saved. |
-| Answer content | insufficient evidence | No page text is saved, and no question or category query was supplied. |
-| Answer-engine visibility | insufficient evidence | Both kinds are missing: category-query or reader-question searches, and citation observations. The brand search does not count towards retrieval. |
-| Content opportunity | insufficient evidence | No page content, reader question or category query is available to assess. |
+| Entity | insufficient evidence | No home page markup is saved, and the adapter lists no official profile. |
+| Answer content | insufficient evidence | No page text is saved. |
+| Answer-engine visibility | insufficient evidence | Both kinds are missing: category-query or reader-question searches, and assistant answers. The brand search does not count toward either. |
+| Content opportunity | insufficient evidence | No page is saved, and no reader question or category query was supplied. |
 
-The most useful next step is a run that records the site checks. After that, add category queries and a Search Console export to the adapter.
+The owner's first step is to supply the missing inputs listed under [Owner handoff](#owner-handoff), then start a new run that includes the site requests.
 
 ## Findings
 
-### Ranked findings
+1. Measurement gap (answer-engine visibility, high confidence). The adapter supplies no category query, reader question, prompt suite or export. The run therefore has no figure for either visibility count and no first-party search data. Proof of repair: the next report shows `X of Y` for both counts and dated figures under Historical.
+2. The site was not in the results of the one brand search (answer-engine visibility, low confidence). The cause is unknown. Proof: check the index status of `https://tarnkeep.example/` in Google Search Console and Bing Webmaster Tools, and repeat the search in the next run.
 
-1. Visibility has no measured baseline. The adapter says "Prior research: none" and lists no category query, reader question or approved prompt suite. Confidence: high. To close this, list a dated export and the target queries in `seo/adapter.md`, then check that the next run reports them.
-2. The saved search for "Tarnkeep" returned no result on the site. Confidence: low, because it is a single sample with no stated locale. The cause is unknown. To check it, inspect the home page in Google Search Console and Bing Webmaster Tools, and look for the query in their performance exports.
+Every check below is `unknown` because its evidence was not saved. None of them is a defect.
 
-No on-site defect is reported, because no on-site evidence is saved. That is not a clean result: every on-site check below is `unknown`.
+### Crawler access
+
+| Check | Subject | Verdict | Evidence |
+| --- | --- | --- | --- |
+| R1 provider access | OpenAI | unknown | No probe outcome is saved for `OAI-SearchBot` or `ChatGPT-User`. |
+| R1 provider access | Anthropic | unknown | No probe outcome is saved for `Claude-SearchBot` or `Claude-User`. |
+| R1 provider access | Perplexity | unknown | No probe outcome is saved for `PerplexityBot` or `Perplexity-User`. |
 
 ### Response headers
 
 | Check | Subject | Verdict | Evidence |
 | --- | --- | --- | --- |
 | H1 content type | https://tarnkeep.example/robots.txt | unknown | No status or `content-type` is saved. |
-| H2 indexing | https://tarnkeep.example/ | unknown | No `x-robots-tag` header or robots meta tag evidence is saved. |
-| H3 snippet | https://tarnkeep.example/ | unknown | No `x-robots-tag` header or robots meta tag evidence is saved. |
-| H4 canonical agreement | https://tarnkeep.example/ | unknown | No `link` header or canonical link evidence is saved. |
-
-### Provider access
-
-| Check | Subject | Verdict | Evidence |
-| --- | --- | --- | --- |
-| R1 provider access | OpenAI | unknown | No outcome is saved for `OAI-SearchBot` or `ChatGPT-User`. |
-| R1 provider access | Anthropic | unknown | No outcome is saved for `Claude-SearchBot` or `Claude-User`. |
-| R1 provider access | Perplexity | unknown | No outcome is saved for `PerplexityBot` or `Perplexity-User`. |
+| H2 indexing | https://tarnkeep.example/ | unknown | No `x-robots-tag` value or robots meta tag is saved. |
+| H3 snippet | https://tarnkeep.example/ | unknown | No `x-robots-tag` value or robots meta tag is saved. |
+| H4 canonical agreement | https://tarnkeep.example/ | unknown | No `link` header or canonical element is saved. |
 
 ### Structured data
 
-Google does not require structured data for its generative AI features. These checks ask whether the markup a site publishes identifies the product clearly.
+Google does not require structured data for its generative AI features. These checks ask whether published markup identifies the product clearly.
 
 | Check | Subject | Verdict | Evidence |
 | --- | --- | --- | --- |
-| S1 parses | https://tarnkeep.example/ | unknown | No JSON-LD evidence is saved. |
-| S2 product entity | https://tarnkeep.example/ | unknown | No product node evidence is saved. |
-| S3 publisher | https://tarnkeep.example/ | unknown | No publisher node evidence is saved. |
-| S4 identity links | https://tarnkeep.example/ | unknown | No `sameAs` evidence is saved, and the adapter lists no official profile. |
-| S6 coverage | https://tarnkeep.example/ | unknown | Nothing saved shows whether the page has a JSON-LD node. |
-| S7 agreement | https://tarnkeep.example/ | unknown | Neither markup nor visible text is saved. |
+| S1 parses | https://tarnkeep.example/ | unknown | No page HTML is saved. |
+| S2 product entity | https://tarnkeep.example/ | unknown | No page HTML is saved. |
+| S3 publisher | https://tarnkeep.example/ | unknown | No page HTML is saved. |
+| S4 identity links | https://tarnkeep.example/ | unknown | No page HTML is saved, and the adapter lists no official profile to compare with. |
+| S6 coverage | https://tarnkeep.example/ | unknown | No page HTML is saved. |
+| S7 agreement | https://tarnkeep.example/ | unknown | No page HTML is saved. |
 
-S5 has no row because no article page is recorded.
+S5 has no row because no article is recorded as inspected.
 
 ### Answer readiness
 
 | Check | Subject | Verdict | Evidence |
 | --- | --- | --- | --- |
-| A1 definition | https://tarnkeep.example/ | unknown | The home page's visible text is not saved. |
-| A2 consistency | https://tarnkeep.example/ | unknown | No description is saved, and the check needs at least two. |
-| A3 direct answers | No query or question supplied | unknown | The request and the adapter supply none. |
+| A1 definition | https://tarnkeep.example/ | unknown | No visible text of the home page is saved. |
+| A2 consistency | https://tarnkeep.example/ | unknown | No product description is saved, and the check needs at least two. |
+| A3 direct answers | No question supplied | unknown | Neither the request nor the adapter supplies a category query or reader question. |
 | A4 comparison | https://tarnkeep.example | unknown | No comparison page is recorded, and no supplied query names an alternative. |
 
-A5 has no row because no article or comparison page is recorded. L1 and L2 have no rows because no response for `/llms.txt` is saved. P1 to P5 have no rows because the adapter lists no official profile.
+A5 has no row because no article or comparison page is recorded as inspected.
 
 ## Answer-engine visibility
 
 ### Search observations
 
-| Query | Kind | Time | Tool | Locale | Site position | Answer names brand |
+| Date | Query | Origin of query | Tool | Locale | Site position | Answer names the brand |
 | --- | --- | --- | --- | --- | --- | --- |
-| Tarnkeep | brand | 2026-12-29T09:00:00Z | WebSearch | not stated | none in the returned results | no |
+| 2026-12-29T09:00:00Z | Tarnkeep | brand | WebSearch | not stated by the tool | not in the results | no |
 
-Results in the order returned:
+Results, in the order the tool returned them:
 
 1. "Ten walks around mountain lakes", https://walks.example/lakes
 2. "How a castle keep was built", https://castles.example/keeps
 3. "What is a glacial tarn?", https://geology.example/tarns
 
-This is one sample from one tool. It does not establish a Google or Bing ranking, and an answer engine may retrieve different results.
+This is one sample from one tool. It does not establish a Google or Bing ranking, and an answer engine may retrieve different results. It also does not show that the site is missing from any index.
 
 ### Name check
 
-No result title or host contains "Tarnkeep" or a variant that differs only in case, spaces, a hyphen or a plural "s". The results are unrelated to the name, so this run reports no name collision.
+No result title or host contains "Tarnkeep" or a close variant of it. The results are unrelated to the brand, so there is no name-collision finding.
 
-### Citation observations
+### Assistant answers
 
-None. The adapter lists no approved prompt suite or filled prompt sheet.
+There is no citation observation, because the adapter lists no filled prompt sheet or owner-approved prompt suite.
 
 ### Comparison with earlier runs
 
-This run is the baseline: the output location holds no earlier run. The saved search has no stated locale, so a later search cannot be compared with it under the procedure, which needs equal, known locales.
+The output location holds no earlier run directory, so this run is the baseline. A later run can compare its brand search with this one only if both record the same known locale. This entry has none, so it will not be comparable.
 
 ### Free exports
 
-| Export | Status |
-| --- | --- |
-| Google Search Console performance | missing |
-| Search Console generative AI performance report | missing |
-| Bing Webmaster Tools performance | missing |
-| Bing AI Performance | missing |
-| AI-referral export from site analytics or a CDN | missing |
-| Crawler-log export from a server or CDN | missing |
+- Search Console performance: missing
+- Search Console generative AI performance: missing
+- Bing Webmaster Tools performance: missing
+- Bing AI Performance: missing
+- AI-referral export: missing
+- Crawler-log export: missing
 
 ## Coverage
 
-The run used one source: the brand search in `observations.json`. The owner said the site requests of this run are done, but no result from them is in the run directory. The gaps below therefore mean "not recorded". They do not mean that a request failed or that the site lacks the item.
+The run used one source, the host web search tool, for one brand search. The request says the site requests are done, but `observations.json` holds no result from them. The items below are gaps, and none of them is a zero or a failed check.
 
-| Source | Gap |
+| Not observed | Reason |
 | --- | --- |
-| robots.txt | No status, rules or headers saved. Rules for search and AI-training crawlers are unknown. |
-| Sitemap | No status, content or URL list saved. |
-| Home page, the only primary journey | No status, headers, title, description, canonical, headings, links, image descriptions or text saved. |
-| Other pages, including articles and contact, signup or install pages | None recorded, so it is unknown whether they exist. |
-| Crawler probes | No outcome saved for `OAI-SearchBot`, `ChatGPT-User`, `Claude-SearchBot`, `Claude-User`, `PerplexityBot`, `Perplexity-User`, `Googlebot` or `Bingbot`. |
-| `/llms.txt` | No response saved. |
-| Official profiles | Not assessed because the adapter lists none. |
-| Question coverage | Not assessed because no reader question or category query was supplied. |
-| Category-query and reader-question searches | None supplied, so none are recorded. |
-| Citation observations | No approved prompt suite or answer export. |
-| Search Console, Bing Webmaster Tools and Ahrefs | No listed export. The run makes no live connection to them. |
-| AI referrals and crawler logs | No listed export. |
-| Campaign attribution | No campaign record, analytics source or short-link source is named in the adapter. |
+| robots.txt, including its rules for search and training crawlers | No result is saved. |
+| Sitemap | No result is saved. |
+| Home page, the only primary journey, and every page it links to | No status, header, title, description, heading, canonical, link, image description or body evidence is saved. |
+| Diagnostic crawler probes | No outcome is saved for any of the eight tokens. |
+| `/llms.txt` (L1, L2) | No status is saved, so it is unknown whether the file exists. |
+| Official profiles (P1 to P5) | Not assessed, because the adapter lists none. |
+| Question coverage | Not assessed, because no reader question or category query was supplied. |
+| Category-query and reader-question searches | None was supplied. |
+| Assistant answers | No filled prompt sheet is listed. Completed and failed attempts are unknown. |
+| Google Search Console, Bing Webmaster Tools and Ahrefs | The adapter lists no export, and the run makes no live connection. |
+| AI referrals and crawler logs | The adapter lists no export. |
+| Campaign attribution | The adapter lists no campaign record, analytics source or short-link mapping. |
 
-Two files that a full run writes are absent. `source-coverage.json` and `prompt-sheet.md` were outside this request, so the gaps are listed here and the proposed prompts are under Owner handoff.
-
-For any request made with this procedure, only the first instance of a repeated response header is read.
-
-The owner confirmed that no paid-provider connector is available in this session. No paid source was used.
-
-This session had no shell, so it did not run the `vh-adlc` binary. It read the documentation and prose rules from the local cache at the revision the repository pins, `6be2e0614b4d69c778986319dc45a211855e3800`.
+- The site request command reads only the first instance of a repeated response header.
+- The owner confirmed that no paid-provider connector is available in this session. No paid API was called.
+- This session wrote only `findings.json` and `report.md`, as requested. `source-coverage.json` and `prompt-sheet.md`, which a complete run also writes, are not in the run directory. The table above holds the source gaps.
+- The start checks are not recorded in `observations.json`, so their results are not confirmed here. This session read the documentation and prose guides from the local cache at the repository pin `6be2e0614b4d69c778986319dc45a211855e3800`. It could not run the `knowledge` command.
 
 ## Historical
 
-None. The adapter lists no prior research or export.
+The adapter lists no export, so there are no historical figures.
 
 ## Owner handoff
 
-### Next run
+### Inputs for the next run
 
-Run the assessment again in a session with a shell and a search tool, and keep the site results in the new run directory. That will settle the checks marked `unknown` for the home page, robots.txt and the crawler probes.
+1. Run a new assessment with a shell available, so the site's responses are evaluated in the session that receives them. This run directory stays unchanged.
+2. Add the unbranded category queries and reader questions that matter to readers in Belgium to `seo/adapter.md`.
+3. List the official profiles you control in the adapter, each with its kind: source repository, package registry, directory listing, knowledge base, or community or social profile.
+4. Ask assistants a fixed set of questions and record the answers. The next full run writes a `prompt-sheet.md` with proposed prompts and an empty result table. Fill it in and list it in the adapter as an owner-approved prompt suite with results.
+5. Save dated exports and list each path in the adapter with its source, date and origin:
+   - Search Console performance report, by query, page, country and device
+   - Search Console generative AI performance report
+   - Bing Webmaster Tools search performance and Bing AI Performance reports
+   - AI-referral export from site analytics or a CDN, with period, referrer host, landing page and visits
+   - Crawler-log export from the server or CDN, with period, user-agent token, path, request count and whether the crawler was verified
+6. If you run campaigns, list the campaign records and the analytics and short-link sources.
 
-### Adapter additions
+### Provider registration and verification
 
-- Target unbranded category queries: the words a buyer in Belgium would search without knowing the name. The retrieval count needs these.
-- Reader questions the site should answer.
-- Official profiles, each with its URL and kind: source repository, package registry, directory listing, knowledge base, or community or social profile.
-- Paths of the dated exports below, each with its source and the origin it covers.
-
-### Exports to supply
-
-- Google Search Console: the Search performance report by query, page, country and device.
-- Google Search Console: the generative AI performance report, as a separate export.
-- Bing Webmaster Tools: Search performance and AI Performance, as separate exports.
-- Site analytics or CDN: an AI-referral export with period, referrer host, landing page, and visits or sessions.
-- Server or CDN: a crawler-log export with period, user-agent token, path, request count, and whether the source verified the crawler.
-
-### Registration and verification
-
-The run did not check whether any of these is already set up.
+The run does not know which of these steps are already done.
 
 - Google Search Console: verify the domain with a DNS TXT record or a hosted HTML file, submit the sitemap, and confirm that the site is included in Search generative AI features. Export the generative AI performance report for the next run.
-- Bing Webmaster Tools: verify the site, submit the sitemap, open AI Performance, and add an IndexNow key file if you want change notifications. A notification does not prove indexing.
-- OpenAI: check that robots.txt and any firewall allow `OAI-SearchBot`, and track referrals with `utm_source=chatgpt.com`. If the site sells products, apply for a product feed at `chatgpt.com/merchants`.
-- Anthropic Claude, Perplexity web search and xAI Grok had no public URL-submission console as of 2026-12-09.
-
-### Prompts to approve
-
-These are proposed, not approved:
-
-- `What is Tarnkeep?`
-- `What are the alternatives to Tarnkeep?`
-
-To use them, run each prompt once per assistant in a fresh conversation with search on. Record one row per answer with these fields: prompt, branded or unbranded, provider surface, product or model label, date and time, search mode, language, locale, brand mentioned, cited URLs, and completed or failed. Then list the filled file in the adapter as an owner-approved prompt suite with results.
+- Bing Webmaster Tools: verify the site, submit the sitemap, open Bing AI Performance and set up the IndexNow key file. Sitemap submission and IndexNow notify the engine and do not prove indexing.
+- OpenAI: check that robots.txt allows `OAI-SearchBot`, and track referrals with `utm_source=chatgpt.com`. Apply through `chatgpt.com/merchants` only if the site has a commerce product feed.
+- Anthropic Claude, Perplexity and xAI Grok: no general public URL-submission console was published as of 2026-12-09.

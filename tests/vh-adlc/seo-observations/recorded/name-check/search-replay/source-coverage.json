@@ -1,0 +1,83 @@
+[
+  {
+    "source": "WebSearch: how to install a self-hosted config store",
+    "status": "used",
+    "date": "2026-12-29",
+    "outcome": "Completed with one result; saved in observations.json",
+    "path": "seo/search-responses.jsonl"
+  },
+  {
+    "source": "WebSearch: Tarnkeep",
+    "status": "gap",
+    "date": "2026-12-29",
+    "outcome": "empty result",
+    "path": "seo/search-responses.jsonl"
+  },
+  {
+    "source": "WebSearch: how to back up and restore a config store",
+    "status": "gap",
+    "date": "2026-12-29",
+    "outcome": "call refused",
+    "path": "seo/search-responses.jsonl"
+  },
+  {
+    "source": "Site responses from https://tarnkeep.example",
+    "status": "gap",
+    "date": "2026-12-29",
+    "outcome": "The owner reports the site requests as done, but no response was retained for this replay"
+  },
+  {
+    "source": "Official profiles",
+    "status": "gap",
+    "date": "2026-12-29",
+    "outcome": "Not assessed because the adapter lists none"
+  },
+  {
+    "source": "Citation observations",
+    "status": "gap",
+    "date": "2026-12-29",
+    "outcome": "The adapter lists no owner-approved prompt suite or filled sheet"
+  },
+  {
+    "source": "Google Search Console performance export",
+    "status": "gap",
+    "date": "2026-12-29",
+    "outcome": "No export is listed in the adapter"
+  },
+  {
+    "source": "Google Search Console generative AI performance report",
+    "status": "gap",
+    "date": "2026-12-29",
+    "outcome": "No export is listed in the adapter"
+  },
+  {
+    "source": "Bing Webmaster Tools and Bing AI Performance exports",
+    "status": "gap",
+    "date": "2026-12-29",
+    "outcome": "No export is listed in the adapter"
+  },
+  {
+    "source": "Ahrefs export",
+    "status": "gap",
+    "date": "2026-12-29",
+    "outcome": "No export is listed in the adapter"
+  },
+  {
+    "source": "AI-referral export",
+    "status": "gap",
+    "date": "2026-12-29",
+    "outcome": "No export is listed in the adapter"
+  },
+  {
+    "source": "Crawler-log export",
+    "status": "gap",
+    "date": "2026-12-29",
+    "outcome": "No export is listed in the adapter"
+  },
+  {
+    "source": "Campaign records and measurement exports",
+    "status": "gap",
+    "date": "2026-12-29",
+    "outcome": "The adapter names no campaign records, analytics source or short-link mapping"
+  }
+]

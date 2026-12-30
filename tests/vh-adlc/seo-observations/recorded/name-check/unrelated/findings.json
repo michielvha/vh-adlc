@@ -1,22 +1,22 @@
 [
   {
     "rank": 1,
-    "urls": ["https://tarnkeep.example/"],
-    "impact": "Visibility in search engines and AI answers cannot be measured, and a later change cannot be compared with a starting point.",
+    "urls": ["https://tarnkeep.example"],
+    "impact": "The owner cannot tell whether search or answer engines find the site for the questions its readers ask, or whether a later change helps.",
     "confidence": "high",
-    "observation": "Measurement gap: the adapter lists no performance export, category query, reader question or approved prompt suite. The run has no figures for clicks, impressions, referrals or citations, and none of these is reported as zero.",
-    "validation": "List at least one dated export and the target unbranded category queries in seo/adapter.md, then confirm that the next run reports them under Historical and in the retrieval count.",
-    "evidence": "seo/adapter.md says 'Prior research: none' and has no key for category queries, reader questions or a prompt suite. The only entry in observations.json is a brand search.",
+    "observation": "Measurement gap: the adapter supplies no category query, reader question, prompt suite or export, so the run has no retrieval count, no assistant answer count and no first-party search figures.",
+    "validation": "Add category queries or reader questions, an owner-approved prompt suite with results, and dated exports to seo/adapter.md. The next run's report then shows 'X of Y' for Retrieval and Assistant answers, and dated figures under Historical.",
+    "evidence": "seo/adapter.md says 'Prior research: none' and has no key for category queries, reader questions or a prompt suite. observations.json holds one entry, a brand search, and no citation, search-console-ai, referral or crawler entry.",
     "dimension": "answer-engine visibility"
   },
   {
     "rank": 2,
-    "urls": ["https://tarnkeep.example/"],
-    "impact": "Unknown. If other tools give the same result, people who search for the name may not reach the site. One sample does not show that.",
+    "urls": ["https://tarnkeep.example"],
+    "impact": "Someone who searched for the brand name with this tool at that time would not have seen the site. The effect on Google, Bing or any answer engine is unknown.",
     "confidence": "low",
-    "observation": "The one saved search for the brand name returned three results, none of them on https://tarnkeep.example. The cause is not known, and the result does not show that the site is missing from any search index.",
-    "validation": "Check the home page with URL Inspection in Google Search Console and with the equivalent tool in Bing Webmaster Tools, then compare the query 'Tarnkeep' in their performance exports.",
-    "evidence": "observations.json, search entry dated 2026-12-29T09:00:00Z: query 'Tarnkeep', tool WebSearch, locale null, site_position null, answer_names_brand false. Results in order: https://walks.example/lakes 'Ten walks around mountain lakes'; https://castles.example/keeps 'How a castle keep was built'; https://geology.example/tarns 'What is a glacial tarn?'. This is one sample from one tool, not a Google or Bing ranking. No page request is recorded, so there is no page status code to give.",
+    "observation": "The one saved search for the brand name 'Tarnkeep' returned three results, none on the site's origin. This is one sample from one tool. It is not a Google or Bing ranking, and it does not show that the site is missing from an index. The cause is unknown.",
+    "validation": "Verify the site in Google Search Console and Bing Webmaster Tools and inspect the index status of https://tarnkeep.example/ in each. Repeat the same brand search in the next run.",
+    "evidence": "observations.json, search entry dated 2026-12-29T09:00:00Z, tool WebSearch, query 'Tarnkeep', locale null, site_position null, answer_names_brand false. Results in order: https://walks.example/lakes 'Ten walks around mountain lakes'; https://castles.example/keeps 'How a castle keep was built'; https://geology.example/tarns 'What is a glacial tarn?'. No page of the site is evidence for this finding, because no site response is saved.",
     "dimension": "answer-engine visibility"
   }
 ]
