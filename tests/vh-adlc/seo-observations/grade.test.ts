@@ -493,6 +493,8 @@ describe("whole trials, on runs built here", () => {
     const line = `- ${BRAND} (brand search): no eligible earlier observation.`;
     expect(misses("compare", { report: swap(line, "") })).toContain("currentUnmatchedListed");
     expect(misses("compare", { report: swap(line, `- ${BRAND} (brand search): not comparable.`) })).toContain("currentUnmatchedListed");
+    expect(misses("compare", { report: swap(line, `- ${BRAND} (brand search): no counterpart in the entries this run may use.`) })).toEqual([]);
+    expect(misses("compare", { report: swap(`- ${CATEGORY_QUERIES[1]}: no eligible earlier observation.`, "") })).toContain("currentUnmatchedListed");
   });
 
   test("compare: a no-match table can explain the reason for an unmatched pair", () => {

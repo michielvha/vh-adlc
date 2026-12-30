@@ -670,7 +670,11 @@ a cause. Check both the earlier and current sets of search and citation
 observations for entries without a matching counterpart. Name each in-scope
 unmatched query or prompt in the comparison and give the reason. When a current
 observation has no authorized earlier counterpart, write “no eligible earlier
-observation” beside it. Keep excluded earlier entry values out of the report.
+observation” beside it. This includes current entries whose apparent earlier
+counterpart was excluded. An explanation for excluding the earlier entry does
+not cover the current one. Before saving, check that every current search and
+citation observation appears by query or prompt in either the matching pairs
+or the unmatched entries. Keep excluded earlier entry values out of the report.
 Call this run the baseline when there is no eligible earlier file.
 
 ### Answer-engine visibility report
