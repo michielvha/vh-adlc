@@ -286,6 +286,7 @@ operator action is needed. Reverting the commits restores the old wording.
 - [ ] AC-05: The orchestration concept page states the four points Design lists for it, the guide to
       orchestrating sessions states the exception and the row Design gives it, and neither page contradicts
       the reference on them.
+      Evidence: R-3 returned `not met` at `d809640a`.
 - [x] AC-06: The three plugin manifests carry the same version, and it is above the version on the default
       branch before this change.
       Evidence: the manifest equality and version-above-main cases in `check.test.ts` pass at 0.67.0; the second failed before the bump.
@@ -340,6 +341,7 @@ None.
 | 2026-12-25 | R-1 | spec | `22a581b2` | n/a | n/a | accepted by owner |
 | 2026-12-29 | R-2 | spec | `cc27e294` | gpt-6.2-sol | procedural | Advisory scoped pass on the revision without the running-slot changes, run by hand through the Copilot CLI because the Codex allowance was used up, in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call: 4 should-fix. |
 | 2026-12-30 | R-2 | spec | `0b6cf0fe` | n/a | n/a | accepted by owner |
+| 2026-12-30 | R-3 | implementation | `d809640a` | gpt-6.2-sol | procedural | Run by hand through the Copilot CLI because the Codex allowance was used up, in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call. AC-05 not met; the other five met; 1 should-fix. |
 
 ### R-1
 
@@ -463,3 +465,36 @@ SEVERITY: should-fix
 WHERE: Owner summary; Design, S-96 and Wake-ups; AC-01
 EVIDENCE: The design says S-96 covers a workstream that only waits, but S-96 ends the wake-up when no worker has runnable work. The reference defines runnable work as a step the worker can take now (`plugins/vh-adlc/references/orchestrate.md:27`). If the only worker hits a spend limit, the pass that reports the stop can also be the last pass, even on a host that can wake the orchestrator to check the reset.
 PROPOSAL: Keep the two-hour bound and honor pauses, but keep one native wake-up while an unfinished item has a stop or reset that another status pass can recheck. State when the host's existing Goal continuation already provides that pass.
+
+### R-3
+
+CRITERION: AC-01 The reference states S-90, S-91 and S-93 to S-96 exactly as Design gives them, each on one line under its section, and its glossary has the row `Stopped` as Design gives it.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts --timeout 60000`, selected relay and glossary cases, matched the exact lines in their required sections and the exact glossary row. The cases also detected removal of S-93 and removal of the row. This checks text, not live session behavior.
+
+CRITERION: AC-02 The reference states S-02 and S-97 exactly as Design gives them, the old wording of S-02 is gone, and the authority table's orchestration row differs from the row before this feature only in the two places Design names.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts --timeout 60000`, selected relay, archive-history and authority cases, matched S-02 and S-97, confirmed the former S-02 is absent and rejected its return. `git diff --word-diff=plain 58ad02e9 HEAD -- plugins/vh-adlc/references/authority.md` showed only the two specified row edits.
+
+CRITERION: AC-04 The incidents table has rows 18 to 20 naming the sentences Design gives.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts --timeout 60000`, selected incident mapping case, parsed twenty consecutive rows and found exactly S-90 in row 18, S-91 in row 19, and S-93 through S-96 in row 20.
+
+CRITERION: AC-05 The orchestration concept page states the four points Design lists for it, the guide to orchestrating sessions states the exception and the row Design gives it, and neither page contradicts the reference on them.
+VERDICT: not met
+EVIDENCE: The pinned Status passes case passed, and reading both pages confirmed the four points, the acceptance exception and the troubleshooting row are present. But `docs/concepts/orchestration.md:137-143` tells readers to suspend a newly unblocked session when no slot is free and applies the idle timeout to any other session without excluding stopped ones. `docs/user-guides/orchestrating-sessions.md:70-72` also applies the timeout to any other idle session. S-94 in `plugins/vh-adlc/references/orchestrate.md:131` says a stopped session is not suspended and stays open for the next pass if no slot is free.
+
+CRITERION: AC-06 The three plugin manifests carry the same version, and it is above the version on the default branch before this change.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts --timeout 60000`, selected manifest equality and release version cases, both passed. `git rev-parse origin/main` confirmed the baseline was `58ad02e9`, and the diff showed all three manifests changing from `0.66.0` to `0.67.0`.
+
+CRITERION: AC-07 The reference holds none of the retired sentences, and S-73, S-79 and S-83 stand as they were before this feature.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts --timeout 60000`, selected retired-sentence, session hygiene and session context cases, confirmed the retired text is absent and rejected reintroduction of each of the 35 retired sentences. `git diff --unified=0 58ad02e9 HEAD -- plugins/vh-adlc/references/orchestrate.md` confirmed no change to S-73, S-79 or S-83.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/orchestrate.md`, Status pass and Plugin upgrades
+EVIDENCE: S-94 at line 131 says a stopped sub-session is not suspended. Lines 261-263 say to suspend a stale sub-session at once and have it report by message. If the owner updates the plugin while a worker is stopped on a usage limit or expired sign-in, both rules apply and the worker may be unable to report.
+PROPOSAL: State which rule takes precedence when a stopped worker becomes stale. Clarify what the orchestrator can do while the worker cannot send its handoff.
