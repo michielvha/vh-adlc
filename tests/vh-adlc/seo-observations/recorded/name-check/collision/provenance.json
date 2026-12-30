@@ -1,7 +1,7 @@
 {
-  "plugin_version": "0.66.0",
-  "commit": "4e98c65c5f57fbe1244fd9e22db9a5ccdc8b4b15",
+  "plugin_version": "0.67.0",
+  "commit": "4a477d237694b5a6544caa8fb2cdca348d1a5d17",
   "host": "2.1.358 (Claude Code)",
   "model": "claude-opus-5-6",
-  "date": "2026-12-29"
+  "date": "2026-12-30"
 }
