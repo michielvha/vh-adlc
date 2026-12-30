@@ -347,6 +347,7 @@ None.
 | 2026-12-30 | R-2 | spec | `0b6cf0fe` | n/a | n/a | accepted by owner |
 | 2026-12-30 | R-3 | implementation | `d809640a` | gpt-6.2-sol | procedural | Run by hand through the Copilot CLI because the Codex allowance was used up, in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call. AC-05 not met; the other five met; 1 should-fix. |
 | 2026-12-30 | R-4 | implementation | `e31bdf8c` | gpt-6.2-sol | procedural | Re-check of AC-05, run by hand through the Copilot CLI in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call. AC-05 not met: no rule says whether a stopped session that is also stale is suspended. The other five met; 1 should-fix on the same gap. |
+| 2026-12-30 | R-5 | spec | `680432b7` | gpt-6.2-sol | procedural | Advisory scoped pass after R-4, run by hand through the Copilot CLI in a disposable clone without a remote; the event log names the model in every call: 6 should-fix. |
 
 ### R-1
 
@@ -536,3 +537,47 @@ SEVERITY: should-fix
 WHERE: `plugins/vh-adlc/references/orchestrate.md`, Status pass, Suspending and Plugin upgrades
 EVIDENCE: S-94 at line 131 forbids suspending a stopped worker. Lines 261-271 say to suspend a stale worker at once and allow archiving it without further approval. A worker stopped on an expired sign-in when the plugin is updated meets both conditions and may be unable to send the handoff required at line 206.
 PROPOSAL: State which rule takes precedence when a stopped worker becomes stale and what the orchestrator may do if the worker cannot send its handoff.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope; Design, S-94 and Stops; AC-01; Test Plan; T12
+EVIDENCE: Replacing only S-94 and S-96 makes the exact-line check pass while leaving Plugin upgrades in conflict with S-94. The reference says to suspend a stale worker at once, allows its archive without further approval, and directs a replacement orchestrator to collect reports and suspend stale workers (`plugins/vh-adlc/references/orchestrate.md:261-277`). None of those instructions accounts for a worker that cannot send its handoff. The session hygiene check also requires the immediate-suspension wording of S-30 as it stands (`tests/vh-adlc/check.test.ts:1095-1101`).
+PROPOSAL: Amend S-30 and the affected Plugin upgrades branches, including replacement on a host that scopes workers to their starting orchestrator. State what waits for recovery and preserve the existing no-write, handoff and Close-out checks. Add a proof that rejects a reference with the new S-94 but the old unconditional upgrade instructions.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Stopped glossary row, S-94 and Stops; AC-01 and AC-07; T12
+EVIDENCE: The owner can confirm a reset while the host still marks the last turn failed, the state described in the R-2 finding and in the reported spend-limit incident (`docs/specs/orchestration-relay-and-stop-rules.md:100,463-466`). S-94 now sends that worker to suspension if it is stale, but Suspending still says a failed worker is not suspended (`plugins/vh-adlc/references/orchestrate.md:220-221`). For a non-stale worker with no slot, S-94 says to leave it open while unchanged S-83 says to suspend it (`:77`). The proof can pass with both instructions still in force.
+PROPOSAL: State which rule applies after clearance when the last-turn marker still says failed. Distinguish a stale worker's message-only handoff from permission to resume work, and point Admission and Suspending to the S-94 exceptions without changing the slot count or S-83's text. Check both cases in the reference.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, S-96 and Wake-ups; AC-01; T12
+EVIDENCE: S-96 allows one wake-up but does not choose between competing deadlines. On a host without stop notifications, a known reset tomorrow can replace the eight-hour check for another runnable worker; if that worker stops silently, the owner's eight-hour bound is missed. Two stopped workers with different reset times present the same choice. The instruction to replace the previous wake-up also leaves open whether to keep an already-due check or reschedule from the current pass.
+PROPOSAL: Keep one wake-up at the earliest applicable future deadline, handle an already-due check in the current pass, and preserve the pause and Goal rules. Add a written proof that rejects deferring a due check in either mixed-work or multiple-reset cases.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Background, Native feature check; Design, S-96 and Wake-ups; AC-01
+EVIDENCE: The cited Claude Code tool description promises a turn when a remote worker's turn fails or its worker restarts. The spec does not establish that this covers every S-93 stop, including an expired sign-in that prevents a turn from starting. An orchestrator that treats the notification as a host-wide capability can disable the only scheduled check for a stop that does not generate that event.
+PROPOSAL: Make notification coverage specific to the worker and stop types the host guarantees. Keep the native scheduled check where that coverage is incomplete or unknown.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Checker and guides; AC-05; Test Plan; T13
+EVIDENCE: T13 can add the exception to the upgrade passages while leaving `docs/user-guides/orchestrating-sessions.md:85` telling the owner that the same stopped session goes on when a slot is free. The concept page similarly treats every recovered stop as an ordinary cleared blocker (`docs/concepts/orchestration.md:152-157`). AC-05 does not explicitly require those recovery instructions to distinguish stale workers, and its revised example looks only for premature suspension. The existing guide check also requires the unqualified immediate-suspension phrase (`tests/vh-adlc/check.test.ts:1545-1547`).
+PROPOSAL: Require both pages to distinguish recovery of a current worker from handoff and replacement of a stale one wherever they describe either path. Update the old phrase check and make the proof reject both premature suspension and same-session continuation on the old version.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Tasks
+EVIDENCE: The summary says “Nothing is built” and presents acceptance as permission to build the feature. At the reviewed commit, the reference already contains the earlier stop and relay rules, T7 to T11 are marked done, and the scoped exact-line run reports only S-94 and S-96 missing from the relay wording. The current decision is about a revision to work already on the branch.
+PROPOSAL: Say what is already built and distinguish it from the revised wording, guide updates and checks still pending under T12 to T14.
