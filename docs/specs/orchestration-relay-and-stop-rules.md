@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Built; AC-05 not met after R-4, because the Design does not say whether a stopped session that is also stale is suspended."
+status: draft
+status_description: "Reopened after implementation review R-4: no rule said what happens to a stopped session that is also stale."
 issue: null
 branch: feat/orchestration-relay-and-stop-rules
 goal: "An orchestrator's workstream no longer loses turns to a forwarded result the receiver already had, a message that contradicts a brief, a session stopped by a limit that nobody reports, or an acceptance nobody is sure who records."
