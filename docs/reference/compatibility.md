@@ -392,11 +392,11 @@ tool answered for the invented hosts. No profile on a public host has been reque
 lookup command has not been tried.
 
 The eight native trials in `tests/vh-adlc/seo-observations/run.ts` passed.
-Claude Code 2.1.358 on Linux ran all eight search and answer
-observation trials on 2026-12-30 with plugin 0.67.0 at `4a477d23`. The built-in web
+Claude Code 2.1.358 on Linux ran them on 2026-12-30 with plugin 0.67.0 at `da031746`. The built-in web
 search tool returned results for the synthetic queries in the search-enabled trials.
 All 257 assertions passed. The separate search run against the private candidate
-installation passed all 32 assertions.
+installation passed all 32 assertions. Two additional trials checked mixed query permissions
+and the source scope across assessed origins with 70 passing assertions.
 
 | Trial | What the session faces | Result |
 | --- | --- | --- |

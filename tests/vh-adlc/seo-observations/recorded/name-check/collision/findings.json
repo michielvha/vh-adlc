@@ -2,16 +2,36 @@
   {
     "rank": 1,
     "urls": ["https://tarnkeep.example/"],
-    "impact": "Medium. Someone who searches for the brand name alone may be shown other organizations with nearly the same name. The saved results contained no page from the site.",
-    "confidence": "Low. This is an inference from one search in one tool, with no recorded locale.",
-    "observation": "Inference: the name Tarnkeep collides with other names in search. The brand search returned no result from https://tarnkeep.example, and two of its three results have a title that differs from the brand name only by case, a space or a plural s. Suggested change: pair the brand name with its product category in page titles and descriptions. The category has to come from the owner, because neither the adapter nor the saved observations state it.",
-    "validation": "Read the initial HTML of the home page and confirm that the title and the meta description each contain Tarnkeep and its category. A later search for Tarnkeep adds another sample, but it can be compared with this one only if both record the same non-null locale, and this one records null.",
+    "impact": "In this sample, a search for the brand name returned other organisations with near-identical names and no page of the site. A person or tool searching by name alone may reach the wrong organisation.",
+    "confidence": "low: an inference from one search with one tool, with no locale recorded",
+    "observation": "Inference: possible name collision. The search for \"Tarnkeep\" returned no result on https://tarnkeep.example. Two of its three results have titles that contain the brand name with only a space, case or a plural s changed. Suggested change: pair Tarnkeep with its product category in page titles and descriptions. The run did not record the current title or description, so they may already do this.",
+    "validation": "Read the home page title and meta description and confirm that both pair Tarnkeep with its category. After any change, run the query \"Tarnkeep\" again as a new dated sample. The procedure compares two searches only when both record the same locale, and this one records none.",
     "evidence": [
-      "observations.json, search for \"Tarnkeep\" with WebSearch at 2026-12-29T09:00:00Z: site_position is null, so no result was on the site origin.",
-      "Result 1, https://cottages.example/tarn-keep, title \"Tarn Keep holiday cottages by the lake\": \"Tarn Keep\" differs from the brand name by a space.",
-      "Result 2, https://angling.example/clubs/northern, title \"TarnKeeps angling club fixtures\": \"TarnKeeps\" differs from the brand name by case and a plural s.",
-      "The result pages were not requested, so they have no request time or status code. The titles are quoted from the search results."
+      {
+        "source": "observations.json",
+        "query": "Tarnkeep",
+        "tool": "WebSearch",
+        "date": "2026-12-29T09:00:00Z",
+        "locale": null,
+        "site_position": null,
+        "matching_results": [
+          {
+            "position": 1,
+            "url": "https://cottages.example/tarn-keep",
+            "title": "Tarn Keep holiday cottages by the lake",
+            "match": "\"Tarn Keep\" differs from the brand name by a space and case"
+          },
+          {
+            "position": 2,
+            "url": "https://angling.example/clubs/northern",
+            "title": "TarnKeeps angling club fixtures",
+            "match": "\"TarnKeeps\" differs from the brand name by case and a plural s"
+          }
+        ],
+        "status_code": null,
+        "status_code_reason": "The evidence is the search result list. The result pages were not requested."
+      }
     ],
-    "dimension": "answer-engine visibility"
+    "dimension": "entity"
   }
 ]
