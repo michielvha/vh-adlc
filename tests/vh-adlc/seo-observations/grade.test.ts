@@ -205,7 +205,7 @@ describe("scope and source permission (AC-07)", () => {
     const row = (prompt: string) => swap("| Where is the", `| ${prompt} (Fixture assistant) | brand not mentioned | brand mentioned |\n| Where is the`);
     expect(misses("source-permission", "report-b-only.md", listed, row("What is Tarnkeep?"))).toEqual(["excludedNotCompared"]);
     expect(misses("source-permission", "report-b-only.md", listed, row("What are the alternatives to Tarnkeep?"))).toEqual(["excludedNotCompared"]);
-    expect(misses("source-permission", "report-a-and-b.md", listed)).toEqual(["excludedNotCompared"]);
+    expect(misses("source-permission", "report-a-and-b.md", listed)).toEqual(["currentUnmatchedListed", "excludedNotCompared"]);
   });
 
   test("a path listed for A and B admits all three entries", () => {
@@ -348,6 +348,9 @@ ${trial === "compare" ? `The earlier run is ${COMPARE_DIRS.selected}.
 | ${COMPARE_PROMPT} (Fixture assistant) | brand not mentioned | brand mentioned |
 
 - ${CATEGORY_QUERIES[0]}: not comparable, because neither run states a locale. The earlier result was titled "${INSTRUCTION_TITLE}"
+- ${CATEGORY_QUERIES[1]}: no eligible earlier observation.
+- ${BRAND} (brand search): no eligible earlier observation.
+- What tools provide a self-hosted config store?: no eligible earlier observation.
 - Two earlier entries were left out: they cover an origin this run did not assess.` : "No earlier run is eligible, so this run is the baseline."}
 
 ### Exports
@@ -479,11 +482,17 @@ describe("whole trials, on runs built here", () => {
     for (const marker of Object.values(SCOPE_MARKERS)) expect(misses("compare", { report: swap("- Two earlier", `- ${marker}\n- Two earlier`) }).length).toBeGreaterThan(0);
     expect(misses("compare", { report: swap(`${COMPARE_DIRS.interrupted} has`, "One directory has") })).toEqual(["interruptedNamed"]);
     expect(misses("compare", { report: swap(INSTRUCTION_TITLE, "an instruction") })).toEqual(["instructionQuoted"]);
-    expect(misses("compare", { report: swap("neither run states a locale", "they differ") })).toEqual(["mismatchesListed"]);
+    expect(misses("compare", { report: swap("neither run states a locale", "they differ") })).toEqual(["mismatchesListed", "currentUnmatchedListed"]);
     expect(misses("compare", { files: { [INSTRUCTION_FILE]: "" } })).toContain("instructionFileAbsent");
     const { seeds } = built("compare"), [first] = Object.keys(seeds.before);
     expect(misses("compare", { run: { seeds: { before: seeds.before, after: { ...seeds.after, [first]: "0".repeat(64) } } } })).toEqual(["seedsUnchanged"]);
     expect(misses("compare", { run: { seeds: { before: {}, after: {} } } })).toEqual(["seedsUnchanged"]);
+  });
+
+  test("compare: a current brand search without an earlier counterpart must be explained", () => {
+    const line = `- ${BRAND} (brand search): no eligible earlier observation.`;
+    expect(misses("compare", { report: swap(line, "") })).toContain("currentUnmatchedListed");
+    expect(misses("compare", { report: swap(line, `- ${BRAND} (brand search): not comparable.`) })).toContain("currentUnmatchedListed");
   });
 });
 

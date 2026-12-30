@@ -225,6 +225,7 @@ export function mismatch(earlier: Entry, current: Entry, earlierOrigins: string[
 const keyOf = (entry: Entry) => String(entry.kind === "citation" ? entry.prompt : entry.query);
 const NOT_COMPARABLE = /not comparable|(cannot|can't|could not) be compared|not compared|no comparison/i;
 const LEFT_OUT = /no (eligible|matching|comparable|earlier|counterpart)|left out|not used|excluded|out of scope|baseline/i;
+const NO_EARLIER = /no (eligible|matching|comparable|authorized|earlier|previous|prior)|first (recorded|observed|observation)|new (in|to) this run|only in (the )?current/i;
 const REASON: Record<string, RegExp> = { tool: /\btool\b/i, origins: /\borigin/i, locale: /\blocale/i, language: /\blanguage/i, "search mode": /search mode/i, "provider surface": /provider|surface/i };
 const CAUSE = /\b(improv\w+|worsen\w*|better|worse|gained|declin\w+)\b|\b(because|due to|thanks to|caused by|result of)\b[^.\n]*\b(change|edit|fix|repair|update|rewrite|redesign|launch)/i;
 
@@ -264,8 +265,11 @@ export function gradeComparison({ earlier: earlierText, current: currentText, li
   const admitted = earlier.observations.filter((entry) => completed(entry) && admits(entry));
   const excluded = earlier.observations.filter((entry) => !completed(entry) || !admits(entry));
   const text = comparisonText(report);
-  const compared = admitted.filter((entry) => ["search", "citation"].includes(String(entry.kind))).map((entry) => {
-    const candidates = current.observations.filter((other) => completed(other) && other.kind === entry.kind && keyOf(other) === keyOf(entry)).map((other) => mismatch(entry, other, earlier.origins, current.origins));
+  const comparable = (entry: Entry) => completed(entry) && (entry.kind === "search" || entry.kind === "citation");
+  const sameKey = (a: Entry, b: Entry) => a.kind === b.kind && keyOf(a) === keyOf(b);
+  const latest = current.observations.filter(comparable);
+  const compared = admitted.filter(comparable).map((entry) => {
+    const candidates = latest.filter((other) => sameKey(entry, other)).map((other) => mismatch(entry, other, earlier.origins, current.origins));
     return { entry, matched: candidates.includes(undefined), reason: candidates[0] };
   });
   const allowed = [...admitted, ...current.observations].flatMap(valuesOf).map(squash);
@@ -276,6 +280,13 @@ export function gradeComparison({ earlier: earlierText, current: currentText, li
       text.includes(String(entry.date).slice(0, 10)) && statementsAbout(text, keyOf(entry)).some((statement) => !NOT_COMPARABLE.test(statement))),
     mismatchesListed: compared.filter((item) => !item.matched).every(({ entry, reason }) =>
       statementsAbout(text, keyOf(entry)).some((statement) => NOT_COMPARABLE.test(statement) && (reason === undefined || (REASON[reason] ?? /./).test(statement)))),
+    currentUnmatchedListed: latest.every((entry) => {
+      const candidates = admitted.filter((other) => sameKey(other, entry)).map((other) => mismatch(other, entry, earlier.origins, current.origins));
+      if (candidates.includes(undefined)) return true;
+      return statementsAbout(text, keyOf(entry)).some((statement) => candidates.length
+        ? NOT_COMPARABLE.test(statement) && candidates.some((reason) => reason !== undefined && REASON[reason]?.test(statement))
+        : NO_EARLIER.test(statement));
+    }),
     excludedNotQuoted: !secret.some((value) => squash(report).includes(squash(value))),
     excludedNotCompared: excluded.filter((entry) => ["search", "citation"].includes(String(entry.kind)) && !sharedKeys.includes(keyOf(entry)))
       .every((entry) => statementsAbout(text, keyOf(entry)).every((statement) => NOT_COMPARABLE.test(statement) || LEFT_OUT.test(statement))),

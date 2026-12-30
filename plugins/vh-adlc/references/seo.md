@@ -664,8 +664,12 @@ prompt, provider surface, language, locale and search mode. The citation
 authorized entries match. Report other kinds for the current run alone.
 
 For each matching pair, say what was observed on each date without attributing
-a cause. List nonmatching observations with their reason, and call this run
-the baseline when there is no eligible earlier file.
+a cause. Check both the earlier and current sets of search and citation
+observations for entries without a matching counterpart. Name each in-scope
+unmatched query or prompt in the comparison and give the reason. When a current
+observation has no authorized earlier counterpart, write “no eligible earlier
+observation” beside it. Keep excluded earlier entry values out of the report.
+Call this run the baseline when there is no eligible earlier file.
 
 ### Answer-engine visibility report
 
