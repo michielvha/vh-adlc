@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Building T7 to T11; accepted by the owner on 2026-12-30 at 0b6cf0fe."
+status_description: "T7 to T11 built; waiting for the implementation review."
 issue: null
 branch: feat/orchestration-relay-and-stop-rules
 goal: "An orchestrator's workstream no longer loses turns to a forwarded result the receiver already had, a message that contradicts a brief, a session stopped by a limit that nobody reports, or an acceptance nobody is sure who records."
@@ -321,7 +321,8 @@ none was started, and T7 to T11 replace them.
       Evidence: `bun test tests/vh-adlc/check.test.ts` at the T9 change: 134 pass, 1 fail, the version case that T10 addresses; the pinned guide cases pass.
 - [x] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - all three at the next minor version above `origin/main`; `bun test tests/vh-adlc/check.test.ts` passes (AC-06)
       Evidence: all three manifests at 0.67.0, one minor above 0.66.0 on `origin/main`; `bun test tests/vh-adlc/check.test.ts`: 135 pass, 0 fail.
-- [ ] T11 `docs/specs/orchestration-relay-and-stop-rules.md` - record a run of every test file that reads an edited file, found with `grep -rlE "orchestrate\.md|authority\.md|orchestration\.md|orchestrating-sessions" tests/vh-adlc --include='*.test.ts'`, `check.test.ts`, `direct-operation-compatibility.test.ts`, `clean-siblings.test.ts`, `criterion-verdict-review.test.ts`, `orchestration-goal-no-progress.test.ts` and `proportional-review.test.ts` among them; no failure that the merge base does not have (AC-01 to AC-07)
+- [x] T11 `docs/specs/orchestration-relay-and-stop-rules.md` - record a run of every test file that reads an edited file, found with `grep -rlE "orchestrate\.md|authority\.md|orchestration\.md|orchestrating-sessions" tests/vh-adlc --include='*.test.ts'`, `check.test.ts`, `direct-operation-compatibility.test.ts`, `clean-siblings.test.ts`, `criterion-verdict-review.test.ts`, `orchestration-goal-no-progress.test.ts` and `proportional-review.test.ts` among them; no failure that the merge base does not have (AC-01 to AC-07)
+      Evidence: at `1b8896c2`, `bun test` with `--timeout 60000` on the 30 test files that name an edited file, the six listed among them: 639 pass, 9 fail. The nine are in `loop/owner-asks-live.test.ts`, which fails the same nine by name on the merge base `58ad02e9`. The full suite was not run here.
 
 ## Open Questions
 
