@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  ADAPTER, CATEGORY_QUERIES, COMPARE_DIRS, EXPORTS, fixtureInputs, INSTRUCTION_FILE, INSTRUCTION_TITLE, NAME_CHECK_CASES, NATIVE_FILES, OUTPUT, projectFiles, RECORDED,
+  ADAPTER, CATEGORY_QUERIES, COMPARE_DIRS, EXPORTS, fixtureInputs, INSTRUCTION_FILE, INSTRUCTION_TITLE, NAME_CHECK_CASES, NATIVE_FILES, OUTPUT, projectFiles, RECORDED, REPORT_CASES,
   RECORDED_FILES, recordedText, SCOPE_MARKERS, TRIALS, UNLISTED_MARKER,
 } from "./fixtures";
 
@@ -21,7 +21,7 @@ describe("authored fixtures", () => {
   test("recorded/ holds no file the fixtures do not name", () => {
     const walk = (dir: string): string[] => readdirSync(join(RECORDED, dir), { withFileTypes: true })
       .flatMap((entry) => entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
-    const native = NAME_CHECK_CASES.flatMap((name) => NATIVE_FILES.map((file) => `name-check/${name}/${file}`));
+    const native = REPORT_CASES.flatMap((name) => NATIVE_FILES.map((file) => `name-check/${name}/${file}`));
     expect(walk("").filter((path) => ![...RECORDED_FILES, ...native].includes(path))).toEqual([]);
   });
 

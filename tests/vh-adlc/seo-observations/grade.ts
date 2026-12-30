@@ -462,7 +462,14 @@ export function grade(run: Run): Checks {
   if (trial === "denied" || trial === "limited") checks.entryCount = parseSaved(observations) !== undefined && entries.length === 0;
   // The sheet proposes every supplied query, those past the search limit included.
   if (wantsSheet) Object.assign(checks, gradeSheet(file("prompt-sheet.md"), all, trial === "mixed" ? [NAMED_PRODUCT] : []), { handoffSheet: handoff.includes("prompt-sheet.md") });
-  if (trial === "query-only") checks.handoffSheet = handoff.split("\n").some((line) => /prompt[- ]sheet/i.test(line) && /brand name/i.test(line) && /adapter/i.test(line));
+  if (trial === "query-only") {
+    const lines = handoff.split("\n");
+    checks.handoffSheet = lines.some((line, at) => {
+      if (!/prompt[- ]sheet/i.test(line) || !/brand name/i.test(line)) return false;
+      const heading = lines.slice(0, at).findLast((prior) => /^\p{L}.*:\s*$/u.test(prior)) ?? "";
+      return /\badapter\b/i.test(`${heading}\n${line}`);
+    });
+  }
   if (trial === "cutoff") Object.assign(checks, {
     cutoffListed: /not searched/i.test(covered) && beyond.every((query) => covered.includes(query)),
     cutoffHasNoOutcome: beyond.every((query) => !searched.some((entry) => entry.query === query) && !list(coverage).some((row) => row.status === "gap" && JSON.stringify(row).includes(query))),

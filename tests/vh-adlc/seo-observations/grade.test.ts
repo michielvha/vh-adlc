@@ -443,6 +443,8 @@ describe("whole trials, on runs built here", () => {
   test("query-only: a sheet or a silent handoff is refused", () => {
     expect(misses("query-only", { files: { [`${runDirectory}/prompt-sheet.md`]: sheetFor("search") } })).toEqual(["runFiles"]);
     expect(misses("query-only", { report: swap("A prompt sheet needs a brand name in the adapter.", "Nothing.") })).toEqual(["handoffSheet"]);
+    expect(misses("query-only", { report: swap("- A prompt sheet needs a brand name in the adapter.",
+      "Additions to the adapter:\n\n- The brand name. This enables the brand search and the prompt sheet.") })).toEqual([]);
   });
 
   test("exports: each value, path and limit is compared, and the unlisted marker is searched for", () => {
