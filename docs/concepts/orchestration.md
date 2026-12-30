@@ -84,8 +84,9 @@ Use vh-adlc-orchestrate to show the status of all hosts.
 | Editing the ledger and archiving finished sub-sessions | Restarting a stopped session, recreating a failed one |
 
 Your request to orchestrate grants exactly these writes: the ledger, dated comments recording your
-answers on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions
-under the close-out rules. It never writes a claimed feature document.
+answers on work-item issues, its own harm statements and handoffs in the ledger, the acceptance row of a feature document
+without a `branch` field for an acceptance you gave in the orchestrator's own session, and archiving the workstream's
+sub-sessions under the close-out rules. It never writes a claimed feature document.
 
 ## Admission
 
@@ -145,6 +146,14 @@ session, keeping its worktree and branch. Once the host shows the session archiv
 cleared and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its
 place in a resource queue.
 
+A worker that may write keeps its handoff file current from its ready message on, so a turn that ends without
+warning leaves the handoff behind. Each pass also reads the host's record of every live session. When one has
+stopped on an error, a usage or spend limit or an expired sign-in, the orchestrator notes the kind of stop and
+any reset time in the ledger, without copying the host's message, and reports the stop to you once. A stopped
+session keeps its work item and is not suspended. Once your recorded word or the host shows the cause gone, the
+orchestrator treats it as a cleared blocker, except that with no free slot the session stays open until the next
+pass. Restarting, recreating or archiving it follows the rules for pending and failed sessions.
+
 ## Automatic Goal continuation
 
 A persistent Goal records a blocked status when the host's blocked-audit threshold is met and no meaningful work can advance.
@@ -167,6 +176,23 @@ stop, tells you at once, and leaves resuming to you.
 
 Every fact and link is verified before it is relayed. Your answers are recorded, dated, on the work
 item's issue, and the sub-session is pointed there.
+
+A message that delivers a result names the request, the exact commit or item it answers and every session
+already known to have the result, also by a separate message. The receiver passes it on only to a session not
+named there.
+
+A brief changes only by a message from the orchestrator that names the rule or scope it replaces and states the
+new one with its limits. Such a message changes coordination within the orchestrator's own grant. A wider scope
+or an exception to a rule needs your decision, which the session reads in the dated record and never takes from
+a quotation. A session that gets an instruction that neither its brief nor such a record covers holds that
+action, asks, and carries on with its other work.
+
+The session in which you give an acceptance records it. For a feature document without a `branch` field, which
+nobody has claimed, that can be the orchestrator: it commits the acceptance row with your words in the commit
+message and changes no status. A claimed feature is accepted in its own session. A relayed acceptance never lets
+a sub-session write that row, and the session that carries the feature on moves its status only on a passing
+gate. In a repository that reserves features, that session also needs your approval to take the reservation
+over.
 
 ## Plugin upgrades: suspend and resume
 

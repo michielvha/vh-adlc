@@ -53,6 +53,9 @@ The orchestrator decides the order of work and who gets a turn on a shared resou
 It collects questions and puts them to you together. Answer in the orchestrator session. It records each answer,
 with the date, on the issue it belongs to.
 
+The exception is accepting a claimed feature, one whose document has a `branch` field: accept it in that
+feature's own session.
+
 Ask `status` at any time for a table of every sub-session and everything that waits for you.
 
 ## 4. Steer, pause and close
@@ -78,4 +81,5 @@ nothing to merge, or when you say the work is abandoned.
 | --- | --- |
 | A sub-session stays pending | The host has no room for another worker. The orchestrator starts nothing new until one is archived. |
 | A sub-session waits for permission | Answer the prompt in that session. The orchestrator reports it and never answers it for you. |
+| A sub-session stopped on an error, a limit or an expired sign-in | The orchestrator reports it once and keeps its work. Clear the cause, for example by signing in again, and tell the orchestrator. The same session goes on when a slot is free. Restarting or recreating it needs your approval. |
 | Two sessions claim one feature | Stop one of them. A feature has [one writer](workflows.md#reserve-a-feature-while-you-work). |
