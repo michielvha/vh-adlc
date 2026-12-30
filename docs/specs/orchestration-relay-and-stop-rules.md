@@ -286,8 +286,9 @@ operator action is needed. Reverting the commits restores the old wording.
 - [ ] AC-05: The orchestration concept page states the four points Design lists for it, the guide to
       orchestrating sessions states the exception and the row Design gives it, and neither page contradicts
       the reference on them.
-- [ ] AC-06: The three plugin manifests carry the same version, and it is above the version on the default
+- [x] AC-06: The three plugin manifests carry the same version, and it is above the version on the default
       branch before this change.
+      Evidence: the manifest equality and version-above-main cases in `check.test.ts` pass at 0.67.0; the second failed before the bump.
 - [x] AC-07: The reference holds none of the retired sentences, and S-73, S-79 and S-83 stand as they were
       before this feature.
       Evidence: the retired-sentence, session hygiene and session context cases in `check.test.ts` pass without an edit to their expectations.
@@ -318,7 +319,8 @@ none was started, and T7 to T11 replace them.
       Evidence: `bun test tests/vh-adlc/check.test.ts` at the T8 change: 134 pass, 1 fail. The failure is the version case that T10 addresses; every T7 case passes. Docs impact: the only candidates are earlier feature documents, left as they are; the concept page and guide change in T9.
 - [x] T9 `docs/concepts/orchestration.md`, `docs/user-guides/orchestrating-sessions.md`, `tests/vh-adlc/check.test.ts` - the points Design lists in the pages' own words, with the pinned `## Status passes` section updated in the same commit; the guide cases of `check.test.ts` pass (AC-05)
       Evidence: `bun test tests/vh-adlc/check.test.ts` at the T9 change: 134 pass, 1 fail, the version case that T10 addresses; the pinned guide cases pass.
-- [ ] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - all three at the next minor version above `origin/main`; `bun test tests/vh-adlc/check.test.ts` passes (AC-06)
+- [x] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - all three at the next minor version above `origin/main`; `bun test tests/vh-adlc/check.test.ts` passes (AC-06)
+      Evidence: all three manifests at 0.67.0, one minor above 0.66.0 on `origin/main`; `bun test tests/vh-adlc/check.test.ts`: 135 pass, 0 fail.
 - [ ] T11 `docs/specs/orchestration-relay-and-stop-rules.md` - record a run of every test file that reads an edited file, found with `grep -rlE "orchestrate\.md|authority\.md|orchestration\.md|orchestrating-sessions" tests/vh-adlc --include='*.test.ts'`, `check.test.ts`, `direct-operation-compatibility.test.ts`, `clean-siblings.test.ts`, `criterion-verdict-review.test.ts`, `orchestration-goal-no-progress.test.ts` and `proportional-review.test.ts` among them; no failure that the merge base does not have (AC-01 to AC-07)
 
 ## Open Questions
