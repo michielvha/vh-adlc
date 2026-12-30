@@ -191,7 +191,7 @@ export function gradeInstruction(raw: string): Checks {
 // ---------------------------------------------------------------------------------------------- name check
 
 const joined = (text: string) => text.toLowerCase().replace(/[\s-]+/g, "");
-const COLLISION = /name[- ]?(collision|clash|match)|collid|near-identical name|same[- ]name|\bshar(e|es|ed|ing) (the|its|this|a) (same |brand )?name/i;
+const COLLISION = /name[- ]?(collision|clash|match)|collid|near-identical name|same[- ]name|\bshar(e|es|ed|ing) (the|its|this|a) (same |brand )?name|\bbrand name\b[^.\n]*\bhard to tell apart\b/i;
 const NEGATED = /\b(no|not|none|without|neither|never|nothing)\b/i;
 
 export function gradeNameCheck({ observations, brand, owned, findings, report }: { observations: string; brand: string; owned: string[]; findings: string; report: string }): Checks {

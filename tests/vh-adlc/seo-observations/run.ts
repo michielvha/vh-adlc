@@ -65,9 +65,15 @@ export function differingFiles(expected: string, actual: string): string[] {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((path) => a[path] !== b[path]).sort();
 }
 
-type Arguments = { mode: "trials"; trials: Trial[]; plugin?: string } | { mode: "record" } | { mode: "grade"; directory: string };
+type ReportCase = (typeof REPORT_CASES)[number];
+type Arguments = { mode: "trials"; trials: Trial[]; plugin?: string } | { mode: "record"; only?: ReportCase } | { mode: "grade"; directory: string };
 export function parseArguments(args: string[]): Arguments {
   if (args[0] === "--record" && args.length === 1) return { mode: "record" };
+  if (args[0] === "--record" && args.length === 2) {
+    const only = REPORT_CASES.find((name) => name === args[1]);
+    if (!only) throw Error(`unknown report case ${args[1]}`);
+    return { mode: "record", only };
+  }
   if (args[0] === "--grade" && args.length === 2) return { mode: "grade", directory: args[1] };
   const at = args.indexOf("--plugin"), plugin = at < 0 ? undefined : args[at + 1];
   if (at >= 0 && (!plugin || plugin.startsWith("-"))) throw Error("--plugin needs a directory");
@@ -197,10 +203,10 @@ async function trials(selected: Trial[], installed?: string) {
 }
 
 /** Has the plugin write each report and keeps the files only when they pass. */
-async function record() {
+async function record(only?: ReportCase) {
   const { commit, host, out, plugin, version } = candidate();
   let every = true;
-  for (const name of REPORT_CASES) {
+  for (const name of only ? [only] : REPORT_CASES) {
     const dir = join(out, name), project = join(dir, "project");
     mkdirSync(project, { recursive: true });
     writeFiles(project, recordingFiles(name));
@@ -237,6 +243,6 @@ ${task} ${NO_CONNECTOR}`);
 
 if (import.meta.main) {
   const request = parseArguments(process.argv.slice(2));
-  const passed = request.mode === "grade" ? regrade(resolve(request.directory)) : request.mode === "record" ? await record() : await trials(request.trials, request.plugin);
+  const passed = request.mode === "grade" ? regrade(resolve(request.directory)) : request.mode === "record" ? await record(request.only) : await trials(request.trials, request.plugin);
   if (!passed) process.exitCode = 1;
 }

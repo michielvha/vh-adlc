@@ -42,6 +42,7 @@ describe("arguments", () => {
     expect(parseArguments(["search", "--plugin", "/installed"])).toEqual({ mode: "trials", trials: ["search"], plugin: "/installed" });
     expect(parseArguments(["--grade", "/kept"])).toEqual({ mode: "grade", directory: "/kept" });
     expect(parseArguments(["--record"])).toEqual({ mode: "record" });
+    expect(parseArguments(["--record", "ready"])).toEqual({ mode: "record", only: "ready" });
   });
 
   test("an unknown trial, an option without its value and a mixed mode are refused", () => {
