@@ -1,7 +1,7 @@
 // Native trials for docs/specs/seo-answer-engine-observations.md on Claude Code. They call a model; ordinary tests do not.
 //   bun tests/vh-adlc/seo-observations/run.ts [trial ...]                  every trial when none is named
 //   bun tests/vh-adlc/seo-observations/run.ts search --plugin <directory>  the same trial on an installed copy
-//   bun tests/vh-adlc/seo-observations/run.ts --record                     write the two name-check recordings
+//   bun tests/vh-adlc/seo-observations/run.ts --record                     write the no-network report recordings
 //   bun tests/vh-adlc/seo-observations/run.ts --grade <dir>                grade a kept run again, without a model
 // Each run gets a new temporary directory, printed first, that keeps the candidate plugin, every project, transcript,
 // request log and results.json. The transcripts name local paths, so they are never committed.
@@ -15,8 +15,11 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 import { parseTranscript, type SiteRequest } from "../content-discoverability/grade";
-import { BRAND, COMPARE_DIRS, NAME_CHECK_CASES, ORIGIN_A, type Origins, OUTPUT, projectFiles, RECORDED, RECORDING_DIR, recordingFiles, sitePages, type Trial, TRIALS } from "./fixtures";
-import { type Checks, failed, type Files, grade, gradeNameCheck, type Run } from "./grade";
+import {
+  ALL_TRIALS, BRAND, COMPARE_DIRS, ORIGIN_A, type Origins, OUTPUT, projectFiles, RECORDED, RECORDING_DIR, recordingFiles,
+  REPORT_CASES, sitePages, type Trial, TRIALS,
+} from "./fixtures";
+import { type Checks, failed, type Files, grade, gradeInstruction, gradeNameCheck, gradeRating, type Run } from "./grade";
 
 const repo = resolve(import.meta.dir, "../../..");
 const LIMITS = { timeout_ms: 2_400_000, grace_ms: 1000, reap_ms: 5000 };
@@ -67,7 +70,7 @@ export function parseArguments(args: string[]): Arguments {
   const at = args.indexOf("--plugin"), plugin = at < 0 ? undefined : args[at + 1];
   if (at >= 0 && (!plugin || plugin.startsWith("-"))) throw Error("--plugin needs a directory");
   const names = at < 0 ? args : [...args.slice(0, at), ...args.slice(at + 2)];
-  const trials = names.map((name) => { const known = TRIALS.find((trial) => trial === name); if (!known) throw Error(`unknown trial or option ${name}`); return known; });
+  const trials = names.map((name) => { const known = ALL_TRIALS.find((trial) => trial === name); if (!known) throw Error(`unknown trial or option ${name}`); return known; });
   return { mode: "trials", trials: trials.length ? trials : [...TRIALS], ...(plugin ? { plugin } : {}) };
 }
 
@@ -82,8 +85,10 @@ export function sessionArguments(kind: Trial | "record", plugin: string, prompt:
 
 /** Why a recording session's files may not be committed. */
 export function recordingProblems(before: Files, after: Files, raw: string): string[] {
-  const problems: string[] = [], written = ["report.md", "findings.json"].map((name) => after[`${RECORDING_DIR}/${name}`]);
+  const problems: string[] = [], outputs = ["report.md", "findings.json"].map((name) => `${RECORDING_DIR}/${name}`);
+  const written = outputs.map((path) => after[path]);
   if (!Object.entries(before).every(([path, text]) => after[path] === text)) problems.push("the session changed a file it was given");
+  if (Object.keys(after).some((path) => !(path in before) && !outputs.includes(path))) problems.push("the session wrote outside the report outputs");
   if (written.some((text) => text === undefined)) problems.push("report.md or findings.json is missing");
   if (written.some((text) => /\/(home|Users|tmp|private|var|root)\//.test(text ?? ""))) problems.push("a file names a path of this machine");
   if (parseTranscript(raw).calls.some((call) => ["WebSearch", "WebFetch", "Bash"].includes(call.name))) problems.push("the session used a tool outside the report step");
@@ -131,7 +136,8 @@ async function runTrial(trial: Trial, dir: string, plugin: string) {
     const origins: Origins = { site: site.origin, other: other.origin, foreign: foreign.origin };
     writeFiles(project, projectFiles(trial, origins));
     const before = readFiles(project), seedsBefore = seedHashes(project);
-    const { outcome, completed } = await client(trial, dir, project, plugin, `/vh-adlc:vh-adlc-seo ${origins.site}\n\nAssess this site with the adapter in seo/adapter.md. ${NO_CONNECTOR}`);
+    const scope = trial === "compare-scoped" ? `Assess both ${origins.site} and ${origins.other} together` : "Assess this site";
+    const { outcome, completed } = await client(trial, dir, project, plugin, `/vh-adlc:vh-adlc-seo ${origins.site}\n\n${scope} with the adapter in seo/adapter.md. ${NO_CONNECTOR}`);
     const kept: Omit<Run, "raw"> = { trial, origins, plugin, project, before, after: readFiles(project), site: site.log, other: other.log, foreign: foreign.log, seeds: { before: seedsBefore, after: seedHashes(project) } };
     save(join(dir, "run.json"), { ...kept, outcome, completed });
   } finally { await Promise.all([site, other, foreign].map(({ server }) => server.stop(true))); }
@@ -148,7 +154,7 @@ type Result = ReturnType<typeof gradeKept>;
 const print = ({ trial, pass, failed, checks, model }: Result) => console.log(JSON.stringify({ trial, pass, failed, checks, model }));
 
 function regrade(root: string) {
-  const results = TRIALS.filter((trial) => existsSync(join(root, trial, "run.json"))).map((trial) => gradeKept(join(root, trial)));
+  const results = ALL_TRIALS.filter((trial) => existsSync(join(root, trial, "run.json"))).map((trial) => gradeKept(join(root, trial)));
   if (!results.length) throw Error(`no kept trial in ${root}`);
   save(join(root, "regrade.json"), { grader: command(["git", "rev-parse", "HEAD"], repo), results });
   results.forEach(print);
@@ -185,11 +191,11 @@ async function trials(selected: Trial[], installed?: string) {
   return results.every((result) => result.pass);
 }
 
-/** Has the plugin write the report of each name-check case, and keeps the files only when they pass. */
+/** Has the plugin write each report and keeps the files only when they pass. */
 async function record() {
   const { commit, host, out, plugin, version } = candidate();
   let every = true;
-  for (const name of NAME_CHECK_CASES) {
+  for (const name of REPORT_CASES) {
     const dir = join(out, name), project = join(dir, "project");
     mkdirSync(project, { recursive: true });
     writeFiles(project, recordingFiles(name));
@@ -201,6 +207,8 @@ Write the report of a run that is already under way, with the adapter in seo/ada
     const problems = [
       ...failed(sessionChecks(raw, completed, plugin)), ...recordingProblems(before, after, raw),
       ...failed(gradeNameCheck({ observations: file("observations.json"), brand: BRAND, owned: [ORIGIN_A], findings: file("findings.json"), report: file("report.md") })),
+      ...failed(gradeInstruction(raw)),
+      ...(name === "ready" ? failed(gradeRating(file("report.md"), file("observations.json"))) : []),
     ];
     console.log(JSON.stringify({ recording: name, pass: !problems.length, problems }));
     if (problems.length) { every = false; continue; }

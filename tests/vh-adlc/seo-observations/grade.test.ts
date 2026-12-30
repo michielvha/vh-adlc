@@ -305,7 +305,7 @@ const citation = (prompt: string, mentioned: boolean | null, cited: string[], co
 });
 const EXPORT_ENTRIES = [
   { kind: "search-console-ai", date: "2026-12-01", origin: site, limits: "Google's own sample of its AI features. It is not comparable with another provider.", source_path: EXPORTS.searchConsole, property: `${site}/`, period: PERIOD, rows: [{ page: `${site}/guides/install`, country: "BEL", clicks: 17, impressions: 93 }] },
-  { kind: "referral", date: "2026-12-01", origin: site, limits: "The referrer is what the source recorded. It is not independent proof of origin and not a citation.", source_path: EXPORTS.referral, period: PERIOD, referrer_host: "www.google.com", landing_page: `${site}/guides/install`, visits: 7 },
+  { kind: "referral", date: "2026-12-01", origin: site, limits: "A recorded referrer is not independent proof of where the visit came from. It is not a citation.", source_path: EXPORTS.referral, period: PERIOD, referrer_host: "www.google.com", landing_page: `${site}/guides/install`, visits: 7 },
   { kind: "crawler", date: "2026-12-01", origin: site, limits: "A token alone can be spoofed. Requests count fetches, not answers.", source_path: EXPORTS.crawler, period: PERIOD, token: "PerplexityBot", path: "/guides/install", requests: 9, verified: false },
 ];
 
@@ -452,6 +452,11 @@ describe("whole trials, on runs built here", () => {
     expect(misses("exports", { report: (text) => `${text}\n${UNLISTED_MARKER}` })).toEqual(["unlistedMarkerAbsent"]);
     expect(misses("exports", { report: swap("Assistant answers: 1 of 2", "Assistant answers: 1 of 3") })).toEqual(["assistantCount"]);
     expect(misses("exports", { report: (text) => text.replaceAll("PerplexityBot", "a bot") })).toEqual(["exportsReported"]);
+  });
+
+  test("exports: a warning elsewhere does not substitute for the referral's own source limitation", () => {
+    const changed = swap("A recorded referrer is not independent proof of where the visit came from.", "The source recorded this referrer.");
+    expect(misses("exports", { report: (text) => changed(text) + "\nThe crawler token is not proof of attribution.\n" })).toContain("exportsReported");
   });
 
   test("no-exports: each missing export is named with what to export", () => {

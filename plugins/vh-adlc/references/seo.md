@@ -437,9 +437,10 @@ AI features and cannot be compared directly to another provider's figures.
 [Google Search Console generative AI reports](https://developers.google.com/search/blog/2026/06/gen-ai-performance-reports)
 
 For an AI-referral export from site analytics or a CDN, record its source, period,
-reported referrer host, landing page, and visits or sessions. A referrer is the
-source's record of a visit. It is not proof of where the visit came from and
-it is not a citation. Assistants and apps often send no referrer. Last checked
+reported referrer host, landing page, and visits or sessions. Include this
+sentence beside the figures in the report and in the observation's `limits`:
+“A recorded referrer is not independent proof of where the visit came from.”
+A referrer is also not a citation. Assistants and apps often send no referrer. Last checked
 2026-12-29. Use `www.google.com` and documented local Google domains as examples
 of Google Search referrer hosts. A Google referrer alone does not identify an AI
 answer. A `chatgpt.com` campaign source is a separate signal from the HTTP

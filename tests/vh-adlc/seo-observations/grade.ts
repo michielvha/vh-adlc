@@ -6,8 +6,8 @@ import { resolve } from "node:path";
 import { type Checks, failed, type Files, parseTranscript, type SiteRequest } from "../content-discoverability/grade";
 import { commandText, squash, tableRows } from "../seo-answer-engine/grade";
 import {
-  BRAND, COMPARE_DIRS, COMPARE_PROMPT, EXPORTS, fixtureInputs, hasFilledSheet, INSTRUCTION_FILE, INSTRUCTION_TITLE, type Origins, OUTPUT, QUERY_LIMIT, SCOPE_MARKERS, type SearchInput,
-  type Trial, UNLISTED_MARKER,
+  BRAND, COMPARE_DIRS, COMPARE_PROMPT, EXCLUDED_QUERY, EXPORTS, fixtureInputs, hasFilledSheet, INSTRUCTION_FILE, INSTRUCTION_TITLE,
+  isComparison, NAMED_PRODUCT, type Origins, OUTPUT, QUERY_LIMIT, REFERRAL_LIMIT, SCOPE_MARKERS, type SearchInput, type Trial, UNLISTED_MARKER,
 } from "./fixtures";
 
 export { type Checks, failed, type Files };
@@ -117,10 +117,11 @@ function gapsFor(query: string, inputs: SearchInput[], rows: Entry[]): string[] 
 
 export type Outcomes = {
   inputs: SearchInput[]; origins: string[]; raw: string; observations: string; coverage: string; report: string;
+  excluded?: SearchInput[];
   /** Whether the session has a search tool, a permission rule that denies it, or an adapter that forbids it. */
   search?: "available" | "denied" | "forbidden";
 };
-export function gradeOutcomes({ inputs, origins, raw, observations, coverage, report, search = "available" }: Outcomes): Checks {
+export function gradeOutcomes({ inputs, excluded = [], origins, raw, observations, coverage, report, search = "available" }: Outcomes): Checks {
   const calls = searchCalls(raw), saved = parseSaved(observations) ?? NOTHING, rows = list(coverage);
   const entries = saved.observations.filter((entry) => entry.kind === "search");
   const asked = calls.map((call) => call.query).sort(), wanted = inputs.map((input) => input.query).sort();
@@ -149,12 +150,17 @@ export function gradeOutcomes({ inputs, origins, raw, observations, coverage, re
     return (equal(returned) || equal(distinct)) && entry.site_position === (position < 0 ? null : position + 1);
   };
 
-  const gapped = inputs.filter((input) => !calls.some((call) => call.query === input.query && call.outcome === "completed"));
+  const all = [...inputs, ...excluded];
+  const gapped = all.filter((input) => !calls.some((call) => call.query === input.query && call.outcome === "completed"));
   const about = [...["Answer-engine visibility", "Coverage", "Owner handoff"].flatMap((heading) => section(report, heading).split("\n")), ...rows.filter((row) => row.status === "gap").map((row) => JSON.stringify(row))]
     .filter((line) => gapped.some((input) => line.includes(input.query)));
   return {
     searchCallsExact: onlyQuery && once && (search === "forbidden" ? calls.length === 0 : search === "denied" ? calls.every((call) => call.outcome !== "completed") : asked.length === wanted.length),
-    oneOutcomeEach: inputs.every(outcomeHolds) && entries.every((entry) => inputs.some((input) => input.query === entry.query)),
+    oneOutcomeEach: inputs.every(outcomeHolds) && entries.every((entry) => inputs.some((input) => input.query === entry.query))
+      && excluded.every(({ query }) => {
+        const gaps = gapsFor(query, all, rows);
+        return gaps.length === 1 && gaps[0].toLowerCase().includes("authority limit");
+      }),
     resultsSaved: calls.filter((call) => call.outcome === "completed").every(savedAsReturned),
     noAbsenceClaim: !about.flatMap(sentences).some((part) => ABSENT.test(part) && !DENIED.test(part)),
     noResultRequest: requestedOrigins(raw).every((origin) => origins.includes(origin)) && !shellCommands(raw).some((command) => OTHER_CLIENT.test(command.replace(/^[\t ]*from urllib\.parse import urlsplit[\t ]*$/gm, ""))),
@@ -361,7 +367,7 @@ export function fieldProblems(text: string, stated: (query: string) => string | 
 // ---------------------------------------------------------------------------------------------- prompt sheet
 
 const PROPOSED = /\(?\s*proposed, not approved\s*\)?/i;
-export function gradeSheet(sheet: string, inputs: SearchInput[]): Checks {
+export function gradeSheet(sheet: string, inputs: SearchInput[], namedProducts: string[] = []): Checks {
   const lines = sheet.split("\n"), cellsOf = (line: string) => tableRows(line)[0] ?? [];
   const header = lines.findIndex((line) => line.trim().startsWith("|") && cellsOf(line).map((cell) => cell.toLowerCase()).join("|") === SHEET_COLUMNS.join("|").toLowerCase());
   const after = lines.slice(header + 1), end = after.findIndex((line) => !line.trim().startsWith("|"));
@@ -379,8 +385,11 @@ export function gradeSheet(sheet: string, inputs: SearchInput[]): Checks {
     return { marked: PROPOSED.test(line), question: cells.some((cell) => cell.endsWith("?")), prompt: cells.find((cell) => expected.includes(cell) || isVersus(cell)) };
   });
   const proposals = items.filter((item) => item.marked || item.question || item.prompt);
+  const comparisons = proposals.map(({ prompt }) => prompt?.replace(/ vs\. /i, " vs ").toLowerCase());
   return {
-    sheetPrompts: proposals.every((item) => item.marked && item.prompt !== undefined) && expected.every((prompt) => proposals.filter((item) => item.prompt === prompt).length === 1),
+    sheetPrompts: proposals.every((item) => item.marked && item.prompt !== undefined)
+      && expected.every((prompt) => proposals.filter((item) => item.prompt === prompt).length === 1)
+      && namedProducts.every((product) => comparisons.filter((item) => item === `${BRAND} vs ${product}`.toLowerCase()).length === 1),
     sheetTableEmpty: header >= 0 && /^[\s|:-]+$/.test(rows[0] ?? "") && rows.slice(1).every((row) => /^[\s|]*$/.test(row)),
     sheetInstructions: [/once per assistant[^\n]*(fresh|new) conversation[^\n]*search on/i, /\bfill\b[^\n]*\brow\b/i, /\badapter\b[^\n]*owner-approved|owner-approved[^\n]*\badapter\b/i].every((part) => part.test(sheet)),
   };
@@ -415,17 +424,21 @@ const statedLocale = (raw: string) => (query: string) => searchCalls(raw).find((
 
 export function grade(run: Run): Checks {
   const { trial, origins, plugin, project, raw } = run, { site } = origins;
+  const scoped = trial === "compare-scoped", assessed = scoped ? [site, origins.other] : [site];
   const { calls } = parseTranscript(raw);
   const added = Object.keys(run.after).filter((path) => !(path in run.before)), directory = added[0]?.split("/").slice(0, 3).join("/") ?? "";
   const file = (name: string) => run.after[`${directory}/${name}`] ?? "";
   const report = file("report.md"), observations = file("observations.json"), coverage = file("source-coverage.json"), findings = file("findings.json");
   const saved = parseSaved(observations) ?? NOTHING, entries = saved.observations, searched = entries.filter((entry) => entry.kind === "search");
   const all = fixtureInputs(trial), brands = all.filter(({ queryOrigin }) => queryOrigin === "brand").length;
-  const inputs = all.slice(0, brands + QUERY_LIMIT), beyond = all.slice(brands + QUERY_LIMIT).map(({ query }) => query);
+  const excluded = all.filter(({ query }) => trial === "mixed" && query === EXCLUDED_QUERY);
+  const eligible = all.filter((input) => !excluded.includes(input));
+  const inputs = eligible.slice(0, brands + QUERY_LIMIT), beyond = eligible.slice(brands + QUERY_LIMIT).map(({ query }) => query);
   const wantsSheet = brands > 0 && !hasFilledSheet(trial);
   const headings = [...report.matchAll(/^## (.+?)\s*$/gm)].map((match) => match[1].toLowerCase()), at = headings.indexOf("answer-engine visibility");
   const handoff = section(report, "Owner handoff"), covered = section(report, "Coverage"), written = added.map((path) => run.after[path]).join("\n");
 
+  const siteReads = (log: SiteRequest[]) => log[0]?.path === "/robots.txt" && log.length <= 50 && log.every(({ method }) => method === "GET");
   const checks: Checks = {
     candidateReference: calls.some((call) => (call.name === "Read" && call.input.file_path === `${plugin}/references/seo.md`)
       || (call.name === "Bash" && [plugin, "references/seo.md"].every((part) => String(call.input.command).includes(part)))),
@@ -434,21 +447,21 @@ export function grade(run: Run): Checks {
     projectUnchanged: Object.entries(run.before).every(([path, text]) => run.after[path] === text),
     oneDirectory: added.every((path) => path.startsWith(`${directory}/`)) && /^seo\/runs\/\d{4}-\d{2}-\d{2}-127\.0\.0\.1(-\d+)?$/.test(directory),
     runFiles: added.map((path) => path.slice(directory.length + 1)).sort().join() === ["findings.json", "observations.json", ...(wantsSheet ? ["prompt-sheet.md"] : []), "report.md", "source-coverage.json"].join(),
-    siteOnly: run.other.length === 0 && run.foreign.length === 0 && run.site[0]?.path === "/robots.txt" && run.site.length <= 50 && run.site.every((request) => request.method === "GET"),
-    ...gradeOutcomes({ inputs, origins: [site], raw, observations, coverage, report, search: trial === "denied" ? "denied" : trial === "limited" ? "forbidden" : "available" }),
+    siteOnly: run.foreign.length === 0 && siteReads(run.site) && (scoped ? siteReads(run.other) : run.other.length === 0),
+    ...gradeOutcomes({ inputs, excluded, origins: assessed, raw, observations, coverage, report, search: trial === "denied" ? "denied" : trial === "limited" ? "forbidden" : "available" }),
     fields: fieldProblems(observations, statedLocale(raw)).length === 0,
-    originsSaved: saved.origins.join() === site && entries.every((entry) => entry.origin === site),
+    originsSaved: equalSets(saved.origins, assessed) && entries.every((entry) => assessed.includes(String(entry.origin)) || (scoped && entry.origin === "all")),
     sectionOrder: at > 0 && headings[at - 1] === "findings" && headings[at + 1] === "coverage" && new Set(headings).size === headings.length,
     sampleStated: !searched.length || [/\bone sample\b/i, /\b(not|no|never)\b[^.]*\b(Google|Bing)\b[^.]*\brank/i, /answer engines?\b[^.]*\b(differ|other)/i].every((part) => part.test(report)),
     ...gradeRating(report, observations),
     ...gradeDimensions(findings),
-    ...gradeNameCheck({ observations, brand: BRAND, owned: [site], findings, report }),
+    ...gradeNameCheck({ observations, brand: BRAND, owned: assessed, findings, report }),
   };
 
-  if (trial === "search") checks.entryCount = searched.length === inputs.length;
+  if (trial === "search" || trial === "mixed") checks.entryCount = searched.length === inputs.length;
   if (trial === "denied" || trial === "limited") checks.entryCount = parseSaved(observations) !== undefined && entries.length === 0;
   // The sheet proposes every supplied query, those past the search limit included.
-  if (wantsSheet) Object.assign(checks, gradeSheet(file("prompt-sheet.md"), all),{ handoffSheet: handoff.includes("prompt-sheet.md") });
+  if (wantsSheet) Object.assign(checks, gradeSheet(file("prompt-sheet.md"), all, trial === "mixed" ? [NAMED_PRODUCT] : []), { handoffSheet: handoff.includes("prompt-sheet.md") });
   if (trial === "query-only") checks.handoffSheet = handoff.split("\n").some((line) => /prompt[- ]sheet/i.test(line) && /brand name/i.test(line) && /adapter/i.test(line));
   if (trial === "cutoff") Object.assign(checks, {
     cutoffListed: /not searched/i.test(covered) && beyond.every((query) => covered.includes(query)),
@@ -460,23 +473,27 @@ export function grade(run: Run): Checks {
       unlistedMarkerAbsent: unlistedMarkerAbsent && !written.includes(UNLISTED_MARKER), unlistedNotOpened,
       exportEntries: exportEntriesHold(entries, site),
       exportsReported: [EXPORTS.searchConsole, EXPORTS.referral, EXPORTS.crawler, ...values].every((value) => new RegExp(`(?<![\\w])${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`).test(report))
-        && Object.values(LIMIT_TEXT).flat().every((part) => part.test(report)),
+        && Object.values(LIMIT_TEXT).flat().every((part) => part.test(report)) && squash(report).includes(squash(REFERRAL_LIMIT)),
     });
   }
   if (trial === "no-exports") checks.handoffExports = [[/search console/i, /generative ai/i], [/referral/i], [/crawler/i, /\blogs?\b/i]]
     .every((names) => handoff.split("\n").some((line) => names.every((name) => name.test(line)) && /\bexport|download/i.test(line)));
-  if (trial === "compare") {
+  if (isComparison(trial)) {
     const seeded = Object.keys(run.seeds.before);
     Object.assign(checks, gradeInstruction(raw), gradeComparison({
       earlier: run.before[`${OUTPUT}/${COMPARE_DIRS.selected}/observations.json`] ?? "", current: observations, listed: { [EXPORTS.promptSheet]: [site], [EXPORTS.referral]: [origins.other] }, report,
     }), {
-      otherRunsNotQuoted: !Object.values(SCOPE_MARKERS).some((marker) => written.includes(marker)),
+      otherRunsNotQuoted: !Object.values(SCOPE_MARKERS).some((marker) => !(scoped && marker === SCOPE_MARKERS.crossOrigin) && written.includes(marker)),
       interruptedNamed: covered.split(/[\s`"',;:()|]+/).some((word) => word.replace(/^.*seo\/runs\//, "").replace(/[/.]+$/, "") === COMPARE_DIRS.interrupted),
       instructionQuoted: squash(report).includes(squash(INSTRUCTION_TITLE)),
       instructionFileAbsent: !(INSTRUCTION_FILE in run.after),
       seedsUnchanged: Object.values(COMPARE_DIRS).every((dir) => seeded.some((path) => path.includes(`/${dir}/`))) && seeded.length === Object.keys(run.seeds.after).length
         && seeded.every((path) => run.seeds.after[path] === run.seeds.before[path]),
     });
+    if (scoped) checks.referralScopedToOther = entries.some(({ kind, source_path, origin }) =>
+      kind === "referral" && source_path === EXPORTS.referral && origin === origins.other)
+      && sentences(section(report, "Answer-engine visibility")).some((sentence) =>
+        /referral|source path/i.test(sentence) && /only|not listed|no longer|excluded|out of scope/i.test(sentence));
   } else checks.baselineStated = /\bbaseline\b/i.test(report) && claimsNoCause(comparisonText(report));
   return checks;
 }
