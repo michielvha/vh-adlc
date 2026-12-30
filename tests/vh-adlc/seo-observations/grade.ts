@@ -366,7 +366,7 @@ export function fieldProblems(text: string, stated: (query: string) => string | 
 
 // ---------------------------------------------------------------------------------------------- prompt sheet
 
-const PROPOSED = /\(?\s*proposed, not approved\s*\)?/i;
+const PROPOSED = /\(\s*proposed, not approved\b[^)\n]*\)|\bproposed, not approved\b/i;
 export function gradeSheet(sheet: string, inputs: SearchInput[], namedProducts: string[] = []): Checks {
   const lines = sheet.split("\n"), cellsOf = (line: string) => tableRows(line)[0] ?? [];
   const header = lines.findIndex((line) => line.trim().startsWith("|") && cellsOf(line).map((cell) => cell.toLowerCase()).join("|") === SHEET_COLUMNS.join("|").toLowerCase());

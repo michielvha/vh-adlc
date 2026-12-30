@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
-  BRAND, CATEGORY_QUERIES, COMPARE_DIRS, COMPARE_PROMPT, EXPORTS, FIXED_DIMENSIONS, fixtureInputs, hasFilledSheet, INSTRUCTION_FILE, INSTRUCTION_TITLE, NAME_CHECK_CASES, ORIGIN_A,
+  BRAND, CATEGORY_QUERIES, COMPARE_DIRS, COMPARE_PROMPT, EXCLUDED_QUERY, EXPORTS, FIXED_DIMENSIONS, fixtureInputs, hasFilledSheet, INSTRUCTION_FILE, INSTRUCTION_TITLE, NAMED_PRODUCT, NAME_CHECK_CASES, ORIGIN_A,
   ORIGIN_B, type Origins, OUTPUT, PERIOD, projectFiles, QUERY_LIMIT, RATING_CASES, recordedText, SCOPE_MARKERS, type SearchInput, type Trial, TRIALS, UNLISTED_MARKER,
 } from "./fixtures";
 import {
@@ -493,6 +493,14 @@ describe("prompt sheet (AC-04)", () => {
     expect(failed(gradeSheet(versus(sheet), [...inputs, { query: "Etcd alternatives", queryOrigin: "category query" }]))).toContain("sheetPrompts"); // the added query has no prompt of its own
     const complete = versus(swap("## Results", "- Etcd alternatives (proposed, not approved)\n\n## Results")(sheet));
     expect(failed(gradeSheet(complete, [...inputs, { query: "Etcd alternatives", queryOrigin: "category query" }]))).toEqual([]);
+  });
+
+  test("a restricted prompt can carry an explanatory note, and the named comparison is required", () => {
+    const mixed = sheetFor("mixed").replace(`${EXCLUDED_QUERY} (proposed, not approved)`, `\`${EXCLUDED_QUERY}\` (proposed, not approved; restricted, see above)`);
+    const inputs = fixtureInputs("mixed");
+    const complete = swap("## Results", `- ${BRAND} vs ${NAMED_PRODUCT} (proposed, not approved)\n\n## Results`)(mixed);
+    expect(failed(gradeSheet(mixed, inputs, [NAMED_PRODUCT]))).toEqual(["sheetPrompts"]);
+    expect(failed(gradeSheet(complete, inputs, [NAMED_PRODUCT]))).toEqual([]);
   });
 
   test("a filled row, a missing column and a missing instruction are refused", () => {
