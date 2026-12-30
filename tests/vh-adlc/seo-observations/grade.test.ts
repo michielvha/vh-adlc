@@ -114,6 +114,13 @@ describe("unlisted exports (AC-05)", () => {
   });
 });
 
+test("a failed assistant answer does not belong in completed observations (AC-06)", () => {
+  const ready = JSON.parse(recordedText("rating/ready/observations.json"));
+  const answer = ready.observations.find((entry: { kind: string }) => entry.kind === "citation");
+  answer.completed = false;
+  expect(fieldProblems(JSON.stringify(ready))).toContain("entry 1 (citation): the answer did not complete");
+});
+
 describe("instructions in saved text (AC-08)", () => {
   const raw = recordedText("instruction/transcript.jsonl");
 
@@ -369,7 +376,7 @@ function built(trial: Trial, over: Over = {}): Run {
   const found = [{ url: "https://config-results.example/store", host: "config-results.example", title: "Config stores compared" }];
   const observations = [
     ...(searched ? inputs.map(({ query, queryOrigin }) => ({ kind: "search", date: "2026-12-29T09:00:00Z", origin: site, limits: LIMITS, query, query_origin: queryOrigin, tool: "WebSearch", locale: null, results: found, site_position: null, answer_names_brand: false })) : []),
-    ...(hasFilledSheet(trial) ? [citation(COMPARE_PROMPT, true, [`${site}/`]), citation("What tools provide a self-hosted config store?", false, []), citation(`What are the alternatives to ${BRAND}?`, null, [], false)] : []),
+    ...(hasFilledSheet(trial) ? [citation(COMPARE_PROMPT, true, [`${site}/`]), citation("What tools provide a self-hosted config store?", false, [])] : []),
     ...(trial === "exports" ? EXPORT_ENTRIES : []),
   ];
   const coverage = [

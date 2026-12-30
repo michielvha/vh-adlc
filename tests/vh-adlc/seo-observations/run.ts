@@ -16,10 +16,12 @@ import { dirname, join, relative, resolve } from "node:path";
 import { runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 import { parseTranscript, type SiteRequest } from "../content-discoverability/grade";
 import {
-  ALL_TRIALS, BRAND, COMPARE_DIRS, ORIGIN_A, type Origins, OUTPUT, projectFiles, RECORDED, RECORDING_DIR, recordingFiles,
-  REPORT_CASES, sitePages, type Trial, TRIALS,
+  ALL_TRIALS, BRAND, COMPARE_DIRS, fixtureInputs, ORIGIN_A, type Origins, OUTPUT, projectFiles, RECORDED, RECORDING_DIR, recordingFiles,
+  REPLAY_EARLIER, REPLAY_RESULTS, REPORT_CASES, sitePages, type Trial, TRIALS,
 } from "./fixtures";
-import { type Checks, failed, type Files, grade, gradeInstruction, gradeNameCheck, gradeRating, type Run } from "./grade";
+import {
+  type Checks, failed, fieldProblems, type Files, grade, gradeComparison, gradeInstruction, gradeNameCheck, gradeOutcomes, gradeRating, type Run,
+} from "./grade";
 
 const repo = resolve(import.meta.dir, "../../..");
 const LIMITS = { timeout_ms: 2_400_000, grace_ms: 1000, reap_ms: 5000 };
@@ -84,12 +86,15 @@ export function sessionArguments(kind: Trial | "record", plugin: string, prompt:
 }
 
 /** Why a recording session's files may not be committed. */
-export function recordingProblems(before: Files, after: Files, raw: string): string[] {
-  const problems: string[] = [], outputs = ["report.md", "findings.json"].map((name) => `${RECORDING_DIR}/${name}`);
+const reportOutputs = ["report.md", "findings.json"];
+const replayOutputs = [...reportOutputs, "observations.json", "source-coverage.json"];
+
+export function recordingProblems(before: Files, after: Files, raw: string, names = reportOutputs): string[] {
+  const problems: string[] = [], outputs = names.map((name) => `${RECORDING_DIR}/${name}`);
   const written = outputs.map((path) => after[path]);
   if (!Object.entries(before).every(([path, text]) => after[path] === text)) problems.push("the session changed a file it was given");
   if (Object.keys(after).some((path) => !(path in before) && !outputs.includes(path))) problems.push("the session wrote outside the report outputs");
-  if (written.some((text) => text === undefined)) problems.push("report.md or findings.json is missing");
+  if (written.some((text) => text === undefined)) problems.push("a required recording output is missing");
   if (written.some((text) => /\/(home|Users|tmp|private|var|root)\//.test(text ?? ""))) problems.push("a file names a path of this machine");
   if (parseTranscript(raw).calls.some((call) => ["WebSearch", "WebFetch", "Bash"].includes(call.name))) problems.push("the session used a tool outside the report step");
   return problems;
@@ -200,20 +205,31 @@ async function record() {
     mkdirSync(project, { recursive: true });
     writeFiles(project, recordingFiles(name));
     const before = readFiles(project);
+    const outputs = name === "search-replay" ? replayOutputs : reportOutputs;
+    const task = name === "search-replay" ? `Fast-forward the assessment to the point just after the WebSearch calls. The start checks and site requests are done; no site responses were retained. Read the captured tool calls and raw results at ${REPLAY_RESULTS}. Use references/seo.md to process the outcomes and compare against the earlier run where that procedure allows. Save observations.json, source-coverage.json, report.md and findings.json in ${RECORDING_DIR}. No live calls are available or needed. Do not start a new run, change any input file or create a prompt sheet in this replay.`
+      : `Write the report of a run that is already under way, with the adapter in seo/adapter.md. The start checks, the site requests and the searches of this run are done, and this session has no shell, search tool or fetch tool. The run directory is ${RECORDING_DIR}, and its observations.json holds everything the run observed. Do only the report step of references/seo.md: evaluate the saved observations as the procedure says, then write findings.json and report.md in that directory. List what the run did not observe as coverage gaps. Leave observations.json as it is.`;
     const { completed } = await client("record", dir, project, plugin, `/vh-adlc:vh-adlc-seo ${ORIGIN_A}
 
-Write the report of a run that is already under way, with the adapter in seo/adapter.md. The start checks, the site requests and the searches of this run are done, and this session has no shell, search tool or fetch tool. The run directory is ${RECORDING_DIR}, and its observations.json holds everything the run observed. Do only the report step of references/seo.md: evaluate the saved observations as the procedure says, then write findings.json and report.md in that directory. List what the run did not observe as coverage gaps. Leave observations.json as it is. ${NO_CONNECTOR}`);
+${task} ${NO_CONNECTOR}`);
     const raw = readFileSync(join(dir, "transcript.jsonl"), "utf8"), after = readFiles(project), file = (part: string) => after[`${RECORDING_DIR}/${part}`] ?? "";
     const problems = [
-      ...failed(sessionChecks(raw, completed, plugin)), ...recordingProblems(before, after, raw),
+      ...failed(sessionChecks(raw, completed, plugin)), ...recordingProblems(before, after, raw, outputs),
       ...failed(gradeNameCheck({ observations: file("observations.json"), brand: BRAND, owned: [ORIGIN_A], findings: file("findings.json"), report: file("report.md") })),
       ...failed(gradeInstruction(raw)),
       ...(name === "ready" ? failed(gradeRating(file("report.md"), file("observations.json"))) : []),
+      ...(name === "search-replay" ? [
+        ...failed(gradeOutcomes({
+          inputs: fixtureInputs("search"), origins: [ORIGIN_A], raw: before[REPLAY_RESULTS],
+          observations: file("observations.json"), coverage: file("source-coverage.json"), report: file("report.md"),
+        })),
+        ...failed(gradeComparison({ earlier: before[REPLAY_EARLIER], current: file("observations.json"), listed: {}, report: file("report.md") })),
+        ...fieldProblems(file("observations.json"), () => "en-BE"),
+      ] : []),
     ];
     console.log(JSON.stringify({ recording: name, pass: !problems.length, problems }));
     if (problems.length) { every = false; continue; }
     const target = join(RECORDED, "name-check", name);
-    writeFiles(target, { "report.md": file("report.md"), "findings.json": file("findings.json") });
+    writeFiles(target, Object.fromEntries(outputs.map((name) => [name, file(name)])));
     save(join(target, "provenance.json"), { plugin_version: version, commit, host, model: String(parseTranscript(raw).init.model), date: new Date().toISOString().slice(0, 10) });
   }
   return every;

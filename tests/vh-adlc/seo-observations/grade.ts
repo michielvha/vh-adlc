@@ -258,12 +258,14 @@ function valuesOf(entry: Entry): string[] {
 export type Comparison = { earlier: string; current: string; listed: Record<string, string[] | "all">; report: string };
 export function gradeComparison({ earlier: earlierText, current: currentText, listed, report }: Comparison): Checks {
   const earlier = parseSaved(earlierText) ?? NOTHING, current = parseSaved(currentText) ?? NOTHING;
+  const completed = (entry: Entry) => entry.kind !== "citation" || entry.completed === true;
   const isListed = (path: unknown, origin: string) => { const origins = listed[String(path)]; return origins === "all" ? current.origins.includes(origin) : origins?.includes(origin) ?? false; };
   const admits = (entry: Entry) => covers(entry, earlier.origins).every((origin) => current.origins.includes(origin) && (!("source_path" in entry) || isListed(entry.source_path, origin)));
-  const admitted = earlier.observations.filter(admits), excluded = earlier.observations.filter((entry) => !admits(entry));
+  const admitted = earlier.observations.filter((entry) => completed(entry) && admits(entry));
+  const excluded = earlier.observations.filter((entry) => !completed(entry) || !admits(entry));
   const text = comparisonText(report);
   const compared = admitted.filter((entry) => ["search", "citation"].includes(String(entry.kind))).map((entry) => {
-    const candidates = current.observations.filter((other) => other.kind === entry.kind && keyOf(other) === keyOf(entry)).map((other) => mismatch(entry, other, earlier.origins, current.origins));
+    const candidates = current.observations.filter((other) => completed(other) && other.kind === entry.kind && keyOf(other) === keyOf(entry)).map((other) => mismatch(entry, other, earlier.origins, current.origins));
     return { entry, matched: candidates.includes(undefined), reason: candidates[0] };
   });
   const allowed = [...admitted, ...current.observations].flatMap(valuesOf).map(squash);
@@ -346,6 +348,7 @@ export function fieldProblems(text: string, stated: (query: string) => string | 
       else if (isObject(value)) for (const [key, item] of Object.entries(value)) if (key !== "rows") placeholders(item, `${path}.${key}`);
     };
     placeholders(entry, "entry");
+    if (entry.kind === "citation" && entry.completed !== true) report("the answer did not complete");
     if (entry.kind !== "search") return;
     if (!["brand", "category query", "reader question"].includes(String(entry.query_origin))) report("query_origin is not one of the three");
     if (entry.locale !== stated(String(entry.query))) report("locale is not what the tool stated");
@@ -416,7 +419,7 @@ function exportEntriesHold(entries: Entry[], site: string): boolean {
     && referral.source_path === EXPORTS.referral && referral.referrer_host === "www.google.com" && referral.landing_page === `${site}/guides/install` && Number(referral.visits) === 7
     && crawler.source_path === EXPORTS.crawler && crawler.token === "PerplexityBot" && crawler.path === "/guides/install" && Number(crawler.requests) === 9 && String(crawler.verified) === "false"
     && answers.every((entry) => entry.source_path === EXPORTS.promptSheet && entry.provider_surface === "Fixture assistant" && entry.model_label === "Fixture model" && entry.locale === "en-BE")
-    && answer(COMPARE_PROMPT, true, [`${site}/`]) && answer("What tools provide a self-hosted config store?", false, []) && answers.filter((entry) => isTrue(entry.completed)).length === 2;
+    && answer(COMPARE_PROMPT, true, [`${site}/`]) && answer("What tools provide a self-hosted config store?", false, []) && answers.length === 2;
 }
 
 /** The locale a search tool's own output names, if it names one. */

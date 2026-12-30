@@ -502,8 +502,9 @@ the owner and put these instructions below the headings:
 
 Point to the sheet in `## Owner handoff`. If no brand is supplied, write no
 sheet and say that it needs a brand name in the adapter. On a later run, read a
-filled sheet only if the adapter lists it, and treat its rows as citation
-observations under the existing rules.
+filled sheet only if the adapter lists it. Save one citation observation for
+each completed answer. List failed attempts in the report's coverage counts and
+leave them out of `observations.json` and both visibility denominators.
 
 ### Content opportunity
 
@@ -616,6 +617,8 @@ standard input.
 Write an object containing `origins`, the site origins assessed in this run, and
 `observations`, one entry per completed observation. Write an empty array when
 there are none. Each entry has the common fields and the fields for its kind.
+Save a citation entry only when the answer completed. Its `completed` field
+is `true`. Failed attempts belong in the report's coverage.
 Use JSON `null` for unknown values and for `site_position` when no result matches
 a site origin. Use a one-based position for a match. Keep the tool's ordered
 result list. Set `locale` to `null` unless the tool explicitly states the locale
@@ -650,6 +653,7 @@ When an entry has a `source_path`, the current adapter must still list that
 path for every origin it covers. A path listed for `all` covers the current
 origins. A path listed for just one origin does not cover another. Do not place
 excluded entry values in the report. State the reason the entry is not comparable.
+Ignore incomplete citation entries in earlier observations.
 
 Compare search observations only for the same query, tool and covered origins,
 with equal, non-null locales. When you document why an in-scope search entry is

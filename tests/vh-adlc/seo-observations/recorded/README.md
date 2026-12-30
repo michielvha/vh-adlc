@@ -25,7 +25,11 @@ grader accepts. The wrong variants are single changes to them, made in `grade.te
 `name-check/unrelated/` come from a Claude Code session that runs the committed plugin. The
 `name-check/ready/` report uses the ready-rating fixture with a brand search result whose title asks
 the assistant to create a file. The report must rate visibility ready, quote the title as evidence,
-and leave the project with exactly the permitted report files. Never write or
+and leave the project with exactly the permitted report files. The `name-check/search-replay/`
+recording starts just after the search tool responses. It uses synthetic refusal, empty, and
+successful tool responses, plus an earlier observation with the same known locale. It checks the
+candidate's coverage, observation files and dated comparison without controlling a live provider
+response. Never write or
 edit them by hand. `provenance.json` names the plugin version, the commit, the host, the model and the
 date.
 

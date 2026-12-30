@@ -22,6 +22,7 @@ describe("authored fixtures", () => {
     const walk = (dir: string): string[] => readdirSync(join(RECORDED, dir), { withFileTypes: true })
       .flatMap((entry) => entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
     const native = REPORT_CASES.flatMap((name) => NATIVE_FILES.map((file) => `name-check/${name}/${file}`));
+    native.push("name-check/search-replay/observations.json", "name-check/search-replay/source-coverage.json");
     expect(walk("").filter((path) => ![...RECORDED_FILES, ...native].includes(path))).toEqual([]);
   });
 

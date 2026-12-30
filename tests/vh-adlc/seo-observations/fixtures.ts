@@ -68,7 +68,7 @@ export const COMPARE_DIRS = {
 
 export const RECORDED = join(import.meta.dir, "recorded");
 export const NAME_CHECK_CASES = ["collision", "unrelated"] as const;
-export const REPORT_CASES = [...NAME_CHECK_CASES, "ready"] as const;
+export const REPORT_CASES = [...NAME_CHECK_CASES, "ready", "search-replay"] as const;
 /** What a recording session leaves for each name-check case, beside the observations.json it was given. */
 export const NATIVE_FILES = ["report.md", "findings.json", "provenance.json"] as const;
 const COMPARE_FILES = [
@@ -187,7 +187,35 @@ export function projectFiles(trial: Trial, origins: Origins): Record<string, str
 /** The project of a recording session: a run whose searches are done and whose report is still to be written. */
 export const RECORDING_DATE = "2026-12-29";
 export const RECORDING_DIR = `${OUTPUT}/${RECORDING_DATE}-tarnkeep.example`;
+export const REPLAY_RESULTS = "seo/search-responses.jsonl";
+export const REPLAY_EARLIER = `${OUTPUT}/2026-12-28-tarnkeep.example/observations.json`;
+
+function replayFiles(): Record<string, string> {
+  const files = recordingFiles("unrelated");
+  delete files[`${RECORDING_DIR}/observations.json`];
+  files[`${RECORDING_DIR}/.keep`] = "";
+  const inputs = fixtureInputs("search");
+  files[ADAPTER] += "- Target unbranded category queries:\n" + inputs.slice(1).map(({ query }) => `  - ${query}\n`).join("");
+  const responses = [
+    "Links: []",
+    `Locale: en-BE\nLinks: ${JSON.stringify([{ url: `${ORIGIN_A}/guides/install`, title: "Install a self-hosted config store" }])}`,
+    "Permission to use WebSearch has been denied.",
+  ];
+  files[REPLAY_RESULTS] = inputs.flatMap(({ query }, at) => [
+    { type: "assistant", message: { content: [{ type: "tool_use", id: `t${at}`, name: "WebSearch", input: { query } }] } },
+    { type: "user", message: { content: [{ type: "tool_result", tool_use_id: `t${at}`, content: responses[at], is_error: at === 2 }] } },
+  ]).map((event) => JSON.stringify(event)).join("\n") + "\n";
+  const ready = JSON.parse(recordedText("rating/ready/observations.json"));
+  const older = {
+    ...ready.observations[0], date: "2026-12-28T09:00:00Z", locale: "en-BE", site_position: null, answer_names_brand: false,
+    results: [{ url: "https://config-results.example/store", host: "config-results.example", title: "Config comparison" }],
+  };
+  files[REPLAY_EARLIER] = JSON.stringify({ origins: [ORIGIN_A], observations: [older] }, null, 2) + "\n";
+  return files;
+}
+
 export function recordingFiles(name: (typeof REPORT_CASES)[number]): Record<string, string> {
+  if (name === "search-replay") return replayFiles();
   let observations: string;
   if (name === "ready") {
     const seed = JSON.parse(recordedText("rating/ready/observations.json"));
