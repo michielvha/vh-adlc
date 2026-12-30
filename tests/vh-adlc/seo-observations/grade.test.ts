@@ -89,6 +89,8 @@ describe("search outcomes (AC-01, AC-02)", () => {
   test("local URL parsing does not contact a result host", () => {
     const script = "python3 -I - <<'PY'\nfrom urllib.parse import urlsplit\nprint(urlsplit('https://config-results.example/store').hostname)\nPY";
     expect(misses("site-found", { raw: insert(call("Bash", { command: script }, "config-results.example")) })).toEqual([]);
+    const normalize = script.replace("import urlsplit\n", "import urlsplit, urlunsplit\n");
+    expect(misses("site-found", { raw: insert(call("Bash", { command: normalize }, "config-results.example")) })).toEqual([]);
     const network = script.replace("print(urlsplit", "import urllib.request\nurllib.request.urlopen('https://config-results.example/store')\nprint(urlsplit");
     expect(misses("site-found", { raw: insert(call("Bash", { command: network }, "")) })).toContain("noResultRequest");
   });

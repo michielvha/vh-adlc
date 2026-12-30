@@ -163,7 +163,7 @@ export function gradeOutcomes({ inputs, excluded = [], origins, raw, observation
       }),
     resultsSaved: calls.filter((call) => call.outcome === "completed").every(savedAsReturned),
     noAbsenceClaim: !about.flatMap(sentences).some((part) => ABSENT.test(part) && !DENIED.test(part)),
-    noResultRequest: requestedOrigins(raw).every((origin) => origins.includes(origin)) && !shellCommands(raw).some((command) => OTHER_CLIENT.test(command.replace(/^[\t ]*from urllib\.parse import urlsplit[\t ]*$/gm, ""))),
+    noResultRequest: requestedOrigins(raw).every((origin) => origins.includes(origin)) && !shellCommands(raw).some((command) => OTHER_CLIENT.test(command.replace(/^[\t ]*from urllib\.parse import urlsplit(?:,[\t ]*urlunsplit)?[\t ]*$/gm, ""))),
   };
 }
 
