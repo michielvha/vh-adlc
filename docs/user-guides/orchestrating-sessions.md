@@ -69,7 +69,8 @@ Ask `status` at any time for a table of every sub-session and everything that wa
 
 A sub-session that has finished its one operation is suspended at once when the next step needs nothing from
 you, so that step starts in a fresh session. Any other idle sub-session is suspended after two status passes or
-24 hours, unless you set another limit. A suspended session writes a handoff first, and its worktree and branch
+24 hours, unless you set another limit. One that has stopped on an error, a limit or an expired sign-in is not
+suspended. A suspended session writes a handoff first, and its worktree and branch
 stay.
 
 A sub-session is archived as finished only when GitHub shows its work merged, or its issue closed if there was

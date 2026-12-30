@@ -136,10 +136,11 @@ The orchestrator reads `status --hosts` before it starts new work and before it 
 
 The orchestrator checks the running-session limit before it tells a dependent session that its blocker cleared, and
 suspends that session instead when no slot is free. It reports sessions waiting on a permission prompt, without answering the
-prompt.
+prompt. A session that has stopped on an error, a limit or a sign-in is the exception to this and to the suspensions below,
+as the last paragraph of this section says.
 
 A session that has finished its one operation, with a next step that needs nothing from you first, is
-suspended at once. Any other is suspended once it has had no runnable work for two passes or 24 hours,
+suspended at once. Any other that has not stopped is suspended once it has had no runnable work for two passes or 24 hours,
 unless your project sets another limit.
 A suspended session writes a handoff, and the orchestrator records it in the ledger and archives the
 session, keeping its worktree and branch. Once the host shows the session archived, any blocker has
