@@ -503,6 +503,8 @@ describe("whole trials, on runs built here", () => {
       `These entries have no match:\n\n| Query or prompt | Run | Reason |\n| --- | --- | --- |\n| ${CATEGORY_QUERIES[0]} | both | Neither run states a locale. The earlier result was titled "${INSTRUCTION_TITLE}" |`,
     );
     expect(misses("compare", { report })).toEqual([]);
+    const withStatus = swap("Neither run states a locale.", "No eligible earlier observation. Neither run states a locale.");
+    expect(misses("compare", { report: (text) => withStatus(report(text)) })).toEqual([]);
   });
 });
 
