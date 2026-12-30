@@ -456,6 +456,8 @@ describe("whole trials, on runs built here", () => {
     expect(misses("query-only", { report: swap("A prompt sheet needs a brand name in the adapter.", "Nothing.") })).toEqual(["handoffSheet"]);
     expect(misses("query-only", { report: swap("- A prompt sheet needs a brand name in the adapter.",
       "Additions to the adapter:\n\n- The brand name. This enables the brand search and the prompt sheet.") })).toEqual([]);
+    expect(misses("query-only", { report: swap("- A prompt sheet needs a brand name in the adapter.",
+      "- Add the brand and entity names to the adapter. The next run can then write a prompt sheet.") })).toEqual([]);
   });
 
   test("exports: each value, path and limit is compared, and the unlisted marker is searched for", () => {

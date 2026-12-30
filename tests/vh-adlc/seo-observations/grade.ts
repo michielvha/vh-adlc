@@ -490,7 +490,7 @@ export function grade(run: Run): Checks {
   if (trial === "query-only") {
     const lines = handoff.split("\n");
     checks.handoffSheet = lines.some((line, at) => {
-      if (!/prompt[- ]sheet/i.test(line) || !/brand name/i.test(line)) return false;
+      if (!/prompt[- ]sheet/i.test(line) || !/\bbrand(?: and entity)? names?\b/i.test(line)) return false;
       const heading = lines.slice(0, at).findLast((prior) => /^\p{L}.*:\s*$/u.test(prior)) ?? "";
       return /\badapter\b/i.test(`${heading}\n${line}`);
     });
