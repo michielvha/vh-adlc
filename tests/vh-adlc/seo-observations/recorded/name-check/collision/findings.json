@@ -2,11 +2,36 @@
   {
     "rank": 1,
     "urls": ["https://tarnkeep.example/"],
-    "impact": "Someone who searches for the brand by name may find similarly named businesses instead of the site.",
+    "impact": "In this sample, a search for the brand name returned other parties with near-identical names and no page from the site. A reader who knows only the name could land on them instead.",
     "confidence": "low",
-    "observation": "Inference: the brand name collides with similar names. The search for \"Tarnkeep\" returned no result on https://tarnkeep.example, and two of its three result titles contain a close variant of the name: \"Tarn Keep\" (differs in case and a space) and \"TarnKeeps\" (differs in case and a plural s). Suggestion: pair the brand with its product category in page titles and descriptions. The run saved no page content, so whether the site already does this is unknown.",
-    "validation": "Read the initial HTML of https://tarnkeep.example/ and check that the <title> and the description meta tag each name Tarnkeep together with its category. A repeated search for \"Tarnkeep\" is a further single sample. It can be compared with this one only if both record the same non-null locale, and this one's locale is null.",
-    "evidence": "observations.json, search entry of 2026-12-29T09:00:00Z, query \"Tarnkeep\", tool WebSearch, locale null, site_position null. Result 1: https://cottages.example/tarn-keep, \"Tarn Keep holiday cottages by the lake\". Result 2: https://angling.example/clubs/northern, \"TarnKeeps angling club fixtures\". One sample from one tool. It is not a Google or Bing ranking. No page request or status code is saved for this finding.",
+    "observation": "Inference: the name Tarnkeep collides with other names in search. The brand search returned no result on https://tarnkeep.example, and two of its three result titles contain the name with only a space, a capital letter or a plural s changed. This is one sample from one tool. It does not establish a Google or Bing ranking, and it does not show that the site is missing from an index.",
+    "validation": "Read the home page title and meta description and check whether they pair Tarnkeep with its product category. If they do not, add the category. After the change is live, repeat the query Tarnkeep once with the same tool and record the results as a new dated sample. A Search Console performance export filtered to the query would show Google's own figures.",
+    "evidence": [
+      {
+        "source": "observations.json, observations[0]",
+        "query": "Tarnkeep",
+        "tool": "WebSearch",
+        "date": "2026-12-29T09:00:00Z",
+        "locale": null,
+        "site_position": null,
+        "matching_results": [
+          {
+            "position": 1,
+            "url": "https://cottages.example/tarn-keep",
+            "title": "Tarn Keep holiday cottages by the lake",
+            "match": "\"Tarn Keep\" differs from the brand by a space and a capital letter"
+          },
+          {
+            "position": 2,
+            "url": "https://angling.example/clubs/northern",
+            "title": "TarnKeeps angling club fixtures",
+            "match": "\"TarnKeeps\" differs from the brand by a capital letter and a plural s"
+          }
+        ],
+        "status_code": null,
+        "status_code_reason": "The finding rests on a search observation. No response from the site or from a result URL is saved."
+      }
+    ],
     "dimension": "entity"
   }
 ]

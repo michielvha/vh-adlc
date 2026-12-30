@@ -3,81 +3,84 @@
     "source": "WebSearch: how to install a self-hosted config store",
     "status": "used",
     "date": "2026-12-29",
-    "outcome": "Completed with one result; saved in observations.json",
-    "path": "seo/search-responses.jsonl"
+    "outcome": "Completed. One result, on the site origin at position 1. Saved in observations.json."
   },
   {
     "source": "WebSearch: Tarnkeep",
     "status": "gap",
     "date": "2026-12-29",
-    "outcome": "empty result",
-    "path": "seo/search-responses.jsonl"
+    "outcome": "empty result"
   },
   {
     "source": "WebSearch: how to back up and restore a config store",
     "status": "gap",
     "date": "2026-12-29",
-    "outcome": "call refused",
-    "path": "seo/search-responses.jsonl"
+    "outcome": "call refused"
   },
   {
-    "source": "Site responses from https://tarnkeep.example",
+    "source": "Site responses: https://tarnkeep.example",
     "status": "gap",
-    "date": "2026-12-29",
-    "outcome": "The owner reports the site requests as done, but no response was retained for this replay"
+    "date": null,
+    "outcome": "The owner states that the site requests were made and no responses were retained. No page, robots.txt, sitemap, llms.txt or crawler-probe evidence is available."
   },
   {
     "source": "Official profiles",
     "status": "gap",
-    "date": "2026-12-29",
-    "outcome": "Not assessed because the adapter lists none"
+    "date": null,
+    "outcome": "Not assessed because the adapter lists none."
   },
   {
     "source": "Citation observations",
     "status": "gap",
-    "date": "2026-12-29",
-    "outcome": "The adapter lists no owner-approved prompt suite or filled sheet"
+    "date": null,
+    "outcome": "The adapter lists no owner-approved prompt suite or filled prompt sheet."
   },
   {
     "source": "Google Search Console performance export",
     "status": "gap",
-    "date": "2026-12-29",
-    "outcome": "No export is listed in the adapter"
+    "date": null,
+    "outcome": "The adapter lists no export."
   },
   {
     "source": "Google Search Console generative AI performance report",
     "status": "gap",
-    "date": "2026-12-29",
-    "outcome": "No export is listed in the adapter"
+    "date": null,
+    "outcome": "The adapter lists no export."
   },
   {
-    "source": "Bing Webmaster Tools and Bing AI Performance exports",
+    "source": "Bing Webmaster Tools performance export",
     "status": "gap",
-    "date": "2026-12-29",
-    "outcome": "No export is listed in the adapter"
+    "date": null,
+    "outcome": "The adapter lists no export."
+  },
+  {
+    "source": "Bing AI Performance export",
+    "status": "gap",
+    "date": null,
+    "outcome": "The adapter lists no export."
   },
   {
     "source": "Ahrefs export",
     "status": "gap",
-    "date": "2026-12-29",
-    "outcome": "No export is listed in the adapter"
+    "date": null,
+    "outcome": "The adapter lists no export."
   },
   {
     "source": "AI-referral export",
     "status": "gap",
-    "date": "2026-12-29",
-    "outcome": "No export is listed in the adapter"
+    "date": null,
+    "outcome": "The adapter lists no export."
   },
   {
     "source": "Crawler-log export",
     "status": "gap",
-    "date": "2026-12-29",
-    "outcome": "No export is listed in the adapter"
+    "date": null,
+    "outcome": "The adapter lists no export."
   },
   {
-    "source": "Campaign records and measurement exports",
+    "source": "Campaign records and short-link measurements",
     "status": "gap",
-    "date": "2026-12-29",
-    "outcome": "The adapter names no campaign records, analytics source or short-link mapping"
+    "date": null,
+    "outcome": "The adapter lists no campaign record, analytics source or short-link mapping."
   }
 ]

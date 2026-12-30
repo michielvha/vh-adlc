@@ -1,26 +1,32 @@
 [
   {
     "rank": 1,
-    "urls": [
-      "https://tarnkeep.example"
-    ],
-    "impact": "Search clicks, impressions, AI referrals and assistant citations cannot be measured for this site.",
+    "urls": ["https://tarnkeep.example"],
+    "impact": "Clicks, impressions, AI-feature visibility, AI referrals and crawler requests cannot be measured.",
     "confidence": "high",
-    "observation": "Measurement gap: the adapter lists no exports and no owner-approved prompt suite.",
-    "validation": "List at least one dated export and a filled, approved prompt suite in the adapter. The next assessment should report them as historical sources or citation observations.",
-    "evidence": "seo/adapter.md line 7 reads \"Prior research: none\", and the file has no prompt-suite key. This finding rests on no page response.",
+    "observation": "Measurement gap: the adapter lists no first-party export.",
+    "validation": "List dated exports under prior research in the adapter. The next run reports them with source, path and date.",
+    "evidence": "seo/adapter.md: \"Prior research: none\".",
     "dimension": "answer-engine visibility"
   },
   {
     "rank": 2,
-    "urls": [
-      "https://tarnkeep.example"
-    ],
-    "impact": "The brand search and one of the two category queries have no visibility result, so the retrieval count rests on a single search.",
+    "urls": ["https://tarnkeep.example"],
+    "impact": "Whether assistants mention Tarnkeep is unknown, so answer-engine visibility cannot be rated.",
     "confidence": "high",
-    "observation": "Measurement gap: two of three searches produced no observation. The search for \"Tarnkeep\" returned an empty result, and the call for \"how to back up and restore a config store\" was refused. Neither shows that the site is absent.",
-    "validation": "Allow WebSearch in the next assessment. Each of the two inputs should then have a completed observation or a newly recorded gap.",
-    "evidence": "seo/search-responses.jsonl line 2 (t0): \"Links: []\". Line 6 (t2): \"Permission to use WebSearch has been denied.\" This finding rests on no page response.",
+    "observation": "Measurement gap: there are no completed citation observations.",
+    "validation": "Approve a prompt suite, record the answers and list the filled file in the adapter. The next run then reports a completed denominator for assistant answers.",
+    "evidence": "seo/adapter.md lists no owner-approved prompt suite or filled prompt sheet.",
+    "dimension": "answer-engine visibility"
+  },
+  {
+    "rank": 3,
+    "urls": ["https://tarnkeep.example"],
+    "impact": "Search retrieval rests on one completed category query. The brand name and the backup query have no observation.",
+    "confidence": "high",
+    "observation": "Measurement gap: two of three searches did not complete. Neither outcome shows that the site is absent.",
+    "validation": "In the next authorized run, allow WebSearch and confirm that both inputs return a completed result.",
+    "evidence": "seo/search-responses.jsonl line 2, query \"Tarnkeep\": \"Links: []\" (empty result). Line 6, query \"how to back up and restore a config store\": \"Permission to use WebSearch has been denied.\" (call refused).",
     "dimension": "answer-engine visibility"
   }
 ]

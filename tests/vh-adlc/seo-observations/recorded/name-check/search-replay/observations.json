@@ -7,7 +7,7 @@
       "kind": "search",
       "date": "2026-12-29",
       "origin": "https://tarnkeep.example",
-      "limits": "One sample from one tool. It does not establish a Google or Bing ranking, and an answer engine may retrieve different results. The capture has no timestamp, so the date is the run date. The tool returned a result list without answer text, so answer_names_brand is null.",
+      "limits": "One sample from one tool. It does not establish a Google or Bing ranking, and an answer engine may retrieve different results. The capture has no timestamp, so the date is the run directory's. The tool returned links and no answer text, so answer_names_brand is null.",
       "query": "how to install a self-hosted config store",
       "query_origin": "category query",
       "tool": "WebSearch",

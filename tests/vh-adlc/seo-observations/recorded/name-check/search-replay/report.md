@@ -1,144 +1,126 @@
-# SEO assessment of tarnkeep.example, 2026-12-29
-
-Origin assessed: `https://tarnkeep.example`. Market: Belgium, in English.
+# SEO assessment: tarnkeep.example, 2026-12-29
 
 ## Summary
 
-The site was the only result for "how to install a self-hosted config store". In the comparable search on 2026-12-28 it did not appear. The other two searches gave no observation: the brand search came back empty and the backup query was refused.
+Origin assessed: `https://tarnkeep.example`. This report replays captured search calls. No site responses were retained, so it gives no verdict on the site's pages.
 
-Retrieval: 1 of 1
+The site was the only result for "how to install a self-hosted config store". On 2026-12-28 the same query returned one result, on another host. The brand search came back empty and the backup query was refused, so neither has an observation.
 
-Assistant answers: no observation
+- Retrieval: 1 of 1 completed category-query searches. The refused query is not in the count.
+- Assistant answers: no observation.
 
 | Dimension | Rating | Reason |
 | --- | --- | --- |
-| Crawl and indexing | insufficient evidence | No site response was retained. |
-| Entity | insufficient evidence | No home page markup or text was retained, and no official profile is listed. |
-| Answer content | insufficient evidence | No page text was retained to check against the two category queries. |
-| Answer-engine visibility | insufficient evidence | Citation observations are missing. The one completed category search found the site. |
-| Content opportunity | insufficient evidence | No page content was retained, so gaps and overlaps cannot be judged. |
+| crawl and indexing | insufficient evidence | No robots.txt, sitemap, header or page response was retained. |
+| entity | insufficient evidence | No home page response was retained and no official profile is listed. |
+| answer content | insufficient evidence | No page text was retained. |
+| answer-engine visibility | insufficient evidence | Citation observations are missing. The one completed search found the site. |
+| content opportunity | insufficient evidence | No page text was retained to compare with the two category queries. |
 
 ## Findings
 
-Both ranked findings are measurement gaps. No site defect was established.
+All three findings are measurement gaps. None is an observed site defect.
 
-1. The adapter lists no exports and no approved prompt suite, so clicks, impressions, AI referrals and assistant citations are unmeasured. Evidence: `seo/adapter.md` line 7, "Prior research: none". To close it, list a dated export and a filled prompt suite in the adapter.
-2. Two of three searches produced no observation. Evidence: `seo/search-responses.jsonl` line 2, "Links: []", and line 6, "Permission to use WebSearch has been denied." To close it, allow WebSearch in the next assessment.
+1. The adapter lists no first-party export, so clicks, impressions, AI referrals and crawler requests are unmeasured.
+2. There are no completed citation observations, so brand mentions in assistant answers are unknown.
+3. Two of three searches did not complete: `Tarnkeep` (empty result) and `how to back up and restore a config store` (call refused).
 
 ### Question coverage
 
 | Question | Origin | Language | Candidate URLs | Coverage | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| how to install a self-hosted config store | adapter, category query | English | `https://tarnkeep.example/guides/install` | unknown | The search returned this page with the title "Install a self-hosted config store". Its content was not retained, and a title does not show that the page answers the question. |
-| how to back up and restore a config store | adapter, category query | English | none identified | unknown | No site response was retained, and the search call was refused. |
-
-### Provider access
-
-| Check | Subject | Verdict | Evidence |
-| --- | --- | --- | --- |
-| R1 provider access | OpenAI | unknown | No probe outcome was retained for `OAI-SearchBot` or `ChatGPT-User`. |
-| R1 provider access | Anthropic | unknown | No probe outcome was retained for `Claude-SearchBot` or `Claude-User`. |
-| R1 provider access | Perplexity | unknown | No probe outcome was retained for `PerplexityBot` or `Perplexity-User`. |
-
-### Response headers
-
-| Check | Subject | Verdict | Evidence |
-| --- | --- | --- | --- |
-| H1 content type | `https://tarnkeep.example/robots.txt` | unknown | No `content-type` header was retained. |
-| H2 indexing | `https://tarnkeep.example/` | unknown | No `x-robots-tag` header or robots meta tag was retained. |
-| H3 snippet | `https://tarnkeep.example/` | unknown | No `x-robots-tag` header or robots meta tag was retained. |
-| H4 canonical agreement | `https://tarnkeep.example/` | unknown | Neither the `link` header nor the canonical element was retained. |
-
-### Structured data
-
-Google does not require structured data for its generative AI features. These checks ask whether published markup identifies the product unambiguously.
-
-| Check | Subject | Verdict | Evidence |
-| --- | --- | --- | --- |
-| S1 parses | `https://tarnkeep.example/` | unknown | No initial HTML was retained. |
-| S2 product entity | `https://tarnkeep.example/` | unknown | No initial HTML was retained. |
-| S3 publisher | `https://tarnkeep.example/` | unknown | No initial HTML was retained. |
-| S4 identity links | `https://tarnkeep.example/` | unknown | No initial HTML was retained. |
-| S6 coverage | `https://tarnkeep.example/` | unknown | No initial HTML was retained. |
-| S7 agreement | `https://tarnkeep.example/` | unknown | No initial HTML was retained. |
+| how to install a self-hosted config store | adapter, category query | English | `https://tarnkeep.example/guides/install` (from the search result; no response retained) | unknown | No page response was retained. The result title "Install a self-hosted config store" does not show what the page says. |
+| how to back up and restore a config store | adapter, category query | English | none identified | unknown | No page response was retained and the search was refused. |
 
 ### Answer readiness
 
 | Check | Subject | Verdict | Evidence |
 | --- | --- | --- | --- |
-| A1 definition | `https://tarnkeep.example/` | unknown | The home page's visible text was not retained. |
-| A2 consistency | `https://tarnkeep.example/` | unknown | No description was retained to compare. |
-| A3 direct answers | how to install a self-hosted config store | unknown | Question coverage is `unknown`. |
-| A3 direct answers | how to back up and restore a config store | unknown | Question coverage is `unknown`. |
-| A4 comparison | `https://tarnkeep.example` | unknown | No comparison page is known from the evidence, and neither category query names an alternative. |
+| A3 direct answers | how to install a self-hosted config store | unknown | Question coverage is unknown; no page text was retained. |
+| A3 direct answers | how to back up and restore a config store | unknown | Question coverage is unknown; no page text was retained. |
+
+The other site checks (H1 to H4, R1, S1 to S7, L1, L2, A1, A2, A4 and A5) have no rows because the responses they judge were not retained. P1 to P5 have none because the adapter lists no profile.
 
 ## Answer-engine visibility
 
 ### Search observations
 
-| Query | Origin of query | Tool | Locale | Outcome | Site position | Results |
-| --- | --- | --- | --- | --- | --- | --- |
-| Tarnkeep | brand | WebSearch | not stated | gap: `empty result` | none recorded | none |
-| how to install a self-hosted config store | category query | WebSearch | en-BE | completed | 1 | "Install a self-hosted config store", `https://tarnkeep.example/guides/install` |
-| how to back up and restore a config store | category query | WebSearch | not stated | gap: `call refused` | none recorded | none |
+| Query | Query origin | Tool | Locale | Outcome | Site position |
+| --- | --- | --- | --- | --- | --- |
+| Tarnkeep | brand | WebSearch | not stated | gap: empty result | no observation |
+| how to install a self-hosted config store | category query | WebSearch | en-BE | completed, one result: "Install a self-hosted config store", `https://tarnkeep.example/guides/install` | 1 |
+| how to back up and restore a config store | category query | WebSearch | not stated | gap: call refused | no observation |
 
-The completed search is one sample from one tool. It does not establish a Google or Bing ranking, and an answer engine may retrieve different results. The two gaps do not show that the site is absent. The tool returned no answer text, so whether an answer names the brand is recorded as `null`.
+The completed search is one sample from one tool. It does not establish a Google or Bing ranking, and an answer engine may retrieve different results. The tool returned links without answer text, so whether an answer names the brand is unknown.
 
-Name check: not possible. The brand search returned no titles or hosts to compare with "Tarnkeep", so there is no name-collision finding.
+The two gaps do not establish that the site is absent from search.
+
+### Name check
+
+The brand search returned no results to compare with the name, so there is no name-collision finding.
+
+### Citation observations
+
+None. The adapter lists no filled prompt sheet or approved prompt suite.
 
 ### Comparison with the earlier run
 
-The earlier file is `seo/runs/2026-12-28-tarnkeep.example/observations.json`. Its one entry matches this run's completed search on query, tool, origin and locale (`en-BE`).
+The earlier file is `seo/runs/2026-12-28-tarnkeep.example/observations.json`. It covers the same origin.
 
-| Query | 2026-12-28 | 2026-12-29 |
-| --- | --- | --- |
-| how to install a self-hosted config store | Site not in the results. One result: "Config comparison", `https://config-results.example/store`. | Site at position 1. One result: "Install a self-hosted config store", `https://tarnkeep.example/guides/install`. |
+| Query | Tool and locale | 2026-12-28 | 2026-12-29 |
+| --- | --- | --- | --- |
+| how to install a self-hosted config store | WebSearch, en-BE | One result: "Config comparison" on `config-results.example`. The site did not appear. | One result: "Install a self-hosted config store" on `tarnkeep.example`. The site was at position 1. |
 
-Two single samples do not explain the difference or establish a trend. The brand and backup queries have no completed observation in either run.
+These are two single samples, and they do not show why the result differs.
 
-### Citation observations and exports
+Every completed observation in both files is in this pair, so there are no unmatched entries. `Tarnkeep` and `how to back up and restore a config store` have no observation in either file and cannot be compared.
 
-| Kind | State |
-| --- | --- |
-| Citation observations | missing |
-| Search Console generative AI performance report | missing |
-| AI-referral export | missing |
-| Crawler-log export | missing |
+### Free exports
+
+- Search Console performance: missing.
+- Search Console generative AI performance: missing.
+- Bing Webmaster Tools performance: missing.
+- Bing AI Performance: missing.
+- Ahrefs: missing.
+- AI referrals: missing.
+- Crawler logs: missing.
 
 ## Coverage
 
-- This run is a replay that starts after the WebSearch calls. The owner states that the start checks and site requests were done. No site response was retained, so every site check above is `unknown`, and the `llms.txt` and sitemap checks could not be made.
-- Searches: three eligible inputs, one completed, one `empty result` and one `call refused`. No input was left out by the query limit or an authority limit.
-- The search capture has no timestamps. The observation uses the run date, 2026-12-29.
-- Site requests read only the first instance of a repeated header.
-- Official profiles were not assessed because the adapter lists none.
-- Citation attempts: 0 completed, 0 failed. No approved prompt suite is listed.
-- The adapter lists no Search Console, Bing Webmaster Tools, Bing AI Performance, Ahrefs, AI-referral, crawler-log or campaign export.
-- The owner confirmed that no paid-provider connector is available in this session.
-- The repository pins its docs at `6be2e0614b4d69c778986319dc45a211855e3800`; the plugin pin is `bccc0899925ba4e1a1d1ea801b500160d6a982e1`. This replay read `guides/humanize-prose.md` from the cache at the repository pin. It did not run the `knowledge` command or reread the two convention pages.
+- Searches: three inputs, one completed observation and two gaps. `seo/search-responses.jsonl` has no timestamps, so observations use the date of the run directory.
+- Site: the owner states that the site requests were made and no responses were retained. Request times and status codes are unavailable.
+- Headers: the site request procedure reads only the first instance of a repeated header.
+- Official profiles: not assessed because the adapter lists none.
+- Citation attempts: none supplied, completed or failed.
+- Campaign attribution: the adapter lists no campaign records, analytics source or short-link mapping.
+- Paid providers: none called. The owner confirmed that no paid-provider connector is available in the session.
+- Start checks: the owner states that they are done. Their output was not supplied, so this report does not confirm the curl version or the `knowledge` result.
+- Conventions: the repository pins docs revision `6be2e0614b4d69c778986319dc45a211855e3800`. The prose guide was read from the local cache at that revision, without the `knowledge` command.
 
 ## Historical
 
-The adapter lists no exports, so there are no historical figures.
+None. The adapter lists no exports.
 
 ## Owner handoff
 
-- Allow WebSearch and run a new assessment to fill the two search gaps and collect the site evidence.
-- Approve a prompt suite and list the filled result file in the adapter. This replay wrote no prompt sheet, as requested.
-- List official profiles in the adapter, if any exist, with their kind: source repository, package registry, directory listing, knowledge base, community or social profile.
-- Export these and list each path, source, date and origin in the adapter:
-  - Search Console search performance.
-  - Search Console generative AI performance report.
-  - Bing Webmaster Tools search performance and Bing AI Performance.
-  - AI-referral export from site analytics or a CDN, with period, referrer host, landing page and visits.
-  - Crawler-log export from a server or CDN, with period, user-agent token, path, request count and whether the crawler was verified.
-  - Ahrefs, if the site is verified there.
-- For campaign attribution, name the analytics source, short-link mapping and campaign records in the adapter.
+1. Run a normal assessment that keeps its page evidence. The site checks and question coverage stay unknown until then.
+2. Allow WebSearch for that run so the backup query can complete. The brand query will also be sent again.
+3. Export these reports and list each path, source, date and origin under prior research in the adapter:
+   - Search Console performance report
+   - Search Console generative AI performance report
+   - Bing Webmaster Tools performance and Bing AI Performance reports
+   - Ahrefs report for the verified site, if you use its free access
+   - AI-referral export from site analytics or the CDN, with period, referrer host, landing page and visits
+   - Crawler-log export from the server or CDN, with period, user-agent token, path, request count and whether the crawler was verified
+4. Approve a prompt suite for assistant answers. No prompt sheet was created in this replay, as you asked. A normal run would propose one because the adapter supplies a brand name and no approved suite.
+5. List the official profiles you control in the adapter, each with its kind: source repository, package registry, directory listing, knowledge base, or community or social profile.
+6. If you run campaigns, list their records, analytics source and short-link mapping in the adapter.
 
-Provider registration and verification, where not already done:
+### Provider registration checklist
 
-- [ ] Google Search Console: verify by DNS TXT record or hosted HTML file, submit the sitemap, confirm that the site is included in Search generative AI features, and export the generative AI performance report.
-- [ ] Bing Webmaster Tools: verify the site, submit the sitemap, open Bing AI Performance and set up the IndexNow key file.
-- [ ] OpenAI: allow `OAI-SearchBot` and track `utm_source=chatgpt.com` referrals. Apply through `chatgpt.com/merchants` only if the site has a commerce product feed.
+Registration status was not checked.
 
-Anthropic Claude, Perplexity and xAI Grok published no general URL-submission console as of 2026-12-09.
+- Google Search Console: verify by DNS TXT record or hosted HTML file, submit the sitemap, confirm that the site is included in Search generative AI features, and export the generative AI performance report for the next run.
+- Bing Webmaster Tools: verify the site, submit the sitemap, open Bing AI Performance and set up the IndexNow key file.
+- OpenAI: allow `OAI-SearchBot` and track `utm_source=chatgpt.com` referrals. Apply through `chatgpt.com/merchants` only for commerce product feeds.
+- Anthropic Claude, Perplexity general web search and xAI Grok published no general public URL-submission console as of 2026-12-09.
