@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "All native trials and the installed candidate passed on 0.67.0. The independent implementation review and full plugin suite are pending."
+status_description: "All native trials, the privately installed candidate, and the Linux full suite passed. The independent recheck is pending."
 issue: null
 branch: feat/seo-answer-engine-observations
 goal: "A vh-adlc-seo assessment records, from free sources only, whether search retrieval and AI answers surface the site for the adopter's queries, stores each observation in a form a later run can compare, and reports answer-engine visibility as its own dimension."
@@ -497,7 +497,8 @@ The subject has no `!`, which would keep it out of the release notes.
       Evidence: The native `search` trial passed all 32 assertions at `9a13e874`.
 - [x] T9 `docs/reference/compatibility.md` - the remaining trials run and recorded with host, plugin version, date and result: `cutoff`, `denied`, `limited`, `query-only`, `exports`, `no-exports`, `compare`; every recorded grade is a pass (AC-01, AC-02, AC-04, AC-05, AC-06, AC-07, AC-08, AC-09)
       Evidence: The eight results in the compatibility record passed all 258 assertions on Linux at `9a13e874`. The two supplemental live trials passed 71 assertions.
-- [ ] T10 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for search observations, what is sent and how to keep a name out, the untrusted-text rule, the prompt sheet, the three exports, `observations.json` and the rating, the compatibility text on what is sent and where a search tool was observed, the static assertions that require both in place of the one for the run's files, and the `search` trial on the plugin installed from the candidate commit; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-10)
+- [x] T10 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/seo.test.ts` - the guide text for search observations, what is sent and how to keep a name out, the untrusted-text rule, the prompt sheet, the three exports, `observations.json` and the rating, the compatibility text on what is sent and where a search tool was observed, the static assertions that require both in place of the one for the run's files, and the `search` trial on the plugin installed from the candidate commit; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-10)
+      Evidence: The privately installed candidate passed all 32 search assertions. The Linux GitHub Actions [checker job](https://github.com/michielvha/vh-adlc/actions/runs/52762314697/job/163306097079) ran `bun test tests/vh-adlc --parallel --timeout 60000` at `9a13e874` and reported 6,142 pass, 38 skip, and 0 fail.
 
 ## Open Questions
 
