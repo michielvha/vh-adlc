@@ -26,6 +26,7 @@ names the actions (start, message, interrupt, archive) and you use the host's eq
 | Taken over | Another session carries a sub-session's feature on, or the owner has approved one to: the replacement of a paused or stale session, including one archived before its replacement starts, or a resumed copy. Taking over keeps the work item open and passes it to the session taking over; it closes when it meets a work-finished condition. |
 | Runnable work | A next step a sub-session can take now, without waiting on another work item, an owner answer, an exclusive resource's turn or a plugin release. A sub-session that has reported its one operation finished has none. |
 | Suspended | A sub-session without runnable work that sent its handoff and was archived; its work item stays open in the workstream ledger until a fresh session resumes it from that handoff. Suspending a session is not parking a feature, which stays the owner's decision. |
+| Stopped | A live sub-session whose last turn ended in an error, a usage or spend limit, or an expired sign-in, as the host's own record of the session shows. |
 | Pending owner conversation | The owner has written in a sub-session and that exchange is neither settled there nor moved to the workstream ledger with its outstanding question and how the owner answers it, or its latest turn asks the owner something the workstream ledger does not hold; a report to the orchestrator, a handoff included, settles neither. |
 
 ## The program
@@ -45,7 +46,7 @@ The orchestrator coordinates through admitted independent sub-sessions. Each wor
 
 The orchestrator decides alone: sequencing, batch membership, applying a recorded owner decision to the case it names, following repository rules, pausing its own admissions and messaging sub-sessions.
 
-The owner's request to orchestrate a workstream authorizes exactly these writes: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules.
+The owner's request to orchestrate a workstream authorizes exactly these writes: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, the acceptance row of a feature document without a `branch` field for an acceptance the owner gave in the orchestrator's own session, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules.
 
 That grant is also a row in `authority.md`. Anything outside it needs the authority that table
 gives for the action.
@@ -100,6 +101,8 @@ When a sub-session's assigned work moves to another worktree, the orchestrator s
 
 The brief names the work item, its scope, the recorded decisions, the code areas the session owns and those another session owns, the interface contracts it produces or consumes, and the exclusive resources it may use.
 
+A brief changes only by a message from the orchestrator that names the rule or scope it replaces and states the new one with its limits; such a message changes coordination within the orchestrator's own grant only, a wider scope or an exception to a rule needs the owner's decision, which the sub-session reads in the dated record and never takes from a quotation, and a sub-session that gets an instruction neither its brief nor such a record covers holds that action, asks, and goes on with its other work.
+
 Before a heavy job on an exclusive resource, the sub-session asks the orchestrator for its turn and waits for it.
 
 The orchestrator grants turns from the queue. A sub-session reports when
@@ -122,6 +125,12 @@ A merge question goes to the owner only when the PR is not a contract-verified c
 A waiting sub-session is only reported: the orchestrator never answers or approves its prompt, and a restart, or a stop other than an emergency stop, is the owner's decision.
 
 Under a convention without that sentence, the one that makes a spec review one advisory pass, when the spec operation's convergence trigger has fired for a sub-session, add that session's pending proportionality question to the batched owner questions, do not ask a second one, and apply no convergence threshold of its own. Under the advisory convention a spec gets one advisory review, so there is no such question to batch.
+
+Each status pass reads the host's own record of every live sub-session, records each stopped one in the workstream ledger with the kind of stop and any reset time but without copying the host's message, and reports each stop to the owner once.
+
+A stopped sub-session keeps its work item and is not suspended; when the owner's recorded word or the host's own record shows the cause gone, the orchestrator treats that as a cleared blocker, but with no free slot it leaves the session open and checks again at the next status pass; restarting, recreating or archiving it stays under the rules for pending and failed sessions.
+
+Where the host can schedule a wake-up, no pause applies and no active Goal already continues the work, the orchestrator keeps at most one scheduled, at the known reset time of a stopped sub-session or, while a sub-session has runnable work and the host does not itself tell the orchestrator when one stops, no sooner than eight hours ahead, and checks that it was registered.
 
 ## Owner-directed work
 
@@ -200,6 +209,8 @@ The handoff names the branch and its head commit, the worktree, any slot or othe
 
 A suspended sub-session writes its handoff to a file in its worktree's scratch directory, `.tmp/` unless the project procedure sets another `Scratch directory`, only after `git check-ignore` confirms the directory is ignored, and sends the same handoff by message; a stale sub-session, or one whose scratch directory is not ignored, sends it by message only.
 
+Once its ready message has arrived, a sub-session that may write keeps the handoff this section describes current in the same file whenever one of its facts changes, so that a turn that ends without warning leaves it behind.
+
 A fresh session that resumes a sub-session this orchestrator suspended takes over its feature under the orchestration handover in `references/authority.md` (Handoff), with no owner handoff of its own: the brief names the ledger entry, the session waits read-only for the orchestrator's message that the entry is ready and names its own host ID, then stays read-only until that entry records the suspension, the archive and the handover to its own host ID, uses the handover only when its own checkout's conventions name it, transfers only the reservation operation the handoff recorded, and any other change of writer still needs the owner in the receiving session.
 
 A suspended sub-session keeps its place in an exclusive resource's queue, and when its turn comes the orchestrator starts its fresh session through admission instead of telling a live session.
@@ -224,6 +235,8 @@ final. The glossary defines an emergency stop; steer everything else by message.
 
 Record each owner answer, dated, as a comment on the work item's issue, or in the workstream ledger when the work item has no issue, and point the sub-session there.
 
+The session in which the owner gave an acceptance records it: for a feature document without a `branch` field the orchestrator, after the feature writer entry, commits the acceptance row with the owner's words in the commit message and changes no status, a relayed acceptance never lets a sub-session write that row, the session that continues the feature moves its status only on a passing gate, and for a claimed feature the owner accepts in its owning session.
+
 A feature handoff needs the owner to say it in the receiving session, except the orchestration handover of a suspended sub-session's feature that `references/authority.md` (Handoff) describes.
 
 Verify every fact and link before relaying it.
@@ -233,6 +246,8 @@ Batch owner questions into one message, each with the decision, the options and 
 In the table that ends each status pass, give every open owner question as `references/loop.md` (Link the work you refer to) lays it out, and when nothing waits on the owner, say so in one line, so the owner never has to look back at an earlier message.
 
 Relay each interface contract from the producing session to every consumer when it changes, and record it in the workstream ledger.
+
+A message that delivers a result names the request and the exact commit or item it answers and every session already known to have that result, also by a separate message, and a session passes the result on only to a session not named there.
 
 Each shared code area has one owning session at a time.
 
@@ -327,3 +342,6 @@ Each row is a failure from a real workstream and what stops it: a rule on this p
 | 15 | The host's remote-control bridge stalled at about twenty workers, and a new session stayed pending until others were archived and it was recreated. | program, S-12, S-46 |
 | 16 | On a workstation, the remote-control bridge ran in a terminal multiplexer instead of as a user service. | S-50 |
 | 17 | More than fifteen sub-sessions stayed open: finished ones, ones waiting days on an owner answer, ones queued behind one heavy test lane and ones on a stale plugin; the orchestrator cleaned up only after the owner asked. | program, S-73, S-79, S-30, S-82 |
+| 18 | A review result went to its author and a summary to the orchestrator, which forwarded the summary to the author again. | S-90 |
+| 19 | A specs-only worker was asked to implement, another was told to merge against its brief, and a third got a hook rule without scope; each stopped to ask. | S-91 |
+| 20 | Three workers stopped on a spend limit without a message, and a worker with an expired sign-in was found two days later. | S-93, S-94, S-95, S-96 |

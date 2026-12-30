@@ -274,19 +274,23 @@ operator action is needed. Reverting the commits restores the old wording.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: The reference states S-90, S-91 and S-93 to S-96 exactly as Design gives them, each on one line
+- [x] AC-01: The reference states S-90, S-91 and S-93 to S-96 exactly as Design gives them, each on one line
       under its section, and its glossary has the row `Stopped` as Design gives it.
-- [ ] AC-02: The reference states S-02 and S-97 exactly as Design gives them, the old wording of S-02 is gone,
+      Evidence: `check.test.ts` at the T8 change: the relay rules exact-line and `Stopped` glossary cases pass, and failed before it.
+- [x] AC-02: The reference states S-02 and S-97 exactly as Design gives them, the old wording of S-02 is gone,
       and the authority table's orchestration row differs from the row before this feature only in the two
       places Design names.
-- [ ] AC-04: The incidents table has rows 18 to 20 naming the sentences Design gives.
+      Evidence: the exact-line, former S-02 and pinned authority row cases in `check.test.ts` pass and failed before the edit; the diff of the row shows the two places only.
+- [x] AC-04: The incidents table has rows 18 to 20 naming the sentences Design gives.
+      Evidence: the incident cases in `check.test.ts` pass with twenty rows, and rows 18 to 20 name S-90; S-91; and S-93 to S-96.
 - [ ] AC-05: The orchestration concept page states the four points Design lists for it, the guide to
       orchestrating sessions states the exception and the row Design gives it, and neither page contradicts
       the reference on them.
 - [ ] AC-06: The three plugin manifests carry the same version, and it is above the version on the default
       branch before this change.
-- [ ] AC-07: The reference holds none of the retired sentences, and S-73, S-79 and S-83 stand as they were
+- [x] AC-07: The reference holds none of the retired sentences, and S-73, S-79 and S-83 stand as they were
       before this feature.
+      Evidence: the retired-sentence, session hygiene and session context cases in `check.test.ts` pass without an edit to their expectations.
 
 AC-03 went with the running-slot changes. These criteria are about the text of the procedures. None claims that
 a session follows it.
@@ -310,7 +314,8 @@ none was started, and T7 to T11 replace them.
 
 - [x] T7 `tests/vh-adlc/check.test.ts` - this document read last by `requiredSentences()`, 55 active sentences, its exact ID set, the exact-line and glossary checks, the archive-rules test with the former S-02 as a history fixture, the grant list and pinned authority row, and twenty incident rows with rows 18 to 20; they fail on the current reference and authority table (AC-01, AC-02, AC-04)
       Evidence: `bun test tests/vh-adlc/check.test.ts` at the T7 change: 120 pass, 15 fail, each on the missing sentences, glossary row, incident rows 18 to 20 or the unchanged authority row.
-- [ ] T8 `plugins/vh-adlc/references/orchestrate.md`, `plugins/vh-adlc/references/authority.md` - the eight sentences under their sections, the glossary row, incident rows 18 to 20 and the authority row; every case of T7 passes (AC-01, AC-02, AC-04, AC-07)
+- [x] T8 `plugins/vh-adlc/references/orchestrate.md`, `plugins/vh-adlc/references/authority.md` - the eight sentences under their sections, the glossary row, incident rows 18 to 20 and the authority row; every case of T7 passes (AC-01, AC-02, AC-04, AC-07)
+      Evidence: `bun test tests/vh-adlc/check.test.ts` at the T8 change: 134 pass, 1 fail. The failure is the version case that T10 addresses; every T7 case passes. Docs impact: the only candidates are earlier feature documents, left as they are; the concept page and guide change in T9.
 - [ ] T9 `docs/concepts/orchestration.md`, `docs/user-guides/orchestrating-sessions.md`, `tests/vh-adlc/check.test.ts` - the points Design lists in the pages' own words, with the pinned `## Status passes` section updated in the same commit; the guide cases of `check.test.ts` pass (AC-05)
 - [ ] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - all three at the next minor version above `origin/main`; `bun test tests/vh-adlc/check.test.ts` passes (AC-06)
 - [ ] T11 `docs/specs/orchestration-relay-and-stop-rules.md` - record a run of every test file that reads an edited file, found with `grep -rlE "orchestrate\.md|authority\.md|orchestration\.md|orchestrating-sessions" tests/vh-adlc --include='*.test.ts'`, `check.test.ts`, `direct-operation-compatibility.test.ts`, `clean-siblings.test.ts`, `criterion-verdict-review.test.ts`, `orchestration-goal-no-progress.test.ts` and `proportional-review.test.ts` among them; no failure that the merge base does not have (AC-01 to AC-07)
