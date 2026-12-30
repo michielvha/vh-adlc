@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "T7 to T11 built; waiting for the implementation review."
+status_description: "Built; AC-05 not met after R-4, because the Design does not say whether a stopped session that is also stale is suspended."
 issue: null
 branch: feat/orchestration-relay-and-stop-rules
 goal: "An orchestrator's workstream no longer loses turns to a forwarded result the receiver already had, a message that contradicts a brief, a session stopped by a limit that nobody reports, or an acceptance nobody is sure who records."
@@ -286,7 +286,7 @@ operator action is needed. Reverting the commits restores the old wording.
 - [ ] AC-05: The orchestration concept page states the four points Design lists for it, the guide to
       orchestrating sessions states the exception and the row Design gives it, and neither page contradicts
       the reference on them.
-      Evidence: R-3 returned `not met` at `d809640a`.
+      Evidence: R-3 returned `not met` at `d809640a`. R-4 returned `not met` at `e31bdf8c`.
 - [x] AC-06: The three plugin manifests carry the same version, and it is above the version on the default
       branch before this change.
       Evidence: the manifest equality and version-above-main cases in `check.test.ts` pass at 0.67.0; the second failed before the bump.
@@ -342,6 +342,7 @@ None.
 | 2026-12-29 | R-2 | spec | `cc27e294` | gpt-6.2-sol | procedural | Advisory scoped pass on the revision without the running-slot changes, run by hand through the Copilot CLI because the Codex allowance was used up, in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call: 4 should-fix. |
 | 2026-12-30 | R-2 | spec | `0b6cf0fe` | n/a | n/a | accepted by owner |
 | 2026-12-30 | R-3 | implementation | `d809640a` | gpt-6.2-sol | procedural | Run by hand through the Copilot CLI because the Codex allowance was used up, in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call. AC-05 not met; the other five met; 1 should-fix. |
+| 2026-12-30 | R-4 | implementation | `e31bdf8c` | gpt-6.2-sol | procedural | Re-check of AC-05, run by hand through the Copilot CLI in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call. AC-05 not met: no rule says whether a stopped session that is also stale is suspended. The other five met; 1 should-fix on the same gap. |
 
 ### R-1
 
@@ -498,3 +499,36 @@ SEVERITY: should-fix
 WHERE: `plugins/vh-adlc/references/orchestrate.md`, Status pass and Plugin upgrades
 EVIDENCE: S-94 at line 131 says a stopped sub-session is not suspended. Lines 261-263 say to suspend a stale sub-session at once and have it report by message. If the owner updates the plugin while a worker is stopped on a usage limit or expired sign-in, both rules apply and the worker may be unable to report.
 PROPOSAL: State which rule takes precedence when a stopped worker becomes stale. Clarify what the orchestrator can do while the worker cannot send its handoff.
+
+### R-4
+
+CRITERION: AC-01 The reference states S-90, S-91 and S-93 to S-96 exactly as Design gives them, each on one line under its section, and its glossary has the row `Stopped` as Design gives it.
+VERDICT: met
+EVIDENCE: The relay and glossary cases in `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed. They matched the exact lines under their required headings and the exact glossary row, and detected removal of S-93 or the row.
+
+CRITERION: AC-02 The reference states S-02 and S-97 exactly as Design gives them, the old wording of S-02 is gone, and the authority table's orchestration row differs from the row before this feature only in the two places Design names.
+VERDICT: met
+EVIDENCE: The exact-line, superseded S-02 and pinned authority row cases in `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed. `git diff 58ad02e9 HEAD -- plugins/vh-adlc/references/authority.md` showed only the two specified edits to the row.
+
+CRITERION: AC-04 The incidents table has rows 18 to 20 naming the sentences Design gives.
+VERDICT: met
+EVIDENCE: The incident case in `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed. It found exactly S-90 in row 18, S-91 in row 19, and S-93 through S-96 in row 20.
+
+CRITERION: AC-05 The orchestration concept page states the four points Design lists for it, the guide to orchestrating sessions states the exception and the row Design gives it, and neither page contradicts the reference on them.
+VERDICT: not met
+EVIDENCE: The pinned Status passes case passed, and reading both pages at the target confirmed the four points, the acceptance exception and the troubleshooting row. The revised status text exempts stopped sessions from ordinary suspension. But `docs/concepts/orchestration.md:200-205` still says to suspend a stale worker at once without waiting for archive approval, and `docs/user-guides/orchestrating-sessions.md:67` says to suspend and replace every worker on the old version. Neither makes an exception for a worker stopped on a limit or expired sign-in, which S-94 says is not suspended.
+
+CRITERION: AC-06 The three plugin manifests carry the same version, and it is above the version on the default branch before this change.
+VERDICT: met
+EVIDENCE: The manifest equality and version-above-main cases in `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed. `git rev-parse origin/main` identified `58ad02e9` as the baseline, and the manifest diff showed all three versions rising from `0.66.0` to `0.67.0`.
+
+CRITERION: AC-07 The reference holds none of the retired sentences, and S-73, S-79 and S-83 stand as they were before this feature.
+VERDICT: met
+EVIDENCE: The retired-sentence, session hygiene and session context cases in `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed. The checker found none of the retired text and rejected each of the 35 sentences when reinserted. The reference diff against `58ad02e9` left S-73, S-79 and S-83 unchanged.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/orchestrate.md`, Status pass, Suspending and Plugin upgrades
+EVIDENCE: S-94 at line 131 forbids suspending a stopped worker. Lines 261-271 say to suspend a stale worker at once and allow archiving it without further approval. A worker stopped on an expired sign-in when the plugin is updated meets both conditions and may be unable to send the handoff required at line 206.
+PROPOSAL: State which rule takes precedence when a stopped worker becomes stale and what the orchestrator may do if the worker cannot send its handoff.
