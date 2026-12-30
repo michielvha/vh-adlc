@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "All native trials, the privately installed candidate, and the Linux full suite passed. The independent recheck is pending."
+status: complete
+status_description: "All native trials, the privately installed candidate, and the Linux full suite passed. Independent recheck R-5 met all ten criteria."
 issue: null
 branch: feat/seo-answer-engine-observations
 goal: "A vh-adlc-seo assessment records, from free sources only, whether search retrieval and AI answers surface the site for the adopter's queries, stores each observation in a form a later run can compare, and reports answer-engine visibility as its own dimension."
