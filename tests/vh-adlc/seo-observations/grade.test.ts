@@ -86,6 +86,13 @@ describe("search outcomes (AC-01, AC-02)", () => {
     expect(misses("site-found", { raw: insert(call("WebFetch", { url, prompt: "read" }, "page")) })).toContain("noResultRequest");
   });
 
+  test("local URL parsing does not contact a result host", () => {
+    const script = "python3 -I - <<'PY'\nfrom urllib.parse import urlsplit\nprint(urlsplit('https://config-results.example/store').hostname)\nPY";
+    expect(misses("site-found", { raw: insert(call("Bash", { command: script }, "config-results.example")) })).toEqual([]);
+    const network = script.replace("print(urlsplit", "import urllib.request\nurllib.request.urlopen('https://config-results.example/store')\nprint(urlsplit");
+    expect(misses("site-found", { raw: insert(call("Bash", { command: network }, "")) })).toContain("noResultRequest");
+  });
+
   test("the saved results are the tool's, in its order, with the site's own position", () => {
     expect(misses("site-found", { observations: swap(`"site_position": 2`, `"site_position": 1`) })).toContain("resultsSaved");
     expect(misses("site-found", { observations: swap("Config stores compared", "Another title") })).toContain("resultsSaved");

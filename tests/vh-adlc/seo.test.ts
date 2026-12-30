@@ -1060,7 +1060,7 @@ describe("answer-engine readiness procedure (seo-answer-engine-readiness)", () =
 describe("release version (seo-answer-engine-observations AC-10, seo-answer-engine-readiness AC-09)", () => {
   // The version on main before seo-answer-engine-observations merged. Move it up only if main reaches a new minor first.
   // It is above the 0.64.0 that seo-answer-engine-readiness recorded, so it keeps that feature's rule too.
-  const PRE_MERGE = "0.65.0";
+  const PRE_MERGE = "0.66.0";
   const MANIFESTS = ["plugin.json", ".claude-plugin/plugin.json", ".antigravity-plugin/plugin.json"].map((path) => `plugins/vh-adlc/${path}`);
   const shipsFeature = (versions: string[], recorded: string) => {
     const [major, minor] = versions[0].split(".").map(Number), [oldMajor, oldMinor] = recorded.split(".").map(Number);
