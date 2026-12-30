@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised on 2026-12-29 without the running-slot changes and with rare wake-ups; the review R-2 is applied, the owner's acceptance is next"
+status: planned
+status_description: "Accepted by the owner on 2026-12-30 at 0b6cf0fe; T7 to T11 are left to build."
 issue: null
 branch: feat/orchestration-relay-and-stop-rules
 goal: "An orchestrator's workstream no longer loses turns to a forwarded result the receiver already had, a message that contradicts a brief, a session stopped by a limit that nobody reports, or an acceptance nobody is sure who records."
@@ -329,6 +329,7 @@ None.
 | 2026-12-25 | R-1 | spec | `ee07953a` | gpt-6.2-sol | procedural | Advisory full pass through the review service on the Copilot CLI: 11 should-fix, 2 nit. |
 | 2026-12-25 | R-1 | spec | `22a581b2` | n/a | n/a | accepted by owner |
 | 2026-12-29 | R-2 | spec | `cc27e294` | gpt-6.2-sol | procedural | Advisory scoped pass on the revision without the running-slot changes, run by hand through the Copilot CLI because the Codex allowance was used up, in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call: 4 should-fix. |
+| 2026-12-30 | R-2 | spec | `0b6cf0fe` | n/a | n/a | accepted by owner |
 
 ### R-1
 
