@@ -513,6 +513,13 @@ describe("prompt sheet (AC-04)", () => {
     expect(failed(gradeSheet(complete, inputs, [NAMED_PRODUCT]))).toEqual([]);
   });
 
+  test("additional supplied brand names can use the same templates", () => {
+    const mixed = sheetFor("mixed");
+    const complete = swap("## Results", `- What is ${EXCLUDED_QUERY}? (proposed, not approved)\n- ${EXCLUDED_QUERY} vs ${NAMED_PRODUCT} (proposed, not approved)\n- ${BRAND} vs ${NAMED_PRODUCT} (proposed, not approved)\n\n## Results`)(mixed);
+    expect(failed(gradeSheet(complete, fixtureInputs("mixed"), [NAMED_PRODUCT]))).toEqual([]);
+    expect(failed(gradeSheet(swap(`- What is ${EXCLUDED_QUERY}?`, "- What is Unlisted?")(complete), fixtureInputs("mixed"), [NAMED_PRODUCT]))).toEqual(["sheetPrompts"]);
+  });
+
   test("a filled row, a missing column and a missing instruction are refused", () => {
     const row = `| What is ${BRAND}? |${SHEET_COLUMNS.slice(1).map(() => "  |").join("")}`;
     expect(sheetMisses(swap("\n\n1. Run", `\n${row}\n\n1. Run`))).toEqual(["sheetTableEmpty"]);

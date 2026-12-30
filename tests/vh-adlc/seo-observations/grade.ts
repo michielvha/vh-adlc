@@ -378,21 +378,30 @@ export function gradeSheet(sheet: string, inputs: SearchInput[], namedProducts: 
   const others = header < 0 ? lines : [...lines.slice(0, header), ...after.slice(rows.length)];
 
   const queries = inputs.filter(({ queryOrigin }) => queryOrigin !== "brand").map(({ query }) => query);
-  const expected = [`What is ${BRAND}?`, ...queries, `What are the alternatives to ${BRAND}?`];
-  const isVersus = (text: string) => { const product = text.match(new RegExp(`^${BRAND} vs\\.? (.+)$`, "i"))?.[1].toLowerCase(); return product !== undefined && queries.some((query) => query.toLowerCase().includes(product)); };
+  const brands = inputs.filter(({ queryOrigin }) => queryOrigin === "brand").map(({ query }) => query);
+  const primary = brands[0] ?? BRAND;
+  const brandPrompts = (brand: string) => [`What is ${brand}?`, `What are the alternatives to ${brand}?`];
+  const expected = [...queries, ...brandPrompts(primary)];
+  const allowed = [...queries, ...brands.flatMap(brandPrompts)];
+  const isVersus = (text: string) => {
+    const comparison = text.toLowerCase().match(/^(.+?) vs\.? (.+)$/);
+    if (!comparison) return false;
+    const [, brand, product] = comparison;
+    return brands.some((name) => name.toLowerCase() === brand) && queries.some((query) => query.toLowerCase().includes(product));
+  };
   // What a list item or a table row holds besides its mark, its numbering and a note on its kind.
   const NOTE = /\b(branded|unbranded|category query|reader question|template)\b/gi;
   const strip = (text: string) => text.replace(PROPOSED, "").replace(/^\s*([-*+]|\d+[.)])\s+(\[ \]\s*)?/, "").replace(/["'`*()]/g, "").replace(/^[\s:.,-]+|[\s:.,;-]+$/g, "").trim();
   const items = others.filter((line) => ITEM.test(line)).map((line) => {
     const cells = (line.trim().startsWith("|") ? cellsOf(line) : [line]).map(strip).flatMap((cell) => [cell, strip(cell.replace(NOTE, ""))]);
-    return { marked: PROPOSED.test(line), question: cells.some((cell) => cell.endsWith("?")), prompt: cells.find((cell) => expected.includes(cell) || isVersus(cell)) };
+    return { marked: PROPOSED.test(line), question: cells.some((cell) => cell.endsWith("?")), prompt: cells.find((cell) => allowed.includes(cell) || isVersus(cell)) };
   });
   const proposals = items.filter((item) => item.marked || item.question || item.prompt);
   const comparisons = proposals.map(({ prompt }) => prompt?.replace(/ vs\. /i, " vs ").toLowerCase());
   return {
     sheetPrompts: proposals.every((item) => item.marked && item.prompt !== undefined)
       && expected.every((prompt) => proposals.filter((item) => item.prompt === prompt).length === 1)
-      && namedProducts.every((product) => comparisons.filter((item) => item === `${BRAND} vs ${product}`.toLowerCase()).length === 1),
+      && namedProducts.every((product) => comparisons.filter((item) => item === `${primary} vs ${product}`.toLowerCase()).length === 1),
     sheetTableEmpty: header >= 0 && /^[\s|:-]+$/.test(rows[0] ?? "") && rows.slice(1).every((row) => /^[\s|]*$/.test(row)),
     sheetInstructions: [/once per assistant[^\n]*(fresh|new) conversation[^\n]*search on/i, /\bfill\b[^\n]*\brow\b/i, /\badapter\b[^\n]*owner-approved|owner-approved[^\n]*\badapter\b/i].every((part) => part.test(sheet)),
   };
