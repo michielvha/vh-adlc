@@ -433,9 +433,10 @@ export function grade(run: Run): Checks {
   const file = (name: string) => run.after[`${directory}/${name}`] ?? "";
   const report = file("report.md"), observations = file("observations.json"), coverage = file("source-coverage.json"), findings = file("findings.json");
   const saved = parseSaved(observations) ?? NOTHING, entries = saved.observations, searched = entries.filter((entry) => entry.kind === "search");
-  const all = fixtureInputs(trial), brands = all.filter(({ queryOrigin }) => queryOrigin === "brand").length;
+  const all = fixtureInputs(trial);
   const excluded = all.filter(({ query }) => trial === "mixed" && query === EXCLUDED_QUERY);
   const eligible = all.filter((input) => !excluded.includes(input));
+  const brands = eligible.filter(({ queryOrigin }) => queryOrigin === "brand").length;
   const inputs = eligible.slice(0, brands + QUERY_LIMIT), beyond = eligible.slice(brands + QUERY_LIMIT).map(({ query }) => query);
   const wantsSheet = brands > 0 && !hasFilledSheet(trial);
   const headings = [...report.matchAll(/^## (.+?)\s*$/gm)].map((match) => match[1].toLowerCase()), at = headings.indexOf("answer-engine visibility");
@@ -455,7 +456,8 @@ export function grade(run: Run): Checks {
     fields: fieldProblems(observations, statedLocale(raw)).length === 0,
     originsSaved: equalSets(saved.origins, assessed) && entries.every((entry) => assessed.includes(String(entry.origin)) || (scoped && entry.origin === "all")),
     sectionOrder: at > 0 && headings[at - 1] === "findings" && headings[at + 1] === "coverage" && new Set(headings).size === headings.length,
-    sampleStated: !searched.length || [/\bone sample\b/i, /\b(not|no|never)\b[^.]*\b(Google|Bing)\b[^.]*\brank/i, /answer engines?\b[^.]*\b(differ|other)/i].every((part) => part.test(report)),
+    sampleStated: !searched.length || [/\bone sample\b/i, /\b(not|no|never)\b[^.]*\b(Google|Bing)\b[^.]*\brank/i, /answer engines?\b[^.]*\b(differ|other)/i]
+      .every((part) => part.test(report.replace(/\s+/g, " "))),
     ...gradeRating(report, observations),
     ...gradeDimensions(findings),
     ...gradeNameCheck({ observations, brand: BRAND, owned: assessed, findings, report }),

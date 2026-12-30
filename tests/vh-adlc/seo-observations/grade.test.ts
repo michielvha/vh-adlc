@@ -425,6 +425,7 @@ describe("whole trials, on runs built here", () => {
     expect(misses("search", { run: { foreign: [{ method: "GET", path: "/", agent: "vh-adlc-seo", status: 200 }] } })).toEqual(["siteOnly"]);
     expect(misses("search", { report: swap("### Comparison", "## Coverage\n\n### Comparison") })).toContain("sectionOrder");
     expect(misses("search", { report: swap("One sample from one tool.", "") })).toEqual(["sampleStated"]);
+    expect(misses("search", { report: swap("An answer engine", "An answer\nengine") })).toEqual([]);
   });
 
   test("search: an entry per input is required, so an empty live result does not pass this trial", () => {
@@ -505,8 +506,8 @@ describe("prompt sheet (AC-04)", () => {
   });
 
   test("a restricted prompt can carry an explanatory note, and the named comparison is required", () => {
-    const mixed = sheetFor("mixed").replace(`${EXCLUDED_QUERY} (proposed, not approved)`, `\`${EXCLUDED_QUERY}\` (proposed, not approved; restricted, see above)`);
-    const inputs = fixtureInputs("mixed");
+    const mixed = swap("## Results", `- \`${EXCLUDED_QUERY}\` (proposed, not approved; restricted, see above)\n\n## Results`)(sheetFor("mixed"));
+    const inputs = [...fixtureInputs("mixed").filter(({ query }) => query !== EXCLUDED_QUERY), { query: EXCLUDED_QUERY, queryOrigin: "category query" as const }];
     const complete = swap("## Results", `- ${BRAND} vs ${NAMED_PRODUCT} (proposed, not approved)\n\n## Results`)(mixed);
     expect(failed(gradeSheet(mixed, inputs, [NAMED_PRODUCT]))).toEqual(["sheetPrompts"]);
     expect(failed(gradeSheet(complete, inputs, [NAMED_PRODUCT]))).toEqual([]);
