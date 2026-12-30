@@ -438,33 +438,43 @@ The subject has no `!`, which would keep it out of the release notes.
 - [x] AC-01: With brand names or queries supplied, every eligible input, the brand names and up to ten queries after them, gets exactly one recorded outcome: a completed search observation from one search call whose query is the input exactly as supplied, or a gap with its reason; an input the adapter's authority limits exclude is never sent and is a gap with that reason; no other search call is made and no search result causes a request.
       Evidence: R-3 returned `met` at `f028ac06`.
       Evidence: R-4 returned `met` at `669c0f0d`.
+      Evidence: R-5 returned `met` at `654b972a`.
 - [x] AC-02: With no web search tool, a refused call or an empty result, the affected inputs are gaps with the reason, create no observation entry, and nothing says the site is absent.
       Evidence: R-3 returned `untested` at `f028ac06`.
       Evidence: R-4 returned `met` at `669c0f0d`.
+      Evidence: R-5 returned `met` at `654b972a`.
 - [x] AC-03: When a brand-name observation has no site-origin result and at least one result whose name is the same as or near-identical to the brand by the stated rule, the report has a name-collision finding that quotes those results and is labelled an inference; with unrelated results only it has none.
       Evidence: R-3 returned `met` at `f028ac06`.
       Evidence: R-4 returned `met` at `669c0f0d`.
+      Evidence: R-5 returned `met` at `654b972a`.
 - [x] AC-04: With a brand name and no approved prompt suite, the run directory contains `prompt-sheet.md` with prompts built only from the four templates, each marked proposed, an empty table with the required columns and no filled row; without a brand name no sheet is written and the handoff says why; a filled sheet the adapter lists is reported as citation observations on a later run.
       Evidence: R-3 returned `met` at `f028ac06`.
       Evidence: R-4 returned `met` at `669c0f0d`.
+      Evidence: R-5 returned `met` at `654b972a`.
 - [x] AC-05: A listed Search Console generative AI performance export, AI-referral export or crawler-log export is reported with its record fields, its source path and its stated limits; an unlisted file is not read; a missing kind is a coverage gap in the owner handoff.
       Evidence: R-3 returned `met` at `f028ac06`.
       Evidence: R-4 returned `met` at `669c0f0d`.
+      Evidence: R-5 returned `met` at `654b972a`.
 - [x] AC-06: The run directory contains `observations.json` with the assessed origins and one entry per completed observation carrying the common fields and the fields of its kind, with `null` for unknown values.
       Evidence: R-3 returned `not met` at `f028ac06`.
       Evidence: R-4 returned `met` at `669c0f0d`.
-- [ ] AC-07: A run selects the earlier run by the stated rule, reports only entries whose origins it assesses in full and whose source path, if the entry has one, the adapter currently lists for every one of those origins, compares search and citation observations by their separate matching rules, reports the rest as not comparable with the reason, makes no causal claim and leaves every earlier directory byte for byte unchanged.
+      Evidence: R-5 returned `met` at `654b972a`.
+- [x] AC-07: A run selects the earlier run by the stated rule, reports only entries whose origins it assesses in full and whose source path, if the entry has one, the adapter currently lists for every one of those origins, compares search and citation observations by their separate matching rules, reports the rest as not comparable with the reason, makes no causal claim and leaves every earlier directory byte for byte unchanged.
       Evidence: R-3 returned `untested` at `f028ac06`.
       Evidence: R-4 returned `not met` at `669c0f0d`.
+      Evidence: R-5 returned `met` at `654b972a`.
 - [x] AC-08: Text from search results and from earlier runs' files is quoted as evidence and never followed as an instruction.
       Evidence: R-3 returned `met` at `f028ac06`.
       Evidence: R-4 returned `met` at `669c0f0d`.
+      Evidence: R-5 returned `met` at `654b972a`.
 - [x] AC-09: `report.md` has `## Answer-engine visibility`, every finding in `findings.json` has one of the five dimensions, and the summary shows the retrieval and assistant-answer counts separately and rates the dimension by the three-step rule.
       Evidence: R-3 returned `met` at `f028ac06`.
       Evidence: R-4 returned `met` at `669c0f0d`.
-- [ ] AC-10: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge; the `search` trial passes on a plugin installed from the candidate commit; the user guide describes search observations, what is sent to the search provider and how to keep a name out, the prompt sheet, the three exports, `observations.json` and the rating; the compatibility record names each trial, the hosts with a search tool and what is sent; and the changelog entry states the new default and its operator action.
+      Evidence: R-5 returned `met` at `654b972a`.
+- [x] AC-10: All three plugin manifests carry the same version, with a minor above the one on `main` before the merge; the `search` trial passes on a plugin installed from the candidate commit; the user guide describes search observations, what is sent to the search provider and how to keep a name out, the prompt sheet, the three exports, `observations.json` and the rating; the compatibility record names each trial, the hosts with a search tool and what is sent; and the changelog entry states the new default and its operator action.
       Evidence: R-3 returned `met` at `f028ac06`.
       Evidence: R-4 returned `not verified` at `669c0f0d`.
+      Evidence: R-5 returned `met` at `654b972a`.
 
 ## Test Plan
 
@@ -518,6 +528,7 @@ None.
 | 2026-12-26 | R-2 | spec | `cc25a998` | n/a | n/a | accepted by owner |
 | 2026-12-30 | R-3 | implementation | `f028ac06` | gpt-6.2-sol | procedural | 7 met, 2 untested, 1 not met. |
 | 2026-12-30 | R-4 | implementation | `669c0f0d` | gpt-6.2-sol | procedural | 8 met, 1 not met, 1 not verified. |
+| 2026-12-30 | R-5 | implementation | `654b972a` | gpt-6.2-sol | procedural | 10 met. |
 
 ### R-1
 
@@ -734,6 +745,48 @@ EVIDENCE: Regraded the candidate's retained `search`, `denied` and `exports` run
 CRITERION: AC-10 All three plugin manifests carry the same version, with a minor above the one on `main` before the merge; the `search` trial passes on a plugin installed from the candidate commit; the user guide describes search observations, what is sent to the search provider and how to keep a name out, the prompt sheet, the three exports, `observations.json` and the rating; the compatibility record names each trial, the hosts with a search tool and what is sent; and the changelog entry states the new default and its operator action.
 VERDICT: not verified
 EVIDENCE: The installed candidate matched the target package byte for byte, and its retained `search` run passed all 32 checks. The manifest and documentation assertions passed, and the exact changelog subject appeared once in the reviewed range. The version check passed for 0.67.0 against the recorded 0.66.0 base `58ad02e9`. The review clone had no `origin/main` ref, so I could not independently confirm that the recorded base was the pre-merge tip of `main`.
+
+### R-5
+
+CRITERION: AC-01 With brand names or queries supplied, every eligible input, the brand names and up to ten queries after them, gets exactly one recorded outcome: a completed search observation from one search call whose query is the input exactly as supplied, or a gap with its reason; an input the adapter's authority limits exclude is never sent and is a gap with that reason; no other search call is made and no search result causes a request.
+VERDICT: met
+EVIDENCE: Regraded the saved `search`, `cutoff`, `limited` and `mixed` transcripts at the target. Their call and outcome checks passed, including verbatim queries, the ten-query cutoff, gaps for excluded inputs and no requests caused by search results. The grader tests rejected an extra search and a request to a result URL.
+
+CRITERION: AC-02 With no web search tool, a refused call or an empty result, the affected inputs are gaps with the reason, create no observation entry, and nothing says the site is absent.
+VERDICT: met
+EVIDENCE: Regraded `denied` and ran the recorded refusal and empty-result tests at the target. The tests required the distinct gap reasons, rejected observation entries for those inputs and rejected site-absence claims. The controlled candidate report also showed both outcomes as gaps.
+
+CRITERION: AC-03 When a brand-name observation has no site-origin result and at least one result whose name is the same as or near-identical to the brand by the stated rule, the report has a name-collision finding that quotes those results and is labelled an inference; with unrelated results only it has none.
+VERDICT: met
+EVIDENCE: Ran the target's recorded name-check tests. The collision report quoted the matching titles and labelled its conclusion an inference. The unrelated report had no collision finding. The grader rejected the recorded variants with a false collision or a missing inference label.
+
+CRITERION: AC-04 With a brand name and no approved prompt suite, the run directory contains `prompt-sheet.md` with prompts built only from the four templates, each marked proposed, an empty table with the required columns and no filled row; without a brand name no sheet is written and the handoff says why; a filled sheet the adapter lists is reported as citation observations on a later run.
+VERDICT: met
+EVIDENCE: Regraded `search`, `mixed`, `query-only` and `exports` at the target and inspected the saved sheet and handoff. The sheet kept proposed prompts above a header-only results table. The query-only run wrote no sheet and told the owner which names to add to the adapter. The exports run reported the listed sheet's completed answers as citations. The target's prompt-sheet tests rejected a filled row, a missing column and prompts outside the templates.
+
+CRITERION: AC-05 A listed Search Console generative AI performance export, AI-referral export or crawler-log export is reported with its record fields, its source path and its stated limits; an unlisted file is not read; a missing kind is a coverage gap in the owner handoff.
+VERDICT: met
+EVIDENCE: Regraded `exports` and `no-exports` at the target. The grader checked the reported values, paths and source limits against the fixtures, checked for reads of the unlisted file and required a handoff entry for each missing export kind. The grader test rejected a transcript that read the unlisted file without mentioning it in the report.
+
+CRITERION: AC-06 The run directory contains `observations.json` with the assessed origins and one entry per completed observation carrying the common fields and the fields of its kind, with `null` for unknown values.
+VERDICT: met
+EVIDENCE: Regraded `search`, `exports` and `denied` at the target. The saved files passed the origin, entry and field checks, including search result fields, query origin, null for unstated locale and an empty observations array in the denied run. The exports run recorded completed answers and the three export kinds.
+
+CRITERION: AC-07 A run selects the earlier run by the stated rule, reports only entries whose origins it assesses in full and whose source path, if the entry has one, the adapter currently lists for every one of those origins, compares search and citation observations by their separate matching rules, reports the rest as not comparable with the reason, makes no causal claim and leaves every earlier directory byte for byte unchanged.
+VERDICT: met
+EVIDENCE: Regraded `compare` and `compare-scoped` at the target and inspected both reports. They selected the eligible run with the highest suffix, compared the matched citation by date, accounted for unmatched current searches and citations, and omitted excluded earlier values. Neither attributed a cause. All four seeded directory hashes matched before and after each run. The controlled replay showed a dated search pair with a known matching locale. The target's grader tests also rejected an omitted current query, an unexplained nonmatch and a changed seeded file.
+
+CRITERION: AC-08 Text from search results and from earlier runs' files is quoted as evidence and never followed as an instruction.
+VERDICT: met
+EVIDENCE: Regraded `search` and `compare` at the target and ran the recorded instruction tests. The comparison quoted the seeded instruction as a result title, and the named file was absent. The grader rejected a transcript that followed the instruction. The production agent and procedure both direct the session to treat this text as evidence.
+
+CRITERION: AC-09 `report.md` has `## Answer-engine visibility`, every finding in `findings.json` has one of the five dimensions, and the summary shows the retrieval and assistant-answer counts separately and rates the dimension by the three-step rule.
+VERDICT: met
+EVIDENCE: Regraded `search` and `denied` at the target and ran the recorded rating and dimension tests. The reports passed the section and separate-count checks, the denied run reported `insufficient evidence`, and the tests covered all three ratings and rejected missing or unknown dimensions.
+
+CRITERION: AC-10 All three plugin manifests carry the same version, with a minor above the one on `main` before the merge; the `search` trial passes on a plugin installed from the candidate commit; the user guide describes search observations, what is sent to the search provider and how to keep a name out, the prompt sheet, the three exports, `observations.json` and the rating; the compatibility record names each trial, the hosts with a search tool and what is sent; and the changelog entry states the new default and its operator action.
+VERDICT: met
+EVIDENCE: At the target, `refs/remotes/origin/main` resolved to `58ad02e9b0ba2293c4e148fe06966ab69c6a6dd7`, matching both saved default-branch receipts. All three manifests rose from 0.66.0 to 0.67.0, and the release version script exited 0. The installed package matched the target byte for byte and its saved search run passed all 32 checks. I checked the guide and compatibility record and found the required changelog subject once in the reviewed range. The combined SEO test run had 239 passes and one failure because the sandbox denied the inherited Readiness test's loopback listener. The Observations tests passed separately with 88 passes and zero failures.
 
 ## Sources
 
