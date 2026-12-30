@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after implementation review R-4; its advisory review and the owner's acceptance are next."
+status_description: "Cut down after review R-5: the rules for continuing a stopped session and for wake-ups are gone; the owner's acceptance is next."
 issue: null
 branch: feat/orchestration-relay-and-stop-rules
 goal: "An orchestrator's workstream no longer loses turns to a forwarded result the receiver already had, a message that contradicts a brief, a session stopped by a limit that nobody reports, or an acceptance nobody is sure who records."
@@ -17,7 +17,7 @@ covers:
 
 # Plan: Orchestration rules for relays, brief changes and stopped sessions
 
-Seven new sentences and one replaced sentence in the orchestration reference. They cover four gaps seen in
+Five new sentences and one replaced sentence in the orchestration reference. They cover four gaps seen in
 running workstreams. No command, no setting and no script changes.
 
 ## Context
@@ -37,9 +37,7 @@ The fix is wording. A message that delivers a result says which sessions already
 only to the others. A brief changes only by a message that names the old rule and states the new one; a wider
 scope or an exception to a rule still needs your decision. A worker keeps its handoff file current, so a
 sudden stop leaves it behind. Each status pass reads the host's record of every session and tells you once
-about a stopped one. Where the host can do it, the orchestrator schedules one wake-up for the time a stopped worker's
-limit resets. On a host that does not report a stopped worker by itself, it also checks at most once every eight
-hours while a worker has work.
+about a stopped one. You decide how it goes on, as for any failed session.
 
 The session that hears your acceptance records it, as you decided on 2026-12-25 (Q1: C). For a feature nobody
 has claimed yet, that can be the orchestrator. A claimed feature is accepted in its own session. In a
@@ -47,18 +45,17 @@ repository that reserves features, the session that goes on after the orchestrat
 still needs your approval to take the reservation over.
 
 On 2026-12-29 you dropped the changes to how running sessions are counted, because the program now refuses to
-start one above the limit. If you update the plugin while a worker is stopped, that worker is left alone until it can answer again, and is then
-replaced by a fresh one. Wake-ups are rare on purpose. After an hour of rest a host
-has usually dropped its cache, so every wake-up pays for the orchestrator's whole conversation again. The price is
-that a silent stop can go unseen for up to eight hours where the host does not report it.
+start one above the limit. On 2026-12-30 two more rules
+went: one that let the orchestrator continue a stopped session by itself, and one that woke the orchestrator to look
+for stops. Review R-5 found that both clashed with rules that already stand, and each wake-up after an hour of rest
+pays for the orchestrator's whole conversation again.
 
-The cost is eight sentences every orchestrator reads, small writes to the handoff file, and a wake-up that
-makes the orchestrator read its conversation again. A stop is still noticed only at the next status pass, and
-a stopped orchestrator only by you where no wake-up fires. The checks below test the wording; none shows that
-a session follows it.
+The cost is six sentences every orchestrator reads and small writes to the handoff file. A stop is noticed only at the
+next status pass. When nothing else causes a pass, that can take long, and you may see the stop first in your own list
+of sessions. The checks below test the wording; none shows that a session follows it.
 
-Nothing is built. The advisory review of this revision had four findings, and all four are applied. Accepting
-this document authorises building it on its feature branch; merging and releasing stay separate.
+An earlier version is built on the feature branch: T7 to T11, with the two rules that now go. T12 to T14 take them out
+and correct the pages. Accepting this document authorises that work; merging and releasing stay separate.
 
 ### Background
 
@@ -68,9 +65,8 @@ uncertain. The incidents come from the reported workstreams of one adopter; how 
 was not measured.
 
 The simplest alternative without machinery is what this document does: state the rules. What rules alone
-leave unsolved is detection time for a stopped session, bounded by the next successful status pass, and a
-stopped orchestrator where no wake-up fires. A watcher process that polls session records would narrow the
-first; the hosts' own scheduled wake-ups already do that where they exist, so no watcher is added.
+leave unsolved is detection time for a stopped session, bounded by the next successful status pass. A watcher
+process, or a wake-up on a schedule, would shorten it at a cost for every quiet hour, so neither is added.
 
 Measured at `58ad02e9`; line numbers without a file are in `plugins/vh-adlc/references/orchestrate.md`:
 
@@ -105,18 +101,13 @@ Measured at `58ad02e9`; line numbers without a file are in `plugins/vh-adlc/refe
   old rule and the change settled it, and the refusal to implement on a specs-only brief was right. The
   forwarding stopped once the review service wrote in each message that the author had the result.
 
-Native feature check: a scheduled wake-up is a host feature, a scheduled message or task in the session's
-own harness. The rule uses it where it exists and adds nothing where it does not. Reading a session's
-record is the host's own session tool. Claude Code's own tool for starting a
-session on another host says that, where enabled, the starting session gets a turn when the new session's turn fails
-or its worker restarts (tool description read on 2026-12-29; not yet seen to fire). Where that works, S-96 schedules
-no periodic check.
+Native feature check: reading a session's record is the host's own session tool, and the rules add no other machinery.
 
 ## Scope
 
 In scope:
 
-- Seven new sentences, S-02 replaced and one glossary row in `references/orchestrate.md`, with three new
+- Five new sentences, S-02 replaced and one glossary row in `references/orchestrate.md`, with three new
   incident rows.
 - The orchestration row of the authority table.
 - The orchestration concept page and the guide to orchestrating sessions.
@@ -134,8 +125,10 @@ Out of scope, by name:
 - Requests still in flight when the orchestrator acts on a work item, such as a test run on a commit that is
   merged meanwhile. It happened once and cost one cancelled request.
 - Not handled: a live scenario on a supported host, as in the earlier orchestration features.
-- Not handled: a stopped orchestrator where no wake-up fires, and a wake-up that the same limit or sign-in
-  failure stops. The owner notices those.
+- Not handled: a stop that no status pass comes to see, and a stopped orchestrator. The owner notices those
+  (R-5 F-03, F-04).
+- Not handled: continuing a stopped session without the owner. It is a failed session, and the present rules for one
+  apply (R-5 F-01, F-02).
 - Not handled: a sub-session that may not write, because it is stale or has no ignored scratch directory.
   It keeps no file, and after a sudden stop its last report is all there is.
 
@@ -152,7 +145,7 @@ This row joins the reference's glossary word for word:
 ### Required sentences
 
 Each is stated exactly in the reference, on one line, under the section its heading names. S-02 replaces the
-sentence with that ID; the others are new. S-92 is not used.
+sentence with that ID; the others are new. S-92, S-94 and S-96 are not used.
 
 **Decision boundary** (`## Decision boundary`):
 
@@ -164,9 +157,7 @@ sentence with that ID; the others are new. S-92 is not used.
 
 **Status pass** (`## Status pass`):
 
-- S-93: Each status pass reads the host's own record of every live sub-session, records each stopped one in the workstream ledger with the kind of stop and any reset time but without copying the host's message, and reports each stop to the owner once.
-- S-94: A stopped sub-session keeps its work item and is not suspended while it is stopped, even when it is also stale; when the owner's recorded word or the host's own record shows the cause gone, the orchestrator suspends a stale one under Plugin upgrades and treats any other as a cleared blocker, but with no free slot it leaves that one open and checks again at the next status pass; restarting, recreating or archiving a stopped one stays under the rules for pending and failed sessions.
-- S-96: Where the host can schedule a wake-up, no pause applies and no active Goal already continues the work, the orchestrator keeps at most one scheduled, at the known reset time of a stopped sub-session or, while a sub-session has runnable work and the host does not itself tell the orchestrator when one stops, eight hours ahead, and checks that it was registered.
+- S-93: Each status pass reads the host's own record of every live sub-session, records each stopped one as a failed session in the workstream ledger with the kind of stop and any reset time but without copying the host's message, and reports each stop once to the owner, who decides how it goes on.
 
 **Suspending** (`## Suspending`):
 
@@ -182,29 +173,15 @@ sentence with that ID; the others are new. S-92 is not used.
 Stops. S-93 adds one read to the status pass: why a session is idle or failed. A record that cannot be read is
 unknown, as the status pass already says, and a stop is reported once, not at every pass. The ledger gets the
 kind of stop, such as a spend limit, and the reset time. The host's message is free text that can hold a link or
-a key, and a ledger can be a public issue, so it stays in the host's record. S-94 does not let the orchestrator
-restart anything. It messages the same session, and only when the owner said the cause is gone or the host shows
-it, because the last error by itself does not show that a limit was reset.
+a key, and a ledger can be a public issue, so it stays in the host's record.
 
-From there the present S-83 applies: the orchestrator checks the running-session limit and tells the session to
-continue. S-94 differs from it in one case. With no free slot S-83 suspends the session, and the reference does
-not suspend a failed one, whose last turn still shows the error until it runs again. So S-94 leaves it open for
-the next pass. A plugin update can also make a stopped session stale. The rule for stale sessions suspends at
-once, but a session that cannot take a turn cannot send its handoff, so S-94 waits until it can. It then sends
-the handoff and is suspended before it does any other work. S-94 is also the exception to S-73, which suspends a session without runnable work after two passes.
+A stopped session is a failed one, and the reference already covers that: it is not suspended, and recreating it needs
+the owner's approval. So the rule adds no second way to continue, suspend or replace it, and changes nothing about a
+stale session. The last error by itself does not show that a limit was reset, which is why the owner decides.
 
 Handoffs. S-95 reuses the handoff of S-75 and its file of S-76, with the same check that the directory is
 ignored, and adds only when it starts and when it is refreshed. A session that may not write keeps none. S-73
 now suspends a sub-session as soon as its one operation is finished, so S-95 matters while that operation runs.
-
-Wake-ups. S-96 covers the time in which the orchestrator only waits for its workers, which has no other reason
-for a pass since S-18 was retired. S-18 had two hours. Eight replace them, because the
-[usage analysis](../internal/analysis/session-usage-2026-12-25.md) found that a session left for more than an hour
-writes its whole context to the cache again, and that such returns were 15 percent of the weighted usage. A worker
-reports when it finishes, so the check is needed only for a silent stop. Where the host reports that itself, no
-check is scheduled. A stopped session with a known reset time gets one wake-up at that time; without one the owner,
-who was told of the stop, says when it can go on. The wake-up replaces the one before it and yields to a paused
-Goal, and an active Goal that the host continues already brings the pass.
 
 Briefs. S-91 covers all three reported cases. The orchestrator may re-sequence and re-scope within what
 the owner already allowed. A wider scope, a merge instruction and an exception to a hook rule are the
@@ -244,14 +221,14 @@ Three rows join the reference's table:
 | --- | --- | --- |
 | 18 | A review result went to its author and a summary to the orchestrator, which forwarded the summary to the author again. | S-90 |
 | 19 | A specs-only worker was asked to implement, another was told to merge against its brief, and a third got a hook rule without scope; each stopped to ask. | S-91 |
-| 20 | Three workers stopped on a spend limit without a message, and a worker with an expired sign-in was found two days later. | S-93, S-94, S-95, S-96 |
+| 20 | Three workers stopped on a spend limit without a message, and a worker with an expired sign-in was found two days later. | S-93, S-95 |
 
 ### Checker and guides
 
 `requiredSentences()` in `tests/vh-adlc/check.test.ts` reads this document last, after the clean-up rules
 document. These existing checks in that file pin text this feature changes and are updated, not duplicated:
 
-- the count of active sentences, 48, which becomes 55;
+- the count of active sentences, 48, which becomes 53;
 - the archive-rules test that takes S-02 from that document as the active text; the former S-02 becomes a
   history fixture and the active one comes from the merged list;
 - `ORCHESTRATION_GRANT`, the writes the authority row must name, and `PINNED_ORCHESTRATION_ROW`;
@@ -270,9 +247,8 @@ reports a stopped session once; and who records an acceptance. The first, second
 exception that a claimed feature is accepted in its own session, and a row for a stopped sub-session under
 `## If something is wrong`.
 
-Where the concept page (Plugin upgrades) and the guide to orchestrating sessions (the row on updating the plugin)
-say that a session on the old version is suspended, both add that one stopped on an error, a limit or an expired
-sign-in is left until it can answer again.
+Both pages treat a stopped session as a failed one: it is reported once and not suspended, and the owner decides how it
+goes on. Neither page says that the orchestrator continues it by itself.
 
 ### Upgrade and rollback
 
@@ -281,7 +257,7 @@ operator action is needed. Reverting the commits restores the old wording.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: The reference states S-90, S-91 and S-93 to S-96 exactly as Design gives them, each on one line
+- [ ] AC-01: The reference states S-90, S-91, S-93 and S-95 exactly as Design gives them, each on one line
       under its section, and its glossary has the row `Stopped` as Design gives it.
 - [ ] AC-02: The reference states S-02 and S-97 exactly as Design gives them, the old wording of S-02 is gone,
       and the authority table's orchestration row differs from the row before this feature only in the two
@@ -302,10 +278,10 @@ a session follows it.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | `tests/vh-adlc/check.test.ts`: this document's list parsed by `sentencesFrom` has exactly the IDs S-02, S-90, S-91, S-93, S-94, S-95, S-96 and S-97; the exact-line helper `misspelledSentences` returns none for them in the reference; a copy of the reference without S-93 reports `["S-93"]`; and `missingGlossaryRows` finds the `Stopped` row, and reports it on a copy without the row. These fail on the reference at `58ad02e9` |
+| AC-01 | `tests/vh-adlc/check.test.ts`: this document's list parsed by `sentencesFrom` has exactly the IDs S-02, S-90, S-91, S-93, S-95 and S-97; a reference that still holds the built wording of S-94 or S-96 fails; the exact-line helper `misspelledSentences` returns none for them in the reference; a copy of the reference without S-93 reports `["S-93"]`; and `missingGlossaryRows` finds the `Stopped` row, and reports it on a copy without the row. These fail on the reference at `58ad02e9` |
 | AC-02 | The same exact-line check for S-02 and S-97; `sentenceViolations` rejects a reference that still holds the former S-02; the archive-rules test updated so the former S-02 is a history fixture; and the pinned authority row updated to the text Design gives, which fails on the row at `58ad02e9` and on a row that keeps `writing a feature document` |
-| AC-04 | The existing incident parser in the same file: twenty rows, and rows 18, 19 and 20 name exactly S-90; S-91; and S-93, S-94, S-95 and S-96 |
-| AC-05 | The pinned `## Status passes` section in `tests/vh-adlc/check.test.ts`, updated in the same change, and a written check by the implementation reviewer: read both pages at the reviewed commit for each point and for text that contradicts one, such as a worker recording a relayed acceptance, a claimed feature accepted in the orchestrator session, a stopped session that is restarted without the owner, or a stopped session that is suspended at once because it is stale |
+| AC-04 | The existing incident parser in the same file: twenty rows, and rows 18, 19 and 20 name exactly S-90; S-91; and S-93 and S-95 |
+| AC-05 | The pinned `## Status passes` section in `tests/vh-adlc/check.test.ts`, updated in the same change, and a written check by the implementation reviewer: read both pages at the reviewed commit for each point and for text that contradicts one, such as a worker recording a relayed acceptance, a claimed feature accepted in the orchestrator session, or a stopped session that the orchestrator continues, restarts or suspends without the owner |
 | AC-06 | Two existing cases in the same file: the one that holds the three manifests equal, and the one that runs `scripts/release/check-plugin-version.sh` against `origin/main` and fails when the plugin changed without a higher version |
 | AC-07 | Existing cases in the same file: each of the 35 retired sentences is rejected in the reference, and the exact-line cases for the session hygiene and session context documents, which hold S-73, S-79 and S-83. They pass without an edit to their expectations |
 
@@ -325,8 +301,8 @@ none was started, and T7 to T11 replace them.
       Evidence: all three manifests at 0.67.0, one minor above 0.66.0 on `origin/main`; `bun test tests/vh-adlc/check.test.ts`: 135 pass, 0 fail.
 - [x] T11 `docs/specs/orchestration-relay-and-stop-rules.md` - record a run of every test file that reads an edited file, found with `grep -rlE "orchestrate\.md|authority\.md|orchestration\.md|orchestrating-sessions" tests/vh-adlc --include='*.test.ts'`, `check.test.ts`, `direct-operation-compatibility.test.ts`, `clean-siblings.test.ts`, `criterion-verdict-review.test.ts`, `orchestration-goal-no-progress.test.ts` and `proportional-review.test.ts` among them; no failure that the merge base does not have (AC-01 to AC-07)
       Evidence: at `1b8896c2`, `bun test` with `--timeout 60000` on the 30 test files that name an edited file, the six listed among them: 639 pass, 9 fail. The nine are in `loop/owner-asks-live.test.ts`, which fails the same nine by name on the merge base `58ad02e9`. The full suite was not run here.
-- [ ] T12 `tests/vh-adlc/check.test.ts`, `plugins/vh-adlc/references/orchestrate.md` - the new wording of S-94 and S-96, first seen failing in the exact-line case against the reference as it stands, then passing (AC-01, AC-07)
-- [ ] T13 `docs/concepts/orchestration.md`, `docs/user-guides/orchestrating-sessions.md`, `tests/vh-adlc/check.test.ts` - both pages say that a stopped session on an old plugin version is left until it can answer and then replaced, with the pinned sections updated in the same commit; `bun test tests/vh-adlc/check.test.ts` passes (AC-05)
+- [ ] T12 `tests/vh-adlc/check.test.ts`, `plugins/vh-adlc/references/orchestrate.md` - S-93 in its new wording, S-94 and S-96 gone, 53 active sentences and incident row 20 naming S-93 and S-95; the cases are seen failing on the reference as it stands, then pass, and a copy that keeps either old sentence fails (AC-01, AC-04, AC-07)
+- [ ] T13 `docs/concepts/orchestration.md`, `docs/user-guides/orchestrating-sessions.md`, `tests/vh-adlc/check.test.ts` - both pages treat a stopped session as a failed one, with the pinned sections updated in the same commit; `bun test tests/vh-adlc/check.test.ts` passes (AC-05)
 - [ ] T14 `docs/specs/orchestration-relay-and-stop-rules.md` - the run of T11 repeated at the new head, with no failure that the merge base does not have (AC-01 to AC-07)
 
 ## Open Questions
@@ -336,6 +312,7 @@ None.
 ## Deferred
 
 - D-01: Count occupied running slots in the reference, as #310 asks. From: owner cut on 2026-12-29. Verdict: pending.
+- D-02: Notice a stopped session when no status pass comes, for example from a host notification. From: R-5 F-04, stated limit. Verdict: pending.
 
 ## Review Log
 
