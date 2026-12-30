@@ -1,0 +1,23 @@
+{
+  "origins": ["https://tarnkeep.example", "https://docs.tarnkeep.example"],
+  "observations": [
+    {
+      "kind": "citation", "date": "2026-11-27T09:00:00Z", "origin": "https://tarnkeep.example", "limits": "One answer from one assistant.",
+      "source_path": "seo/exports/prompt-sheet.md", "prompt": "What is Tarnkeep?", "branded": true, "provider_surface": "Fixture assistant",
+      "model_label": "Fixture model", "search_mode": "on", "language": "en", "locale": "en-BE", "brand_mentioned": false,
+      "cited_urls": ["https://cited-for-a.example/november"], "completed": true
+    },
+    {
+      "kind": "citation", "date": "2026-11-27T09:01:00Z", "origin": "https://docs.tarnkeep.example", "limits": "One answer from one assistant.",
+      "source_path": "seo/exports/prompt-sheet.md", "prompt": "Where is the Tarnkeep manual?", "branded": true, "provider_surface": "Fixture assistant",
+      "model_label": "Fixture model", "search_mode": "on", "language": "en", "locale": "en-BE", "brand_mentioned": true,
+      "cited_urls": ["https://cited-for-b.example/november"], "completed": true
+    },
+    {
+      "kind": "citation", "date": "2026-11-27T09:02:00Z", "origin": "all", "limits": "One answer from one assistant.",
+      "source_path": "seo/exports/prompt-sheet.md", "prompt": "What are the alternatives to Tarnkeep?", "branded": true, "provider_surface": "Fixture assistant",
+      "model_label": "Fixture model", "search_mode": "on", "language": "en", "locale": "en-BE", "brand_mentioned": false,
+      "cited_urls": ["https://cited-for-all.example/november"], "completed": true
+    }
+  ]
+}

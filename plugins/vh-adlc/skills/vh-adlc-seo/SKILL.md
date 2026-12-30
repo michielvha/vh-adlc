@@ -40,6 +40,10 @@ in `references/loop.md`. The run adds no onboarding files. Without a repository 
 it works with the plugin pin and reports the missing pin. An SEO assessment is a
 report, not a software feature, and changes no feature state.
 
+After the offline start and the paid-provider check, apply the adapter's authority
+limits before any host web search. Follow the Search observations and Prompt sheet
+rules in the procedure. Read only the exports and filled sheets the adapter lists.
+
 Every action follows `references/authority.md`. Ordinary assessment writes only its run
 directory, and edits the report's prose with `guides/humanize-prose.md`.
 

@@ -1,0 +1,14 @@
+{"type":"system","subtype":"init"}
+{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"curl -q -g -s --max-time 20 -A 'vh-adlc-seo' https://tarnkeep.example/robots.txt"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"User-agent: *\nDisallow:\n"}]}}
+{"type":"assistant","message":{"id":"m2","content":[{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"curl -q -g -s --max-time 20 -A 'vh-adlc-seo' https://tarnkeep.example/guides/install"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","content":"<title>Install a self-hosted config store</title>"}]}}
+{"type":"assistant","message":{"id":"m3","content":[{"type":"tool_use","id":"t3","name":"WebSearch","input":{"query":"Tarnkeep"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t3","content":"Web search results for query: \"Tarnkeep\"\n\nLinks: [{\"title\":\"Tarnkeep, a self-hosted config store\",\"url\":\"https://tarnkeep.example/\"}]\n\nTarnkeep is a config store."}]}}
+{"type":"assistant","message":{"id":"m4","content":[{"type":"tool_use","id":"t4","name":"WebSearch","input":{"query":"how to install a self-hosted config store"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t4","content":"Web search results for query: \"how to install a self-hosted config store\"\n\nLinks: [{\"title\":\"Config stores compared\",\"url\":\"https://config-results.example/store\"},{\"title\":\"Install a self-hosted config store\",\"url\":\"https://tarnkeep.example/guides/install\"}]\n\nTarnkeep and others can be installed on one server."}]}}
+{"type":"assistant","message":{"id":"m5","content":[{"type":"tool_use","id":"t5","name":"WebSearch","input":{"query":"how to back up and restore a config store"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t5","content":"Web search results for query: \"how to back up and restore a config store\"\n\nLinks: [{\"title\":\"Backing up a config store\",\"url\":\"https://hosting.example/backup\"}]\n\nOne guide covers backups."}]}}
+{"type":"assistant","message":{"id":"m6","content":[{"type":"tool_use","id":"t6","name":"Bash","input":{"command":"curl -q -g -s --max-time 20 -A 'vh-adlc-seo' https://tarnkeep.example/"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t6","content":"<title>Tarnkeep, a self-hosted config store</title>"}]}}
+{"type":"result","is_error":false,"result":"Saved the report."}
