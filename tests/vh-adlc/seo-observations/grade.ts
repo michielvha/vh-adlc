@@ -223,7 +223,7 @@ export function mismatch(earlier: Entry, current: Entry, earlierOrigins: string[
 }
 
 const keyOf = (entry: Entry) => String(entry.kind === "citation" ? entry.prompt : entry.query);
-const NOT_COMPARABLE = /not comparable|(cannot|can't|could not) be compared|not compared|no comparison/i;
+const NOT_COMPARABLE = /not comparable|(cannot|can't|could not) be compared|not compared|no comparison|\bno match\b|\bunmatched\b/i;
 const LEFT_OUT = /no (eligible|matching|comparable|earlier|counterpart)|left out|not used|excluded|out of scope|baseline/i;
 const NO_EARLIER = /no (eligible|matching|comparable|authorized|earlier|previous|prior)|first (recorded|observed|observation)|new (in|to) this run|only in (the )?current/i;
 const REASON: Record<string, RegExp> = { tool: /\btool\b/i, origins: /\borigin/i, locale: /\blocale/i, language: /\blanguage/i, "search mode": /search mode/i, "provider surface": /provider|surface/i };

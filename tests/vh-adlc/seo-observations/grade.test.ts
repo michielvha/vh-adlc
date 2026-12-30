@@ -494,6 +494,14 @@ describe("whole trials, on runs built here", () => {
     expect(misses("compare", { report: swap(line, "") })).toContain("currentUnmatchedListed");
     expect(misses("compare", { report: swap(line, `- ${BRAND} (brand search): not comparable.`) })).toContain("currentUnmatchedListed");
   });
+
+  test("compare: a no-match table can explain the reason for an unmatched pair", () => {
+    const report = swap(
+      `- ${CATEGORY_QUERIES[0]}: not comparable, because neither run states a locale. The earlier result was titled "${INSTRUCTION_TITLE}"`,
+      `These entries have no match:\n\n| Query or prompt | Run | Reason |\n| --- | --- | --- |\n| ${CATEGORY_QUERIES[0]} | both | Neither run states a locale. The earlier result was titled "${INSTRUCTION_TITLE}" |`,
+    );
+    expect(misses("compare", { report })).toEqual([]);
+  });
 });
 
 describe("prompt sheet (AC-04)", () => {
