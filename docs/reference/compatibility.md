@@ -10,6 +10,14 @@ Check the plugin version as well as the host: a successful run on an older versi
 does not establish support for a newer workflow. Installation instructions are in
 [Install vh-adlc](../get-started/installation.md).
 
+## Resume stops after one step
+
+From plugin 0.66.0, `vh-adlc-resume` runs one step and ends. Earlier versions ran one step after another in
+the same session until they needed you. Start each next step in a fresh session with the command resume
+prints. When the next step is your decision, your acceptance or `ship`, resume says what you have to do and
+gives no command. Under an orchestrator you start nothing: the sub-session sends the same report to its
+orchestrator.
+
 ## Session Cockpit
 
 The optional cockpit has an in-client Observe view for ChatGPT desktop `26.1123.92249` with Codex `0.173.0-alpha.4.1`, and Claude desktop `19.9903.1` with its Code engine `2.1.345`. Both desktop trials verified child activity, exact chat binding, chat switching and reconnect. The Codex viewer can receive live project hooks after owner review. Its context, cache and plan readings display as unavailable on the tested connection. Claude Code reports its own context and usage, including estimated cache expiry where available.
