@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "In revision after review R-4: the writer also compares the reviewed files right before the handoff. Waits for renewed acceptance."
+status: planned
+status_description: "Accepted by the owner on 2 January 2027; ready for T14 and T15."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
