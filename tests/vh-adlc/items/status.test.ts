@@ -1,12 +1,13 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { adopt, decide, unregistered, type Entry } from "../../../plugins/vh-adlc/scripts/items/adopt";
 import { finish } from "../../../plugins/vh-adlc/scripts/items/finish";
 import { forge, type Forge } from "../../../plugins/vh-adlc/scripts/items/forge";
 import { readItem, type Context } from "../../../plugins/vh-adlc/scripts/items/item";
 import { start } from "../../../plugins/vh-adlc/scripts/items/start";
-import { render, status, verdict } from "../../../plugins/vh-adlc/scripts/items/status";
+import type { Part, Stored } from "../../../plugins/vh-adlc/scripts/items/auto-clean";
+import { cleaned, render, status, verdict, type HostStatus } from "../../../plugins/vh-adlc/scripts/items/status";
 import { commit, fixture, git, merge } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
@@ -17,7 +18,7 @@ afterEach(() => f.end());
 const nothing: Forge = { open: [], closed: [], decisions: [], cleared: [], unread: [] };
 const everything = () => {
   const records = join(f.context.state, "acme-demo");
-  return [git(f.work, "for-each-ref"), git(f.work, "worktree", "list", "--porcelain"), f.databases(), existsSync(records) ? readdirSync(records).map(n => readFileSync(join(records, n), "utf8")) : []];
+  return [git(f.work, "for-each-ref"), git(f.work, "worktree", "list", "--porcelain"), f.databases(), existsSync(records) ? readdirSync(records, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => readFileSync(join(e.parentPath, e.name), "utf8")) : []];
 };
 /** Reads the status and proves that reading changed nothing. */
 const look = (over: Partial<Context> = {}, from: Partial<Forge> = {}) => {
@@ -163,4 +164,49 @@ test("a worktree whose folder is gone still gets one of the four groups, and a s
   writeFileSync(join(own, "notes"), "changed since");
   const late = await adopt(f.context, [{ ...of("own"), ends: "word", purpose: "p" }, { ...of("moved"), ends: "word", purpose: "p" }]);
   expect(late.registered).toEqual([]); expect(late.refused.join()).toContain("files changed since");
+});
+
+// What the automatic cleanup left behind.
+
+const gib = 2 ** 30, now = new Date(2027, 0, 2, 15, 0).getTime(), ago = (hours: number) => new Date(now - hours * 3_600_000).toISOString();
+const good = (at: string, over: Partial<Part> = {}): Part => ({ at, count: 1, freed: 0, unmatched: { count: 64, bytes: 2.1 * gib }, ...over });
+const caches = (over: Partial<Part> = {}): Part => ({ at: ago(3), count: 9, freed: 0, caches: [{ name: "npm", bytes: 6.1 * gib }, { name: "go", bytes: 138 * gib }, { name: "pip", bytes: 300 * 2 ** 20, unreadable: true }], ...over });
+/** One host as `status` shows it, from what its file holds. */
+const host = (stored?: Partial<Stored>, name = "build-1", platform = "linux"): HostStatus => {
+  mkdirSync(f.context.state, { recursive: true });
+  if (stored) writeFileSync(join(f.context.state, "auto-clean.json"), JSON.stringify({ plugin: "/opt/the plugin", days: {}, checkouts: {}, last: { at: ago(0.5), freed: 31.2 * gib }, ...stored }));
+  return { host: name, items: [], unregistered: [], saved: [], unread: [], cleaned: cleaned(f.context.state, platform, now) };
+};
+const page = (...hosts: HostStatus[]) => render(hosts, nothing, false, now);
+
+test("a host whose cleanup works shows the last run, 30 days, what no rule matched and the caches, and stays clean", () => {
+  f = fixture();
+  const date = (days: number) => ago(days * 24).slice(0, 10);
+  const one = host({ days: { [date(31)]: 1000 * gib, [date(30)]: 500 * gib, [date(29)]: 380.8 * gib, [date(0)]: 31.2 * gib }, caches: caches(), checkouts: { "/a": good(ago(1)), "/b": good(ago(1), { unmatched: { count: 70, bytes: 3 * gib } }) } });
+  expect(page(one)).toBe(`Cleaned (1)
+  build-1  today 14:30: 31.2 GiB; in 30 days 412 GiB. No rule matched 64 things in /tmp, 2.1 GiB
+           caches: go 138 GiB, npm 6.1 GiB, pip 300 MiB (not read in full)
+
+Result: clean`);
+  expect(page(host({ checkouts: { "/a": good(ago(1), { unmatched: { count: 0, bytes: 0 } }) }, last: { at: ago(30), freed: 0 } }))).toContain("  build-1  yesterday 09:00: nothing; in 30 days nothing\n");
+  expect(page(host({ last: { at: ago(72), freed: 5 } }))).toContain("2026-12-30 15:00: under 1 MiB");
+});
+
+test("one failed part makes the host failed, with one code and the command that shows more", () => {
+  f = fixture();
+  const fails = (failed: string) => good(ago(30), { failed }), line = (stored: Partial<Stored>) => { const h = host(stored); expect(verdict([h], nothing)).toBe("left"); const text = page(h); expect(text).toContain("Result: left: 1 failed cleanup"); expect(text).not.toContain("waits for you"); return text.split("\n")[1]; };
+  expect(line({ caches: caches(), checkouts: { "/a": good(ago(1)), "/b c": fails("manifest-invalid"), "/d": fails("timeout") } })).toBe("  build-1  failed yesterday 09:00: manifest-invalid -> vh-adlc clean --dry-run --repo '/b c'");
+  expect(line({ caches: caches({ failed: "cache-refused" }), checkouts: { "/a": fails("timeout"), "/b": good(ago(1)) } })).toBe("  build-1  failed today 12:00: cache-refused -> vh-adlc clean --caches --dry-run");
+  expect(line({ caches: caches({ failed: "no-binary" }) })).toBe("  build-1  failed today 12:00: no-binary -> bash '/opt/the plugin/scripts/ensure-vh-adlc.sh'");
+  expect(line({ checkouts: { "/a": fails("no-binary") } })).toContain("no-binary -> bash '/opt/the plugin/scripts/ensure-vh-adlc.sh'");
+  // Only the same part can end the failure.
+  expect(verdict([host({ caches: caches(), checkouts: { "/a": good(ago(0)) } })], nothing)).toBe("clean");
+});
+
+test("each host has one result, and a Mac or a host where nothing ran yet changes nothing", () => {
+  f = fixture();
+  const text = page(host(undefined, "new"), host(undefined, "laptop", "darwin"), host({}, "ok"), host({ caches: caches({ failed: "no-binary" }) }, "bad"));
+  expect(text).toContain("Cleaned (4)"); expect(text).toContain("  new  has not run yet"); expect(text).toContain("  laptop  cleanup runs on Linux only"); expect(text).toContain("  bad  failed today");
+  expect(verdict([host({}, "ok"), host(undefined, "laptop", "darwin")], nothing)).toBe("clean");
+  writeFileSync(join(f.context.state, "auto-clean.json"), "{ half"); expect(page(host())).toContain("has not run yet");
 });
