@@ -11,8 +11,10 @@
 set -euo pipefail
 
 plugin=${1:?expected a plugin directory} base=${2:?expected a base branch} head=${3:-}
-cd "$(git rev-parse --show-toplevel)"
+root=$(git rev-parse --show-toplevel)
+cd "$root"
 manifest=.claude-plugin/plugin.json
+manifests=("$manifest" plugin.json .antigravity-plugin/plugin.json)
 
 fork=$(git merge-base "$base" "${head:-HEAD}")
 if [ -n "$head" ]; then
@@ -32,7 +34,7 @@ version() {
 content() { if [ -n "$head" ]; then git show "$head:$1"; else cat "$1"; fi; }
 # Each lookup is an assignment of its own, so a git command that fails ends the script instead of reading as "no such file".
 own=
-for path in "$manifest" plugin.json .antigravity-plugin/plugin.json; do
+for path in "${manifests[@]}"; do
   file=$plugin/$path
   if [ -n "$head" ]; then
     found=$(git ls-tree --name-only "$head" -- "$file")
@@ -51,9 +53,14 @@ for path in "$manifest" plugin.json .antigravity-plugin/plugin.json; do
   fi
 done
 
-published=$(git ls-tree --name-only "$base" -- "$plugin/$manifest")
-[ -n "$published" ] || exit 0 # a new plugin
-taken=$(git show "$base:$plugin/$manifest" | version "$plugin on $base")
+taken=
+for path in "${manifests[@]}"; do
+  found=$(git ls-tree --name-only "$base" -- "$plugin/$path")
+  [ -n "$found" ] || continue
+  taken=$(git show "$base:$plugin/$path" | version "$plugin/$path on $base")
+  break
+done
+[ -n "$taken" ] || exit 0 # no manifest on the base: a new plugin
 if [ "$own" = "$taken" ] || [ "$(printf '%s\n%s\n' "$own" "$taken" | sort -V | tail -n 1)" != "$own" ]; then
   echo "$plugin changed, but its version $own is not above $taken on $base: raise it in the plugin's manifests" >&2
   exit 1

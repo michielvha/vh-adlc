@@ -126,15 +126,26 @@ test.each(["plugin.json", ".antigravity-plugin/plugin.json"])("a %s beside the C
   for (const head of [[], ["work"]]) expect(check(...head)).toMatchObject({ code: 1, err: expect.stringContaining(`${PLUGIN}/${path} has no readable version`) });
 });
 
+test.each(["plugin.json", ".antigravity-plugin/plugin.json"])("a plugin that has only a %s on the base is not new", (path) => {
+  repository();
+  commit({ [`${PLUGIN}/${path}`]: JSON.stringify({ version: "2.0.0" }) });
+  git("switch", "-qc", "work");
+  const all = (value: string) => commit({ ...version(value), [`${PLUGIN}/${path}`]: JSON.stringify({ version: value }) });
+  all("1.0.0");
+  for (const head of [[], ["work"]]) expect(check(...head)).toMatchObject({ code: 1, err: expect.stringContaining("its version 1.0.0 is not above 2.0.0 on main") });
+  all("2.0.1");
+  for (const head of [[], ["work"]]) expect(check(...head)).toMatchObject({ code: 0, err: "" });
+});
+
 // A lookup that fails prints nothing, which must not read as "no such file" or "no change".
-test.each(["merge-base", "diff", "ls-tree", "show"])("fails when git %s fails", (command) => {
+test.each(["rev-parse", "merge-base", "diff", "ls-tree", "show"])("fails when git %s fails", (command) => {
   branch("1.2.10");
   commit({ [`${PLUGIN}/plugin.json`]: JSON.stringify({ version: "1.2.10" }) });
   const bin = mkdtempSync(join(tmpdir(), "plugin-version-git-"));
   try {
     writeFileSync(join(bin, "git"), `#!/bin/sh\n[ "$1" = ${command} ] && exit 42\nexec "${Bun.which("git")}" "$@"\n`, { mode: 0o755 });
     const env = { PATH: `${bin}:${process.env.PATH}` };
-    expect(run(["bash", join(scripts, "check-plugin-version.sh"), PLUGIN, "main", "work"], env).code).not.toBe(0);
+    for (const head of [[], ["work"]]) expect(run(["bash", join(scripts, "check-plugin-version.sh"), PLUGIN, "main", ...head], env).code).not.toBe(0);
   } finally { rmSync(bin, { recursive: true, force: true }); }
 });
 
