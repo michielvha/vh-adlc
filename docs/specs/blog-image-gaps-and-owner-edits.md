@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2 January 2027; ready to build T13."
+status: in-progress
+status_description: "Building T13, Antigravity support in the trial script. The full trials wait for disk space on the Mac."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
