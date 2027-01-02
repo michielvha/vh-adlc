@@ -31,8 +31,12 @@ import (
 // version is set at build time with -X main.version.
 var version = "dev"
 
-// cleanRun runs vh-adlc clean; a test replaces it to see the options.
-var cleanRun = clean.Clean
+// cleanRun and cachesRun run vh-adlc clean; a test replaces them to see the
+// options.
+var (
+	cleanRun  = clean.Clean
+	cachesRun = clean.CleanCaches
+)
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -61,6 +65,9 @@ type options struct {
 	compose   bool
 	kind      bool
 	siblings  bool
+	caches    bool
+
+	given []string // the flags on the command line
 }
 
 type stringList []string
@@ -140,7 +147,11 @@ func commands() []command {
 			fs.BoolVar(&o.compose, "compose", false, "also stop and remove abandoned Compose projects")
 			fs.BoolVar(&o.kind, "kind", false, "also delete kind clusters whose marks have all ended")
 			fs.BoolVar(&o.siblings, "siblings", false, "also remove abandoned entries beside the repository that the manifest's siblings rules match")
+			fs.BoolVar(&o.caches, "caches", false, "clean the user's Go build cache and measure the caches of other tools; takes only --dry-run")
 		}, run: func(ctx context.Context, o *options, _ []string) *report.Report {
+			if o.caches {
+				return cleanCaches(ctx, o)
+			}
 			var older time.Duration
 			if o.olderThan != "" {
 				d, err := time.ParseDuration(o.olderThan)
@@ -154,6 +165,19 @@ func commands() []command {
 			return cleanRun(ctx, co)
 		}},
 	}
+}
+
+// cleanCaches works for the user and the host, so an option that names a
+// repository or a rule of one has no meaning for it.
+func cleanCaches(ctx context.Context, o *options) *report.Report {
+	for _, name := range o.given {
+		if name != "caches" && name != "dry-run" {
+			return usage("clean", "--caches takes --dry-run and no other option, not --%s", name)
+		}
+	}
+	co := clean.RealCachesOptions()
+	co.DryRun, co.GOOS = o.dryRun, runtime.GOOS
+	return cachesRun(ctx, co)
 }
 
 func run(ctx context.Context, args []string, stdout io.Writer) int {
@@ -236,6 +260,7 @@ func dispatch(ctx context.Context, args []string) (*report.Report, *options) {
 		if err != nil {
 			return usage(c.name, "%v", err), nil
 		}
+		fs.Visit(func(f *flag.Flag) { o.given = append(o.given, f.Name) })
 		if len(positionals) != len(c.positionals) {
 			return usage(c.name, "%s takes %d positional argument(s): %s", c.name, len(c.positionals), strings.Join(c.positionals, " ")), nil
 		}

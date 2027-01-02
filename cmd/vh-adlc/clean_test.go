@@ -5,11 +5,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/michielvha/vh-adlc/internal/clean"
 	"github.com/michielvha/vh-adlc/internal/report"
@@ -236,5 +239,89 @@ func TestCleanSiblingsFlag(t *testing.T) {
 	}
 	if calls != 2 {
 		t.Fatalf("clean ran %d times, want 2", calls)
+	}
+}
+
+// TestCleanCachesFlag: --caches goes to the cleaner of the user's caches with
+// --dry-run, and any other option is refused before anything runs.
+func TestCleanCachesFlag(t *testing.T) {
+	var got []clean.CachesOptions
+	plain := 0
+	cachesRun = func(_ context.Context, o clean.CachesOptions) *report.Report {
+		got = append(got, o)
+		return report.New("clean", report.Answered)
+	}
+	cleanRun = func(context.Context, clean.Options) *report.Report {
+		plain++
+		return report.New("clean", report.Answered)
+	}
+	t.Cleanup(func() { cleanRun, cachesRun = clean.Clean, clean.CleanCaches })
+	for _, dry := range []bool{true, false} {
+		args := []string{"clean", "--caches"}
+		if dry {
+			args = append(args, "--dry-run")
+		}
+		if code := run(t.Context(), args, io.Discard); code != 0 || got[len(got)-1].DryRun != dry || got[len(got)-1].GOOS != runtime.GOOS {
+			t.Errorf("%v: exit %d, options %+v", args, code, got)
+		}
+	}
+	for _, other := range [][]string{
+		{"--older-than", "48h"},
+		{"--compose"},
+		{"--kind"},
+		{"--siblings"},
+		{"--siblings=false"},
+		{"--repo", "."},
+		{"--offline"},
+		{"--plugin-pin", "x"},
+		{"--docs-source", "x"},
+		{"extra"},
+	} {
+		var out bytes.Buffer
+		code := run(t.Context(), append([]string{"clean", "--caches", "--dry-run"}, other...), &out)
+		if code != report.Usage.ExitCode() || !strings.Contains(out.String(), `"code":"usage"`) {
+			t.Errorf("%v: exit %d, %s", other, code, out.String())
+		}
+	}
+	if len(got) != 2 || plain != 0 {
+		t.Errorf("the caches ran %d times and the plain clean %d times, want 2 and 0", len(got), plain)
+	}
+}
+
+// TestCleanCachesBinary runs the real binary against a home folder of its own:
+// on Linux an old entry goes, and anywhere else nothing does.
+func TestCleanCachesBinary(t *testing.T) {
+	home := t.TempDir()
+	id := strings.Repeat("ab", 32)
+	entry := filepath.Join(home, ".cache/go-build/ab", id+"-d")
+	if err := os.MkdirAll(filepath.Dir(entry), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{entry, filepath.Join(home, ".cache/go-build/trim.txt")} {
+		if err := os.WriteFile(file, []byte("1"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Now().Add(-26 * time.Hour)
+	if err := os.Chtimes(entry, old, old); err != nil {
+		t.Fatal(err)
+	}
+	stdout, _, exit := runIn(t, home, "clean", "--caches")
+	var rep struct {
+		Result report.Result     `json:"result"`
+		Data   *clean.CachesData `json:"data"`
+	}
+	if err := json.Unmarshal(stdout, &rep); err != nil {
+		t.Fatalf("%s: %v", stdout, err)
+	}
+	_, err := os.Lstat(entry)
+	if runtime.GOOS != "linux" {
+		if exit != report.Error.ExitCode() || rep.Data != nil || err != nil {
+			t.Fatalf("exit %d, %s, entry: %v", exit, stdout, err)
+		}
+		return
+	}
+	if exit != 0 || rep.Result != report.Pass || rep.Data == nil || rep.Data.Entries != 1 || len(rep.Data.Caches) != 1 || !os.IsNotExist(err) {
+		t.Fatalf("exit %d, %s, entry: %v", exit, stdout, err)
 	}
 }
