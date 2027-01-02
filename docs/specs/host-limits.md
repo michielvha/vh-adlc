@@ -52,7 +52,10 @@ two numbers, the smaller one counts.
 Work that only reads, such as an investigation or a review of a spec, no longer waits for a busy processor. It
 checks the disk only. That was asked for in issue #150.
 
-No limit becomes tighter than today, apart from one rounding: a disk a hair under 20 GiB passed before and blocks now. If you set the percentage yourself, it still applies. The check for a busy processor stays for new items, builds and tests, so a higher number does not start
+Three things become stricter than today. A disk a hair under 20 GiB passed before and blocks now.
+`VH_ADLC_MIN_FREE_GIB` takes a plain number with at most three decimals, so a value such as `20 GiB` or `1e3` now
+blocks and says why. A number for one machine goes from 1 to 9999 without a leading zero. If you set the percentage
+yourself, it still applies. The check for a busy processor stays for new items, builds and tests, so a higher number does not start
 more work on a machine that is already busy.
 
 The risk is memory. The number comes from the memory a machine has, and not from what is free at that moment. Two
@@ -65,7 +68,9 @@ number on 2027-01-02.
 This part can ship before the automatic cleanup, which has its own document: `automatic-cleanup.md`, still being
 specified under #531.
 It needs no change to your settings and no new permission. Until it ships, `VH_ADLC_MAX_USED_PCT=101` in the
-environment of your sessions switches the percentage off. Nothing is built. Two reviews are applied.
+environment of your sessions switches the percentage off. It is built as plugin 0.74.0. The last
+of three implementation reviews met all seven criteria. Its three small points about the script and its test are
+[issue #542](https://github.com/michielvha/vh-adlc/issues/542).
 
 ### Background
 
@@ -199,18 +204,18 @@ worktree and cannot know what the chat will do in it.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: Without `VH_ADLC_*` variables, a filesystem with at least 20 GiB free passes at any used percentage. One
+- [x] AC-01: Without `VH_ADLC_*` variables, a filesystem with at least 20 GiB free passes at any used percentage. One
   smaller than 80 GiB passes from a quarter of its size. Just below either minimum it blocks, and the line names the
   minimum.
-- [ ] AC-02: `VH_ADLC_MIN_FREE_GIB` is used as given on a filesystem of any size, and `VH_ADLC_MAX_USED_PCT` blocks
+- [x] AC-02: `VH_ADLC_MIN_FREE_GIB` is used as given on a filesystem of any size, and `VH_ADLC_MAX_USED_PCT` blocks
   only when it is set.
-- [ ] AC-03: `capacity.sh` prints the default number for the host as the table under Design gives it, 3 when that is
+- [x] AC-03: `capacity.sh` prints the default number for the host as the table under Design gives it, 3 when that is
   higher than the result, and 3 when the memory cannot be read.
-- [ ] AC-04: `start` allows as many running items of one chat as the table of limits gives, in each of its four cases, and refuses the
+- [x] AC-04: `start` allows as many running items of one chat as the table of limits gives, in each of its four cases, and refuses the
   next one with the limit and its origin. A host file without a whole number from 1 blocks.
-- [ ] AC-05: An item started on another host is held to that host's file or size, and not to this host's.
-- [ ] AC-06: With `--no-load`, the load never blocks and the disk still does. Without it, the load blocks as today.
-- [ ] AC-07: `loop.md` names the work for each form of the check. `items.md`, `orchestrate.md`, the orchestrate skill, the
+- [x] AC-05: An item started on another host is held to that host's file or size, and not to this host's.
+- [x] AC-06: With `--no-load`, the load never blocks and the disk still does. Without it, the load blocks as today.
+- [x] AC-07: `loop.md` names the work for each form of the check. `items.md`, `orchestrate.md`, the orchestrate skill, the
   guides and the concept page give the new default and the host's file, and no longer 3 as the limit. The compatibility page says what changes and how to keep the old limits.
 
 ## Test Plan
@@ -241,7 +246,7 @@ Each task writes its test first and watches it fail before the change it names.
 - [x] T4 `plugins/vh-adlc/references/`, `plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md`, `docs/` - which work uses which form of the check, the new default, the host's file and the compatibility entry; `grep` finds no page that gives 3 as the limit, and `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes (AC-07)
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed 135 of 135, after the pinned Admission text and the pinned glossary row moved to the wording AC-07 asks for. `grep` finds no page outside specs and history that gives 3 as the limit.
 - [x] T5 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - the version in all three manifests; `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes
-      Evidence: The three manifests agree on 0.999.0, a placeholder until the release number is given; `check.test.ts` compares them.
+      Evidence: The three manifests agree on 0.74.0; `check.test.ts` compares them.
 
 - [x] T6 `tests/vh-adlc/host-capacity.test.ts`, `tests/vh-adlc/items/`, `plugins/vh-adlc/scripts/host/capacity.sh`, `plugins/vh-adlc/references/`, `docs/reference/compatibility.md` - the findings of implementation review R-3: each mount by its whole name, whole KiB, a number of one to four digits, `--no-load` without the host's number, a second host with its own memory, and the texts; the new cases fail first, then the test files pass (AC-01, AC-02, AC-03, AC-04, AC-05, AC-07)
       Evidence: Eight tests failed against the old script. Then `bun test tests/vh-adlc/host-capacity.test.ts tests/vh-adlc/items/cli.test.ts tests/vh-adlc/items/hooks.test.ts tests/vh-adlc/items/start.test.ts --parallel --timeout 300000` passed 63 of 63 on macOS with bash 3.2; `shellcheck` is clean.
@@ -262,6 +267,7 @@ None.
 | 2027-01-02 | R-2 | spec | `ec693f126a0e0b8130866f7a1540174e83d2d65a` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-3 | implementation | `82eb32ed72faa521c81b2ed12d84708586c7ce5c` | gpt-6.2-sol | procedural | AC-05 and AC-06 met; AC-01 to AC-04 and AC-07 not met, on edge cases; three should-fix findings. Ran through Copilot. T6 holds the fixes |
 | 2027-01-02 | R-4 | implementation | `3b0e7c9dee5c4e98f2bb4af495e0cfb0f17c0655` | gpt-6.2-sol | procedural | AC-03 to AC-06 met; AC-01, AC-02 and AC-07 not met, on corner cases. Ran through Copilot. T7 holds the fixes |
+| 2027-01-02 | R-5 | implementation | `02a530f6f9b211a3248fbccb93e6a769590b17e7` | claude-opus-5-6 | procedural | vh-adlc-reviewer in a fresh context. All seven criteria met; four nits. F-01 to F-03 are issue #542, F-04 is applied in the commit that stores this review |
 
 ### R-1
 
@@ -445,3 +451,84 @@ CHECKS RUN
 - Scratch-only `bun -e` negative control ran seven changed capacity tests against the R-3 shell from `git show refs/review/previous:plugins/vh-adlc/scripts/host/capacity.sh`. All seven failed as expected. This demonstrates sensitivity to that earlier build, not coverage of the additional parser cases.
 - `shellcheck plugins/vh-adlc/scripts/host/capacity.sh` exited 0 with no diagnostics. `git diff --check refs/review/main HEAD` passed. `git rev-parse HEAD` matched TARGET, and `git status --short` was empty.
 - Not checked: native Linux, live btrfs metadata, a real SSH host, or a live command-route reviewer session.
+
+### R-5
+
+CRITERION: AC-01 Without `VH_ADLC_*` variables, a filesystem with at least 20 GiB free passes at any used percentage. One smaller than 80 GiB passes from a quarter of its size. Just below either minimum it blocks, and the line names the minimum.
+VERDICT: met
+EVIDENCE: On TARGET, `bun test tests/vh-adlc/host-capacity.test.ts --timeout 60000` passed 30 of 30, including six sizes at the minimum and 1 KiB below it. `capacity.sh` under /bin/bash 3.2.57 on this Mac passed `/System/Volumes/Data` with 81.9 GiB free at 91% used. A real 200 MiB HFS+ volume, mounted at a path with a space, passed when nearly empty and blocked with 41240 KiB free of 204760, also when it was checked together with `/`. Stubbed rows in the shape that Linux prints gave the expected verdict: long device-mapper names, NFS, SMB with a source such as `//nas/My Share 2`, overlay, tmpfs, a negative available size and a very large cloud mount. GNU `df` on this Mac parsed correctly. Removing the whole-mount comparison or the use of the last numbers each made exactly its own test fail. Limitations: no native Linux host. A filesystem of size 0 passes, because a quarter of 0 is 0; see F-01.
+
+CRITERION: AC-02 `VH_ADLC_MIN_FREE_GIB` is used as given on a filesystem of any size, and `VH_ADLC_MAX_USED_PCT` blocks only when it is set.
+VERDICT: met
+EVIDENCE: On TARGET, the capacity suite passed the 16 GiB filesystem with the variable at 20 and at 12, the 20.001 boundary at 1048 and 1049 KiB above 20 GiB, and the percentage set and unset at 91% used. My own Bash 3.2 runs accepted 0, 0.5, 08.5, 20, 20.0, 20.001, 100000 and 999999999.999 and compared each as given; an empty value used the default. `1e3`, ` 20`, `20 GiB` and `20.0001` blocked with the reason. `VH_ADLC_MAX_USED_PCT=1` blocked `/` on this Mac at 13% used, 101 passed, and unset named no percentage. Taking out the validation, widening it to more decimals, or dropping the rounding up each made the test fail. Limitation: no native Linux host.
+
+CRITERION: AC-03 `capacity.sh` prints the default number for the host as the table under Design gives it, 3 when that is higher than the result, and 3 when the memory cannot be read.
+VERDICT: met
+EVIDENCE: On TARGET, the capacity suite passed the four table hosts, 4 CPUs with 32 GiB giving 4, 8 CPUs with 31.1 GiB giving 8, 2 CPUs with 16 GiB giving 3, both sides of the rounding boundary at 14 GiB, and unreadable memory giving 3. The script itself printed `sessions: 12 by default (18 CPUs, 48 GiB memory)` on this Mac. Limitation: the `/proc/meminfo` format was read from a test file on macOS, not on a Linux host.
+
+CRITERION: AC-04 `start` allows as many running items of one chat as the table of limits gives, in each of its four cases, and refuses the next one with the limit and its origin. A host file without a whole number from 1 blocks.
+VERDICT: met
+EVIDENCE: On TARGET, `bun test tests/vh-adlc/items/start.test.ts tests/vh-adlc/items/cli.test.ts tests/vh-adlc/items/settings.test.ts --timeout 60000` passed 22 of 22. A scratch test of mine ran the real `cli.ts start` with the real `capacity.sh` on a host with 4 CPUs and 400 GiB. No number gave 4; the repository's 2 and 5 gave 2 and 5; the host file's 5 gave 5; 3 with a file of 2 gave 2; 2 with a file of 3 gave 2; and 2 with 2 gave 2. Each case filled the limit and was refused at the next item with the limit and its origin. The capacity suite blocked an empty file, 0, a word, -1, 2.5, two lines, 05, 10000 and two oversized numbers.
+
+CRITERION: AC-05 An item started on another host is held to that host's file or size, and not to this host's.
+VERDICT: met
+EVIDENCE: On TARGET, the committed `cli.test.ts` case passed: five items by the remote size, then six by the remote file, with the next one refused each time. My scratch test repeated all seven cases listed under AC-04 with `--host far`, while the calling host had 7 CPUs and a file holding 1. All seven reached the remote limit and were refused with the remote origin. Limitation: the other host is a stand-in for `ssh` with its own home folder and CPU count; no real ssh host was used.
+
+CRITERION: AC-06 With `--no-load`, the load never blocks and the disk still does. Without it, the load blocks as today.
+VERDICT: met
+EVIDENCE: On TARGET, the capacity suite passed its busy-host, full-disk and invalid-host-file cases with the option. On this Mac at load 23.07, `VH_ADLC_MAX_LOAD_PER_CPU=0` blocked without `--no-load` and passed with it, and `VH_ADLC_MIN_FREE_GIB=100000` blocked with `--no-load`. The real small volume that was too full also blocked with the option. `--no-load` printed no load line and no sessions line. Limitation: the btrfs metadata check did not run on a btrfs host.
+
+CRITERION: AC-07 `loop.md` names the work for each form of the check. `items.md`, `orchestrate.md`, the orchestrate skill, the guides and the concept page give the new default and the host's file, and no longer 3 as the limit. The compatibility page says what changes and how to keep the old limits.
+VERDICT: met
+EVIDENCE: I read each named page on TARGET against the code and searched `plugins` and `docs` for every mention of the limits. The table in `loop.md` names the work for each form, and the sentence after it settles the R-4 conflict: a spec review that the loop's own `review` command starts uses `--no-load`, although it starts a reviewer. Design says the same. `items.md` and `configuring-a-repository.md` give the rule, the host's file and the smaller of two numbers as `start.ts:80-82` applies them. `orchestrate.md`, the skill, `orchestrating-sessions.md` and the concept page state the rule or link to it. No current page gives 3 as the fixed limit; `max_running: 3` in `items.md:97` is a sample value. The compatibility page names `VH_ADLC_MAX_USED_PCT=90`, `max_running: 3` and the host's file as the ways back, and describes the tighter edge and the limit on the variable. `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed 135 of 135.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: `plugins/vh-adlc/scripts/host/capacity.sh:88-95`, Design (Disk)
+EVIDENCE: A filesystem that reports size 0 passes, because a quarter of 0 is 0. macOS prints such a row for its automounter: `map auto_home 0 0 0 100% /System/Volumes/Data/home`. On this Mac the script answered `ok /System/Volumes/Data/home: 0.0 GiB free, 100% used (limit: 0 GiB free)`. The script on the base branch compares with a fixed 20 GiB and 90%, so it would block that row. No worktree or temporary folder is normally there, so I rate it a nit.
+PROPOSAL: Block when the reported size is 0, with the same line as a row that cannot be read, and add that row to the test.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: `plugins/vh-adlc/scripts/host/capacity.sh:90`
+EVIDENCE: The printed minimum is rounded to one decimal, while the free room in a block has two and is cut off. A filesystem of about 16.17 GiB with 4.01 GiB free printed `blocked /d: 4.01 GiB free, 75% used (limit: 4 GiB free)`, which reads as if there were enough room. The real 200 MiB volume printed `limit: 0 GiB free` when it blocked. The verdicts are right; only the line is confusing.
+PROPOSAL: Print the minimum with two decimals, rounded up, when the line says blocked.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: `tests/vh-adlc/host-capacity.test.ts:141`
+EVIDENCE: The `08.5` case checks only the exit code. With `10#` removed from the whole-number part in `capacity.sh:85`, the 13 disk tests still passed. In that build, `VH_ADLC_MIN_FREE_GIB=08.5` printed `value too great for base` and ended with `capacity: ok` on a filesystem with 100 KiB free. TARGET itself is correct; only the protection against a later mistake is missing.
+PROPOSAL: Let that case also expect an empty stderr and the line for the disk, or use a filesystem with less than 8.5 GiB free and expect a block.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Context (Owner summary), Tasks (T5 evidence)
+EVIDENCE: The Owner summary still says "Nothing is built. Two reviews are applied." It also says that no limit becomes tighter "apart from one rounding", while `VH_ADLC_MIN_FREE_GIB` now blocks on values that passed before, which the compatibility page does say. The evidence of T5 says the three manifests agree on 0.999.0, and at TARGET they say 0.74.0.
+PROPOSAL: Refresh the summary and the T5 evidence in the commit that records this review. Both are outside the normative baseline.
+
+CHECKS RUN
+
+All commands ran with `BUN_ENABLE_CRASH_REPORTING=0`, one test run at a time. No test failed on time, so none was repeated.
+
+- `bun test tests/vh-adlc/host-capacity.test.ts --timeout 60000`: 30 passed, 0 failed, 54 seconds.
+- `bun test tests/vh-adlc/items/start.test.ts tests/vh-adlc/items/cli.test.ts tests/vh-adlc/items/settings.test.ts --timeout 60000`: 22 passed, 0 failed, 188 seconds.
+- `bun test tests/vh-adlc/check.test.ts --timeout 60000`: 135 passed, 0 failed.
+- `/bin/bash` 3.2.57 with `capacity.sh`, with and without `--no-load`, on the real paths of this Mac, on each of its mounts, with my own values for `VH_ADLC_MIN_FREE_GIB`, `VH_ADLC_MAX_USED_PCT` and `VH_ADLC_MAX_LOAD_PER_CPU`, with 17 stubbed `df` rows, and with GNU `df`: verdicts as described in the records. The only surprise was the size 0 row in F-01.
+- `hdiutil` made and mounted a real 200 MiB volume at a path with a space in the scratch folder. It passed when nearly empty and blocked when filled. It was detached afterwards.
+- Changes taken out in a scratch copy, each with the 13 disk tests:
+  - The whole R-4 script: 3 failed, the three tests added or changed since R-4.
+  - Mount name trimmed: 1 failed.
+  - First numbers of the row instead of the last: 1 failed.
+  - No validation of the minimum: 1 failed.
+  - Any number of decimals allowed: 1 failed.
+  - No rounding up of the minimum: 1 failed.
+  - `10#` removed: 0 failed, see F-03.
+- A scratch test of 14 cases, the limit cases on this host and on the `ssh` stand-in through the real command line: 14 passed, 0 failed.
+- `shellcheck plugins/vh-adlc/scripts/host/capacity.sh`: no diagnostics. `git diff --check refs/review/main HEAD`: clean.
+- `bash plugins/vh-adlc/scripts/ensure-vh-adlc.sh --offline` printed the 0.85.0 binary, not 0.77.0. My one `lint` call, with the 0.77.0 binary, ended in a usage error because I gave it no plugin pin, so `lint` was not checked.
+- At the end, `git status --porcelain --ignored` printed nothing, HEAD was TARGET, and the scratch folder was removed.
+- Not checked: a native Linux host with its own `df`, awk and `/proc`; a live btrfs filesystem; a real network mount; a real ssh host; a live reviewer started by the `review` command; `vh-adlc lint` and the gates; and whether 0.74.0 is still the right release number.
