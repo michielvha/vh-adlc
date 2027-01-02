@@ -899,3 +899,36 @@ test("the user guide states both behaviors and the two unprotected cases (blog-i
   expect(guide).toMatch(/save your own edits[^.]*while the writer works[^.]*keeps them[^.]*names the changed files/);
   expect(guide).toMatch(/not protected[^.]*between the writer's last check and its save[^.]*not saved yet/);
 });
+
+// docs/specs/public-guide-standards.md. The rule text is read from the accepted document, so blog.md cannot drift from it.
+describe("diagrams and versions in public documentation", () => {
+  const SPEC = "docs/specs/public-guide-standards.md", DIAGRAMS = "### Diagrams in public guides and articles", VERSIONS = "## Versions in published examples";
+  /** The quoted block of Design that starts with a heading, without its quote marks. */
+  const quoted = (heading: string) => {
+    const lines = raw(SPEC).split("\n"), start = lines.indexOf(`> ${heading}`), block: string[] = [];
+    for (let at = start; at >= 0 && lines[at]?.startsWith(">"); at++) block.push(lines[at]!.replace(/^> ?/, ""));
+    return block.join("\n");
+  };
+  const states = (rule: string, cases: [string, string][]) => {
+    for (const [name, sentence] of cases) expect({ name, stated: rule.includes(sentence) }).toEqual({ name, stated: true });
+  };
+
+  test("the diagram rule stands after the image permission, in the accepted words", () => {
+    expect(quoted(DIAGRAMS)).toContain("draw.io source");
+    const rule = fold(partOf(REF, DIAGRAMS));
+    expect(fold(raw(REF))).toContain(fold(quoted(DIAGRAMS)));
+    expect(raw(REF).indexOf(DIAGRAMS)).toBeGreaterThan(raw(REF).indexOf("### Asset and quote integrity"));
+    expect(raw(REF).indexOf(DIAGRAMS)).toBeLessThan(raw(REF).indexOf("### Presentation inputs"));
+    states(rule, [
+      ["the owner or adopter can ask for Mermaid", "only when the owner's request or the adopter's own instructions ask for it"],
+      ["a shared convention is no request", "General advice in the shared conventions is not such a request"],
+      ["an image in the project is reused without permission", "supplied or is already in the project, and reuse it unchanged if it fits"],
+      ["a feature document permits what it names", "An accepted feature document gives it only for a diagram that it names, in the place it names"],
+      ["no permission, no draw.io or a failed export leaves a reported gap", "Without permission, or when a prerequisite of the diagram procedure is missing or its export fails, draw no diagram in any format"],
+      ["an existing diagram stays", "Leave an existing diagram in its format unless the request asks to convert or replace it"],
+    ]);
+    const integrity = fold(partOf(REF, "### Asset and quote integrity"));
+    expect(integrity).toContain("With permission, make a diagram as Diagrams in public guides and articles says and any other image with the host's image capability, inside the authorized destination.");
+    expect(integrity).not.toContain("With permission, use the host's image capability");
+  });
+});
