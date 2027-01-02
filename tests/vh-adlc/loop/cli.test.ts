@@ -121,9 +121,14 @@ Bun.spawn = (argv, options) => {
   return spawn(argv, options);
 };`);
     const command = phase === "private clone" ? '"$1" == clone' : '"$PWD" == "$VH_TEST_REPO" && "${*: -4}" == "ls-files --stage -v -z"';
+    const realGit = Bun.which("git");
+    if (!realGit) throw Error("The test needs Git on PATH");
+    const snapshot = join(dir, "snapshot");
     // SIGINT also stops Git, as when a terminal signals the foreground process group.
     writeFileSync(join(dir, "git"), `#!/bin/bash
 set -euo pipefail
+# Written here, because some of the route's Git calls get an environment of their own.
+VH_TEST_REPO='${root}' VH_TEST_SNAPSHOT='${snapshot}' VH_TEST_GIT='${realGit}'
 if [[ ${command} ]]; then
   if [[ ${phase === "final snapshot" ? "" : "! "}-f "$VH_TEST_SNAPSHOT" ]]; then
     touch "$VH_TEST_SNAPSHOT.signalled"
@@ -134,11 +139,7 @@ if [[ ${command} ]]; then
 fi
 exec "$VH_TEST_GIT" "$@"
 `, { mode: 0o700 });
-    const realGit = Bun.which("git");
-    if (!realGit) throw Error("The test needs Git on PATH");
-    const snapshot = join(dir, "snapshot");
-    const { code, json, stderr } = cliWith({ ...STUB.env, TMPDIR: scratch, PATH: `${dir}:${cliPath}`, BUN_OPTIONS: `--preload=${preload}`,
-      VH_TEST_REPO: root, VH_TEST_SNAPSHOT: snapshot, VH_TEST_GIT: realGit },
+    const { code, json, stderr } = cliWith({ ...STUB.env, TMPDIR: scratch, PATH: `${dir}:${cliPath}`, BUN_OPTIONS: `--preload=${preload}` },
     "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", kind,
     "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
     expect(existsSync(`${snapshot}.signalled`)).toBe(true);

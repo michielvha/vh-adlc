@@ -4,8 +4,12 @@
 
 Before dispatching, read the reviewer role's route:
 `bun scripts/loop/cli.ts route --repo <dir> --operation "spec review"` for a spec review, or
-`--operation review` for an implementation review. Its JSON names the role, the route and any model.
+`--operation review` for an implementation review. Its JSON names the role, the route and any model. The default
+branch decides them, not X or the working tree ([loop-settings.md](loop-settings.md#roles)). Pass `--default-branch <branch>`,
+to `route` and to `review` alike, when a `reason` asks for it.
 
+- `status: pending` instead of a route starts no reviewer, on the host either. Store nothing and report `review pending`
+  with the `reason`.
 - A `host` route uses the procedure below. A model the route names counts as a requested model.
 - A `command` route runs `bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <X>
   --kind <spec|implementation> --docs-revision <source> --binary <path> --plugin-pin <pin>`. It runs the
@@ -23,7 +27,8 @@ Before dispatching, read the reviewer role's route:
   from it. The export holds every path of X's tree and nothing else, each file with its committed bytes whatever
   Git attributes say, and a submodule as an empty directory; a difference leaves the review
   pending and names the path. An implementation review runs in a private clone of X. Afterwards the clone, and the owning
-  worktree's files, index, HEAD and branch, must be unchanged outside `review_scratch`. The CLI runs
+  worktree's files, index, HEAD and branch, must be unchanged outside `review_scratch`, and so must the repository's local Git
+  configuration and hooks ([what it covers](loop-settings.md#what-the-check-after-a-review-covers)). The CLI runs
   inside the process boundary [loop-settings.md](loop-settings.md) describes: a PID namespace on Linux, a
   `sandbox-exec` write profile on macOS; without one the review stays pending. A route with `model_attestation: codex-session` takes the served model from
   Codex's own session log, so a `MODEL: unknown` self-report is accepted only when that attested model
@@ -47,6 +52,9 @@ Before dispatching, read the reviewer role's route:
   for any other reply whose body is neither finding or criterion records
   nor the single line `NO FINDINGS`. A host dispatch also stores
   nothing and reports `review pending` with that page.
+
+  `status: host` from `review` means that the default branch changed after you ran `route`. Run `route` once more and
+  follow its answer. If `review` then answers `host` again although `route` named a command, the review is pending.
 
 For a spec review, both routes take its scope from one computation:
 `bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <X>` prints the previous spec
