@@ -2,11 +2,13 @@
 // Contract-verified merge): the mechanical half of deciding whether a PR head may merge without a
 // separate owner approval. The policy is read from the default branch, never from the PR, so a PR cannot
 // opt itself in. Every changed path must fall inside the selected class, none may touch the gates or a
-// declared owner-gated path, and every rung the class names must pass at the exact head. The semantic
+// declared owner-gated path, and every rung the class names must pass at the exact head, by a run or by a
+// saved pass for that head's inputs. The semantic
 // conditions (accepted scope, no open question or pending owner decision, no security judgment) are the
 // operator's to confirm; this check reports them and never decides them.
 import { loadLoopSettingsAt, type LoopSettings } from "./settings";
 import { runRungs, type RungResult } from "./rungs";
+import { SavedPasses } from "./saved-pass";
 import { mergePaths, statusEntries } from "./git-paths";
 import { GATE_PATHS, foldCase, gated } from "./gate-paths";
 import { existsSync } from "node:fs";
@@ -36,6 +38,8 @@ export type MergeEligibility = {
   owner_gated_paths: string[];
   outside_class: string[];
   results: Omit<RungResult, "output">[];
+  /** The time spent on reading inputs, when a named rung declares them. */
+  inputs?: ReturnType<SavedPasses["report"]>;
   blocking: string[];
   semantic_checks: string[];
   reason: string;
@@ -85,7 +89,7 @@ function git(repo: string, args: string[]): string {
  * `head` is the PR head the operator observed on the forge; the checkout must be exactly that commit,
  * with no uncommitted change. `records` are written-procedure rung results recorded at this head.
  */
-export async function mergeEligibility(repo: string, options: { base: string; head: string; className: string; records?: Map<string, { state: "passed" | "failed"; reason: string }>; timeoutMs?: number }): Promise<MergeEligibility> {
+export async function mergeEligibility(repo: string, options: { base: string; head: string; className: string; records?: Map<string, { state: "passed" | "failed"; reason: string }>; timeoutMs?: number; again?: boolean }): Promise<MergeEligibility> {
   const policyRef = git(repo, ["rev-parse", "--verify", `${options.base}^{commit}`]).trim();
   const settings = loadLoopSettingsAt(repo, policyRef);
   const head = git(repo, ["rev-parse", "--verify", "HEAD^{commit}"]).trim();
@@ -108,12 +112,16 @@ export async function mergeEligibility(repo: string, options: { base: string; he
   const named = selected.rungs.map(name => settings.verification_rungs.find(rung => rung.name === name)!);
   // Paths that need the owner are reported before any check runs, so a long suite is not spent on a change that cannot qualify.
   if (classified.blocking.length) return { ...base, class: selected.name, contract: selected.contract, eligible: false, results: [], blocking: classified.blocking, reason: "the change touches paths this class does not cover" };
-  const results = (await runRungs(repo, named, { timeoutMs: options.timeoutMs, committedOnly: true })).map(({ output: _output, ...rest }) => {
+  const passes = new SavedPasses(repo, { again: options.again });
+  const results = (await runRungs(repo, named, { timeoutMs: options.timeoutMs, committedOnly: true, passes })).map(({ output: _output, ...rest }) => {
     const record = options.records?.get(rest.name);
     return named.find(rung => rung.name === rest.name)?.procedure !== undefined && record && !rest.off_commit ? { ...rest, ...record } : rest;
   });
   // Unlike delivery, no allowance applies: a check that did not pass leaves the decision with the owner.
   const blocking = results.filter(result => result.state !== "passed" || result.off_commit || result.commit !== head).map(result => `rung ${result.name}: ${result.state}`);
+  const reused = results.flatMap(({ name, reused }) => reused ? [`${name} (ran at ${reused.commit.slice(0, 7)} on ${reused.passed_at})`] : []);
+  const passed = reused.length ? `every named check passed for this head's inputs; reused: ${reused.join(", ")}` : "every named check passed at this head";
   return { ...base, class: selected.name, contract: selected.contract, eligible: blocking.length === 0, results, blocking,
-    reason: blocking.length ? "a required check did not pass at this head" : "every changed path is inside the class and every named check passed at this head; confirm the semantic checks before merging" };
+    ...(named.some(rung => rung.inputs) ? { inputs: passes.report() } : {}),
+    reason: blocking.length ? "a required check did not pass at this head" : `every changed path is inside the class and ${passed}; confirm the semantic checks before merging` };
 }

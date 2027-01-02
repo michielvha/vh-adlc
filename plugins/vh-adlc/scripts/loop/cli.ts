@@ -177,7 +177,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (command === "merge-eligibility") {
     // The policy comes from the default branch inside mergeEligibility, never from the working tree.
-    const result = await mergeEligibility(repo, { base: need(options, "base"), head: need(options, "head"), className: need(options, "class"), records: records(options.record) });
+    const result = await mergeEligibility(repo, { base: need(options, "base"), head: need(options, "head"), className: need(options, "class"), records: records(options.record), again: options.again === "true" });
     console.log(JSON.stringify(result)); return result.eligible ? 0 : 3;
   }
   const settings = command === "review" ? (undefined as unknown as ReturnType<typeof loadLoopSettings>) : loadLoopSettings(repo);
