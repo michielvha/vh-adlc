@@ -111,11 +111,15 @@ operation `maintenance review` maps to it. Validation, the per-user executable o
 without a process boundary then apply as for the other reviewer roles. An absent entry means `host` with no model,
 as for every role. It never inherits from `implementation_reviewer`, so an upgrade changes nobody's reviewer.
 
-**Command.** `cli.ts review --kind maintenance` takes the record path in `--document` and one new flag,
+**Command.** `cli.ts review --kind maintenance` takes the record path in `--document` and a new flag,
 `--outcome`, holding the authorized outcome. The caller passes the outcome so that the reviewer can compare the
 record with what was authorized. On a command route, a call without `--outcome` is refused before the reviewer
 starts. The record path reuses `--document` because `--record` already carries rung results in this command line.
 On a host route the command prints the route and runs nothing, like the other kinds.
+
+A caller that asked `route` first passes what it answered in `--expected-route` and, when it named a model,
+`--expected-model`. When the route or its model is another one by then, `review` stays pending and starts nothing. Both
+flags are optional and work for every review kind.
 
 **Prompt.** For this kind the prompt is `references/maintenance-review.md` followed by a dispatch section: the
 repository directory, record path, exact commit, authorized outcome, docs revision and its cache directory, the
@@ -136,9 +140,10 @@ isolation. A `ready` reply alone does not complete the task; the freshness and o
 **Procedure.** Step 5 of bounded maintenance in `lifecycle.md` runs `review --kind maintenance` at the exact
 commit. That one call reads the reviewer from the default branch, so neither the commit nor an uncommitted edit can change
 it. When it answers `host`, the current dispatch follows: a model the owner named is the requested model, otherwise a model
-the route names, otherwise none. Two cases are settled before the call. When the owner named a model, it is
+the route names, otherwise none. Two cases are settled before the call, with a `route` call whose answer goes into `review` as described
+above, so a change in between can't bypass them. When the owner named a model, it is
 compared with the model of a command route in the settings on the default branch, and a different one leaves
-`review pending`. A paired task whose settings name a command route also stays pending. Those cases and a
+`review pending`; the same one goes to that route. A paired task whose settings name a command route also stays pending. Those cases and a
 `pending` outcome use the existing handoff. In `review-protocol.md`, the rule against launching another CLI
 automatically gains one exception: a command route the repository configured.
 
