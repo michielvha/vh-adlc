@@ -15,8 +15,9 @@ onboarding files a delivery may skip CI for, stay the same three. No settings fi
 A repository without a `contract_verified_merge` block sees no difference; the delivery check and the rung selection read
 their paths as before.
 
-Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`. Main was merged in several times, last at `48a28579`, so
-`git diff 48a28579 HEAD` shows this change alone.
+Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`. Main was merged in several times. The last merge is
+the head of [#485](https://github.com/michielvha/vh-adlc/pull/485), which lands with this change, so `git diff 4f0548b7 HEAD`
+shows this change alone.
 
 Affected paths:
 
@@ -25,7 +26,7 @@ Affected paths:
 - `plugins/vh-adlc/references/loop-settings.md` and `plugins/vh-adlc/references/authority.md`
 - `docs/concepts/authority.md`, `docs/reference/compatibility.md` and `docs/user-guides/configuring-a-repository.md`
 - the three plugin manifests, `plugin.json`, `.claude-plugin/plugin.json` and `.antigravity-plugin/plugin.json` in
-  `plugins/vh-adlc`, which hold the placeholder 0.999.0 until the workstream orchestrator gives the number
+  `plugins/vh-adlc`: 0.70.0, which #485 already sets
 - `tests/vh-adlc/loop/merge.test.ts` and this record
 
 Verification inputs: the affected paths, and the `delivery` and `review-scope` tests beside `merge.test.ts`.
@@ -54,8 +55,9 @@ Required checks: those three test files and PR CI pass.
 - The code R-4 read, with main merged in, macOS outside any sandbox, Bun 1.4.5: `bun test tests/vh-adlc/loop
   tests/vh-adlc/check.test.ts --timeout 60000`: 603 pass, 6 skip, 9 fail. The nine are in `owner-asks-live.test.ts`, which
   fails the same way on main on this Mac and runs in Linux CI.
-- After main at `48a28579` was merged in, without a conflict, macOS, Bun 1.4.5: `merge`, `delivery`, `rungs`, `review-scope`,
-  `cli`, `check` and `plugin-version-check`: 343 pass, 0 fail.
+- With #485's head `4f0548b7` merged in, which conflicted only in two adjacent imports of `delivery.ts` and the version,
+  macOS, Bun 1.4.5: `merge`, `delivery`, `rungs`, `review-scope`, `glossary`, `model-free`, `plugin-version`, `pages`,
+  `cli`, `check`, `plugin-version-check` and `docs-drift/examples`: 392 pass, 0 fail.
 
 ## Known limits
 
