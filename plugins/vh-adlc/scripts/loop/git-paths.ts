@@ -1,7 +1,11 @@
 // Path reads from Git without quoting or trimming: every list uses NUL-delimited output, so a path with
 // spaces, quotes or a leading status space is read exactly as Git stores it.
-function run(repo: string, args: string[]): string {
-  const child = Bun.spawnSync(["git", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+function run(repo: string, args: string[], env: Record<string, string> = {}): string {
+  const child = Bun.spawnSync(["git", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", ...env } });
   if (child.exitCode !== 0) throw Error(`git ${args.find(arg => !arg.startsWith("-"))} failed: ${child.stderr.toString().trim()}`);
   return child.stdout.toString();
 }
@@ -28,6 +32,22 @@ export function statusEntries(repo: string, extra: string[] = []): StatusEntry[]
 /** Paths changed between two commits; a rename counts as both its source and its destination. */
 export function diffPaths(repo: string, from: string, to: string): string[] {
   return nulRecords(repo, ["diff", "--no-renames", "--name-only", "-z", from, to]);
+}
+
+/**
+ * The files of `commit` that are missing or different in the worktree at `root`. `git status` leaves out a file marked
+ * assume-unchanged or skip-worktree and one outside a sparse checkout. An index made from the commit knows none of that,
+ * so Git compares each file itself, with the line endings and filters it applies to it. Submodules are left out.
+ */
+export function differsFromCommit(root: string, commit: string): string[] {
+  const directory = mkdtempSync(join(tmpdir(), "vh-adlc-index-")), index = { GIT_INDEX_FILE: join(directory, "index") };
+  const plain = ["--no-replace-objects", ...["core.sparseCheckout=false", "core.splitIndex=false", "core.fsmonitor=false", "core.untrackedCache=false", "core.fileMode=true"].flatMap(setting => ["-c", setting])];
+  try {
+    run(root, [...plain, "read-tree", commit], index);
+    // It exits 1 when a file differs, which the next command names.
+    Bun.spawnSync(["git", ...plain, "update-index", "-q", "--really-refresh"], { cwd: root, stdout: "ignore", stderr: "ignore", env: { ...process.env, ...index } });
+    return [...new Set(run(root, [...plain, "diff-files", "--name-only", "--no-relative", "--ignore-submodules=all", "-z"], index).split("\0").filter(Boolean))];
+  } finally { rmSync(directory, { recursive: true, force: true }); }
 }
 
 /** A diff that names every changed path from the root, whatever the user's or the repository's Git settings leave out. */

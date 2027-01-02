@@ -116,8 +116,9 @@ A PR is a contract-verified change, and the agent may merge it, only when all of
    run in a clean checkout of the PR head, exits 0. It reads the policy from the default branch, refuses
    any changed path outside the class, any declared owner-gated path and any
    [gate path](loop-settings.md#contract-verified-merge) (the loop settings, CI workflows, agent
-   instructions and configuration, Git hooks, code owners, the project procedure, symlinks and submodules), and runs every rung the
-   class names at that exact head with no allowance. A written-procedure rung counts only through its
+   instructions and configuration, Git hooks, code owners, the project procedure, symlinks and submodules), and requires a pass of every rung the
+   class names, by a run or a [saved pass](loop-settings.md#inputs-of-a-rung) for that head's inputs, with no allowance. The merge report names each
+   reused rung with the commit and date of its run. A written-procedure rung counts only through its
    `--record`, performed at that head.
 4. **Semantic checks.** The operator confirms each entry of the helper's `semantic_checks` and records
    them in the merge report: the change implements accepted scope and decides no scope, product behavior,

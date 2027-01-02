@@ -56,7 +56,7 @@ the agent merge those without asking you.
 flowchart TD
   pr[PR at an exact head] --> opt{Repository opted in<br/>with a class that covers it?}
   opt -->|no| owner[Ask you]
-  opt -->|yes| elig{merge-eligibility exits 0?<br/>paths inside the class,<br/>no gate or owner-gated path,<br/>every rung passes at this head}
+  opt -->|yes| elig{merge-eligibility exits 0?<br/>paths inside the class,<br/>no gate or owner-gated path,<br/>every rung passes for this head,<br/>by a run or a saved pass}
   elig -->|no| owner
   elig -->|yes| sem{Operator confirms<br/>the semantic checks}
   sem -->|any doubt| owner
@@ -65,8 +65,13 @@ flowchart TD
 
 The opt-in is a `contract_verified_merge` block in `.vh-adlc/loop.yaml` on the default branch. Each
 class names a fixed contract, the paths a change may touch and the verification rungs that decide it.
-The helper reads the block from the default branch, so a PR cannot opt itself in. The semantic checks the
-operator confirms are:
+The helper reads the block from the default branch, so a PR cannot opt itself in.
+
+A check can count without a new run. When a rung declares its inputs and has already passed on the same ones, that saved pass is enough, and the merge report
+names the rung with the commit and date of its run. An input that nobody declared can then let a change merge without a new run, so declare them with care. A check
+against a live service declares none and runs at each merge.
+
+The semantic checks the operator confirms are:
 
 - the change implements accepted scope and decides no scope, product behavior, UX or design direction;
 - no open question or owner decision is pending on the change, its spec or its PR;

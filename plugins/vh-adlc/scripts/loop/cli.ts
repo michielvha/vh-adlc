@@ -2,8 +2,9 @@
 //
 //   bun scripts/loop/cli.ts route   --repo <dir> --operation <op> [--continues <op>] [--default-branch <branch>]
 //   bun scripts/loop/cli.ts context --repo <dir>
-//   bun scripts/loop/cli.ts rungs   --repo <dir> (--base <branch> | --merge <sha>) [--stage task|completion] [--allow <rung>[,<rung/subcheck>...]] [--run true]
+//   bun scripts/loop/cli.ts rungs   --repo <dir> (--base <branch> | --merge <sha>) [--stage task|completion] [--allow <rung>[,<rung/subcheck>...]] [--run true] [--again true]
 //                                   [--record <rung>=passed|failed:<what was observed>[;<rung>=...]]
+//   bun scripts/loop/cli.ts rungs   --repo <dir> --only <rung> --run true [--again true]
 //   bun scripts/loop/cli.ts ci       --repo <dir>
 //   bun scripts/loop/cli.ts skip     --repo <dir> --base <branch> --remote-branch <ref> --feature-root <dir> --docs-revision <sha>
 //   bun scripts/loop/cli.ts delivery --repo <dir> --merge <sha> --feature-root <dir> --docs-revision <sha>
@@ -26,11 +27,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
-import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } from "./settings";
+import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation, type LoopSettings } from "./settings";
 import { reviewBoundaryAvailable, runReviewRoute, unreadableRepository } from "./review-route";
 import { contextReport, loopContext, type LoopContext } from "./procedure";
 import { cacheReviewPages, docsCache, sourceName } from "./pages";
 import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, uncommittedPaths, type RungStage } from "./rungs";
+import { SavedPasses } from "./saved-pass";
 import { ciReport, conventionSupportsSkipPaths, deliveryVerdict, repositoryVisibility, skipMarker } from "./delivery";
 import { claim, claimedDocument, isolation } from "./claim";
 import { mergeEligibility } from "./merge";
@@ -158,6 +160,22 @@ export function savedRecords(records: string, write = (file: string, text: strin
   }
 }
 
+/** Runs or reuses one rung, whatever its path condition and stage. It never lets a task, push or merge go ahead. */
+async function onlyRung(repo: string, settings: LoopSettings, options: Record<string, string>): Promise<number> {
+  const clash = ["base", "merge", "stage", "record", "allow"].filter(name => options[name] !== undefined);
+  if (clash.length) throw Error(`--only runs one rung outside any stage, so it does not take ${clash.map(name => `--${name}`).join(", ")}`);
+  if (options.run !== "true") throw Error("--only needs --run true");
+  const rung = settings.verification_rungs.find(item => item.name === options.only);
+  if (!rung) throw Error(`no verification rung named ${options.only}`);
+  if (rung.procedure !== undefined) throw Error(`${rung.name} is a written procedure, which no command can run`);
+  const passes = new SavedPasses(repo, { again: options.again === "true" });
+  const { output, ...result } = (await runRungs(repo, [rung], { passes }))[0]!;
+  // The report keeps only the end of the output, and the first error is usually at its start.
+  if (result.state !== "passed" && output) await Bun.write(Bun.stderr, output);
+  console.log(JSON.stringify({ only: rung.name, results: [{ ...result, output_tail: output?.slice(-2000) }], ...(rung.inputs ? { inputs: passes.report() } : {}), advance: false }));
+  return result.state === "passed" ? 0 : 3;
+}
+
 export async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
   const options = args(rest);
@@ -169,7 +187,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (command === "merge-eligibility") {
     // The policy comes from the default branch inside mergeEligibility, never from the working tree.
-    const result = await mergeEligibility(repo, { base: need(options, "base"), head: need(options, "head"), className: need(options, "class"), records: records(options.record) });
+    const result = await mergeEligibility(repo, { base: need(options, "base"), head: need(options, "head"), className: need(options, "class"), records: records(options.record), again: options.again === "true" });
     console.log(JSON.stringify(result)); return result.eligible ? 0 : 3;
   }
   if (command === "route") {
@@ -213,6 +231,7 @@ export async function main(argv: string[]): Promise<number> {
     const verdict = await deliveryVerdict(settings, repo, need(options, "merge"), { featureRoot: need(options, "feature-root"), supportsSkipPaths: conventionSupportsSkipPaths(need(options, "docs-revision")) });
     console.log(JSON.stringify(verdict)); return verdict.delivered ? 0 : 3;
   }
+  if (command === "rungs" && options.only !== undefined) return onlyRung(repo, settings, options);
   if (command === "rungs") {
     // Without --stage the command checks every applicable rung, so a caller that forgets it never checks less.
     const stage = (options.stage ?? "completion") as RungStage;
@@ -227,7 +246,8 @@ export async function main(argv: string[]): Promise<number> {
     // Each --record holds one record or several joined by ";". A ";" splits only where another
     // <rung>=passed|failed: follows, so a record's own text may contain one.
     const recorded = records(options.record);
-    const results = options.run === "true" ? (await runRungs(repo, applicable, { committedOnly: stage === "completion" })).map(({ output, ...rest }) => {
+    const passes = new SavedPasses(repo, { again: options.again === "true" });
+    const results = options.run === "true" ? (await runRungs(repo, applicable, { committedOnly: stage === "completion", passes })).map(({ output, ...rest }) => {
       const record = recorded.get(rest.name);
       const procedure = applicable.find(rung => rung.name === rest.name)?.procedure !== undefined;
       return { ...rest, ...(record && procedure && !rest.off_commit ? record : {}), output_tail: output?.slice(-2000) };
@@ -245,7 +265,8 @@ export async function main(argv: string[]): Promise<number> {
       name: rung.name, state: "not run" as const, commit: head,
       reason: deferred.includes(rung.name) ? "it runs at the completion stage only"
         : `its path condition does not hold for this feature (${rung.when === "always" ? "always" : rung.when.paths.join(", ")})` }) : [];
-    console.log(JSON.stringify({ declared, stage, range: delta.range, paths: delta.paths, applicable: applicable.map(r => r.name), deferred, results: report, ...uncommitted, ...verdict }));
+    console.log(JSON.stringify({ declared, stage, range: delta.range, paths: delta.paths, applicable: applicable.map(r => r.name), deferred, results: report, ...uncommitted,
+      ...(options.run === "true" && applicable.some(rung => rung.inputs) ? { inputs: passes.report() } : {}), ...verdict }));
     return verdict.advance ? 0 : 3;
   }
   if (command === "review") {

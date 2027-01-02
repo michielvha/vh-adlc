@@ -63,10 +63,10 @@ keeps its evidence out of the worktree until the stage has run, and unrelated di
 removed to get there; run the stage in a clean worktree instead. The Gate step's completion commit changes only the feature
 document; ship pushes it without a second run when it is the only commit after the verified one and the push
 happens in the same ship run that observed the completion stage advance. Before a retried or resumed push, or
-after any other commit, ship runs the completion stage again at the head. A blocked run pushes nothing and
+after any other commit, ship runs the completion stage again at the head, and that run may reuse a rung that passed on the same inputs. A blocked run pushes nothing and
 sets no status. After the merge, the delivery check performs every applicable procedure rung again and runs
 `bun scripts/loop/cli.ts rungs --repo <dir> --merge <merge commit> --stage completion --run true` with their
-`--record` results, from a checkout of that merge commit; results from any other commit block. The feature
+`--record` results, from a checkout of that merge commit; a result from another commit counts only when the command reports it as reused. Ship's report names a reused rung each time, with the commit and date of the run it relies on. The feature
 lands by merge commit only. Always run `bun scripts/loop/cli.ts ci` and pass on any
 `warning` it returns in the report, without blocking. With `ci_trigger: manual`, report CI from it and dispatch nothing; decide the skip marker with `cli.ts skip`, and after the
 merge report delivery with `cli.ts delivery` (`references/loop-settings.md`, Delivery). A `host` route that names a model runs with it as a requested model. When loop settings exist, `cli.ts skip` replaces the documentation-only skip-marker rule in Deliver,

@@ -1,11 +1,12 @@
 // Contract-verified merge: the repository's opt-in, read from the default branch, and the mechanical
 // eligibility check that lets a contract-verified PR head merge without a separate owner approval.
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { loadLoopSettings } from "../../../plugins/vh-adlc/scripts/loop/settings";
 import { classifyPaths, mergeEligibility } from "../../../plugins/vh-adlc/scripts/loop/merge";
+import { runRungs } from "../../../plugins/vh-adlc/scripts/loop/rungs";
 import { mergePaths } from "../../../plugins/vh-adlc/scripts/loop/git-paths";
 
 const made: string[] = [];
@@ -335,5 +336,76 @@ describe("links and submodules in a PR", () => {
     expect(git(root, "merge-base", "--all", "main", "HEAD").split("\n").sort()).toEqual([a, b].sort());
     const { eligible, gate_paths } = await decision(root);
     expect([eligible, gate_paths.sort()]).toEqual([false, ["AGENTS.md", "GEMINI.md", "guide"]]);
+  });
+});
+
+describe("a saved pass at the merge", () => {
+  const CLI = join(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts");
+  /** The unit rung counts its starts in `counter` and passes unless `fail` exists beside it. */
+  function setup() {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-merge-saved-"))); made.push(dir);
+    const counter = join(dir, "starts"), fail = join(dir, "fail");
+    const command = `echo x >> ${counter}; test ! -e ${fail}`;
+    const policy = settingsText.replace('command: "true"\n', `command: ${JSON.stringify(command)}\n    inputs: { paths: ["**"], except: ["docs/**"], commands: ["echo 1"] }\n`);
+    const { root, head } = repo({ "internal/a.go": "package p\n" }, policy);
+    const unit = () => loadLoopSettings(root, { overridePath: null }).verification_rungs.find(rung => rung.name === "unit")!;
+    return { root, head, fail, unit, starts: () => existsSync(counter) ? readFileSync(counter, "utf8").length / 2 : 0, saved: () => readdirSync(join(root, ".git/vh-adlc/passes")) };
+  }
+  const check = (root: string, head: string, again = false) => mergeEligibility(root, { base: "main", head, className: "provider-acceptance", again });
+
+  test("it counts for a later head with the same inputs, and the reason names the rung, commit and date", async () => {
+    const { root, head, unit, starts } = setup();
+    await runRungs(root, [unit()]);
+    write(root, { "docs/resources/a.md": "a\n" });
+    const later = commitAll(root, "a document"), result = await check(root, later);
+    expect(result).toMatchObject({ eligible: true, blocking: [], results: [{ name: "unit", state: "passed", commit: later, reused: { commit: head } }, { name: "acceptance", reason: "exit 0" }], inputs: { reading_ms: expect.any(Number) } });
+    expect(result.reason).toMatch(new RegExp(`reused: unit \\(ran at ${head.slice(0, 7)} on \\d{4}-\\d\\d-\\d\\dT`));
+    expect(result.reason).not.toContain("passed at this head");
+    expect(starts()).toBe(1);
+  });
+
+  test("without one the check runs, and the reason is as before", async () => {
+    const { root, head, starts } = setup(), result = await check(root, head);
+    expect(result.reason).toBe("every changed path is inside the class and every named check passed at this head; confirm the semantic checks before merging");
+    expect(starts()).toBe(1);
+  });
+
+  test("one that the branch saved under a weaker rung does not count", async () => {
+    const { root, head, fail, unit, starts } = setup();
+    await runRungs(root, [{ ...unit(), command: "true" }]);
+    await runRungs(root, [{ ...unit(), inputs: { ...unit().inputs!, except: ["internal/**"] } }]);
+    writeFileSync(fail, "");
+    expect(await check(root, head)).toMatchObject({ eligible: false, blocking: ["rung unit: failed"] });
+    expect(starts()).toBe(2);
+  });
+
+  test("one for bytes that are not those of the PR head does not count, although Git reports a clean worktree", async () => {
+    const { root, head, unit, starts } = setup();
+    git(root, "update-index", "--assume-unchanged", "internal/a.go"); write(root, { "internal/a.go": "package q\n" });
+    await runRungs(root, [unit()]);
+    expect(git(root, "status", "--porcelain")).toBe("");
+    const result = await check(root, head);
+    expect(result).toMatchObject({ eligible: false, results: [{ name: "unit", state: "not run", off_commit: true }, { name: "acceptance", state: "not run" }] });
+    expect(result.results[0]!.reason).toContain("internal/a.go");
+    expect(starts()).toBe(1);
+  });
+
+  test("one earned under a longer time limit does not count", async () => {
+    const { root, head, unit, starts } = setup();
+    await runRungs(root, [unit()]);
+    const result = await mergeEligibility(root, { base: "main", head, className: "provider-acceptance", timeoutMs: 30_000 });
+    expect(result.results[0]!.reused).toBeUndefined();
+    expect(starts()).toBe(2);
+  });
+
+  test("--again true runs the check, and a failure leaves the merge with the owner and no saved pass", async () => {
+    const { root, head, fail, unit, starts, saved } = setup();
+    await runRungs(root, [unit()]);
+    expect((await check(root, head, true)).results[0]!.reused).toBeUndefined();
+    expect(starts()).toBe(2);
+    writeFileSync(fail, "");
+    const run = Bun.spawnSync([process.execPath, CLI, "merge-eligibility", "--repo", root, "--base", "main", "--head", head, "--class", "provider-acceptance", "--again", "true"], { stdout: "pipe", stderr: "pipe" });
+    expect(run.exitCode).toBe(3); expect(JSON.parse(run.stdout.toString()).blocking).toEqual(["rung unit: failed"]);
+    expect(starts()).toBe(3); expect(saved()).toEqual([]);
   });
 });

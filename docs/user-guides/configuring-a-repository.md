@@ -292,9 +292,54 @@ verification_rungs:
 | `command` | Exit 0 passes; 126 or 127 means it could not run; any other exit fails |
 | `procedure` | Instead of a command: written steps the agent performs and records |
 | `timeout_minutes` | Default 60 |
+| `inputs` | Optional. What the result depends on, so that a check that passed is not run again. See below |
 
 A failed rung always blocks. A rung that could not run blocks unless you allow that exact rung for that
 run. With rungs declared, a feature lands by merge commit only.
+
+### Do not repeat a check that already passed
+
+Implement runs your checks at every task, and ship runs them again before a push and after the merge. Often nothing changed in between. A rung with `inputs` is then answered from
+the earlier pass, in every worktree of the clone:
+
+```yaml
+verification_rungs:
+  - name: unit
+    when: always
+    command: go test ./...
+    inputs:
+      paths: ["**"]
+      except: ["docs/specs/**"]
+      commands: ["go env GOVERSION GOFLAGS"]
+```
+
+| Field | Meaning |
+| --- | --- |
+| `paths` | The files the check depends on |
+| `except` | Files that cannot change its result |
+| `commands` | Commands whose output is an input too. At least one, and the version of the tool is the one to start with |
+
+1. Update the plugin on every machine, and in every session, that works on the repository. An older plugin refuses `inputs` and then stops every loop command there.
+2. Move the conventions pin in `AGENTS.md` to a revision whose testing page accepts a saved pass as evidence.
+3. Add `inputs` on the default branch. Start with `paths: ["**"]`, and add to `except` only what the check never reads. A test often reads more than its own folder.
+4. Declare what is not a tracked file through a command:
+
+| Input | Command |
+| --- | --- |
+| A tool version | `node --version` |
+| An environment variable or build tag | `echo "$DB_KIND $BUILD_TAGS"` |
+| Generated files that Git ignores | `find gen -type f -name '*.go' \| sort \| xargs shasum` |
+
+The command for generated files has to print the name of each file beside its checksum, as this one does. A checksum of all contents together misses a renamed file.
+
+Leave `inputs` out for a check against a live service, because no file shows that the service changed. Leave it out also for a check that is faster than reading the files. The report names such a rung.
+
+A saved pass counts for 30 days and stays on the machine, inside the clone. A change in a declared input gives a new run. An input you forgot does not, so after such a surprise add it and run the check once with
+`--again true`. An agent that types the bare test command goes around all this; `rungs --only <rung> --run true` runs one check and saves its pass.
+
+Before a push or a merge, a check with `inputs` needs the files of the commit itself. It stops when you told Git to hide a change, for example with `assume-unchanged` or a sparse checkout, and names the file.
+
+To stop, remove `inputs`. Do that before you go back to an older plugin.
 
 ## Set delivery options
 

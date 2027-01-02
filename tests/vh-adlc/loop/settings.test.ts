@@ -205,3 +205,39 @@ describe("review_scratch entries", () => {
       expect(refusal(() => loadLoopSettings(root, { overridePath: null }))).toContain("review_scratch[0]");
     });
 });
+
+describe("the inputs of a verification rung", () => {
+  const rung = (rest: string) => checkout({ ".vh-adlc/loop.yaml": `schema_version: 1\nverification_rungs:\n  - name: unit\n    when: always\n${rest}` });
+  const inputs = (block: string) => rung(`    command: "true"\n    inputs: ${block}\n`);
+
+  test("paths, except and commands are read, and except may be left out", () => {
+    expect(loadLoopSettings(inputs(`{ paths: ["**"], except: ["docs/**"], commands: ["go version"] }`), { overridePath: null }).verification_rungs[0]!.inputs)
+      .toEqual({ paths: ["**"], except: ["docs/**"], commands: ["go version"] });
+    expect(loadLoopSettings(inputs(`{ paths: ["**"], commands: ["go version"] }`), { overridePath: null }).verification_rungs[0]!.inputs)
+      .toEqual({ paths: ["**"], except: [], commands: ["go version"] });
+  });
+
+  test("a rung without inputs has none", () => {
+    expect(loadLoopSettings(rung(`    command: "true"\n`), { overridePath: null }).verification_rungs[0]).not.toHaveProperty("inputs");
+  });
+
+  for (const [what, block, field] of [
+    ["a block that is no mapping", `["**"]`, "inputs"],
+    ["missing paths", `{ commands: ["go version"] }`, "inputs.paths"],
+    ["empty paths", `{ paths: [], commands: ["go version"] }`, "inputs.paths"],
+    ["a path that is no text", `{ paths: [3], commands: ["go version"] }`, "inputs.paths[0]"],
+    ["missing commands", `{ paths: ["**"] }`, "inputs.commands"],
+    ["empty commands", `{ paths: ["**"], commands: [] }`, "inputs.commands"],
+    ["an empty command", `{ paths: ["**"], commands: [" "] }`, "inputs.commands[0]"],
+    ["an except that is no list", `{ paths: ["**"], except: docs, commands: ["go version"] }`, "inputs.except"],
+    ["an unknown key", `{ paths: ["**"], commands: ["go version"], env: [CI] }`, "inputs contains unsupported fields"],
+  ] as const) test(`${what} is refused with the field's name`, () => {
+    const message = refusal(() => loadLoopSettings(inputs(block), { overridePath: null }));
+    expect(message).toContain(`invalid loop settings: verification_rungs[0].${field}`);
+  });
+
+  test("a written procedure cannot declare inputs", () => {
+    expect(refusal(() => loadLoopSettings(rung(`    procedure: docs/check.md\n    inputs: { paths: ["**"], commands: ["go version"] }\n`), { overridePath: null })))
+      .toContain("invalid loop settings: verification_rungs[0].inputs needs a command");
+  });
+});
