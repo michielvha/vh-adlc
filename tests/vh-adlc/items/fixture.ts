@@ -48,7 +48,7 @@ export function fixture() {
   const context: Context = {
     repo: work, repository: "acme/demo", state: join(dir, "state"), run, chat: "owner-chat",
     settings: { worktrees: join(dir, "trees"), disposable: [], revision: "origin/main", scripts: [], resources: { database: { create: `touch "${marker}/$VH_ADLC_ITEM"`, remove: `rm -f "${marker}/$VH_ADLC_ITEM"` } } },
-    capacity: () => ({ ok: true, detail: "", sessions: { count: 3, origin: "by default (4 CPUs, 8 GiB memory)", own: false } }), busy: () => [], running: () => false, archive: chat => { archived.push(chat.id); },
+    capacity: () => ({ ok: true, detail: "", sessions: { count: 3, origin: "by default (4 CPUs, 8 GiB memory)", own: false } }), full: () => undefined, busy: () => [], running: () => false, archive: chat => { archived.push(chat.id); },
   };
   return {
     dir, origin, work, context, pulls, log, archived, databases: () => readdirSync(marker), /** Cuts off before the command that matches, or right after it. */

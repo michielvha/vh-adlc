@@ -6,7 +6,7 @@ import { markBranch, markTree, ownsBranch, ownsTree } from "./mark";
 import { written } from "./saved";
 import { alone, items, lockReason, ownWork, readItem, valid, withScripts, writeItem, type Chat, type Context, type Ending, type Item, type Sessions } from "./item";
 
-export interface StartOptions { name: string; /** When it differs from the name, such as docs/one for docs-one. */ branch?: string; purpose: string; base?: string; ends?: Ending; resources?: string[]; chats?: Chat[]; replaces?: string; waits?: string; /** Register the worktree at this path instead of making one. */ here?: string }
+export interface StartOptions { name: string; /** When it differs from the name, such as docs/one for docs-one. */ branch?: string; purpose: string; base?: string; ends?: Ending; resources?: string[]; chats?: Chat[]; replaces?: string; waits?: string; /** Register the worktree at this path instead of making one. */ here?: string; /** The worktree at `here` was there before work items were, so to register it adds no work. */ adopted?: boolean }
 
 /** Records the item first and makes everything after that, so whatever exists is on record. Running it again goes on. */
 export function start(c: Context, o: StartOptions): Item {
@@ -20,7 +20,13 @@ export function start(c: Context, o: StartOptions): Item {
   }
   return alone(c, o.name, () => {
     const checkout = new Checkout({ repo: c.repo, repository: c.repository, run: c.run });
-    const item = readItem(c, o.name) ?? create(c, checkout, o);
+    const there = readItem(c, o.name);
+    // Of an adoption only a resource that is still to be made can fill the disk. A busy or full host is the one that needs its old worktrees registered.
+    if (o.adopted && [...(there?.pending ?? []), ...(o.resources ?? [])].some(name => !there?.resources.includes(name))) {
+      const full = c.full();
+      if (full !== undefined) throw new Error(`this host has no room for a new resource: ${full}`);
+    }
+    const item = there ?? create(c, checkout, o);
     if (o.here !== undefined && item.worktree !== rootOf(c, o.here)) throw new Error(`item "${o.name}" exists already, for another worktree: ${item.worktree}`);
     if (o.ends !== undefined && item.ends !== o.ends) throw new Error(`item "${o.name}" exists already, and ends by a ${item.ends}`);
     if (item.purpose !== o.purpose.trim()) throw new Error(`item "${o.name}" exists already, for: ${item.purpose}`);
@@ -81,12 +87,17 @@ function limit(repository: number | undefined, host: Sessions): Pick<Sessions, "
   return repository === undefined || (host.own && host.count < repository) ? host : { count: repository, origin: "from max_running in .vh-adlc/items.yaml" };
 }
 
-function create(c: Context, checkout: Checkout, o: StartOptions): Item {
+/** Refuses new work on a host without room, and above the limit of running items. */
+function room(c: Context): void {
   const host = c.capacity();
   if (!host.ok) throw new Error(`this host has no room for new work: ${host.detail}`);
   const running = items(c).filter(item => item.owner === c.chat && item.chats.some(chat => c.running(chat.id)));
   const { count, origin } = limit(c.settings.max_running, host.sessions);
   if (running.length >= count) throw new Error(`at most ${count} items run at once, ${origin}, and these still run: ${running.map(item => item.name).join(", ")}`);
+}
+
+function create(c: Context, checkout: Checkout, o: StartOptions): Item {
+  if (!o.adopted) room(c);
   const replaces = o.replaces === undefined ? undefined : readItem(c, o.replaces);
   if (o.replaces !== undefined && !replaces) throw new Error(`there is no item "${o.replaces}" to replace`);
   const own = { id: randomBytes(4).toString("hex"), name: o.name, purpose: o.purpose.trim(), ends: o.ends ?? "merge", owner: c.chat, repo: worktrees(checkout)[0]!.path, repository: c.repository, resources: [], chats: o.chats ?? [], ...(replaces ? { replaces: { name: replaces.name, id: replaces.id } } : {}), ...(o.waits ? { waits: o.waits } : {}) } satisfies Partial<Item>;

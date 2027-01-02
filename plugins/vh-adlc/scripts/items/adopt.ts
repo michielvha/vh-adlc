@@ -87,7 +87,7 @@ export async function adopt(c: Context, list: Entry[]): Promise<{ registered: st
     const changed = state.get(entry.path);
     if (changed === undefined) throw new Error("its files cannot be read");
     if (stamp(entry.path, changed) !== entry.files) throw new Error("its files changed since the list was written");
-    start(c, { name: entry.name, purpose: entry.purpose, ends: entry.ends, resources: entry.resources, here: entry.path });
+    start(c, { name: entry.name, purpose: entry.purpose, ends: entry.ends, resources: entry.resources, here: entry.path, adopted: true });
     result.registered.push(entry.name);
   } catch (error) { result.refused.push(`${entry.name}: ${said(error)}`); }
   return result;
