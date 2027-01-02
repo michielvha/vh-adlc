@@ -238,7 +238,8 @@ Each task writes its test first and watches it fail before the change it names.
       Evidence: The four new tests failed on the old code: no refusal at the host's number, an always-3 default, and no reader of the line. Then `bun test tests/vh-adlc/host-capacity.test.ts tests/vh-adlc/items --parallel --timeout 300000` passed 177 of 178 on a loaded Mac; `a finish cut off after any command and run again leaves nothing`, which this change does not touch, reached its limit of 300 seconds. CI runs it on Linux.
 - [x] T4 `plugins/vh-adlc/references/`, `plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md`, `docs/` - which work uses which form of the check, the new default, the host's file and the compatibility entry; `grep` finds no page that gives 3 as the limit, and `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes (AC-07)
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed 135 of 135, after the pinned Admission text and the pinned glossary row moved to the wording AC-07 asks for. `grep` finds no page outside specs and history that gives 3 as the limit.
-- [ ] T5 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - the version in all three manifests; `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes
+- [x] T5 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - the version in all three manifests; `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes
+      Evidence: The three manifests agree on 0.999.0, a placeholder until the release number is given; `check.test.ts` compares them.
 
 ## Open Questions
 
