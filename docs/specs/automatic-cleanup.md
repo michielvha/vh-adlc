@@ -1,6 +1,7 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2027-01-02; the tasks are planned."
+status: in-progress
+branch: feat/automatic-cleanup
+status_description: "Accepted by the owner on 2027-01-02; being built task by task."
 issue: https://github.com/michielvha/vh-adlc/issues/531
 goal: "`vh-adlc clean` runs by itself on a Linux host: it frees old folders and the Go build cache, and status says what went and what still holds room."
 covers:
