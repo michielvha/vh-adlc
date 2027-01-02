@@ -1,7 +1,7 @@
 ---
 status: in-progress
 branch: feat/reviewer-settings-source
-status_description: "Accepted by the owner on 2027-01-02 at 272d3026 after advisory review R-1. T8 to T20 handle the implementation reviews R-2 to R-4; the revised text waits for the owner's acceptance. Spec and code stay on a local branch until the owner asks to ship."
+status_description: "Accepted by the owner on 2027-01-02 at bc420f02. All tasks are built, the findings of the implementation reviews R-2 to R-4 are handled, and the last review of the criteria is still to come."
 issue: null
 goal: "The default branch decides who reviews a commit, and a command-route review confirms that the owning repository's Git configuration and hooks did not change while it ran."
 covers:
