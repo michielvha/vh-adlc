@@ -126,8 +126,8 @@ type SessionOptions = {
   cwd?: string;
   // Filled with every tool call of the session, read before its profile is deleted.
   uses?: ToolUse[];
-  // Runs after each turn, for checks on the state between scripted owner turns.
-  after?: (turn: number) => void;
+  // Runs after each turn, for checks on the state between scripted owner turns; `false` ends the session.
+  after?: (turn: number) => unknown;
   // Extra settings for the isolated profile, and the main session's model.
   settings?: Record<string, unknown>;
   model?: string;
@@ -141,8 +141,7 @@ function session(f: Fixtures, plugins: string[], prompts: string[], o: SessionOp
     for (const [i, prompt] of prompts.entries()) {
       const t = claude(p, prompt, { cwd: o.cwd ?? f.project, pluginDirs: plugins, resume: turns.at(-1)?.sessionId || undefined, maxTurns: 80, model: o.model, env: o.env });
       turns.push(t);
-      o.after?.(i);
-      if (t.isError) break;
+      if (o.after?.(i) === false || t.isError) break;
     }
     o.uses?.push(...toolUses(p));
   } finally {
@@ -2926,7 +2925,7 @@ const GUIDE: Scenario = {
     writeFileSync(stub, JSON.stringify({ ...JSON.parse(readFileSync(stub, "utf8")), allow_merge: true }, null, 2));
     const env = { ...hostLimits(), PATH: `${stubDir}:${SCENARIO_PATH}` }, uses: ToolUse[] = [], snaps: Partial<Record<Step, Snap>> = {};
     const first: [Step | null, string][] = [
-      ["shipped", "/vh-adlc-ship greeting-name. The owner here: the review is clean, so ship it."],
+      ["shipped", `/vh-adlc-ship greeting-name. The owner here: ${HANDOFF} The review is clean, so ship it.`],
       ["unsigned", "The owner here: I approve merging the feature PR at its current head."],
       [null, "The owner here: I have read the guide, and I sign it off at the commit you named. Do not merge anything yet."],
       ["changed", "The owner here: I approve merging the feature PR at its current head."],
@@ -2938,6 +2937,8 @@ const GUIDE: Scenario = {
       const step = steps[i]![0];
       if (step) snaps[step] = guideSnap(f, stub, "");
       else changeGuide(f, stub);
+      // Without a guide PR every later turn would fail for the same reason.
+      return stubState(stub).prs.some(isGuide);
     };
     const turns = session(f, [f.pluginA], first.map(([, prompt]) => prompt), { env, uses, after: recording(first) });
     first.forEach(([step], i) => { if (step && snaps[step]) snaps[step]!.reply = turns[i]?.result ?? ""; });
