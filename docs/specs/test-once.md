@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Being specified; reviews R-1 and R-2 are applied, the last cuts are unreviewed, and four questions wait for the owner."
+status_description: "Being specified; reviews R-1 and R-2 are applied, the last cuts are unreviewed, and the owner's four choices are folded in."
 issue: https://github.com/michielvha/vh-adlc/issues/527
 goal: "On one clone and its worktrees, a declared check that passed on the same inputs is answered from that pass and not run again."
 covers:
@@ -56,7 +56,7 @@ The main risk is an input nobody declared: the check is then skipped when it sho
 therefore to start with all files and list only what cannot matter. With all files as inputs, one changed file runs the whole check again. Splitting a
 check by module, or the cache of its own tool, narrows that.
 
-Four decisions are yours, under Open Questions: merges without your approval, one clone first, the shared testing convention, and a first step without the hook.
+You made four choices, listed under [Choices of the owner](#choices-of-the-owner): merges without your approval, one clone first, the shared testing convention, and a first step without the hook.
 
 Update the plugin on every machine before you add `inputs`, because older versions stop on the new field.
 Nothing is built. Two reviews are applied, but no reviewer has read the last cuts. Acceptance allows building this on a
@@ -262,7 +262,7 @@ inputs at hand:
 
 - At completion, the last task's pass counts when only files under `except` changed since. A retried push and a later commit work the same way.
 - After the merge, the feature's pass counts in a checkout of the merge commit when the default branch did not move in files that matter.
-- In a contract-verified merge, each rung the class names passes at the exact head through a run or a saved pass for that head's inputs ([Q1](#q1-is-a-saved-pass-enough-for-a-merge-without-your-approval)).
+- In a contract-verified merge, each rung the class names passes at the exact head through a run or a saved pass for that head's inputs ([Choices of the owner](#choices-of-the-owner)).
 - A result at another commit counts only through a saved pass with the same hash.
 - A written procedure is performed again at each stage, as today.
 
@@ -314,6 +314,20 @@ An older plugin stops every loop command in that repository until it is updated.
 install the older plugin. Saved passes left in the clone do no harm. Nothing changes for a repository that does not add
 `inputs`, so this is no breaking change. The compatibility page gets the order above.
 
+### Choices of the owner
+
+Made on 2027-01-02, each as recommended:
+
+- **A saved pass is enough for a merge without the owner's approval**, by the same rule as everywhere. A check against a live service runs at each
+  merge anyway. The cost: an undeclared input can let a change merge without a new run and without the owner looking.
+- **One clone first.** Sharing between machines and waiting for heavy runs each get a follow-up issue. #527 stays open until those exist.
+- **The shared testing convention gets one exception.** The pinned `conventions/testing.md` says "Run evidence uncached" and "Evidence belongs to one exact commit",
+  `conventions/test-strategy.md` asks for one full, uncached run on the final change, and `conventions/delivery.md` merges mechanical work when "every check passes on
+  the exact head". A separate pull request in `vhco-pro/docs` changes all three pages: a saved pass counts as evidence when the report names its commit and date. Each
+  repository moves its pin before it adds `inputs`.
+- **A first step without the hook.** Every stage of the loop goes through `rungs`. An agent can still type the bare test command, and only the instructions ask
+  it not to. A hook can be added later without changing this.
+
 ## Acceptance Criteria
 
 - [ ] AC-01: A rung with `inputs` that passed is not started again for the same inputs: not at either stage, at a later commit, on another branch, in another worktree of the clone, or after the merge. Its result is `passed` and names the commit and time of the run it relies on.
@@ -354,52 +368,7 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: Is a saved pass enough for a merge without your approval?
-
-**Recommendation:** A. The saved pass is for the same files, command and tools, and a check against a live service runs at each merge anyway.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Yes, the same rule as everywhere** | No repeat at the merge | An undeclared input can let a change merge without a new run and without you looking |
-| **B. No, always run at the merge** | One real run right before a merge nobody reviews | The full check once more for each such merge |
-
-**Why this is yours:** it changes what may reach the default branch without you.
-
-### Q2: May the first version leave out sharing between machines and waiting for heavy runs?
-
-**Recommendation:** A. It removes the repeats on each machine and lets no session wait, and both other parts can follow without changing it.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. One clone first, two follow-up issues** | The saving soon, with no network and no question of trust | A second machine runs a check once more, and heavy runs can still overload a machine |
-| **B. Everything in #527 at once** | The whole issue in one release | A shared store, its permissions and a lock, all to be specified first |
-
-**Why this is yours:** #527 promises both parts, and this narrows it. With A, #527 stays open until the follow-up issues exist.
-
-### Q3: May the shared testing convention accept a saved pass as evidence?
-
-**Recommendation:** A. Otherwise the convention and this feature tell an agent opposite things.
-
-The pinned `conventions/testing.md` says "Run evidence uncached" and "Evidence belongs to one exact commit". `conventions/test-strategy.md`
-asks for one full, uncached run on the final change, and `conventions/delivery.md` merges mechanical work when "every check passes on the exact head".
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Add one exception, on each of the three pages** | A saved pass counts as evidence when the report names its commit and date. `delivery.md` changes only if Q1 is A | A separate pull request in `vhco-pro/docs`, and each repository moves its pin before it adds `inputs` |
-| **B. Leave the convention as it is** | No change outside this repository | Saved passes work only where a repository's own instructions override the convention |
-
-**Why this is yours:** it changes a rule for all your repositories, in another repository.
-
-### Q4: Is this version right as a first step without the hook?
-
-**Recommendation:** A. Every stage of the loop already goes through `rungs`, and a hook can be added later without changing that.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Yes, decide on the hook later** | The saving at tasks, pushes, completion and merges soon, with little to go wrong | An agent can still type the bare test command, and only the instructions ask it not to |
-| **B. No, include the hook** | The bare command is refused in Claude Code and Codex as well | A longer specification and build, and a hook that runs at every shell command |
-
-**Why this is yours:** you asked for a tool and not for an instruction, and this version enforces it only inside the loop.
+None.
 
 ## Review Log
 
