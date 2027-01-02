@@ -275,6 +275,35 @@ Beside the ordinary inputs, give it the line `Discoverability review: requested`
 every reader question with its source. The opt-in lives in the brief; add no article
 metadata for it.
 
+## Versions in published examples
+
+This rule covers every new or changed example in public documentation, READMEs included, whichever procedure
+writes it. It applies to each version the example names: an action, package, tool, image or runtime. A label
+that names no version, such as `ubuntu-latest`, needs no lookup.
+
+Look each version up at its registry or release page on the day of the handoff or, for a feature task or
+shipping edit, the day it is committed. Never write one from memory. Use the newest stable release, or the
+newest long-term support release where the project has such a line, and run the example with it when you can.
+Use an older version only for a stated reason, such as a failed run with the newest one or an adopter's
+instruction. If the lookup fails, use the version the project's own files use, or leave the example out and
+report the gap.
+
+Give the owner one line for each version:
+
+`Version: <name> <version>; <source URL or none>; <date>; <run or unverified: reason>`
+
+When the example names a selector such as `v7`, `22.x` or a digest, write it and the release it stands for:
+`v7 = v7.0.1`. `unverified` means that the lookup or the run did not happen, and the reason says which. Add
+`; older: <reason>` when the lookup shows a newer release than the one used.
+
+An ordinary documentation edit puts these lines in its report. A feature task puts them in the feature
+document, in its `Evidence:` text. A shipping edit has no task, so it puts them in the message of the commit
+that makes the edit. Both list them under the name of the file that holds the example, and name there the
+request or instruction behind a new diagram code block.
+
+Report an outdated version in protected copy or in text about a past release, and do not change it. The
+product's own pending release gets no version line: the launch-draft rule under Write and check covers it.
+
 ## Write a task guide
 
 Put the audience's starting state, required checks, steps and visible end result
@@ -375,7 +404,8 @@ cached convention page it needs, built from that revision as `references/loop.md
 describes rather than by listing the cache, so neither of you searches outside the
 project, the package and those pages. Supply the original and candidate, source-position
 inventory, edit reasons, source evidence, voice references, protected spans and
-the Presentation inputs. When a discoverability review was requested, add the
+the Presentation inputs. Add the version lines and the request or instruction behind any
+diagram code block. When a discoverability review was requested, add the
 discoverability opt-in and the reader questions. For task guides, also supply the actual screenshots,
 their provenance and placements, and observed rehearsal results. For a new article, supply the brief and notes instead of
 an original. Include social copy in a promotion run; for several drafts, supply the
@@ -440,7 +470,8 @@ identify the missing check and leave the prose review unverified.
 Give the owner the saved article/social paths and a usable private preview when
 available. State the inspected project revision, checks actually executed,
 canonical public URL and release/publication dependencies. Include rehearsal
-results for the relevant reader actions here. For revisions, summarize
+results for the relevant reader actions here, and the version lines that Versions in
+published examples asks for. For revisions, summarize
 routine repairs and surface factual corrections, meaning changes and unresolved
 questions with the affected passages. Group batch exceptions in one report.
 Report the treatments placed, no-visual exceptions, presentation gaps and

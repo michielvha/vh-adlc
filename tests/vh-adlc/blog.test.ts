@@ -931,4 +931,37 @@ describe("diagrams and versions in public documentation", () => {
     expect(integrity).toContain("With permission, make a diagram as Diagrams in public guides and articles says and any other image with the host's image capability, inside the authorized destination.");
     expect(integrity).not.toContain("With permission, use the host's image capability");
   });
+
+  test("the version rule stands before the task guide section, in the accepted words", () => {
+    expect(quoted(VERSIONS)).toContain("newest stable release");
+    expect(fold(raw(REF))).toContain(fold(quoted(VERSIONS)));
+    expect(raw(REF)).toContain(`\n\n## Write a task guide\n`);
+    expect(raw(REF).indexOf("\n## ", raw(REF).indexOf(VERSIONS))).toBe(raw(REF).indexOf("\n## Write a task guide\n"));
+    states(fold(partOf(REF, VERSIONS)), [
+      ["an older version needs a reason", "Use an older version only for a stated reason"],
+      ["a failed lookup falls back or leaves the example out", "If the lookup fails, use the version the project's own files use, or leave the example out and report the gap"],
+      ["protected copy and past releases are reported, not changed", "Report an outdated version in protected copy or in text about a past release, and do not change it"],
+      ["the product's pending release needs no line", "The product's own pending release gets no version line"],
+      ["a task and a shipping edit each have a place for the lines", "in its `Evidence:` text. A shipping edit has no task, so it puts them in the message of the commit"],
+    ]);
+  });
+
+  test("the writer hands the version lines to the editor and the owner", () => {
+    expect(fold(partOf(REF, "## Independent edit"))).toContain("Add the version lines and the request or instruction behind any diagram code block.");
+    expect(fold(partOf(REF, "## Handoff"))).toContain("the version lines that Versions in published examples asks for");
+  });
+
+  test("the editor checks both rules without judging what it cannot see or look up", () => {
+    states(fold(raw(EDITOR)), [
+      ["an unrequested code block", "a new or replaced diagram in a code block that the supplied request or instruction does not ask for is an `other` entry"],
+      ["a README may use any format", "Outside a README, a new or replaced diagram in a code block"],
+      ["a corrected label is no replacement", "A corrected label or step is neither new nor replaced"],
+      ["icons and outlines", "a component without an icon or a named platform without an outline is an `other` entry too, but only when you could view the image"],
+      ["an image that was not viewed", "One you could not view is `unverified image`, as above"],
+      ["a missing or different version line", "compare the version line with the example and report a missing or different one under `Exceptions`"],
+      ["no judgement on the newest version", "Say nothing about whether a version is the newest, because you cannot look one up"],
+      ["the product's pending release", "Ask for no version line for the product's own pending release"],
+      ["the verdict", "An `other` entry or exception from this paragraph makes the verdict `Needs revision`"],
+    ]);
+  });
 });

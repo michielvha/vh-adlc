@@ -84,6 +84,17 @@ a fixed image quota or a replacement article. A missing rendered check or an
 image you could not view is listed but does not by itself make the verdict
 `Needs revision`.
 
+Outside a README, a new or replaced diagram in a code block that the supplied request
+or instruction does not ask for is an `other` entry under `Presentation repairs`. A
+corrected label or step is neither new nor replaced. A new draw.io diagram with a
+component without an icon or a named platform without an outline is an `other` entry
+too, but only when you could view the image. One you could not view is
+`unverified image`, as above. For each version in a new or changed example, compare
+the version line with the example and report a missing or different one under `Exceptions`. Say
+nothing about whether a version is the newest, because you cannot look one up. Ask for
+no version line for the product's own pending release. An `other` entry or exception
+from this paragraph makes the verdict `Needs revision`.
+
 When the writer's inputs hold the line `Discoverability review: requested`, also judge
 each reader question they list by the criteria under Article discoverability in
 `references/blog.md`. Find the answer in the candidate yourself before reading the
