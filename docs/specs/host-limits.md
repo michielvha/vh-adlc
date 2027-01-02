@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Being specified; reviews R-1 and R-2 are applied, and one question waits for the owner."
+status_description: "Being specified; reviews R-1 and R-2 are applied, and the owner's choice is folded in."
 issue: https://github.com/michielvha/vh-adlc/issues/531
 goal: "A host takes new work as long as it has room for it, by limits that follow its own disk, CPUs and memory."
 covers:
@@ -58,8 +58,8 @@ The risk is memory. The number comes from the memory a machine has, and not from
 orchestrators on one machine each get the full number, as today. If that is too much on a machine, write a
 lower number in its file, `~/.config/vh-adlc/max-running`.
 
-More sessions at once also use up your model allowance faster. That is why the number is the one question for you,
-under Open Questions.
+More sessions at once also use up your model allowance faster. You chose this
+number on 2027-01-02.
 
 This part can ship before the automatic cleanup, which has its own document: [automatic cleanup](automatic-cleanup.md).
 It needs no change to your settings and no new permission. Until it ships, `VH_ADLC_MAX_USED_PCT=101` in the
@@ -183,6 +183,8 @@ worktree and cannot know what the chat will do in it.
 
 ### Choices made here
 
+- The owner chose on 2027-01-02 to let the default follow the machine, and not to cap it at 8 or keep 3. The cost: more sessions use the model
+  allowance faster, and 4 GiB for each item is a judgement.
 - The percentage goes away as a default instead of moving to 95%. A percentage is the wrong measure for a big disk
   at any value.
 - The number of items never falls below today's 3, also on a host with 2 CPUs. Lower would stop work that runs today.
@@ -228,17 +230,7 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: How many items may one orchestrator run when no number is set?
-
-**Recommendation:** A. It follows the machine, and the check for a busy processor still holds back new items when it is full.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. One per CPU and per 4 GiB, whichever is less** | 12 on an 18-CPU, 48 GiB machine, 32 on a 40-CPU, 128 GiB one | More sessions use your model allowance faster, and 4 GiB is a judgement |
-| **B. The same, but at most 8** | More than today, and a known top | A large machine stays partly unused unless you set a number |
-| **C. Keep 3** | Nothing changes | You set a number in every repository |
-
-**Why this is yours:** it decides how fast your sessions can use up the allowance you pay for.
+None.
 
 ## Review Log
 
