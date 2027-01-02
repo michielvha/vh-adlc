@@ -4,7 +4,7 @@
 // unchanged afterwards outside the declared scratch directories. Every outcome that is not `ready`
 // is `pending`: nothing is stored.
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { setImmediate } from "node:timers/promises";
@@ -97,8 +97,8 @@ function logicalEnvironment() {
 }
 function logicalGit(root: string, args: string[]): Buffer { return readGitWithEnvironment(root, args, logicalEnvironment()); }
 
-/** Hash resolved repository/worktree-local values in memory, preserving each key's multi-value order. */
-export function repositoryConfigurationDigest(root: string): string {
+/** Hash resolved repository/worktree-local values in memory, preserving each key's multi-value order. `skip` leaves keys out. */
+export function repositoryConfigurationDigest(root: string, skip?: RegExp): string {
   const records = byteRecords(logicalGit(root, ["config", "--includes", "--null", "--list", "--show-scope"]));
   if (records.length % 2 !== 0) throw Error("Incomplete repository configuration snapshot");
   const values = new Map<string, string[]>();
@@ -106,7 +106,8 @@ export function repositoryConfigurationDigest(root: string): string {
     const scope = records[index].toString("ascii");
     if (scope !== "local" && scope !== "worktree") continue;
     const pair = records[index + 1], separator = pair.indexOf(10);
-    const key = (separator < 0 ? pair : pair.subarray(0, separator)).toString("hex");
+    const name = separator < 0 ? pair : pair.subarray(0, separator), key = name.toString("hex");
+    if (skip?.test(name.toString("latin1"))) continue;
     const value = digest(separator < 0 ? Buffer.alloc(0) : pair.subarray(separator + 1));
     values.set(key, [...(values.get(key) ?? []), value]);
   }
@@ -211,6 +212,30 @@ export function snapshot(root: string, scratch: string[], scope: "full" | "ownin
     ignored: digest(ignored.join("\n")),
     contents: digest(contents.sort().join("\n")),
   };
+}
+
+/** Names, modes and contents below a hooks directory. A linked file counts with what it leads to, because that is what runs. */
+function hooksDigest(hooks: string): string {
+  const rows: string[] = [];
+  const visit = (path: string, name: string) => {
+    try {
+      const own = lstatSync(path), linked = own.isSymbolicLink(), info = linked ? statSync(path) : own;
+      rows.push(JSON.stringify([name, linked ? readlinkSync(path) : "", info.mode, info.isFile() ? digest(readFileSync(path)) : ""]));
+      if (info.isDirectory() && (!linked || name === "")) for (const child of readdirSync(path)) visit(join(path, child), `${name}/${child}`);
+    } catch (error) { rows.push(JSON.stringify([name, (error as NodeJS.ErrnoException).code ?? "unreadable"])); }
+  };
+  visit(hooks, "");
+  return digest(rows.sort().join("\n"));
+}
+
+/**
+ * What decides how Git behaves in the owning repository: its local configuration and the hooks in effect for this
+ * worktree, in the directory Git itself resolves. Another session's push or new branch writes `branch.*`, so those
+ * keys are left out.
+ */
+function repositoryControls(root: string): Record<string, string> {
+  const hooks = logicalGit(root, ["rev-parse", "--path-format=absolute", "--git-path", "hooks"]).toString().replace(/\n$/u, "");
+  return { configuration: repositoryConfigurationDigest(root, /^branch\./), hooks: hooksDigest(hooks) };
 }
 
 /** Exports `commit` read-only, exactly as its tree has it. Fails when it can't, or when a committed symlink points outside the export. */
@@ -560,7 +585,8 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     writeFileSync(promptFile, request.prompt);
     chmodSync(promptFile, 0o400);
     const argv = substitute(request.route.argv, { model: request.route.model, prompt: request.prompt, prompt_file: promptFile, export_dir: exportDir ?? "" });
-    const before = snapshot(repo, scratch, "owning"), cloneBefore = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;
+    const owning = () => ({ ...snapshot(repo, scratch, "owning"), ...repositoryControls(repo) });
+    const before: Record<string, string> = owning(), cloneBefore = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;
     const stdout = join(work, "stdout"), stderr = join(work, "stderr");
     mkdirSync(dirname(stdout), { recursive: true });
     const env = reviewerEnvironment(request.env);
@@ -591,7 +617,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     const reply = attested ? codexStream(raw).reply : raw;
     if (result.boundary === "marker") return { status: "pending", reason: NO_BOUNDARY, reply: readFileSync(stdout, "utf8") };
     if (!cleanup.confirmed) return { status: "pending", reason: cleanupReason(), reply };
-    const after = snapshot(repo, scratch, "owning"), cloneAfter = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;
+    const after: Record<string, string> = owning(), cloneAfter = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;
     const changed = [...Object.keys(before).filter(key => before[key] !== after[key]),
       ...(cloneBefore && cloneAfter ? Object.keys(cloneBefore).filter(key => cloneBefore[key] !== cloneAfter[key]).map(key => `private clone ${key}`) : [])];
     if (changed.length) return { status: "pending", reason: `the reviewer changed the owning worktree: ${changed.join(", ")}`, reply };
