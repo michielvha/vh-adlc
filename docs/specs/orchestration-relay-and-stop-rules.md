@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2027-01-02 at dad721d0; T12 to T14 are left to build."
+status: in-progress
+status_description: "Building T12 to T14 after the owner accepted the simpler rules at dad721d0."
 issue: null
 branch: feat/orchestration-relay-and-stop-rules
 goal: "An orchestrator's workstream no longer loses turns to a forwarded result the receiver already had, a message that contradicts a brief, a session stopped by a limit that nobody reports, or an acceptance nobody is sure who records."
