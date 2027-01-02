@@ -5,6 +5,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { capacity } from "../../plugins/vh-adlc/scripts/items/host";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
 const SCRIPT = join(ROOT, "plugins", "vh-adlc", "scripts", "host", "capacity.sh");
@@ -133,4 +134,18 @@ describe("how many items a host runs", () => {
     for (const file of ["", "0\n", "many\n", "-1\n", "2.5\n", "3\n4\n"])
       expect(on(host({ file }))).toMatchObject({ code: 1, err: "", last: "capacity: blocked", sessions: "blocked sessions: ~/.config/vh-adlc/max-running must hold one whole number from 1" });
   });
+});
+
+// The reader that `start` uses, on what the script itself prints, so that the two cannot drift apart.
+test("the number and where it comes from survive from the script to start", () => {
+  const read = (env: Record<string, string>) => capacity(argv => {
+    const r = Bun.spawnSync(argv, { env, stdout: "pipe", stderr: "pipe" });
+    return { code: r.exitCode, stdout: r.stdout.toString(), stderr: r.stderr.toString() };
+  }, scratch);
+  expect(read(host({ cpus: 18, memory: 48 * KIB }))).toEqual({ ok: true, detail: "", sessions: { count: 12, origin: "by default (18 CPUs, 48 GiB memory)", own: false } });
+  expect(read(host({ cpus: 40 })).sessions).toEqual({ count: 3, origin: "by default (40 CPUs, unknown memory)", own: false });
+  expect(read(host({ file: "5\n" })).sessions).toEqual({ count: 5, origin: "from ~/.config/vh-adlc/max-running", own: true });
+  expect(read(host({ file: "x\n" }))).toMatchObject({ ok: false, detail: "blocked sessions: ~/.config/vh-adlc/max-running must hold one whole number from 1" });
+  // A script without that line is not a host without a limit.
+  expect(capacity(() => ({ code: 0, stdout: "capacity: ok\n", stderr: "" }), scratch)).toMatchObject({ ok: false, detail: expect.stringContaining("sessions") });
 });

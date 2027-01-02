@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { Checkout, worktrees } from "../branches/branches";
 import { markBranch, markTree, ownsBranch, ownsTree } from "./mark";
 import { written } from "./saved";
-import { alone, items, lockReason, ownWork, readItem, valid, withScripts, writeItem, type Chat, type Context, type Ending, type Item } from "./item";
+import { alone, items, lockReason, ownWork, readItem, valid, withScripts, writeItem, type Chat, type Context, type Ending, type Item, type Sessions } from "./item";
 
 export interface StartOptions { name: string; /** When it differs from the name, such as docs/one for docs-one. */ branch?: string; purpose: string; base?: string; ends?: Ending; resources?: string[]; chats?: Chat[]; replaces?: string; waits?: string; /** Register the worktree at this path instead of making one. */ here?: string }
 
@@ -76,11 +76,17 @@ export function make(c: Context, item: Item, names: string[]): Item {
 }
 const rootOf = (c: Context, here: string) => new Checkout({ repo: here, repository: c.repository, run: c.run }).root;
 
+/** A number that somebody chose wins over the default for the size of the host, and the smaller of two such numbers counts. */
+function limit(repository: number | undefined, host: Sessions): Pick<Sessions, "count" | "origin"> {
+  return repository === undefined || (host.own && host.count < repository) ? host : { count: repository, origin: "from max_running in .vh-adlc/items.yaml" };
+}
+
 function create(c: Context, checkout: Checkout, o: StartOptions): Item {
   const host = c.capacity();
   if (!host.ok) throw new Error(`this host has no room for new work: ${host.detail}`);
   const running = items(c).filter(item => item.owner === c.chat && item.chats.some(chat => c.running(chat.id)));
-  if (running.length >= c.settings.max_running) throw new Error(`max_running is ${c.settings.max_running} and these still run: ${running.map(item => item.name).join(", ")}`);
+  const { count, origin } = limit(c.settings.max_running, host.sessions);
+  if (running.length >= count) throw new Error(`at most ${count} items run at once, ${origin}, and these still run: ${running.map(item => item.name).join(", ")}`);
   const replaces = o.replaces === undefined ? undefined : readItem(c, o.replaces);
   if (o.replaces !== undefined && !replaces) throw new Error(`there is no item "${o.replaces}" to replace`);
   const own = { id: randomBytes(4).toString("hex"), name: o.name, purpose: o.purpose.trim(), ends: o.ends ?? "merge", owner: c.chat, repo: worktrees(checkout)[0]!.path, repository: c.repository, resources: [], chats: o.chats ?? [], ...(replaces ? { replaces: { name: replaces.name, id: replaces.id } } : {}), ...(o.waits ? { waits: o.waits } : {}) } satisfies Partial<Item>;
