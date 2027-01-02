@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Cut down after review R-5: the rules for continuing a stopped session and for wake-ups are gone; the owner's acceptance is next."
+status: planned
+status_description: "Accepted by the owner on 2027-01-02 at dad721d0; T12 to T14 are left to build."
 issue: null
 branch: feat/orchestration-relay-and-stop-rules
 goal: "An orchestrator's workstream no longer loses turns to a forwarded result the receiver already had, a message that contradicts a brief, a session stopped by a limit that nobody reports, or an acceptance nobody is sure who records."
@@ -325,6 +325,7 @@ None.
 | 2026-12-30 | R-3 | implementation | `d809640a` | gpt-6.2-sol | procedural | Run by hand through the Copilot CLI because the Codex allowance was used up, in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call. AC-05 not met; the other five met; 1 should-fix. |
 | 2026-12-30 | R-4 | implementation | `e31bdf8c` | gpt-6.2-sol | procedural | Re-check of AC-05, run by hand through the Copilot CLI in a disposable clone without a remote, with pushes and file edits denied; the event log names the model in every call. AC-05 not met: no rule says whether a stopped session that is also stale is suspended. The other five met; 1 should-fix on the same gap. |
 | 2026-12-30 | R-5 | spec | `680432b7` | gpt-6.2-sol | procedural | Advisory scoped pass after R-4, run by hand through the Copilot CLI in a disposable clone without a remote; the event log names the model in every call: 6 should-fix. |
+| 2027-01-02 | R-5 | spec | `dad721d0` | n/a | n/a | accepted by owner |
 
 ### R-1
 
