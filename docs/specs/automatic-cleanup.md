@@ -397,6 +397,7 @@ None.
 | 2027-01-02 | R-2 | spec | `c341d2ada814a98caa6d480d31774398a687ffc4` | gemini-4-neon-high | procedural | Five should-fix findings. One reply covered this document and its sibling; only this document's findings are here, with the shared list of checks. One home directory path is written as `~` |
 | 2027-01-02 | R-3 | spec | `cffd6f9253a51c346a564d046297f0e8a0088b2f` | gemini-4-neon-high | procedural | Seven should-fix findings. F-01 to F-04 are about the tools that now go to their own document; F-05 to F-07 are applied here. Go 1.27.5 gives an index file 175 bytes and not the 173 that F-05 names |
 | 2027-01-02 | R-4 | spec | `c9e8e3474e912f3a627668312f0b3207ae6ad17a` | gemini-4-neon-high | procedural | Four should-fix findings, all applied. The reply names no model; the dispatching session took the ID from the event log |
+| 2027-01-02 | R-4 | spec | `a29ba061dd196528b1f62a7d92dc47db1ac3ebbc` | n/a | n/a | accepted by owner |
 
 ### R-1
 
