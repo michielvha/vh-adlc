@@ -12,6 +12,8 @@ covers:
   - plugins/vh-adlc/references/authority.md
   - plugins/vh-adlc/references/review-protocol.md
   - plugins/vh-adlc/references/blog.md
+  - plugins/vh-adlc/references/feature-guide.md
+  - plugins/vh-adlc/references/spec-reference.md
   - plugins/vh-adlc/references/loop-settings.md
   - plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md
   - plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md
