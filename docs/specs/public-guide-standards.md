@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Returned to draft on 2027-01-02 to apply review R-3; T1 to T5 and T7 are built on this branch."
+status: planned
+status_description: "Revision accepted by the owner on 2027-01-02 at a9e83b2c; T8 to T10 and T6 follow."
 issue: https://github.com/michielvha/vh-adlc/issues/518
 branch: feat/public-guide-standards
 goal: "New diagrams in public guides and articles are draw.io diagrams with icons and outlines, and published examples show versions that were looked up on the day they were handed over."
