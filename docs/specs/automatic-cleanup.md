@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Being specified; cut to its first part after review R-3, and three questions wait for the owner. The caches of other tools get their own document."
+status_description: "Being specified; four reviews are applied, no reviewer has read the last edits, and three questions wait for the owner. The caches of other tools get their own document."
 issue: https://github.com/michielvha/vh-adlc/issues/531
 goal: "`vh-adlc clean` runs by itself on a Linux host: it frees old folders and the Go build cache, and status says what went and what still holds room."
 covers:
@@ -70,7 +70,7 @@ left running are now named in `status` with their age and memory, but not stoppe
 The main risk is something old that is still wanted, and nobody looks first. For the Go cache that means a longer build. For a folder it means the
 content is lost, as it can be today.
 
-Three decisions are yours, under Open Questions. Nothing is built. Three reviews are applied; nobody has reviewed this version.
+Three decisions are yours, under Open Questions. Nothing is built. Four reviews are applied. No reviewer has read the edits made after the last one.
 
 ### Background
 
@@ -136,7 +136,7 @@ Go's source says how far a trim may go: it must not remove an output that anothe
 again. So `vh-adlc clean --caches` follows these rules:
 
 **Place.** The value of `GOCACHE` in `~/.config/go/env`, where `go env -w` puts it, or else `~/.cache/go-build`. No tool is started and no variable of the
-chat is read, so no repository can choose the folder. A cache elsewhere is not found.
+chat is read, `XDG_CONFIG_HOME` included, so no repository can choose the folder. The home folder is the one the system has on record for the user. A cache elsewhere is not found.
 
 **The folder.** An absolute path to a folder of this user that is no link, is not the home folder or `/`, lies in no Git worktree, and holds Go's `trim.txt`. Anything else gives `cache-refused`,
 and nothing goes.
@@ -206,16 +206,20 @@ allows, and measures.
 
 | Result | When |
 | --- | --- |
-| `answered` | The Go cache was cleaned, switched off or is not there |
+| `answered` | A dry run: what would go, also when the Go cache is switched off or not there |
+| `pass` | The Go cache was cleaned, is switched off or is not there |
 | `fail` with `cache-refused` | The folder breaks a rule above |
 | `fail` with `caches-invalid` | The settings file is wrong |
 | `fail` with `removal-failed` | An entry could not be removed; the others went |
+| `error` with `unsupported-platform` or `running-as-root` | The host is not Linux, or the user is root. Nothing is cleaned or measured |
 
-`cache-refused` and `caches-invalid` are new codes, in `internal/report/codes.go` and the schema. The sizes are in the report also when it fails.
+`answered` and `pass` mean the same as for the plain `clean`. The other refusals of `clean` do not apply here: it looks at no process, so a PID namespace does not matter, and it uses no Git, so none is started.
+
+`cache-refused` and `caches-invalid` are new codes, in `internal/report/codes.go` and the schema. The sizes are in the report of a dry run and of a failed run too.
 
 ### Settings for a host
 
-`~/.config/vh-adlc/caches.yaml` is needed only to change something:
+`~/.config/vh-adlc/caches.yaml` is needed only to change something. Like Go's own file, it is read straight from the home folder, and not from where `XDG_CONFIG_HOME` points:
 
 ```yaml
 go: 48h
@@ -249,9 +253,12 @@ These times do not depend on the disk or the load. A part whose last run failed 
 ### What a run does
 
 1. It gets the binary from `scripts/ensure-vh-adlc.sh --offline`, which accepts only one that matches the plugin's lock file. It downloads nothing.
-2. For each part that is due it runs the command with `--dry-run`, and goes on only after exit code 0 and a valid report with the result `answered`. Then it runs the command itself.
+2. For each part that is due it runs the command with `--dry-run`, and goes on only after exit code 0 and a valid report with the result `answered`. Then it runs the command itself, which succeeds with `pass`.
 3. It writes the result of each part to one file per host in the state folder of the work items: the time, the count, the room freed, the unmatched count and size or the sizes of the caches,
-   and the code of a failure. A part's new result replaces its old one. The room freed is also added up per day, for 30 days. Names of folders are not kept.
+   and the code of a failure. A part's new result replaces its old one. The room freed is also added up per day, for 30 days. Names of the folders that went are not kept.
+4. It removes the stored result of a checkout that is gone, no longer counts or has no `.vh-adlc/cleanup.yaml` on its default branch any more. So an old failure there ends.
+
+The file also holds the folder of the plugin that wrote it, because `status --hosts` runs without one on another host.
 
 Each command gets ten minutes. A failure has one code: the first finding in the report that makes a run fail or, without one, `no-binary`, `timeout`, `unreadable` or `exit-<number>`. Notes such as `engine-absent` are never
 that code. One part that fails does not stop the others. Nothing of this reaches the chat.
@@ -284,7 +291,7 @@ successful run and the sizes change nothing in it.
 
 | Code | The next command it shows |
 | --- | --- |
-| `no-binary` | `bash <plugin directory>/scripts/ensure-vh-adlc.sh` |
+| `no-binary` | `bash <plugin directory>/scripts/ensure-vh-adlc.sh`, with the plugin folder from that host's file |
 | Any other, for the caches | `vh-adlc clean --caches --dry-run` |
 | Any other, for a checkout | `vh-adlc clean --dry-run --repo <checkout>` |
 
@@ -331,7 +338,7 @@ all seven. On macOS it is also not known whether condition 4 can be read. So thi
 - [ ] AC-06: The hook does not wait for the cleanup and prints nothing about it, also when the binary is missing, hangs or fails. Two
   chats that start together give one run.
 - [ ] AC-07: `status --hosts` shows one result for each host: the last run, the room freed in the last 30 days, what no rule matched and the sizes of the caches. When a part failed it shows one code with its next command and
-  gives `left`, until that part succeeds. Everything else leaves the result as it was.
+  gives `left`, until that part succeeds or its checkout no longer takes part. Everything else leaves the result as it was.
 - [ ] AC-08: `finish` and `status` name each process that holds a finished item by program, number, age, memory and CPU time, on Linux and macOS, and never
   show its arguments. No process is stopped.
 - [ ] AC-09: Only a binary that matches the plugin's lock file runs, and nothing is downloaded. Without one, `status` shows `no-binary`.
@@ -356,14 +363,14 @@ binary pass in the home folder, the user and the file system of a path. Times ar
 | AC-04 | The same file: the exact arguments of every call. The binary's own tests already cover young, used and flagged entries |
 | AC-05 | The same file, for both parts: dry runs that answer `fail` behind an `engine-absent` note, `error`, `answered` with exit code 1 and no finding, broken JSON and nothing in time. Each is the only call for that part, the other part still runs, and each code is saved |
 | AC-06 | `tests/vh-adlc/items/hooks.test.ts`, with Linux passed in: the hook ends with empty output while the stand-in still waits, when it is missing and when it fails; two hooks at once give one call |
-| AC-07 | `tests/vh-adlc/items/status.test.ts`: the totals leave out a run of 31 days ago; the unmatched count and size; the sizes; a successful run keeps `clean`; a failed checkout beside a good one, and failed caches beside both, give `left` with one code and each command of the table; a later success of another part keeps the failure, and of the same part ends it; a macOS host |
+| AC-07 | `tests/vh-adlc/items/status.test.ts`: the totals leave out a run of 31 days ago; the unmatched count and size; the sizes; a successful run keeps `clean`; a failed checkout beside a good one, and failed caches beside both, give `left` with one code and each command of the table; a later success of another part keeps the failure, and of the same part ends it; a macOS host; another host's `no-binary` shows that host's plugin folder. `auto-clean.test.ts`: a failed checkout that is then deleted, and one whose `.vh-adlc/cleanup.yaml` leaves the default branch, lose their result at the next look |
 | AC-08 | `tests/vh-adlc/items/finish.test.ts`, on Linux and macOS: a real process started in the worktree with a secret-looking argument. The text has all five fields and not the argument or the program's folder, and the process still runs |
 | AC-09 | `auto-clean.test.ts`: another `vh-adlc` first on `PATH` and an empty cache. It is not started, no download is tried, and the code is saved |
-| AC-12 | `internal/clean`, run from a repository with its own folders, with `GOCACHE`, `GOENV`, `XDG_CACHE_HOME` and `NPM_CONFIG_CACHE` set to folders in it and a stand-in for `go` first on `PATH`: those folders are neither cleaned nor measured, and the stand-in never starts |
+| AC-12 | `internal/clean`, run from a repository with its own folders, with `GOCACHE`, `GOENV`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `HOME` and `NPM_CONFIG_CACHE` set to folders in it, a `go/env` and a `vh-adlc/caches.yaml` in the one for the settings, and stand-ins for `go` and `git` first on `PATH`: those folders and files are not used, and the stand-ins never start |
 | AC-13 | `internal/clean`, with a made-up cache. Ages just under and over 25 hours; a new `-a` that names an old output; a program folder that is old, one whose inner file is new, and one with two files or a link in it; an `-a` that is a folder; an `-a` of another length or form, after which no output goes; a link, another file system and another user for a subfolder, an entry and an inner file; capital letters and a wrong subfolder; the fuzz folder. An entry renewed between the reading and the removal stays, and the recorded order has each `-d` before each `-a`. A cache without `trim.txt`, as a link, as the home folder and in a worktree gives `cache-refused`. By hand on one Linux host: builds that run again and again during the cleanup, and the next build, with the time of both noted. A build that fails must name a missing output, and pass when it is started again |
-| AC-14 | `internal/clean`: no file, `go: off`, `go: 48h`, `go: 23h`, an unknown name, broken YAML |
+| AC-14 | `internal/clean`, for a dry run and an applied one: no file, `go: off`, `go: 48h`, `go: 23h`, an unknown name, broken YAML |
 | AC-15 | The implementation reviewer reads the pages against the criterion |
-| AC-16 | `internal/clean`: a home folder with every place in the table, each with files of a known size, a file with two names and a link to a large folder outside; then none of them, and one that cannot be read. A list of all files and their times is the same before and after |
+| AC-16 | `internal/clean`: a home folder with every place in the table, each with files of a known size, a file with two names and a link to a large folder outside; then none of them, and one that cannot be read. The sizes are the same in a dry run, an applied run, and runs that fail with `cache-refused` and `caches-invalid`. A list of all files and their times is the same before and after |
 
 ## Tasks
 
@@ -412,6 +419,7 @@ None yet; written once the document is planned.
 | 2027-01-02 | R-1 | spec | `d0182968d5714f75485ee93ebb64545a07d846af` | gemini-4-neon-high | procedural | Seven should-fix findings and one nit. One reply covered this document and its sibling; only this document's findings are here, with the shared list of checks. The reply names no model; the dispatching session took the ID from the event log. One private temporary path is shortened to `/var/folders/<user>/` |
 | 2027-01-02 | R-2 | spec | `c341d2ada814a98caa6d480d31774398a687ffc4` | gemini-4-neon-high | procedural | Five should-fix findings. One reply covered this document and its sibling; only this document's findings are here, with the shared list of checks. One home directory path is written as `~` |
 | 2027-01-02 | R-3 | spec | `cffd6f9253a51c346a564d046297f0e8a0088b2f` | gemini-4-neon-high | procedural | Seven should-fix findings. F-01 to F-04 are about the tools that now go to their own document; F-05 to F-07 are applied here. Go 1.27.5 gives an index file 175 bytes and not the 173 that F-05 names |
+| 2027-01-02 | R-4 | spec | `c9e8e3474e912f3a627668312f0b3207ae6ad17a` | gemini-4-neon-high | procedural | Four should-fix findings, all applied. The reply names no model; the dispatching session took the ID from the event log |
 
 ### R-1
 
@@ -603,6 +611,50 @@ CHECKS RUN
 - `grep -n "setTitle\|process\.title" /opt/homebrew/lib/node_modules/npm/lib/npm.js && grep -niE "yarn|caches\.yaml|lock|state folder|trim\.txt|first 16" docs/specs/automatic-cleanup.md && git status --short`: exited 0; verified exact line numbers and confirmed the checkout remained clean.
 - Read directly: `plugins/vh-adlc/references/{review-protocol,authority,clean,items}.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, cached `conventions/feature-documents.md` and `guides/humanize-prose.md` at `bccc0899925ba4e1a1d1ea801b500160d6a982e1`, `docs/specs/{automatic-cleanup,host-limits}.md`, `internal/clean/{clean,files,host}.go`, `internal/report/codes.go`, `cmd/vh-adlc/main.go`, `schema/vh-adlc.schema.json`, `plugins/vh-adlc/scripts/{ensure-vh-adlc.sh,host/capacity.sh}`, `plugins/vh-adlc/scripts/items/{hook,finish,status,host,start,adopt,cli,item}.ts`, `tests/vh-adlc/items/{status,hooks,finish}.test.ts`, `docs/{reference/compatibility,reference/cli,reference/operations,concepts/authority,get-started/installation,user-guides/configuring-a-repository,user-guides/workflows}.md`, `/opt/homebrew/lib/node_modules/npm/lib/commands/cache.js`, and Go 1.27.5 `src/cmd/go/internal/{cache/cache.go,cache/default.go,cache/hash.go,clean/clean.go,work/exec.go}`.
 - Could not check: Yarn 1 / Yarn 2+ binaries (not installed on this host), Linux-only runtime behavior of `/proc/<pid>/cmdline`, `ps`, `os.OpenRoot` and `vh-adlc clean`, external web documentation pages cited in Sources (offline sandbox), and test suites (not run per dispatch instruction).
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The command, What a run does), Acceptance Criteria (AC-12)
+EVIDENCE: This traces to the R-3 F-07 fix adding Design (`The command`, lines 202-215). Two contracts conflict with `internal/clean/clean.go` and leave implementers guessing. First, `internal/clean/clean.go:184-187`, `internal/clean/clean_test.go:140, 171, 301-303` and `plugins/vh-adlc/references/clean.md:43-44` return `result: "answered"` for `--dry-run` and `result: "pass"` for an applied `clean` run. Design line 209 instead puts `answered` for "The Go cache was cleaned, switched off or is not there" with no `pass` row, while Design line 252 specifies checking `result: "answered"` on `--dry-run` and does not state which result (`pass` or `answered`) succeeds on an applied run of `clean --caches` vs plain `clean`. Second, `internal/clean/clean.go:89-91, 199-229` begins `Clean()` with `refuse(ctx, o)`, which checks Linux (`unsupported-platform`), non-root (`running-as-root`), initial PID namespace (`pid-namespace`) and `git --version` >= 2.45 run in `o.Repo` (`git-too-old` or `error`). Design (`The command`) never says which of those refusals apply to `clean --caches`. Routing `--caches` through `refuse()` starts `git --version` in `o.Repo` (violating AC-12 "no other tool is started" and line 204 "reads no repository") and fails with `pid-namespace` inside sandboxed sessions even though `--caches` never reads `/proc` or calls `kill`. Skipping `refuse()` altogether lets `clean --caches` run on macOS against hardcoded Linux paths (contradicting `docs/reference/cli.md:105` and Scope line 124) and run as root (contradicting `clean.go:206-208`).
+PROPOSAL: State in Design (`The command`) that `clean --caches` returns `answered` on `--dry-run` and `pass` when applied (matching `clean` and `references/clean.md:43-44`), or state explicitly if applied `--caches` returns `answered` and align `auto-clean.ts` and `references/clean.md` to match. State explicitly that `clean --caches` keeps the Linux (`unsupported-platform`) and non-root (`running-as-root`) refusals and skips the PID-namespace and Git-version checks.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The Go build cache, Settings for a host), Test Plan (AC-12)
+EVIDENCE: This traces to the R-3 F-01 fix. Design (`The Go build cache`, lines 138-139) states that the Go cache place comes from `~/.config/go/env` or else `~/.cache/go-build` and that "no variable of the chat is read, so no repository can choose the folder", and Design (`Settings for a host`, line 218) names `~/.config/vh-adlc/caches.yaml`. In the existing codebase, however, `internal/clean/clean.go:55-60` sets `Host.ConfigDir` from `os.UserConfigDir()` (which reads `XDG_CONFIG_HOME` on Linux), and `internal/clean/host.go:55` reads `host.yaml` from `filepath.Join(p.ConfigDir, "vh-adlc", "host.yaml")`. Test Plan AC-12 (line 362) sets `GOCACHE`, `GOENV`, `XDG_CACHE_HOME` and `NPM_CONFIG_CACHE`, omitting `XDG_CONFIG_HOME`. An implementer who reuses `Host.ConfigDir` for `go/env` and `caches.yaml` (matching `host.go:55`) lets a chat or repository setting `XDG_CONFIG_HOME` choose `GOCACHE` or disable cleanup while passing Test Plan AC-12.
+PROPOSAL: Note in Design that `clean --caches` reads `~/.config/go/env` and `~/.config/vh-adlc/caches.yaml` directly from the home folder rather than `Host.ConfigDir` (`os.UserConfigDir()`), and add `XDG_CONFIG_HOME` to the environment variables tested in Test Plan AC-12.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan (AC-16)
+EVIDENCE: This traces to the new AC-16 added since `cffd6f92`. Design (`The command`, line 214) states "The sizes are in the report also when it fails", and AC-16 (line 344) requires the cache sizes to be reported "in a dry run and in a failed run too." In existing `internal/clean/clean.go:96-110`, early failures return through `stop(err)`, which calls `report.New(cleanCommand, report.Fail, ...)` and leaves `Data` as `nil`. Test Plan AC-16 (line 366) checks all folders in the table, none of them, and one unreadable folder, but checks neither a `--dry-run` nor a failed run (`cache-refused` or `caches-invalid`); Test Plan AC-13 (line 363) and AC-14 (line 364) do not assert cache sizes on those failures either. A build that returns `data: null` on `cache-refused` or `caches-invalid` passes every Test Plan check while failing AC-16.
+PROPOSAL: Add `--dry-run` and a failed run (`cache-refused` or `caches-invalid`) to Test Plan AC-16 and assert that the cache sizes are still present in the report.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (What a run does, What status shows), Acceptance Criteria (AC-07), Test Plan (AC-07)
+EVIDENCE: This traces to the R-3 F-07 fix adding per-part failure aggregation and next commands. Two host-state cases in `auto-clean.ts` and `status` break when implemented as written. First, Design line 271 tells the user how to turn off repository cleanup ("no `.vh-adlc/cleanup.yaml` for the folders of a repository"), and lines 238 and 245 run plain `clean` only for checkouts that still exist and still have `.vh-adlc/cleanup.yaml` on their default branch. Because line 254 says only "A part's new result replaces its old one", line 282 says a host is failed "when the last run of any part failed", and AC-07 (lines 333-334) says a failed part keeps `status` at `left` "until that part succeeds", a checkout that fails (such as `manifest-invalid`) and is then deleted or has `.vh-adlc/cleanup.yaml` removed never runs again and leaves `status` permanently `left`. Second, Design lines 279 and 287 show `no-binary -> bash <plugin directory>/scripts/ensure-vh-adlc.sh` for a remote host (`build-2`) under `status --hosts`. In `plugins/vh-adlc/scripts/items/remote.ts:33-38`, `status --hosts` bundles `cli.ts` locally and pipes it to `ssh <host> "bun run - ..."`. The remote `status` process has no `import.meta.dir` for the remote host's installed plugin directory, and the local host only knows its own plugin path (for example a macOS path when querying Linux `build-2`), while Design line 253 does not record the plugin directory in the state file written by `auto-clean.ts`.
+PROPOSAL: State in Design (`What a run does`) that `auto-clean.ts` removes stored per-checkout results for checkouts that no longer exist or no longer have `.vh-adlc/cleanup.yaml` on their default branch (and cover that case in Test Plan AC-07), and that `auto-clean.ts` saves its own plugin directory (or `ensure-vh-adlc.sh` path) in the host state file when recording `no-binary` so `status --hosts` prints the remote host's actual path.
+
+CHECKS RUN
+- `git rev-parse HEAD && git status --short && git log --oneline -n 10 && git diff --stat cffd6f9253a51c346a564d046297f0e8a0088b2f..HEAD` (and with `TMPDIR=/tmp`): exited 0; confirmed `HEAD` is `c9e8e3474e912f3a627668312f0b3207ae6ad17a`, working tree clean, and only `docs/specs/automatic-cleanup.md` changed since `cffd6f9253a51c346a564d046297f0e8a0088b2f` (`208 insertions(+), 124 deletions(-)`). Stderr emitted macOS sandbox `xcrun_db` Operation not permitted warnings on `/var/folders/<user>/`.
+- `TMPDIR=/tmp git diff cffd6f9253a51c346a564d046297f0e8a0088b2f..HEAD -- docs/specs/automatic-cleanup.md`: exited 0; inspected the complete diff since R-3.
+- `go version && go env GOROOT && ls -la /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/cache/ && ls -la internal/clean/ internal/report/ plugins/vh-adlc/scripts/items/`: exited 0; confirmed Go `go1.27.5 darwin/arm64`, `GOROOT=/opt/homebrew/Cellar/go/1.27.5/libexec`, Go cache source files, and repository file layout.
+- `grep -rn "go/env\|GOENV\|readEnvFile\|initEnvCache" /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/cfg/ /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/envcmd/`: exited 0; located Go's `go/env` file reader and writer.
+- `grep -rn "Trim(\|\.Close(\|trim\.txt\|GOCACHE" /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/cache/ /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/work/ /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/main.go`: exited 0; verified `Trim()`, `Close()`, and `trim.txt` handling in Go 1.27.5.
+- `grep -rn "os\.OpenRoot\|RemoveAll\|Remove(" internal/clean/`: exited 0; verified `os.OpenRoot` usage in `internal/clean/files.go` and `internal/clean/siblings.go`.
+- `grep -rn "GetMmap\|GetFile\|GetBytes\|\.Get(" /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/`: exited 0; verified cache read callers across `cmd/go/internal/`.
+- `grep -rn "vh-adlc clean\|cleanup\.yaml\|--caches\|hooks\|items\.yaml\|trimpath\|work items" docs/concepts/authority.md docs/get-started/installation.md docs/user-guides/configuring-a-repository.md docs/user-guides/workflows.md docs/reference/operations.md`: exited 0; checked current documentation wording against AC-15.
+- `grep -n "GOCACHE" /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/envcmd/env.go && grep -n "report\.Pass\|report\.Answered" internal/clean/clean_test.go && grep -niE "capacity\.sh|low-space|disk is low|busy|no-tool|first table|other two tables|weekly|tool-caches|host-limits" docs/specs/automatic-cleanup.md`: exited 0; verified `report.Pass` vs `report.Answered` assertions in `internal/clean/clean_test.go` and confirmed no stale removed-cache references remain outside the Review Log.
+- `TMPDIR=/tmp git status --short`: exited 0 with no changed files; confirmed the checkout remained clean.
+- Read directly: `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, cached `conventions/feature-documents.md` and `guides/humanize-prose.md` at `bccc0899925ba4e1a1d1ea801b500160d6a982e1`, `docs/specs/automatic-cleanup.md`, `docs/specs/host-limits.md`, `internal/clean/{clean,files,host}.go`, `internal/report/codes.go`, `cmd/vh-adlc/main.go`, `schema/vh-adlc.schema.json`, `plugins/vh-adlc/scripts/items/{status,hook,host,cli,finish,item,start,adopt,remote}.ts`, `plugins/vh-adlc/scripts/ensure-vh-adlc.sh`, `plugins/vh-adlc/hooks/hooks.json`, `plugins/vh-adlc/references/{clean,authority,items}.md`, `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `docs/reference/{cli,compatibility}.md`, and Go 1.27.5 `src/cmd/go/internal/{cache/cache.go,cache/default.go,cache/hash.go,cfg/cfg.go,envcmd/env.go,clean/clean.go}`.
+- Could not check: Linux-only runtime behavior of `vh-adlc clean`, `os.OpenRoot`, `ps` and remote `ssh` status, third-party cache tools not installed on this host (Cargo, Gradle, Maven, NuGet, Composer, ccache, sccache, Poetry, Yarn), external URLs in Sources (offline sandbox), and test suites (not run per dispatch instruction).
 
 ## Sources
 
