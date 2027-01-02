@@ -66,7 +66,18 @@ temp directory and read its last line:
 bash "<plugin directory>/scripts/host/capacity.sh" "<checkout>" "${TMPDIR:-/tmp}"
 ```
 
-On `capacity: blocked`, start nothing new. Report each blocked line to the owner. Work goes on once they
+Which form you run depends on the work:
+
+| Work | Check |
+| --- | --- |
+| Starting an item, a worktree or a session; a build, a test suite, an end-to-end or cluster run; a review that runs the project's tests | All limits, as above |
+| A sub-agent or review that only reads, an investigation, an edit of a document | With `--no-load` before the paths: the disk counts and a busy processor does not |
+
+A filesystem needs 20 GiB free, or a quarter of its size when that is less. `VH_ADLC_MIN_FREE_GIB` sets another minimum, and
+`VH_ADLC_MAX_USED_PCT` adds a limit on the used share. The line `sessions: N` says how many items one responsible chat may run on this host;
+[Settings](items.md#settings) says where that number comes from.
+
+On `capacity: blocked`, start nothing new that needs that form of the check. Report each blocked line to the owner. Work goes on once they
 have freed space or load; a long wait follows [Keep a session to one job](#keep-a-session-to-one-job). Do
 not delete shared host data to make room, and do not retry on another path of the same filesystem. Run the
 check again before every later wave of fan-out, and as soon as a command stalls or fails with no space left

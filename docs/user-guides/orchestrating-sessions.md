@@ -26,7 +26,6 @@ This page shows how to run it. [Orchestration](../concepts/orchestration.md) exp
    - Ledger location: https://github.com/OWNER/REPO/issues/120
    - Exclusive resources: the test cluster
    - Heavy jobs: `make test-e2e`
-   - Running-session limit: 3
    ```
 
 You can start without that section. The orchestrator then asks where the ledger is and uses the defaults.
@@ -37,8 +36,9 @@ You can start without that section. The orchestrator then asks where the ledger 
 /vh-adlc:vh-adlc-orchestrate Coordinate issues #121, #122 and #125. The ledger is issue #120.
 ```
 
-It checks the host's capacity first, then starts at most three sub-sessions. More follow when the first ones have
-reported and the host has room. When the check says `capacity: blocked`, nothing starts, even if you ask
+It checks the host's capacity first, then starts as many sub-sessions as the host's size allows: one for each CPU or for each 4 GiB of memory,
+whichever gives less, and at least three. [Set another number](configuring-a-repository.md#how-many-items-run-at-once) for a repository or a host. More follow when
+the first ones have reported and the host has room. When the check says `capacity: blocked`, nothing starts, even if you ask
 for it. Free some space or wait for the load to drop.
 
 ## 3. Answer its questions

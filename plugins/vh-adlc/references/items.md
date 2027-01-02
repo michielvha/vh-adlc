@@ -108,11 +108,16 @@ resources:
 
 | Field | Meaning |
 | --- | --- |
-| `max_running` | How many items with a running chat one responsible chat may have. `start` refuses above it. Default 3 |
+| `max_running` | How many items with a running chat one responsible chat may have, on every host. `start` refuses above it. Without it, the host decides, as below |
 | `worktrees` | The folder for new worktrees, relative to the main checkout. Default `../<checkout>-wt` |
 | `disposable` | Ignored paths that may go with a worktree. Everything in them can be made again |
 | `resources` | Each has a `create` and a `remove` command. Both must be safe to run twice, and `remove` must succeed when nothing is there. They may touch only what belongs to this item |
 | `scripts` | The files those commands need. They run from a temporary copy of the default branch, so a branch cannot change them |
+
+Without `max_running`, a host runs one item for each CPU or one for each 4 GiB of memory, whichever gives less, and never fewer than 3. For one host you can write another
+number, up or down, in its file `~/.config/vh-adlc/max-running`, which holds only that number. When the repository and the host both name a number, the smaller one counts.
+Write one for a container, which can show the CPUs and memory of the whole machine. `scripts/host/capacity.sh` prints the host's number, and `start` names the limit and where it
+comes from when it refuses.
 
 The commands get `VH_ADLC_REPO`, the main checkout, `VH_ADLC_ITEM`, `VH_ADLC_WORKTREE` and `VH_ADLC_ITEM_ID`, which a later item with the same name does not have.
 `create` must fail when the instance belongs to something else. A resource goes on record only when `create` succeeds.

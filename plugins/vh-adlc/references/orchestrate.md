@@ -16,7 +16,7 @@ names the actions (start, message, interrupt, archive) and you use the host's eq
 | Sub-session | A session started for one issue or feature of the workstream, by the current orchestrator or a previous one. |
 | Workstream ledger | The records of the workstream's work items, which `status` shows. What a record has no field for, such as a handoff, an owner answer or an exclusive resource's queue, is a comment on the work item's issue or on the workstream's tracking issue. |
 | Batch | The work items started together. |
-| Running-session limit | `max_running` in `.vh-adlc/items.yaml`. |
+| Running-session limit | How many items of one responsible chat run at once on a host: `max_running` in `.vh-adlc/items.yaml`, the host's own number or its default, as [items.md](items.md#settings) says. |
 | Exclusive resource | A resource only one heavy job may use at a time, such as a single test cluster. |
 | Heavy job | A run that loads the host for minutes or more: a full test suite, an image build, a cluster run. |
 | Status pass | One run of `status --hosts` and acting on what it shows. |
@@ -87,7 +87,7 @@ Keep one queue per exclusive resource in the workstream ledger, and run one heav
 One orchestrator is active per host; starting a second workstream on the same host is the owner's decision.
 
 A second orchestrator on the same host runs only when the owner decides it, and the owner then
-splits the exclusive resources and the running-session limit between the two.
+splits the exclusive resources between the two. Each gets the full running-session limit, so the owner can lower it for that host in `~/.config/vh-adlc/max-running`.
 
 ## The brief
 
