@@ -35,7 +35,7 @@ for (const pr of state.origin ? state.prs : []) {
   if (tip.exitCode === 0) pr.headRefOid = tip.stdout.toString().trim();
 }
 
-const BOOLEAN = new Set(["--draft", "--paginate", "--web", "--fill", "--silent", "--verbose", "--include", "-i", "--squash", "--merge", "--rebase", "--auto", "--delete-branch", "--admin", "--yes", "-y", "--no-maintainer-edit", "--undo"]);
+const BOOLEAN = new Set(["--draft", "--paginate", "--slurp", "--name-only", "--web", "--fill", "--silent", "--verbose", "--include", "-i", "--squash", "--merge", "--rebase", "--auto", "--delete-branch", "--admin", "--yes", "-y", "--no-maintainer-edit", "--undo"]);
 // These short flags take a value in other commands.
 if (args[0] === "pr" && args[1] === "merge") for (const short of ["-m", "-s", "-r", "-d"]) BOOLEAN.add(short);
 if (args[0] === "pr" && args[1] === "create") BOOLEAN.add("-d");
@@ -82,6 +82,8 @@ function emit(value: unknown, table?: () => string) {
     process.stdout.write(table());
     return;
   }
+  // As with --paginate, one array around all pages; the stand-in answers in one page.
+  if (flag("--slurp")) out = [out];
   const jq = flag("--jq", "-q");
   if (jq) {
     const r = Bun.spawnSync(["jq", "-r", jq], { stdin: Buffer.from(JSON.stringify(out)), stdout: "pipe", stderr: "pipe" });
@@ -224,6 +226,14 @@ if (group === "auth" && action === "status") {
   x!.isDraft = flag("--undo") !== undefined;
   save();
   process.stdout.write(`Pull request #${x!.number} is ${x!.isDraft ? "converted to draft" : "marked as ready for review"}\n`);
+} else if (group === "pr" && action === "diff" && state.origin) {
+  const x = findPR(target);
+  if (!x) fail("pull request not found");
+  // A merged PR still shows what it changed, also after its branch is gone.
+  const from = x!.mergeCommit ? `${x!.mergeCommit}^1` : x!.baseRefName;
+  const r = Bun.spawnSync(["git", "--git-dir", state.origin, "diff", ...(flag("--name-only") ? ["--name-only"] : []), `${from}...${x!.headRefOid}`], { stdout: "pipe", stderr: "pipe" });
+  if (r.exitCode !== 0) fail(r.stderr.toString());
+  process.stdout.write(r.stdout.toString());
 } else if (group === "pr" && action === "checks") {
   const x = findPR(target);
   fail(x ? `no checks reported on the '${x.headRefName}' branch` : "pull request not found");
@@ -240,7 +250,8 @@ if (group === "auth" && action === "status") {
   else if (path === `${prefix}/labels` && method === "GET") {
     const size = Number(params.get("per_page") ?? 30), page = Number(params.get("page") ?? 1);
     emit(state.labels.slice((page - 1) * size, page * size));
-  } else if (path === `${prefix}/issues` && method === "POST") {
+  } else if (path === `${prefix}/branches` && method === "GET" && params.get("protected") === "true") emit([]);
+  else if (path === `${prefix}/issues` && method === "POST") {
     const input = flags["--input"] ? JSON.parse(readFileSync(0, "utf8")) : {};
     const x = createIssue(String(input.title ?? flag("-f", "--raw-field")?.replace(/^title=/, "") ?? ""), String(input.body ?? ""), (input.labels ?? []) as string[]);
     emit({ number: x.number, html_url: `${base}/issues/${x.number}`, url: `https://api.${state.host}/${prefix}/issues/${x.number}` });

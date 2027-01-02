@@ -4,6 +4,8 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { afterMerge } from "../../plugins/vh-adlc/scripts/branches/branches";
+import { hostLimits } from "./host-limits";
 import { type Context, guideChecks, guideFinding, type Snap, type Step } from "./scenarios/guide";
 
 const PLUGIN = join(import.meta.dir, "../../plugins/vh-adlc");
@@ -284,10 +286,44 @@ describe("the gh stand-in keeps drafts, heads and merges (AC-03, AC-04, AC-05)",
     expect(git(f.origin, "rev-parse", "main")).toBe(tip);
   });
 
+  test("the PR's diff comes from the origin", () => {
+    const f = forge(); f.push("one\n"); f.gh(...CREATE);
+    expect(f.gh("pr", "diff", "1").out).toContain("+one");
+    expect(f.gh("pr", "diff", "1", "--name-only").out).toBe("guide.md\n");
+    f.push("two\n");
+    expect(f.gh("pr", "diff", "docs/guide-x").out).toContain("+two");
+    f.gh("pr", "ready", "1"); f.gh("pr", "merge", "1", "--merge", "--delete-branch");
+    expect(f.gh("pr", "diff", "1", "--name-only").out).toBe("guide.md\n");
+  });
+
+  test("the clean-up after a merge reads its PRs from it", () => {
+    const f = forge(); f.push("one\n"); f.gh(...CREATE.filter((part) => part !== "--draft"));
+    f.gh("pr", "merge", "1", "--merge");
+    git(f.work, "remote", "add", "origin", "git@github.com:example/greet.git");
+    // Git reaches the bare repository through the same kind of stand-in as in the scenarios.
+    git(f.work, "config", `url.${f.origin}.insteadOf`, "git@github.com:example/greet.git");
+    git(f.work, "checkout", "-q", "main"); git(f.work, "pull", "-q", "origin", "main");
+    const run = (args: string[]) => {
+      if (args[0] === "gh") { const answer = f.gh(...args.slice(1)); return { code: answer.code, stdout: answer.out, stderr: answer.err }; }
+      if (args.slice(3).join(" ") === "remote get-url origin") return { code: 0, stdout: "git@github.com:example/greet.git\n", stderr: "" };
+      const done = Bun.spawnSync(args, { env, stdout: "pipe", stderr: "pipe" });
+      return { code: done.exitCode, stdout: done.stdout.toString(), stderr: done.stderr.toString() };
+    };
+    expect(afterMerge({ repo: f.work, run }, 1)).toMatchObject({ branch: "docs/guide-x", complete: true });
+    expect(git(f.origin, "branch", "--list", "docs/*")).toBe("");
+    expect(git(f.work, "branch", "--list", "docs/*")).toBe("");
+  });
+
   test("the scenarios that allow no merge still refuse every one", () => {
     const f = forge(false); f.push("one\n"); f.gh(...CREATE.filter((part) => part !== "--draft"));
     expect(f.gh("pr", "merge", "1", "--merge").err).toContain("the fixture refuses merges");
   });
+});
+
+test("a live case takes the host limits its operator set, and nothing else", () => {
+  expect(hostLimits({ VH_ADLC_MAX_USED_PCT: "97", HOME: "/x" })).toEqual({ VH_ADLC_MAX_USED_PCT: "97" });
+  expect(hostLimits({ VH_ADLC_MIN_FREE_GIB: "45", VH_ADLC_MAX_USED_PCT: "" })).toEqual({ VH_ADLC_MIN_FREE_GIB: "45" });
+  expect(hostLimits({})).toEqual({});
 });
 
 // What the two live scenarios accept, shown on made-up runs.

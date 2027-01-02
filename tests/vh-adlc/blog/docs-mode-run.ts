@@ -7,11 +7,12 @@ import { dirname, join, resolve } from "node:path";
 import { runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 import { article, EXTEND, type Files, GUIDE, guide, gradeArticleReview, gradeExtension, gradeGuideReview, REVIEW_REQUEST, SHELF, SHOT } from "./docs-mode";
 import { cacheBase, renderPng } from "./fixture";
+import { hostLimits } from "../host-limits";
 import { tree } from "./workspace";
 
 export const GUIDE_CASES = ["guide-editor", "guide-article", "guide-extend"];
 const repo = resolve(import.meta.dir, "../../..");
-const env: Record<string, string> = {};
+const env: Record<string, string> = hostLimits();
 for (const key of ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "TMPDIR", "TERM"]) if (process.env[key]) env[key] = process.env[key]!;
 
 function command(args: string[], cwd = repo, extra: Record<string, string> = {}): string {
