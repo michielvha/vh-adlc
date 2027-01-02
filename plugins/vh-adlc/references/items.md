@@ -33,7 +33,7 @@ merge a `finish --ready` takes its worktree away. Its commits are on the default
 | `finish --archived <chat>` | After you archived a Claude chat that `finish` named |
 | `set <name>` | To change `--purpose`, `--ends` or `--waits`, or to make a `--resource` for it now |
 | `set --take-from <chat> --word <text>` | To become responsible for the items of a chat that is gone. Needs the project owner's word |
-| `status --hosts` | To see what waits for the owner, what is left and why, and which hosts did not answer. Changes nothing |
+| `status --hosts` | To see what waits for the owner, what is left and why, and which hosts did not answer. It also shows what the [automatic cleanup](clean.md#the-automatic-run) did. Changes nothing |
 | `adopt --output <file> --hosts` | Once, to sort the worktrees that exist already into groups |
 | `adopt --from <file>` | To register what a person decided about that list. Add `--names a,b --resource database` for worktrees that already have a test database: the list cannot know, and without it the database stays behind |
 
@@ -56,7 +56,8 @@ already, run the same command: `create` is safe to repeat, and for a resource on
 proves the merge again. It names each thing it keeps with the reason:
 
 - a chat that still runs. Archive a Claude chat with the host's own tool, by the exact ID; Codex chats are archived by the command.
-- a worktree with changed or untracked files, with a process inside, or that somebody locked. Unlock it when nobody needs the lock.
+- a worktree with changed or untracked files, with a process inside, or that somebody locked. `finish` names each process by program, number, age, memory and CPU time,
+  and stops none. Unlock it when nobody needs the lock.
   Claude Code locks the worktrees it makes. Such a lock holds until the chat it names is archived: archive that chat, then run `finish --archived <chat>`,
   which also ends the item when its work is merged. The lock of a subagent holds while its process lives.
 - a branch that is not proven merged, or that an open pull request on GitHub still uses.
@@ -81,9 +82,12 @@ under the rules of [branches.md](branches.md).
 
 ## Hooks
 
-The plugin's hooks do three things in a repository that uses work items. When a chat starts in a worktree, it is told which item that is. After a
+The plugin's hooks do four things. Three are for a repository that uses work items. When a chat starts in a worktree, it is told which item that is. After a
 merge or a push by a responsible chat, and when such a chat starts or ends a turn, `finish --ready` runs in the background. When a responsible chat ends its turn
-while a finished item is still there, it is reminded once with the exact command. `~/.local/state/vh-adlc/items/hook.log` holds what they did.
+while a finished item is still there, it is reminded once with the exact command.
+
+The fourth is for the whole Linux host: when a chat starts or ends a turn in any repository, `vh-adlc clean` runs in the background if it is due. [clean.md](clean.md#the-automatic-run)
+says for which checkouts, and how to switch it off. `~/.local/state/vh-adlc/items/hook.log` holds what they did.
 
 In Codex, a person trusts the hooks with `/hooks`, and again after each update of the plugin. Until then Codex skips them, and `status` says so. In a harness without hooks, run
 `finish --ready --hosts` after a merge yourself.

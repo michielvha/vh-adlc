@@ -1,6 +1,6 @@
 ---
 name: vh-adlc-clean
-description: Free space a repository's killed runs left in /tmp, its temp root, beside the repository and, when the user asks, its Compose projects and kind clusters, through vh-adlc clean. Use when the user asks for cleanup or the session is blocked on space. It removes only what the binary's built-in Go globs and the repository's default-branch manifest declare.
+description: Free space that a repository's killed runs left in /tmp, its temp root, beside the repository and, when the user asks, its Compose projects and kind clusters, and the space of old Go build cache entries, through vh-adlc clean. Use when the user asks for cleanup or the session is blocked on space. It removes only old entries of the Go build cache and what the binary's built-in Go globs and the repository's default-branch manifest declare.
 ---
 
 # vh-adlc-clean
@@ -19,9 +19,15 @@ one allow rule matches, and it runs no installer and no `knowledge` call.
 3. Apply with `vh-adlc clean` after the dry run answers without a failing finding. Use the same
    cleanup flags in the dry run and the applied run. For sibling cleanup, the binary must accept
    `vh-adlc clean --dry-run --siblings`.
+4. Run `vh-adlc clean --caches --dry-run`, and `vh-adlc clean --caches` when that answers. It cleans the
+   Go build cache of the host. Report the space freed and the largest caches, and clean no other cache.
+   If an older binary returns `usage`, say so and keep the result of the steps above.
+
+On a Linux host the plugin's hooks also run `clean` and `clean --caches` by themselves, for checkouts where
+work items were started. `references/clean.md` says when. That needs no request and no step here.
 
 If the preview reports `manifest-invalid`, report the manifest finding and stop. If an older binary
-returns `usage` for an unsupported command or flag, or if `vh-adlc` is missing, give the user the install
+returns `usage` in steps 2 or 3, or if `vh-adlc` is missing, give the user the install
 line from `references/clean.md` and stop. For any other failure, report the finding and stop.
 
 Never run `rm`, `docker rm`, `docker volume rm` or `pkill` on anything the plan lists or keeps.

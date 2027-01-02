@@ -8,6 +8,12 @@ Compose projects and kind clusters that manifest names and entries beside the re
 branch, so a rule counts once it is pushed there. `vh-adlc env` creates the temp root a project's own
 entry points can point `TMPDIR` and `GOTMPDIR` at.
 
+`vh-adlc clean --caches` works for the user and the host instead of a repository. It removes old entries of
+the [Go build cache](#caches) and measures the caches of other tools.
+
+On Linux the plugin's hooks run both commands [by themselves](#the-automatic-run). The procedure below is for
+an agent.
+
 ## Procedure
 
 1. Use this procedure when the user asks for cleanup or the session is blocked on space. Add
@@ -18,14 +24,87 @@ entry points can point `TMPDIR` and `GOTMPDIR` at.
    failing finding, report it and stop.
 3. When the dry run answers without a failing finding, run `vh-adlc clean`. Use the same cleanup
    flags in the dry run and the applied run. Report what it removed and the space freed.
-4. If the session is still blocked, list the kept entries and the `unmatched` count and size for the
+4. Run `vh-adlc clean --caches --dry-run`, and after an `answered` run `vh-adlc clean --caches`. Report the
+   space freed and the largest caches. An older binary answers `usage`: say so and go on. Clean no other
+   cache yourself.
+5. If the session is still blocked, list the kept entries and the `unmatched` count and size for the
    user. Remove nothing by hand.
 
 `--older-than <duration>` raises every age for one run and never lowers one.
 
+## The automatic run
+
+The hooks for the start of a chat and the end of a turn start a cleanup in the background when the host runs
+Linux and the last look was more than an hour ago. No chat waits for it or is told about it. The chat can be in
+any repository.
+
+A checkout counts when `start` or `adopt` ran there, or an item from before plugin 0.77.0 names it, and its
+default branch, as last fetched, has `.vh-adlc/items.yaml`. An item that ends with its chat does not make a
+checkout count, because the hook records those by itself. Nothing runs on a host without a checkout that counts.
+
+| Command | For | Runs again |
+| --- | --- | --- |
+| `clean --caches` | The host | 24 hours after its last run |
+| `clean` | Each checkout that counts and has `.vh-adlc/cleanup.yaml` on its default branch | 6 hours after its last run there |
+
+After a failure, a command runs again at the next look. The applied run follows only after a dry run with exit
+code 0, a valid report and the result `answered`. Both use the binary that `scripts/ensure-vh-adlc.sh --offline`
+prints, so nothing is downloaded and no `vh-adlc` on `PATH` counts. Each command gets ten minutes.
+
+`status` in [items.md](items.md#commands) shows one result for each host. The results are in
+`~/.local/state/vh-adlc/items/auto-clean.json`, without the names of what went. A failure has the code of the
+finding that caused it, or one of these:
+
+| Code | Meaning |
+| --- | --- |
+| `no-binary` | The binary of the plugin's lock file is not on the host. Run the command that `status` shows |
+| `timeout` | A command took more than ten minutes |
+| `unreadable` | The answer was no valid report |
+| `exit-<number>` | The command ended with that code and named no cause |
+
+To switch it off, set `go: off` for the [Go build cache](#caches), leave `.vh-adlc/cleanup.yaml` out of a
+repository for its folders, or switch off the plugin's hooks for everything.
+
+## Caches
+
+`vh-adlc clean --caches` takes `--dry-run` and no other option. It reads no repository and starts no other tool,
+and it needs neither Git nor the host's PID namespace.
+
+It cleans the Go build cache: the `GOCACHE` that `go env -w` saved in `~/.config/go/env`, or else
+`~/.cache/go-build`. An entry goes when nobody used it for the age plus one hour. The age is 24 hours unless
+`~/.config/vh-adlc/caches.yaml` on the host says otherwise:
+
+```yaml
+go: 48h
+```
+
+`go` takes an age from 24 hours, or `off`. Environment variables such as `GOCACHE` and `XDG_CONFIG_HOME` change
+nothing, so a repository cannot choose the folder.
+
+Outputs go before the files that name them, so a build that runs meanwhile finds an entry whole or builds it
+again. One gap is left: a build can fail when it stores an old output again just before that output goes. It
+passes when it is started again.
+
+`data` of its report holds:
+
+| Field | Meaning |
+| --- | --- |
+| `dry_run` | Whether this run only planned. |
+| `entries` | How many entries of the Go build cache went, or would go. |
+| `freed_bytes` | The space they free. |
+| `outputs_kept` | Why every output stayed: a file that names outputs could not be read or has another form. |
+| `caches` | The `name` and size in `bytes` of each cache that is there: `go`, `go-modules`, `npm`, `pnpm`, `yarn1`, `yarn`, `bun`, `uv`, `pip`, `poetry`, `cargo`, `gradle`, `maven`, `nuget`, `composer`, `ccache`, `sccache`, `swift` and `ruby`. `unreadable` marks one that could not be read in full. |
+
+| Result | When |
+| --- | --- |
+| `answered` | A dry run, also when the Go cleanup is off or there is no Go cache |
+| `pass` | The Go cache was cleaned, its cleanup is off, or there is none |
+| `fail` | `cache-refused`: the folder is a link, another user's, in a Git worktree, the home folder or `/`, or has no `trim.txt`. `caches-invalid`: `caches.yaml` is wrong. `removal-failed`: an entry stayed, and the others went. The sizes are in the report too |
+| `error` | `unsupported-platform` or `running-as-root`. Nothing was cleaned or measured |
+
 ## Reports
 
-The binary prints one JSON report. `knowledge` is `null`, because neither command reads conventions, and
+This is the report of `clean` without `--caches`. The binary prints one JSON report. `knowledge` is `null`, because neither command reads conventions, and
 `data` holds:
 
 | Field | Meaning |
