@@ -46,6 +46,8 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     const rungs = "`bun scripts/loop/cli.ts rungs --repo <dir> --base <default branch>";
     if (name === "implement") for (const command of [`${rungs} --stage task --run true\``, `${rungs} --stage task\``]) expect(loop).toContain(command);
     if (name === "ship") for (const command of [`${rungs} --stage completion --run true\``, "--merge <merge commit> --stage completion --run true"]) expect(loop).toContain(command);
+    // Saved passes (docs/specs/test-once.md): a reused rung counts, and the report says which run it relies on.
+    if (name === "implement" || name === "ship") for (const phrase of ["a reused rung", "the commit and date of the run it relies on"]) expect(loop).toContain(phrase);
     if (name === "implement" || name === "ship") expect(current).not.toContain("rungs --repo <dir> --base <default branch> --run true");
     if (name === "ship") for (const phrase of ["--merge", "cli.ts ci", "cli.ts skip", "cli.ts delivery"]) expect(loop).toContain(phrase);
     if (name === "spec" || name === "review") for (const phrase of ["scripts/loop/cli.ts review", "references/review-protocol.md", "pending", "requested model"]) expect(loop).toContain(phrase);

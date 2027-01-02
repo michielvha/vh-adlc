@@ -18,6 +18,9 @@ leftover such as `.vh-adlc/loop.YML` is refused for its letter case.
 | Route | How a role runs: `host` (in the current harness, optionally with a named model) or `command` (an external CLI, reviewer roles only). |
 | Enrolled spec | A spec whose Review Log uses the shared header; a consumer's adapted commands send it to the vh-adlc operations. |
 | Verification rung | A declared check with a path condition or `always` and the stages it runs at: each task's verification, and push, completion and delivery. |
+| Inputs | What a check's result depends on: files, tool versions, its command and the platform. |
+| Saved pass | The note that a rung passed on exact inputs, kept in the clone. |
+| Reused | A rung reported as passed from a saved pass, without running. |
 | Project procedure | The consumer's file of local rules that every SDD operation reads, named by `project_procedure`. |
 | Primary worktree | The first entry of `git worktree list`; with `implement_worktree: isolated`, implement never writes there. |
 | No publication path | The delivery verdict for a merge commit that carries the skip marker and touches only skip-eligible paths. |
@@ -59,10 +62,11 @@ Resume takes the route of the operation it continues.
 | `verification_rungs[].procedure` | Instead of a command: a written procedure the operation performs and records. |
 | `verification_rungs[].timeout_minutes` | Optional whole number of minutes a command may run, default 60. A command that runs longer is stopped with every process it started and reported as not run, with a reason that says it timed out. |
 | `verification_rungs[].skipped_pattern` | Optional regular expression for an output line that reports a skipped mandatory subcheck; its first group names the subcheck. |
+| `verification_rungs[].inputs` | Optional, for a rung with a command: what its result depends on, so that a pass can be reused. See [Inputs of a rung](#inputs-of-a-rung). |
 
 Before merge the feature delta is the branch against its merge base with the default branch, plus every
 uncommitted change; after merge it is the merge commit against its first parent. Every applicable rung
-must pass at the commit being pushed or delivered; a result recorded at another commit does not count. At
+must pass at the commit being pushed or delivered; a result from another commit counts only when the command reports the rung as reused. At
 the completion stage, a staged, unstaged or untracked file that Git does not ignore leaves every rung not run,
 recorded procedures included, and no allowance applies. A command that leaves such a file behind or moves
 `HEAD` blocks too, and the rungs after it do not run. Commit or undo only what the feature or its checks changed;
@@ -72,7 +76,7 @@ and lists such files under `uncommitted`; the task's commit must hold them. The
 one exemption is ship's completion commit: ship runs the completion stage just before its Gate step, and
 pushes the completion commit that follows without a second run when that commit changes only the feature
 document and the push happens in the same ship run. A retried or resumed push runs the completion stage
-again at the head. Implement's Finish sets `complete` only when no rung was deferred, every rung having
+again at the head, which may reuse a rung. Implement's Finish sets `complete` only when no rung was deferred, every rung having
 passed at its task commits; a push still goes through ship's completion run. A failed rung always blocks. A rung that could not run, or that reported a skipped mandatory
 subcheck, blocks unless the owner allows that exact rung (`<rung>`) or subcheck (`<rung>/<subcheck>`) for
 that run, and the report records the allowance. With rungs or a post-merge watch declared, a feature
@@ -89,6 +93,50 @@ with `--merge` is refused, as is any other value. Without `--run true`, the comm
 counts only through `--record <rung>=passed|failed:<what was observed>`, given by the operation that
 performed it, at the current head. Repeat `--record` for each procedure rung, or join records with `;`; a `;` inside a record's own text
 stays in it.
+
+### Inputs of a rung
+
+A rung with `inputs` that passed is not run again while its inputs stay the same: not at either stage, at a later commit, on another branch, in another worktree of the clone or after
+the merge. Without `inputs`, a rung runs at every call and saves nothing.
+
+```yaml
+verification_rungs:
+  - name: unit
+    when: always
+    command: go test ./...
+    inputs:
+      paths: ["**"]
+      except: ["docs/specs/**"]
+      commands: ["go env GOVERSION GOFLAGS"]
+```
+
+| Field | Value |
+| --- | --- |
+| `inputs.paths` | Required. At least one glob, matched from the root of the repository. |
+| `inputs.except` | Optional globs of files that cannot change the result. |
+| `inputs.commands` | Required. At least one shell command whose output is part of the inputs: a tool version, an environment variable, or a checksum of a file that Git ignores. |
+
+**What is compared.** The rung's `command`, `skipped_pattern` and `inputs`, the system, its release and the processor type, both outputs of each declared command, and the path, executable bit and bytes
+of every input file, as they are in the worktree. Input files are the tracked files and the untracked ones that Git does not ignore, when they match `paths` and not `except`. A file that matches the rung's
+`when.paths` is always one.
+
+**When the inputs cannot be known**, the rung runs, saves nothing and gives the reason in `not_saved`: an input is a submodule, another Git repository or a link to something that is not an input; a pattern in
+`paths` matches no file; a file cannot be read or its name is not valid UTF-8; or a declared command fails or takes more than 60 seconds. Put a submodule or link that the check does not read under `except`.
+
+**What is saved.** Only a complete pass, at any stage, when its inputs, `HEAD` and every file that Git does not ignore are the same after the run. Any other ending removes a saved pass for those inputs. A saved
+pass counts for 30 days. It is a file in `vh-adlc/passes/` in the Git directory that the worktrees of a clone share, and holds no output. Other machines and clones do not see it.
+
+**In the report**, a reused rung is `passed` at the present head, and `reused` gives the commit and time of the run it relies on. `inputs` gives the time spent on reading and names a rung that ran in less time than that;
+remove `inputs` from a rung that usually does.
+
+- `--again true`, on `rungs` and `merge-eligibility`, runs a rung that has a saved pass.
+- `bun scripts/loop/cli.ts rungs --repo <dir> --only <rung> --run true` runs or reuses one rung, whatever its path condition and stage. It exits 0 when the rung passed and 3 otherwise, and a failure prints the whole output
+  on standard error. Its `advance` is always false. It takes no `--base`, `--merge`, `--stage`, `--record` or `--allow`.
+
+**Limits.** An input that nobody declared is not noticed, for at most 30 days. A check against a live service depends on something no hash sees, so leave `inputs` out there. The same goes for a check that is faster than reading
+the files. A test command typed by hand does not go through this, and always runs. A written procedure is performed again at each stage.
+
+An older plugin refuses `inputs` and then stops every loop command in the repository, so update the plugin on every machine first.
 
 ## Delivery
 
@@ -118,7 +166,7 @@ every merge keeps needing separate owner approval.
 | `contract_verified_merge.classes[].name` | Lowercase name, unique. The operator passes it as `--class`. |
 | `contract_verified_merge.classes[].contract` | One sentence naming the fixed contract and what decides it, such as "The API wire contract, decided by the acceptance suite against the live API." |
 | `contract_verified_merge.classes[].paths` | Globs. Every path the PR changes against the default branch must match one of them. |
-| `contract_verified_merge.classes[].rungs` | At least one declared verification rung. Each must pass at the exact PR head, whatever its path condition says; no allowance applies. |
+| `contract_verified_merge.classes[].rungs` | At least one declared verification rung. Each must pass at the exact PR head, by a run or a saved pass for that head's inputs, whatever its path condition says; no allowance applies. The rung and its `inputs` are read from the default branch. |
 | `contract_verified_merge.owner_gated_paths` | Optional globs that always need the owner, even inside a class: security-sensitive code, a CI system outside `.github/workflows/`, release configuration. |
 
 Gate paths need the owner whatever the settings say:

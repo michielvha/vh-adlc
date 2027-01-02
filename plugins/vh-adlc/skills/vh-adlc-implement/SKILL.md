@@ -50,7 +50,9 @@ files and its project procedure, whose local rules apply alongside this procedur
 written-procedure rung of the task stage, then runs
 `bun scripts/loop/cli.ts rungs --repo <dir> --base <default branch> --stage task --run true` in place of the `AGENTS.md`
 command lookup, passing each performed procedure rung's result with `--record <rung>=passed|failed:<what was observed>`;
-a task is not ticked unless every task-stage rung passed at its commit. These instructions also replace Finish:
+a task is not ticked unless every task-stage rung passed at its commit. Here a reused rung counts as passed at the task's commit
+and as verification observed in this run: its evidence line names the rung, says that it was reused, and gives the commit and date of the run it relies on. To run one declared check while you work, use
+`bun scripts/loop/cli.ts rungs --repo <dir> --only <rung> --run true` and not the bare test command, so that its pass can be reused. These instructions also replace Finish:
 before `vh-adlc gate complete`, run `bun scripts/loop/cli.ts rungs --repo <dir> --base <default branch> --stage task`
 without `--run` and read only its `deferred` list; its exit 3 and its verdict are not a check failure. When
 `deferred` is not empty, do not run the gate or set `complete`: report the deferred rungs, say that the
