@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2027-01-02 at ae05e79c; the build starts after issue 518."
+status: draft
+status_description: "Back in draft to move the live blog cases of AC-06 off Codex; waits for renewed acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/519
 goal: "In a project that turns it on, every feature that changes what a user can do gets a guide that the owner signs off before the feature merges and that reaches the project's published site only after the release."
 covers:
