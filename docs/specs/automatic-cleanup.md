@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Specified; the owner accepted the text and the three choices on 2027-01-02, and no reviewer has read the last edits. The caches of other tools get their own document."
+status: planned
+status_description: "Accepted by the owner on 2027-01-02; the tasks are planned."
 issue: https://github.com/michielvha/vh-adlc/issues/531
 goal: "`vh-adlc clean` runs by itself on a Linux host: it frees old folders and the Go build cache, and status says what went and what still holds room."
 covers:
@@ -383,7 +383,21 @@ binary pass in the home folder, the user and the file system of a path. Times ar
 
 ## Tasks
 
-None yet; written once the document is planned.
+In T1 to T9 the tests are written first and seen failing, and go into the same commit as the change that makes them pass.
+
+- [ ] T1 `plugins/vh-adlc/scripts/items/host.ts`, `plugins/vh-adlc/scripts/items/finish.ts`, `tests/vh-adlc/items/finish.test.ts` - what keeps a finished item names each process by program, number, age, memory and CPU time; a real process with a secret-looking argument in the worktree shows all five and not the argument or the program's folder, and still runs (AC-08)
+- [ ] T2 `internal/report/codes.go`, `schema/vh-adlc.schema.json`, `internal/clean/caches.go`, `internal/clean/caches_test.go` - the place of the Go cache, the rules for its folder and `caches.yaml`: `go test ./internal/clean ./cmd/vh-adlc` passes with a table for each refusal and each settings file, and with variables and stand-ins of a repository that change nothing (AC-12, AC-14)
+- [ ] T3 `internal/clean/gocache.go`, `internal/clean/gocache_test.go` - the entries that go and their order, with a made-up cache for every case in the Test Plan; `go test ./internal/clean` passes (AC-13)
+- [ ] T4 `internal/clean/caches.go`, `internal/clean/caches_test.go` - the size of every cache in the table, in a dry run, an applied run and failed runs, and an unchanged list of files and times; `go test ./internal/clean` passes (AC-16)
+- [ ] T5 `cmd/vh-adlc/main.go`, `cmd/vh-adlc/clean_test.go` - `clean --caches` takes `--dry-run` and answers `usage` with any other option; `go test ./cmd/vh-adlc` passes (AC-12, AC-16)
+- [ ] T6 `plugins/vh-adlc/scripts/items/auto-clean.ts`, `plugins/vh-adlc/scripts/items/start.ts`, `tests/vh-adlc/items/auto-clean.test.ts` - `start` and `adopt` note the checkout, and the list of checkouts that count has one case for each condition (AC-03)
+- [ ] T7 `plugins/vh-adlc/scripts/items/auto-clean.ts`, `tests/vh-adlc/items/auto-clean.test.ts` - a look runs what is due, applies only after a good dry run, and saves each result; the cases of the Test Plan for the times, the exact arguments, the failure codes, an unverified binary on `PATH` and results that end all pass (AC-01, AC-02, AC-03, AC-04, AC-05, AC-07, AC-09)
+- [ ] T8 `plugins/vh-adlc/scripts/items/hook.ts`, `tests/vh-adlc/items/hooks.test.ts`, `tests/vh-adlc/items/auto-clean.test.ts` - both hooks start the script in the background from any repository, stay silent while the stand-in waits, is missing or fails, and two at once give one run (AC-01, AC-06)
+- [ ] T9 `plugins/vh-adlc/scripts/items/status.ts`, `plugins/vh-adlc/scripts/items/cli.ts`, `tests/vh-adlc/items/status.test.ts` - `status` shows one result for each host, with one code and its next command after a failure; the cases of the Test Plan pass (AC-07)
+- [ ] T10 `plugins/vh-adlc/references/authority.md`, `plugins/vh-adlc/references/clean.md`, `plugins/vh-adlc/references/items.md`, `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md` - what is automatic, what needs a request, the new report and codes; `bun test tests/vh-adlc/check.test.ts` passes (AC-15)
+- [ ] T11 `docs/concepts/authority.md`, `docs/get-started/installation.md`, `docs/reference/cli.md`, `docs/reference/operations.md`, `docs/user-guides/workflows.md`, `docs/user-guides/configuring-a-repository.md` - the pages for readers say the same, and the guide has work items first, `caches.yaml` and `-trimpath` with its cost; `bun test tests/vh-adlc/check.test.ts` passes (AC-15)
+- [ ] T12 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `docs/reference/compatibility.md` - the three manifests have the same new version, and the compatibility entry says what an update turns on, how to switch it off and that Codex asks to trust the hooks again (AC-15)
+- [ ] T13 `docs/internal/evidence/automatic-cleanup/README.md` - on one Linux host a real folder goes after a chat starts, and builds run again and again while the Go cache is cleaned; the transcript, the `status` output and the times are kept (AC-01, AC-13)
 
 ## Open Questions
 
