@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Built and reviewed, at plugin version 0.71.1; ready to complete."
+status: complete
+status_description: "Complete at plugin 0.71.1: implementation review R-5 met every criterion and ran both live trials. Its three findings are follow-ups in #532; the owner-edit rule was not tried on Codex in its current form."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
@@ -68,9 +68,10 @@ The review also showed that the trial script can pass a run that a reader would 
 stricter on the order of events and on repairs marked both open and applied. The Test Plan now says plainly that the script
 alone never passes a trial: someone reads both reports.
 
-The rest is built. Both live trials passed at `1d020026`, but that does not count as independent
-confirmation. All three criteria stay open until the last implementation review, which runs both trials
-itself on the commit that merges. That uses some of your Claude and Antigravity allowance.
+Everything is built. The last implementation review ran both live trials itself and confirmed all three
+criteria. It left three small follow-ups for [issue 532](https://github.com/michielvha/vh-adlc/issues/532). One of
+them matters to you: the writer is told to compare with the version the editor reviewed, but not yet told to
+keep that version.
 
 Acceptance authorizes building these two changes and running the trials; merging and releasing keep their
 own approval.
