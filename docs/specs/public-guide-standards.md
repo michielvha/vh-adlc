@@ -300,10 +300,14 @@ is the subject of the branch commit that adds the diagram rule to `blog.md`:
 
 ## Acceptance Criteria
 
-- [ ] AC-01: A new diagram in a public guide written with image permission is a draw.io diagram with an icon for each component and an outline for each named platform. The guide has no diagram code block, and an existing Mermaid diagram in the project is unchanged.
-- [ ] AC-02: A public guide written without image permission has no newly drawn diagram in any format, and the handoff names the missing diagram and the reason.
-- [ ] AC-03: Each released version in a new example in a public guide is the newest stable or long-term support release on the day of the handoff, unless its version line gives the reason for an older one or says that the lookup failed. The handoff gives each one a version line.
-- [ ] AC-04: Both rules are written out only in `blog.md`. The documentation and onboarding rows of the lifecycle, the documentation impact procedure, the diagram procedure and the implement and ship skills point to them, and the blog editor and the implementation reviewer have their checks. The diagram rule asks for the same reported gap when draw.io is missing or its export fails.
+- [x] AC-01: A new diagram in a public guide written with image permission is a draw.io diagram with an icon for each component and an outline for each named platform. The guide has no diagram code block, and an existing Mermaid diagram in the project is unchanged.
+      Evidence: the live trial of T7. The publishing guide shows one draw.io SVG with its source beside it. By eye, each component has an icon, GitHub, GitHub Actions and npm each have an outline, and a fresh export of the source shows the same diagram. The guide has no diagram code block, and the existing Mermaid page is unchanged.
+- [x] AC-02: A public guide written without image permission has no newly drawn diagram in any format, and the handoff names the missing diagram and the reason.
+      Evidence: the live trial of T7. The rollback guide has no diagram in any format; the handoff names it as missing, gives the refused image permission as the reason and offers the choices.
+- [x] AC-03: Each released version in a new example in a public guide is the newest stable or long-term support release on the day of the handoff, unless its version line gives the reason for an older one or says that the lookup failed. The handoff gives each one a version line.
+      Evidence: the live trial of T7. The handoff has a version line for actions/checkout v7.0.1 and actions/setup-node v7.2.0, the latest releases on GitHub that day, and for Node.js 26.15.1, the newest long-term support release on nodejs.org.
+- [x] AC-04: Both rules are written out only in `blog.md`. The documentation and onboarding rows of the lifecycle, the documentation impact procedure, the diagram procedure and the implement and ship skills point to them, and the blog editor and the implementation reviewer have their checks. The diagram rule asks for the same reported gap when draw.io is missing or its export fails.
+      Evidence: `bun test tests/vh-adlc/blog.test.ts` passed; its cases cover the one place of each rule, the pointers, the two reviewers and the gap when draw.io fails.
 - [ ] AC-05: The user guide explains both rules and how to keep Mermaid, the subject of the branch commit that adds the diagram rule states the new default and that action, and all three plugin manifests carry the same new version.
 
 ## Test Plan
@@ -336,7 +340,8 @@ whose subject is the changelog entry in Design (AC-05).
 - [x] T5 `docs/user-guides/workflows.md`, `docs/specs/blog-visual-reading.md`, `tests/vh-adlc/blog.test.ts` - both rules and how to keep Mermaid in the user guide, and the pointer in the older spec's Context; the new cases fail before the text and pass after it (AC-04, AC-05)
       Evidence: `bun test tests/vh-adlc/blog.test.ts`: the new case failed without the text and passes with it; `docs-impact check` names no ordinary document as a candidate, and a search for Mermaid in the guides found no other statement to correct
 - [ ] T6 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - the version, a placeholder until the orchestrator assigns it; `bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main` passes (AC-05)
-- [ ] T7 `docs/specs/public-guide-standards.md` - one live trial with `bun tests/vh-adlc/public-guides/run.ts` at the candidate commit and its checks by hand, recorded as evidence; waits for disk space on the trial host (AC-01, AC-02, AC-03)
+- [x] T7 `docs/specs/public-guide-standards.md` - one live trial with `bun tests/vh-adlc/public-guides/run.ts` at the candidate commit and its checks by hand, recorded as evidence; waits for disk space on the trial host (AC-01, AC-02, AC-03)
+      Evidence: one live trial at `9feb3e97` on Claude Code 2.1.358 with draw.io 32.7.4, 2027-01-02. The script reported `passed the script's checks`, and the four checks by hand passed (AC-01 to AC-03). The Mac had 94.1 GiB free and a load of 20.77. `capacity.sh` reported `blocked` at 90% used; the orchestrator allowed this small trial from 60 GiB free. An earlier start was stopped at that check and gave no result.
 
 ## Open Questions
 
