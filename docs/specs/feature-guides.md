@@ -11,7 +11,7 @@ covers:
   - plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md
   - plugins/vh-adlc/references/authority.md
   - plugins/vh-adlc/references/review-protocol.md
-  - plugins/vh-adlc/references/spec-reference.md
+  - plugins/vh-adlc/references/spec-reference.md - plugins/vh-adlc/references/feature-guide.md
   - plugins/vh-adlc/references/blog.md
   - plugins/vh-adlc/references/loop-settings.md
   - plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md
@@ -403,7 +403,8 @@ commits whose subjects are the changelog entries in Design (AC-07).
       Evidence: `bun test tests/vh-adlc/loop/cli.test.ts` passed; the three new cases failed before the change. One case gives only the default branch's tip the field.
 - [x] T3 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `tests/vh-adlc/feature-guide.test.ts` - the `Guide:` line in Scope and the reviewer's check; the new cases fail before the text and pass after it (AC-02)
       Evidence: `bun test tests/vh-adlc/feature-guide.test.ts` passed; four of the five new cases failed before the text; the fifth, on the size of the spec skill, guards later edits. The rules stand in `references/spec-reference.md`, because the spec skill is close to the size at which Antigravity cuts it off.
-- [ ] T4 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/references/authority.md`, `tests/vh-adlc/feature-guide.test.ts` - the guide step, the sign-off, both merge conditions, publication after the release and the authority for them; the new cases fail before the text and pass after it (AC-03, AC-04, AC-05)
+- [x] T4 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/references/authority.md`, `tests/vh-adlc/feature-guide.test.ts` - the guide step, the sign-off, both merge conditions, publication after the release and the authority for them; the new cases fail before the text and pass after it (AC-03, AC-04, AC-05)
+      Evidence: `bun test tests/vh-adlc/feature-guide.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts` passed; the eight new cases failed before the text. The steps stand in the new page `references/feature-guide.md`, which ship reads only with the setting on, because the ship skill would otherwise reach the size at which Antigravity cuts it off. Both merge conditions stand in `references/authority.md`.
 - [x] T5 `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `tests/vh-adlc/feature-guide.test.ts` - guide work found from the default checkout, before the worktree is needed; the new case fails before the text and passes after it (AC-05)
       Evidence: `bun test tests/vh-adlc/feature-guide.test.ts` passed; the three cases failed before the text. `tests/vh-adlc/direct-operation-compatibility.test.ts` lists the additions to the approved resume text.
 - [ ] T6 `plugins/vh-adlc/references/blog.md`, `plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md`, `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `tests/vh-adlc/blog.test.ts` - docs mode for the writer and the editor; the new cases fail before the text and pass after it (AC-06, AC-07)

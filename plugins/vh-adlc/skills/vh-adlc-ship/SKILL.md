@@ -112,7 +112,8 @@ the completion update, and say in the PR what remains.
    commit the branch stopped at, and stop.
 3. **PR.** Create the feature's one PR, or update the existing one. The PR body says `Closes #N` only when
    every criterion is met and the feature is complete without a residual; otherwise `Refs #N`, naming what
-   remains. A complete feature with a residual says `Refs`. Edit the body with `guides/humanize-prose.md`
+   remains. A complete feature with a residual says `Refs`. With `feature_guide: required`, the body also has
+   the `Guide:` line of [Feature guide](#feature-guide). Edit the body with `guides/humanize-prose.md`
    at the revision.
 4. **Issue.** Update the linked issue the same way, with a short summary and the PR link.
 5. **CI.** Report CI for the pushed commit as you observed it: running, passed, failed, or skipped by the
@@ -120,12 +121,20 @@ the completion update, and say in the PR what remains.
 
 Never merge, and never bypass branch protection or rewrite a pushed commit.
 
+## Feature guide
+
+This section applies only when `cli.ts context` prints `feature_guide` as `required`. After Deliver, and before you ask
+for the feature's merge, follow `references/feature-guide.md`: it has the guide written in a separate context, puts it
+in a PR of its own and asks the owner to sign it off. Once the feature is merged, follow its
+section After the release, before the follow-up review below.
+
 ## Article and promotion handoff
 
 For public-facing work that would benefit from an article, suggest
 `vh-adlc-blog promote <project or article>` in the owner handoff. Internal-only
 changes receive no promotion suggestion. Do not invoke the writer or draft files
-as part of shipping, and do not make promotion a feature gate. A merged or shipped
+as part of shipping, and do not make promotion a feature gate. The one exception is a
+guide under [Feature guide](#feature-guide), which is no promotion. A merged or shipped
 PR does not establish that its release is available. Any later promotion run
 checks release state and prepares drafts under its own requested scope.
 
@@ -170,8 +179,9 @@ It judges what the feature deferred against what was built, so it runs once the 
 whatever `bun scripts/loop/cli.ts delivery` reports. A document is `complete` before its PR merges, so
 the trigger is the merge itself: the feature's PR is merged, or the `complete` document is on the
 default branch. Ship runs it right after an authorized merge it performed. Invoked on a merged
-`complete` document, ship runs only this step. On a `complete` document whose PR is not merged, it keeps
-the normal delivery path above and says nothing about this step. The feature's writing is over: this step edits only the document's `## Deferred`
+`complete` document, ship runs only this step, after any [guide work](#feature-guide) that is left. On a
+`complete` document whose PR is not merged, it keeps the normal delivery path above and says nothing about
+this step. The feature's writing is over: this step edits only the document's `## Deferred`
 section, on its own branch, and needs no feature writer entry or handoff.
 
 1. **Verdicts.** For each entry whose `Verdict:` is `pending`, inspect the tree at the merge commit and
@@ -226,3 +236,5 @@ while any remain, including when the merge happened elsewhere.
 The knowledge line; the gate result, quoted; the branch, the pushed commit, the PR and its linkage, the
 issue update, CI as observed, and each residual; anything partial, naming exactly what succeeded; the page
 and revision used to edit the prose; and that merging waits for the owner.
+With `feature_guide: required`, every ship report also lists the open guide PRs whose feature has merged, and what each
+one waits for.

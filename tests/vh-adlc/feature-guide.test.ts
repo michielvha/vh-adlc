@@ -85,6 +85,110 @@ describe("a spec says which guide its feature gets (AC-01, AC-02)", () => {
   });
 });
 
+describe("ship makes the guide and has it signed off (AC-01, AC-03, AC-04, AC-05)", () => {
+  const skill = "skills/vh-adlc-ship/SKILL.md", page = "references/feature-guide.md", guide = (heading: string) => section(page, `## ${heading}`);
+
+  test("only in a project with the setting on, between Deliver and the merge", () => {
+    const text = read(skill), whole = section(skill, "## Feature guide");
+    expect(whole).toStartWith("This section applies only when `cli.ts context` prints `feature_guide` as `required`.");
+    expect(text.indexOf("## Feature guide")).toBeGreaterThan(text.indexOf("## Deliver"));
+    expect(text.indexOf("## Feature guide")).toBeLessThan(text.indexOf("## After an authorized merge"));
+    states(whole, "follow `references/feature-guide.md`", "Once the feature is merged, follow its section After the release, before the follow-up review below.");
+    states(read(page).replace(/\s+/g, " "), "This page applies only when `cli.ts context` prints `feature_guide` as `required`.",
+      "The feature branch gets no commit from it.", "A progress PR of an unfinished feature, and work without a feature document, need no guide.");
+  });
+
+  test("the PR's line is the record, also for a feature completed by implement or a dropped guide", () => {
+    states(guide("The record"),
+      "The `Guide:` line in the feature PR's body is the one record, before and after the merge.",
+      "the PR of a `complete` document, whichever operation set that status",
+      "`Guide: none, <reason>` ends the guide work everywhere.",
+      "A guide that the owner drops later, before or after the merge, gets this line with `(owner, <date>)`.",
+      "Replace `pending` with the guide PR's link once it exists.",
+      "ask the owner once whether the feature needs a guide, and do not reopen the spec",
+      "Guide work is left while the line is not `none` and the guide PR is not merged.",
+      "never start a second draft");
+    expect(section(skill, "## Deliver")).toContain("With `feature_guide: required`, the body also has the `Guide:` line of [Feature guide](#feature-guide).");
+  });
+
+  test("a separate context writes it on a branch of its own, and the editor reviews it", () => {
+    states(guide("Make the guide"),
+      "An explicit ship request made after the clean implementation review counts as the owner's sign-off of the feature. If the request came earlier, ask the owner to sign off the feature at the PR's head first.",
+      "a new branch `docs/guide-<slug>` from the remote default branch",
+      "It holds only guide files",
+      "Whatever existing instructions need to stay correct, a newly required step included, goes with the feature in ship's Doc impact step.",
+      "Start a separate context without this conversation",
+      "`skills/vh-adlc-blog/SKILL.md` in docs mode",
+      "The blog editor reviews the result in its own context.",
+      "open a draft PR",
+      "an ordinary PR whose title starts with `Hold:`",
+      "If you cannot start a separate context, stop with a handoff that names the guide as the remaining work, and do not write it here.",
+      "the page as GitHub displays it at the pushed commit, and you say that the site's rendering is unverified",
+      "The fix goes back through implementation and review.",
+      "A document that names no release path decides nothing.");
+    expect(read(page)).toContain('Guide for: <feature PR link>, steps run on <feature commit>\nSigned off: pending | <guide commit>, <date>, "<the owner\'s reply>"\nAfter the release: <release paths to wait for, or no release>; <steps to repeat and values to fill in, or none>\n');
+  });
+
+  test("the sign-off quotes the owner, covers the whole diff and ends with a change of fact", () => {
+    states(guide("The sign-off"),
+      "The sign-off covers the guide PR's whole diff at the named commit.",
+      "Only the session that received the owner's reply writes it into `Signed off:`, quoted.",
+      "its dated comment on the issue is that reply, and the line links the comment",
+      "A correction to spelling, punctuation, broken markup or grammar that leaves the meaning the same does not need the owner",
+      "Everything else sets the line back to `pending` and asks again: a step, command, name, value, version, limit, image, or anything the reader does or sees. In doubt, ask.",
+      "After a covered change to the feature, the writer runs the guide's steps again on the new head",
+      "The sign-off holds if the guide stays the same.",
+      "name what is missing");
+  });
+
+  test("the guide follows the release, never a failed watch", () => {
+    states(guide("After the release"),
+      "also when it was merged elsewhere or the release came later",
+      "A failed `post_merge_watch` always means wait, also with `no release`. A passed one means that the release is published.",
+      "With `manual`, `blocked` or `no publication path`, check each release path that `After the release:` names, and continue only when each one has published this feature.",
+      "When the line says `no release`, the guide may follow the feature's merge.",
+      "leave the guide PR open and report what it waits for",
+      "Have the article writer in docs mode carry out `After the release:`, with its save rules and version lines, never by a direct edit.",
+      "Only the values that line lists, such as the release number, need no new sign-off.",
+      "Mark the PR ready and merge it by merge commit, under the approval in the sign-off.",
+      "Report the page as online only after opening it.",
+      "If the feature PR is closed without a merge, report the guide PR. Closing it is the owner's choice.");
+  });
+
+  test("a merged feature still gets its guide, and every report names the open ones", () => {
+    const after = section(skill, "## Follow-up review after merge");
+    states(after, "ship runs only this step, after any [guide work](#feature-guide) that is left");
+    states(section(skill, "## Report"), "With `feature_guide: required`, every ship report also lists the open guide PRs whose feature has merged");
+    expect(section(skill, "## Article and promotion handoff")).toContain("The one exception is a guide under [Feature guide](#feature-guide), which is no promotion.");
+  });
+});
+
+describe("what may merge (AC-04, AC-05)", () => {
+  const authority = "references/authority.md";
+  const row = (start: string) => { const found = read(authority).split("\n").filter((line) => line.startsWith(`| ${start}`)); expect(found).toHaveLength(1); return found[0]!; };
+
+  test("every route to a merge needs the guide conditions", () => {
+    expect(row("Merge |")).toContain("With `feature_guide: required`, every route also needs the conditions in [Feature guide merges](#feature-guide-merges)");
+    states(section(authority, "## Feature guide merges"),
+      "This section applies only when `cli.ts context` prints `feature_guide` as `required`.",
+      "a contract-verified merge included, and for every request to merge, also one that does not name ship",
+      "merges only when the `Guide:` line in its body says `none` with a reason, or links a guide PR that is settled",
+      "compare the guide PR's head and whole diff with the commit in its `Signed off:` line, and the feature PR's head with `steps run on`",
+      "or on a commit that differs from it in no covered file",
+      "Any other difference stops the merge, and you ask the owner again.",
+      "merges only after its feature has merged and the release is verified",
+      "A progress PR of an unfinished feature may merge without a guide",
+      "A missing `Guide:` line on a completing PR, `pending`, or a guide PR you cannot read stops the merge.");
+    expect(section(authority, "## Contract-verified merge")).toContain("[Feature guide merges](#feature-guide-merges) holds for this route too.");
+  });
+
+  test("the ship request makes the guide PR, and only the sign-off merges it", () => {
+    const made = row("Make a feature's guide");
+    states(made, "`feature_guide: required`", "An explicit ship request for that feature", "one `docs/guide-<slug>` worktree and branch", "It does not cover a merge.", "A restriction such as no-push still applies, and the guide then stays a local handoff");
+    expect(row("Merge |")).toContain("the owner's sign-off of a feature's guide, for that guide PR only, after the release and for the signed content");
+  });
+});
+
 // The stand-in must hold a merge back as GitHub does, or S-guide proves nothing.
 describe("the gh stand-in keeps drafts, heads and merges (AC-03, AC-04, AC-05)", () => {
   const made: string[] = [];
