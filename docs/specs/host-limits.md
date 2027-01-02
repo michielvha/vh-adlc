@@ -238,6 +238,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2027-01-02 | R-1 | spec | `d0182968d5714f75485ee93ebb64545a07d846af` | gemini-4-neon-high | procedural | Four should-fix findings and one nit. One reply covered this document and its sibling; only this document's findings are here, with the shared list of checks. The reply names no model; the dispatching session took the ID from the event log. One private temporary path is shortened to `/var/folders/<user>/` |
 | 2027-01-02 | R-2 | spec | `c341d2ada814a98caa6d480d31774398a687ffc4` | gemini-4-neon-high | procedural | Two should-fix findings, both about the variable that the previous revision added. One reply covered this document and its sibling; only this document's findings are here, with the shared list of checks. One home directory path is written as `~` |
+| 2027-01-02 | R-2 | spec | `ec693f126a0e0b8130866f7a1540174e83d2d65a` | n/a | n/a | accepted by owner |
 
 ### R-1
 
