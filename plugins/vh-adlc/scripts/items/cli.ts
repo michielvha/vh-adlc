@@ -8,7 +8,7 @@ import { adopt, decide, unregistered, type Entry } from "./adopt";
 import { archiveCodex, chats, places, stored } from "./chats";
 import { archived, dropped, finish, finishReady, forget, type Result } from "./finish";
 import { forge, known, type Forge } from "./forge";
-import { busy, capacity } from "./host";
+import { busy, capacity, full } from "./host";
 import { aways, dropAway, items, noteAway, plain, readItem, stateRoot, type Chat, type Context, type Ending, type Settings } from "./item";
 import { ask, carried, fromHome, hosts, type Carried } from "./remote";
 import { set, take } from "./set";
@@ -38,7 +38,7 @@ const allowed: Record<string, string[]> = {
 };
 const say = (line: string) => writeSync(1, `${line}\n`);
 
-const unused: Settings = { revision: "", scripts: [], resources: {}, disposable: [], max_running: 3, worktrees: "" };
+const unused: Settings = { revision: "", scripts: [], resources: {}, disposable: [], worktrees: "" };
 /** Reading needs no settings file, so a repository can be looked at before it uses work items. */
 function context(repo: string, chat: string, repository: string | undefined, reading: boolean): Context & { carry?: Settings } {
   const checkout = new Checkout({ repo, repository }), main = realpathSync(worktrees(checkout)[0]!.path);
@@ -49,7 +49,7 @@ function context(repo: string, chat: string, repository: string | undefined, rea
   const at = places(), folder = resolve(main, found.worktrees);
   return {
     ...(found === unused ? {} : { carry: found }), repo: main, repository: checkout.repository, state: stateRoot(), run: spawn, chat, settings: { ...found, worktrees: folder },
-    capacity: () => { mkdirSync(folder, { recursive: true }); return capacity(spawn, folder); },
+    capacity: () => { mkdirSync(folder, { recursive: true }); return capacity(spawn, folder); }, full: () => { mkdirSync(folder, { recursive: true }); return full(spawn, folder); },
     busy: path => busy(spawn, path), running: id => chats(at).running(id), waiting: id => chats(at).waiting(id), archive: chat => archiveCodex(at, spawn, chat.id), stored: chat => stored(at, chat.id),
   };
 }

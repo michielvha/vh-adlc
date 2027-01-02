@@ -215,7 +215,7 @@ ends them together. Commit `.vh-adlc/items.yaml` to the default branch to turn t
 schema_version: 1
 ```
 
-This one also sets the limit of running items, the folder for worktrees, what may be thrown away, and a test database for each item that asks for one:
+This one also sets one limit of running items for every host, the folder for worktrees, what may be thrown away, and a test database for each item that asks for one:
 
 ```yaml
 schema_version: 1
@@ -240,6 +240,21 @@ A chat whose worktree your client made has no test database on record. Tell your
 A chat that you want to keep using after its branch is merged must end by a word: ask it to set its work item to end only when you say so. Otherwise its
 worktree can go after the merge, while the chat waits for you.
 The [work items reference](../../plugins/vh-adlc/references/items.md#settings) describes each field.
+
+### How many items run at once
+
+Leave `max_running` out to let each host decide: one item for each CPU or for each 4 GiB of memory, whichever gives less, and at least 3. So 4 CPUs with 8 GiB run 3, and 18 CPUs with
+48 GiB run 12. The number counts for each orchestrator. New items, builds and tests also wait while the processor is too busy or the disk has too little room.
+
+To set the number for one host, write it in a file there:
+
+```sh
+mkdir -p ~/.config/vh-adlc && echo 5 > ~/.config/vh-adlc/max-running
+```
+
+When the repository names a number too, the smaller one counts. Set one in a container, which can show the CPUs and memory of the whole machine, and on a host that runs more than one orchestrator.
+
+### Other hosts
 
 If you work on more than one host, list the ssh names of the others in `~/.config/vh-adlc/hosts`, one per line. Each host needs Bun, and the
 repository at the same place under the home folder.
@@ -337,6 +352,24 @@ post_merge_watch:
 - `ci_trigger: manual` makes ship report CI as not triggered by policy and dispatch nothing.
 - `post_merge_watch` runs after a merge; exit 0 means every release path published.
 - `skip_ci_paths` adds skip-eligible paths, when your pinned delivery convention allows it.
+
+## Require a user guide for each feature
+
+To have a user guide written and signed off before a feature merges, add:
+
+```yaml
+feature_guide: required
+```
+
+Update the plugin on every host before you commit this line. It needs plugin 0.75.0 or later, and an older plugin stops
+at a settings file that has it. With `none`, the default, nothing changes.
+
+Each spec then says which guide its feature gets, or why it gets none. A feature that is already accepted without that
+line is not reopened: you are asked once when it ships. In a public repository, anyone can read the guide's draft pull
+request before the release. [Workflows](workflows.md#a-user-guide-for-each-feature) explains what you do for each feature.
+
+Ship waits for the release before it merges the guide. With `post_merge_watch` set, its success means that the release is
+published. Without it, name the release paths in your project's instructions, such as a package registry.
 
 ## Route a reviewer to another CLI
 

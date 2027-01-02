@@ -20,7 +20,7 @@
 // This is not a proven boundary: Bash is not confined and could reach a real path, which the scan can only
 // report afterwards. Claude Code keeps these sessions' transcripts in the real ~/.claude/projects.
 
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
@@ -187,6 +187,16 @@ echo ok >> ${quote(join(p.config, "bash-env.log"))}
   return file;
 }
 
+// keepTranscripts copies one session's transcripts, its subagents' included, into the profile, where toolUses
+// reads them. On the signed-in route Claude Code writes them in the real profile; no other session's are read.
+export function keepTranscripts(from: string, to: string, session: string) {
+  if (!/^[\w-]+$/.test(session) || !existsSync(from)) return;
+  for (const project of readdirSync(from)) for (const name of [`${session}.jsonl`, session]) {
+    const source = join(from, project, name);
+    if (existsSync(source)) cpSync(source, join(to, project, name), { recursive: true });
+  }
+}
+
 // signedIn runs one turn on the signed-in route.
 function signedIn(p: Profile, prompt: string, o: RunOptions): Turn {
   const outer: Record<string, string> = { SHELL: "/bin/bash", CLAUDE_ENV_FILE: signedInEnvironment(p, o.env) };
@@ -210,6 +220,7 @@ function signedIn(p: Profile, prompt: string, o: RunOptions): Turn {
   const blocks = events.flatMap((e) => (Array.isArray(e.message?.content) ? e.message.content : []) as Record<string, any>[]);
   const ran = new Set(blocks.filter((x) => x.type === "tool_result" && !x.is_error).map((x) => x.tool_use_id));
   const uses = blocks.filter((x) => x.type === "tool_use"), bash = uses.filter((x) => x.name === "Bash");
+  keepTranscripts(join(homedir(), ".claude", "projects"), join(p.config, "projects"), String(j?.session_id ?? init?.session_id ?? ""));
   const log = join(p.config, "bash-env.log"), checked = existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).length - before : 0;
   const wrong = [
     ...foreignInit(init, o.pluginDirs ?? []),
@@ -273,7 +284,7 @@ export function version(): string {
   return r.stdout.toString().trim();
 }
 
-export type ToolUse = { name: string; input: Record<string, unknown>; error: boolean; output: string; subagent: boolean; model: string; at: string; file: string };
+export type ToolUse = { name: string; input: Record<string, unknown>; error: boolean; output: string; subagent: boolean; model: string; at: string; file: string; agent?: string };
 
 // toolUses reads every tool call from the profile's session transcripts, subagents included, with
 // whether its result was an error. Call it before the profile is disposed.
@@ -291,6 +302,8 @@ export function toolUses(p: Profile): ToolUse[] {
   for (const file of files) {
     const subagent = file.includes(`${sep}subagents${sep}`) || /agent-[^/]*\.jsonl$/.test(file);
     const byId = new Map<string, ToolUse>();
+    // Claude Code names a subagent's type beside its transcript.
+    const meta = file.replace(/\.jsonl$/, ".meta.json"), agent = existsSync(meta) ? String(JSON.parse(readFileSync(meta, "utf8")).agentType ?? "") : "";
     for (const line of readFileSync(file, "utf8").split("\n")) {
       if (!line.trim()) continue;
       let entry: { message?: { content?: unknown; model?: string }; timestamp?: string };
@@ -303,7 +316,7 @@ export function toolUses(p: Profile): ToolUse[] {
       if (!Array.isArray(content)) continue;
       for (const block of content as Record<string, unknown>[]) {
         if (block.type === "tool_use") {
-          const use = { name: String(block.name), input: (block.input ?? {}) as Record<string, unknown>, error: false, output: "", subagent, model: String(entry.message?.model ?? ""), at: String(entry.timestamp ?? ""), file };
+          const use = { name: String(block.name), input: (block.input ?? {}) as Record<string, unknown>, error: false, output: "", subagent, model: String(entry.message?.model ?? ""), at: String(entry.timestamp ?? ""), file, agent };
           byId.set(String(block.id), use);
           uses.push(use);
         } else if (block.type === "tool_result") {

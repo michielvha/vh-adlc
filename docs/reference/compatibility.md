@@ -18,6 +18,12 @@ prints. When the next step is your decision, your acceptance or `ship`, resume s
 gives no command. Under an orchestrator you start nothing: the sub-session sends the same report to its
 orchestrator.
 
+## Feature guides
+
+From plugin 0.75.0, a project can set `feature_guide: required` in `.vh-adlc/loop.yaml`. An older plugin refuses the field
+and stops with `invalid loop settings`, so update every host first. Docs mode for guides comes with the same version and
+needs no setting. See [the step from your side](../user-guides/workflows.md#a-user-guide-for-each-feature).
+
 ## Session Cockpit
 
 The optional cockpit has an in-client Observe view for ChatGPT desktop `26.1123.92249` with Codex `0.173.0-alpha.4.1`, and Claude desktop `19.9903.1` with its Code engine `2.1.345`. Both desktop trials verified child activity, exact chat binding, chat switching and reconnect. The Codex viewer can receive live project hooks after owner review. Its context, cache and plan readings display as unavailable on the tested connection. Claude Code reports its own context and usage, including estimated cache expiry where available.
@@ -229,6 +235,19 @@ The same version lets `set <name> --resource <resource>` make a resource for a w
 for a chat as soon as the chat starts, and until now nothing could add a test database to it afterwards, so the database stayed behind. If your
 `.vh-adlc/items.yaml` names a resource, tell your agents to ask for it this way, for example in `AGENTS.md`.
 [Feature document and the list of retired rules](../specs/work-item-lifecycle.md#the-rules-in-orchestratemd)
+
+Plugin 0.74.0 lets a host take work for as long as it has room. You need to do nothing after the update. What changes:
+
+- A full disk blocks new work by the room that is left: 20 GiB, or a quarter of a smaller filesystem. The limit of 90% used is gone. To keep it, set `VH_ADLC_MAX_USED_PCT=90` in the
+  environment of your sessions.
+- The free room is no longer rounded up before it is compared, so a disk a hair under 20 GiB, which passed before, blocks now. The line then shows the room with two decimals, such as
+  `19.99 GiB free`. Free some space, or set a lower minimum with `VH_ADLC_MIN_FREE_GIB`.
+- `VH_ADLC_MIN_FREE_GIB` takes a number with at most three decimals. Anything else blocks with that reason. Before, a value that is no number switched the minimum off.
+- Without `max_running` in `.vh-adlc/items.yaml`, a host runs one item for each CPU or each 4 GiB of memory, whichever gives less, and at least 3. More sessions at once use your model allowance
+  faster. To keep 3, put `max_running: 3` in that file, or write `3` in `~/.config/vh-adlc/max-running` on one host.
+- Work that only reads checks the disk and no longer waits for a busy processor, with `capacity.sh --no-load`.
+
+[Feature document](../specs/host-limits.md)
 
 ## Antigravity
 

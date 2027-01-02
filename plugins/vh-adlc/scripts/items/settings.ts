@@ -27,8 +27,8 @@ export function settings(run: Run, repo: string, main: string): Settings | undef
   if (text.code !== 0) throw new Error(`reading ${settingsPath} failed: ${text.stderr.trim()}`);
   const v = record(readYAML(Buffer.from(text.stdout), fail), "the file", ["schema_version", "scripts", "resources", "disposable", "max_running", "worktrees"]);
   if (v.schema_version !== 1) fail("schema_version must be 1");
-  const max = v.max_running ?? 3, folder = v.worktrees ?? join("..", `${basename(repo)}-wt`);
-  if (!Number.isSafeInteger(max) || (max as number) < 1) fail("max_running must be a whole number from 1");
+  const max = v.max_running ?? undefined, folder = v.worktrees ?? join("..", `${basename(repo)}-wt`);
+  if (max !== undefined && (!Number.isSafeInteger(max) || (max as number) < 1)) fail("max_running must be a whole number from 1");
   if (typeof folder !== "string" || !folder.trim()) return fail("worktrees must be a folder");
   const scripts = texts(v.scripts ?? [], "scripts");
   if (scripts.some(path => path.startsWith("/") || path.startsWith(":") || path.split("/").includes(".."))) fail("scripts must be paths inside the repository");
@@ -38,5 +38,5 @@ export function settings(run: Run, repo: string, main: string): Settings | undef
     if (typeof create !== "string" || !create.trim() || typeof remove !== "string" || !remove.trim()) return fail(`resource ${name} needs a create and a remove command`);
     resources[name] = { create, remove };
   }
-  return { revision, scripts, resources, disposable: texts(v.disposable ?? [], "disposable"), max_running: max as number, worktrees: folder };
+  return { revision, scripts, resources, disposable: texts(v.disposable ?? [], "disposable"), max_running: max as number | undefined, worktrees: folder };
 }

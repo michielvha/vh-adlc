@@ -4,12 +4,12 @@ import { exportIgnored, loadLoopSettingsAt, type Lens, type LoopSettings } from 
 import { classify, fetchTip, settingsEntry, unverified, type Freshness } from "./freshness";
 import { pluginStatus, type PluginStatus } from "./plugin-version";
 
-export type LoopContext = { read: string[]; lenses: Lens[]; lensText: string };
+export type LoopContext = { read: string[]; lenses: Lens[]; lensText: string; feature_guide: LoopSettings["feature_guide"] };
 
 export function loopContext(settings: LoopSettings): LoopContext {
   const read = [...settings.instruction_files, ...(settings.project_procedure ? [settings.project_procedure] : [])];
   const lensText = settings.lenses.map(lens => `- ${lens.name} (${lens.severity}): ${lens.check}`).join("\n");
-  return { read, lenses: settings.lenses, lensText };
+  return { read, lenses: settings.lenses, lensText, feature_guide: settings.feature_guide };
 }
 
 /** The `context` command's report: the reading list, lenses, plugin status and instruction freshness. */

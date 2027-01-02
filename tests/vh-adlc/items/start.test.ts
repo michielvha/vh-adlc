@@ -62,3 +62,21 @@ test("start refuses on a blocked host, above the limit, without a purpose and fo
   expect(() => start({ ...limited, running: () => true }, { name: "second", purpose: "p" })).toThrow("max_running");
   expect(f.trees()).toHaveLength(2);
 });
+
+test("the limit is the repository's number, the host's, the smaller of both, or the default", () => {
+  const byDefault = { count: 3, origin: "by default (4 CPUs, 8 GiB memory)", own: false }, own = (count: number) => ({ count, origin: "from ~/.config/vh-adlc/max-running", own: true });
+  const repository = "from max_running in .vh-adlc/items.yaml";
+  for (const [max_running, sessions, limit, origin] of [
+    [undefined, byDefault, 3, byDefault.origin], [2, byDefault, 2, repository], [5, byDefault, 5, repository],
+    [undefined, own(5), 5, own(5).origin], [undefined, own(1), 1, own(1).origin], [5, own(4), 4, own(4).origin], [4, own(5), 4, repository],
+  ] as const) {
+    f = fixture();
+    const c = { ...f.context, settings: { ...f.context.settings, max_running }, capacity: () => ({ ok: true, detail: "", sessions }), running: () => true };
+    const go = (n: number) => start(c, { name: `i${n}`, purpose: "p", chats: [{ harness: "claude", id: `c${n}` }] });
+    for (let n = 1; n <= limit; n++) go(n);
+    expect(() => go(limit + 1)).toThrow(`at most ${limit} items run at once, ${origin}, and these still run: i1`);
+    expect(f.trees()).toHaveLength(limit + 1);
+    f.end();
+  }
+  f = fixture();
+});

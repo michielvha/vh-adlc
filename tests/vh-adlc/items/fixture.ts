@@ -47,8 +47,8 @@ export function fixture() {
   };
   const context: Context = {
     repo: work, repository: "acme/demo", state: join(dir, "state"), run, chat: "owner-chat",
-    settings: { worktrees: join(dir, "trees"), max_running: 3, disposable: [], revision: "origin/main", scripts: [], resources: { database: { create: `touch "${marker}/$VH_ADLC_ITEM"`, remove: `rm -f "${marker}/$VH_ADLC_ITEM"` } } },
-    capacity: () => ({ ok: true, detail: "" }), busy: () => [], running: () => false, archive: chat => { archived.push(chat.id); },
+    settings: { worktrees: join(dir, "trees"), disposable: [], revision: "origin/main", scripts: [], resources: { database: { create: `touch "${marker}/$VH_ADLC_ITEM"`, remove: `rm -f "${marker}/$VH_ADLC_ITEM"` } } },
+    capacity: () => ({ ok: true, detail: "", sessions: { count: 3, origin: "by default (4 CPUs, 8 GiB memory)", own: false } }), full: () => undefined, busy: () => [], running: () => false, archive: chat => { archived.push(chat.id); },
   };
   return {
     dir, origin, work, context, pulls, log, archived, databases: () => readdirSync(marker), /** Cuts off before the command that matches, or right after it. */
@@ -64,11 +64,12 @@ export function merge(work: string, branch: string) {
   git(work, "switch", "-q", "main"); git(work, "merge", "-q", "--no-ff", "-m", `Merge ${branch}`, branch); git(work, "push", "-q", "origin", "main");
 }
 
-/** A second host: `ssh far COMMAND` runs the command with another home, state folder and checkout; `ssh off` never connects. */
+/** A second host: `ssh far COMMAND` runs the command with another home, memory, state folder and checkout; `ssh off` never connects. */
 export function far(f: ReturnType<typeof fixture>) {
   const home = join(f.dir, "far"), work = join(home, "work"), ssh = join(f.dir, "bin/ssh"); mkdirSync(home);
   git(home, "clone", "-q", "--no-local", f.origin, work);
-  writeFileSync(ssh, `#!/bin/sh\nwhile [ "$1" = -o ]; do shift 2; done\n[ "$1" = far ] || { echo "ssh: connect to host $1: timed out" >&2; exit 255; }\nshift; cd "${home}" || exit 1\nHOME="${home}" XDG_STATE_HOME="${home}/state" CLAUDE_CONFIG_DIR="${home}/claude" CODEX_HOME="${home}/codex" exec sh -c "$1"\n`); chmodSync(ssh, 0o755);
+  writeFileSync(ssh, `#!/bin/sh\nwhile [ "$1" = -o ]; do shift 2; done\n[ "$1" = far ] || { echo "ssh: connect to host $1: timed out" >&2; exit 255; }\nshift; cd "${home}" || exit 1\nHOME="${home}" VH_ADLC_MEMINFO="${home}/meminfo" XDG_STATE_HOME="${home}/state" CLAUDE_CONFIG_DIR="${home}/claude" CODEX_HOME="${home}/codex" exec sh -c "$1"\n`); chmodSync(ssh, 0o755);
+  writeFileSync(join(home, "meminfo"), `MemTotal: ${400 * 1024 * 1024} kB\n`);
   mkdirSync(join(f.dir, "config/vh-adlc"), { recursive: true }); writeFileSync(join(f.dir, "config/vh-adlc/hosts"), "# mine\nfar\noff\n");
   return work;
 }

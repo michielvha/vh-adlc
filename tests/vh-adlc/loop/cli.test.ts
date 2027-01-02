@@ -19,7 +19,8 @@ let cliPath: string;
 beforeAll(() => { cliPath = pathWithYamlReader(); });
 
 function git(root: string, ...args: string[]) {
-  const run = Bun.spawnSync(["git", ...args], { cwd: root, stdout: "pipe", stderr: "pipe",
+  // Some hosts use a bare repository only when it is named.
+  const run = Bun.spawnSync(["git", ...(root.endsWith(".git") ? ["--git-dir", root] : []), ...args], { cwd: root, stdout: "pipe", stderr: "pipe",
     env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid" } });
   if (run.exitCode !== 0) throw Error(run.stderr.toString());
   return run.stdout.toString().trim();
@@ -68,6 +69,79 @@ describe("route", () => {
     rmSync(config, { recursive: true, force: true });
     expect([run.exitCode, run.stderr.toString()]).toEqual([0, ""]);
     expect(JSON.parse(run.stdout.toString())).toEqual({ role: "spec_reviewer", route: "host", reviewer_settings: LOCAL_MAIN });
+  });
+});
+
+// docs/specs/feature-guides.md: the setting that turns the feature guide step on.
+describe("the feature guide setting", () => {
+  const yaml = (value?: string) => `schema_version: 1\n${value ? `feature_guide: ${value}\n` : ""}`;
+  /** A clone of an origin whose default branch takes `tip` after the clone was made. */
+  function cloned(files: Record<string, string>, tip?: Record<string, string>) {
+    const seed = repo(files), parent = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-guide-")));
+    made.push(parent);
+    const origin = join(parent, "origin.git"), clone = join(parent, "clone");
+    git(parent, "clone", "-q", "--bare", "--no-local", seed.root, origin); git(origin, "config", "maintenance.auto", "false");
+    git(parent, "clone", "-q", "--no-local", origin, clone);
+    if (tip) {
+      for (const [path, text] of Object.entries(tip)) { mkdirSync(dirname(join(seed.root, path)), { recursive: true }); writeFileSync(join(seed.root, path), text); }
+      git(seed.root, "add", "-A"); git(seed.root, "commit", "-q", "-m", "tip"); git(seed.root, "push", "-q", origin, "main");
+    }
+    return { root: clone, origin, commit: git(clone, "rev-parse", "HEAD") };
+  }
+
+  test("context prints none without the field and the declared value with it (AC-01)", () => {
+    for (const [files, value] of [[{}, "none"], [{ ".vh-adlc/loop.yaml": yaml() }, "none"], [{ ".vh-adlc/loop.yaml": yaml("required") }, "required"]] as const) {
+      const run = cli("context", "--repo", cloned(files).root, "--default-branch", "main");
+      expect({ code: run.code, value: run.json.feature_guide }, run.stderr).toEqual({ code: 0, value });
+    }
+  });
+
+  test("context prints the value of the default branch's tip when only the tip has the field (AC-01)", () => {
+    const { root } = cloned({ ".vh-adlc/loop.yaml": yaml() }, { ".vh-adlc/loop.yaml": yaml("required") });
+    expect(cli("context", "--repo", root, "--default-branch", "main").json.feature_guide).toBe("required");
+  });
+
+  /** A command route whose reviewer returns the dispatch line that states the setting. */
+  function echoing() {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-guide-stub-"))), stub = join(dir, "reviewer.sh");
+    made.push(dir);
+    writeFileSync(stub, `#!/bin/bash\ncommit=$(grep -o 'Commit: [0-9a-f]*' <<<"$1" | cut -d' ' -f2)\nprintf 'MODEL: m\\nTARGET: %s\\n\\nFINDING: F-01\\nKIND: factual\\nSEVERITY: nit\\nWHERE: Scope\\nEVIDENCE: %s\\nPROPOSAL: none\\n' "$commit" "$(grep '^- Feature guide setting: ' <<<"$1")"\n`);
+    chmodSync(stub, 0o700);
+    return (value?: string) => `${yaml(value)}roles:\n  spec_reviewer:\n    route: command\n    model: m\n    argv: [${stub}, "{prompt}"]\n`;
+  }
+  const reviewed = (root: string, commit: string) => cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
+    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", "--default-branch", "main");
+
+  test("a command review states the value, also when only the default branch's tip has the field (AC-02)", () => {
+    const settings = echoing();
+    for (const [local, tip, value] of [[settings(), undefined, "none"], [settings("required"), undefined, "required"], [settings(), settings("required"), "required"]] as const) {
+      const { root, commit } = cloned({ ".vh-adlc/loop.yaml": local }, tip && { ".vh-adlc/loop.yaml": tip });
+      const run = reviewed(root, commit);
+      expect(run.json.records, run.stderr + JSON.stringify(run.json)).toContain(`EVIDENCE: - Feature guide setting: ${value}\n`);
+    }
+  });
+
+  test("a command review whose checkout has unreadable settings states the reviewed commit's value (AC-02)", () => {
+    const { root, commit } = cloned({ ".vh-adlc/loop.yaml": echoing()("required") });
+    writeFileSync(join(root, ".vh-adlc/loop.yaml"), "feature_guide: [\n");
+    const run = reviewed(root, commit);
+    expect(run.json.records, run.stderr + JSON.stringify(run.json)).toContain("EVIDENCE: - Feature guide setting: required\n");
+  });
+
+  test("without a reachable default branch the reviewer settings decide, the same with and without the field (AC-01)", () => {
+    const answers = [undefined, "required"].map((value) => {
+      const { root, origin, commit } = cloned({ ".vh-adlc/loop.yaml": echoing()(value) });
+      rmSync(origin, { recursive: true, force: true });
+      const run = reviewed(root, commit);
+      return { code: run.code, status: run.json.status, reason: String(run.json.reason).replaceAll(dirname(root), "") };
+    });
+    expect(answers[0]).toMatchObject({ code: 3, status: "pending" });
+    expect(answers[1]).toEqual(answers[0]!);
+  });
+
+  test("the review protocol makes a host dispatch state the value context printed (AC-02)", () => {
+    const protocol = readFileSync(join(import.meta.dir, "../../../plugins/vh-adlc/references/review-protocol.md"), "utf8").replace(/\s+/g, " ");
+    expect(protocol).toContain("the `feature_guide` value that `cli.ts context` printed, as `Feature guide setting: <value>`");
   });
 });
 

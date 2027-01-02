@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Run } from "../branches/branches";
+import type { Capacity } from "./item";
 import { carried } from "./remote";
 
 const inside = (path: string, dir: string) => path === dir || path.startsWith(`${dir}/`);
@@ -37,7 +38,16 @@ export function busy(run: Run, dir: string): number[] {
   return [...seen].filter(([pid, p]) => dirs.some(at => (p.cwd !== undefined && inside(p.cwd, at)) || (!own.has(pid) && names(p, at)))).map(([pid]) => pid);
 }
 
-export function capacity(run: Run, folder: string): { ok: boolean; detail: string } {
-  const r = run(["bash", ...(carried() ? ["-c", carried()!.capacity, "capacity"] : [join(import.meta.dir, "../host/capacity.sh")]), folder, process.env.TMPDIR || "/tmp"]);
-  return { ok: r.code === 0, detail: r.stdout.split("\n").filter(line => line.startsWith("blocked")).join("; ") || r.stderr.trim() || "the capacity check failed" };
+function check(run: Run, folder: string, ...options: string[]): { blocked?: string; out: string } {
+  const r = run(["bash", ...(carried() ? ["-c", carried()!.capacity, "capacity"] : [join(import.meta.dir, "../host/capacity.sh")]), ...options, folder, process.env.TMPDIR || "/tmp"]);
+  return { out: r.stdout, ...(r.code === 0 ? {} : { blocked: r.stdout.split("\n").filter(line => line.startsWith("blocked")).join("; ") || r.stderr.trim() || "the capacity check failed" }) };
+}
+/** Why the disk has no room, without a look at the load. */
+export const full = (run: Run, folder: string) => check(run, folder, "--no-load").blocked;
+export function capacity(run: Run, folder: string): Capacity {
+  const r = check(run, folder);
+  if (r.blocked !== undefined) return { ok: false, detail: r.blocked };
+  const [, count, origin] = /^sessions: (\d+) ((?:by default|from) .+)$/m.exec(r.out) ?? [];
+  if (!count || !origin) return { ok: false, detail: "the capacity check printed no sessions line" };
+  return { ok: true, detail: "", sessions: { count: Number(count), origin, own: origin.startsWith("from ") } };
 }

@@ -20,7 +20,7 @@ run, an earlier approval or the word "continue" never stands in for one.
 | Edit code, tests and docs and commit them on the feature branch | Your acceptance of the feature's scope |
 | Create a tracking issue | Your acceptance includes it, or you ask |
 | Push the feature branch, open or update its one PR, update the linked issue | An explicit ship request |
-| Merge | Your approval of that merge, or a contract-verified merge in a repository that opted in |
+| Merge | Your approval of that merge, or a contract-verified merge in a repository that opted in. Your sign-off of a [feature's user guide](../user-guides/workflows.md#a-user-guide-for-each-feature) approves merging that guide after the release |
 | Tag, release, deploy, restart a shared app, end a live session | Your approval of that exact action |
 | Destructive Git or data operations, history rewrites, credential changes | Your approval of that exact action |
 | Change GitHub issues or labels from triage | Your approval of the exact batch the report shows |
