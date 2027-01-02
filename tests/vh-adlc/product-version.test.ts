@@ -58,6 +58,24 @@ test('versions shipped Go or plugin changes across the complete unreleased range
     git('tag', 'v1.0.2');
     verify(false);
 
+    // A lock commit changes the version in all three manifests and the lock file, which needs no release of its own.
+    const manifests = ['plugin.json', '.claude-plugin/plugin.json', '.antigravity-plugin/plugin.json'].map((path) => `plugins/vh-adlc/${path}`);
+    for (const path of manifests) write(path, '{"version":"1.0.1","description":"updated"}');
+    commit();
+    git('tag', 'v1.0.3');
+    for (const path of manifests) write(path, '{"version":"1.0.2","description":"updated"}');
+    write('plugins/vh-adlc/vh-adlc.lock.json', '{"version":"1.0.3"}');
+    commit();
+    verify(false);
+    for (const path of manifests) {
+      write(path, '{"version":"1.0.2","description":"changed"}');
+      commit();
+      verify(true);
+      write(path, '{"version":"1.0.2","description":"updated"}');
+      commit();
+      verify(false);
+    }
+
     git('mv', 'internal/feature/main.go', 'docs/get-started/former-source.txt');
     commit();
     write('site/index.html', 'new site');
