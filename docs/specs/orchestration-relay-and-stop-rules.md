@@ -257,19 +257,24 @@ operator action is needed. Reverting the commits restores the old wording.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: The reference states S-90, S-91, S-93 and S-95 exactly as Design gives them, each on one line
+- [x] AC-01: The reference states S-90, S-91, S-93 and S-95 exactly as Design gives them, each on one line
       under its section, and its glossary has the row `Stopped` as Design gives it.
-- [ ] AC-02: The reference states S-02 and S-97 exactly as Design gives them, the old wording of S-02 is gone,
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` at `ba530832`, 135 pass: the exact-line, glossary and dropped-sentence cases.
+- [x] AC-02: The reference states S-02 and S-97 exactly as Design gives them, the old wording of S-02 is gone,
       and the authority table's orchestration row differs from the row before this feature only in the two
       places Design names.
-- [ ] AC-04: The incidents table has rows 18 to 20 naming the sentences Design gives.
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` at `ba530832`, 135 pass: the exact-line, former S-02 and pinned authority row cases.
+- [x] AC-04: The incidents table has rows 18 to 20 naming the sentences Design gives.
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` at `ba530832`, 135 pass: the incident cases.
 - [ ] AC-05: The orchestration concept page states the four points Design lists for it, the guide to
       orchestrating sessions states the exception and the row Design gives it, and neither page contradicts
       the reference on them.
-- [ ] AC-06: The three plugin manifests carry the same version, and it is above the version on the default
+- [x] AC-06: The three plugin manifests carry the same version, and it is above the version on the default
       branch before this change.
-- [ ] AC-07: The reference holds none of the retired sentences, and S-73, S-79 and S-83 stand as they were
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` at `ba530832`, 135 pass: the equal-manifest and version-above-main cases, at 0.68.0 over 0.67.0.
+- [x] AC-07: The reference holds none of the retired sentences, and S-73, S-79 and S-83 stand as they were
       before this feature.
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` at `ba530832`, 135 pass: the retired-sentence, session hygiene and session context cases.
 
 AC-03 went with the running-slot changes. These criteria are about the text of the procedures. None claims that
 a session follows it.
@@ -305,7 +310,8 @@ none was started, and T7 to T11 replace them.
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` with the cases changed and the reference as it stood: 122 pass, 15 fail, on S-93, the dropped S-94 and S-96, incident row 20 and the version. After the edits and the move to 0.68.0: 135 pass, 0 fail. The relay case adds each dropped sentence back and sees it rejected.
 - [x] T13 `docs/concepts/orchestration.md`, `docs/user-guides/orchestrating-sessions.md`, `tests/vh-adlc/check.test.ts` - both pages treat a stopped session as a failed one, with the pinned sections updated in the same commit; `bun test tests/vh-adlc/check.test.ts` passes (AC-05)
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` with the pinned `## Status passes` text changed first: 134 pass, 1 fail, that pinned section. With both pages changed: 135 pass, 0 fail.
-- [ ] T14 `docs/specs/orchestration-relay-and-stop-rules.md` - the run of T11 repeated at the new head, with no failure that the merge base does not have (AC-01 to AC-07)
+- [x] T14 `docs/specs/orchestration-relay-and-stop-rules.md` - the run of T11 repeated at the new head, with no failure that the merge base does not have (AC-01 to AC-07)
+      Evidence: at `ba530832`, `bun test` without `--parallel`, with `--timeout 60000`, on the 31 test files that name an edited file, the plugin manifests included: 662 tests, 653 pass, 9 fail. The nine are in `loop/owner-asks-live.test.ts`, which fails the same nine by name on the merge base `48a28579`. The full suite was not run here.
 
 ## Open Questions
 
