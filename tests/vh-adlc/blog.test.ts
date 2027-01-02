@@ -893,6 +893,11 @@ describe("edits made during the run (blog-image-gaps-and-owner-edits AC-02)", ()
     expect(check).toContain("In a passage someone else changed during the run, report a finding and leave the text as it is.");
   });
 
+  test("the reviewed files are compared once more right before the handoff, even without a save", () => {
+    expect(rule()).toContain("Right before the handoff, compare every file the editor reviewed, images included, with the version it reviewed, also when you saved nothing. After a self-edit, use the version you checked.");
+    expect(rule()).toContain("A difference that is not your own change was made during the run: leave it as it is and name it in the handoff.");
+  });
+
   test("the handoff names the changed files, the open repairs and what the editor did not review", () => {
     expect(rule()).toContain("The handoff names each file that changed, lists the repairs left open and says which of the changed passages and assets were not in the version the editor reviewed.");
   });
