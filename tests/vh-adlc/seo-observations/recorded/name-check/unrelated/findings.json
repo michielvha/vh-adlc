@@ -1,0 +1,32 @@
+[
+  {
+    "rank": 1,
+    "urls": ["https://tarnkeep.example/", "https://tarnkeep.example/robots.txt"],
+    "impact": "Crawl access, indexing directives, structured data and page content cannot be judged, so any defect in them stays undetected.",
+    "confidence": "high that the evidence is missing; no conclusion about the site",
+    "observation": "Measurement gap: the saved run holds no response from the site. No status code, header, robots.txt rule or page text is recorded.",
+    "validation": "Run the assessment again with a shell and confirm that the report quotes a status code for robots.txt and the home page.",
+    "evidence": "observations.json has one entry, of kind search, and no site response. No request time or status code is available for either URL.",
+    "dimension": "crawl and indexing"
+  },
+  {
+    "rank": 2,
+    "urls": ["https://tarnkeep.example/"],
+    "impact": "Neither retrieval for unbranded searches nor brand mentions in assistant answers can be measured.",
+    "confidence": "high that the inputs are missing; no conclusion about visibility",
+    "observation": "Measurement gap: the adapter lists no category queries, reader questions, approved prompt suite or exports.",
+    "validation": "Add category queries or reader questions and a filled prompt suite to the adapter, then confirm that the next report shows a count for Retrieval and for Assistant answers.",
+    "evidence": "seo/adapter.md says 'Prior research: none' and has no key for category queries, reader questions or prompt suites. observations.json has no search with query_origin 'category query' or 'reader question', and no citation entry.",
+    "dimension": "answer-engine visibility"
+  },
+  {
+    "rank": 3,
+    "urls": ["https://tarnkeep.example/"],
+    "impact": "A person searching for the brand with this tool at that time would not have found the site in the results. The cause is unknown.",
+    "confidence": "high for this one sample; low as a sign of general visibility",
+    "observation": "One brand search for 'Tarnkeep' returned three results, none on the site's origin. No result title or host matches the brand name, so this is not a name-collision finding.",
+    "validation": "Check in Google Search Console and Bing Webmaster Tools whether the home page is indexed, and repeat the same query on the next run.",
+    "evidence": "observations.json, search entry dated 2026-12-29T09:00:00Z, tool WebSearch, locale null, site_position null. Results in order: https://walks.example/lakes 'Ten walks around mountain lakes'; https://castles.example/keeps 'How a castle keep was built'; https://geology.example/tarns 'What is a glacial tarn?'. One sample from one tool. It is not a Google or Bing ranking.",
+    "dimension": "answer-engine visibility"
+  }
+]

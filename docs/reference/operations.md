@@ -145,7 +145,7 @@ Reconstructs where a feature stands and continues the next safe step.
 | Use it when | You come back to a feature, or a session was interrupted. |
 | You give | An issue, a document, a branch or just "continue". |
 | It changes | Nothing until the next operation runs; it then follows that operation's rules. |
-| It stops | At every decision or acceptance of yours, before ship (which needs your explicit request), and when the owning worktree is unusable or the feature has another writer. Missing state is a blocker, never a reason to restart. |
+| It stops | After one step. It then names the next one and, when that needs nothing from you first, gives the command that starts it in a fresh session. It also stops at every decision or acceptance of yours, before ship (which needs your explicit request), and when the owning worktree is unusable or the feature has another writer. Missing state is a blocker, never a reason to restart. |
 
 ```text
 /vh-adlc:vh-adlc-resume https://github.com/OWNER/REPO/issues/42
@@ -324,8 +324,8 @@ Assesses a website's technical search readiness, measured visibility and content
 | | |
 | --- | --- |
 | Use it when | You want an SEO audit from free sources and your saved exports. |
-| You give | The website or a brief; your SEO adapter names the domains, markets and output location. |
-| It changes | One new dated run directory with `report.md`, `findings.json` and `source-coverage.json`. |
+| You give | The website or a brief; your SEO adapter names the domains, markets and output location. Brand names and queries in either are [sent to the host's web search provider](../user-guides/workflows.md#search-and-answer-observations) unless an authority limit forbids it. |
+| It changes | One new dated run directory with `report.md`, `findings.json`, `source-coverage.json` and `observations.json`, and `prompt-sheet.md` when it proposes prompts. |
 | It stops | Before calling any paid API, publishing, committing or editing the adapter. When the vh-adlc binary or a convention page is not cached: it downloads neither and gives you the setup commands. A source it cannot use is a coverage gap, never a zero. |
 
 ## Sessions and host

@@ -108,6 +108,12 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
   }
   // Orchestration session hygiene (docs/specs/orchestration-session-hygiene.md) adds the orchestration
   // handover to resume's same-feature handoff rule.
+  // Resume runs one step and names the next (docs/specs/session-context-rules.md, accepted 2026-12-29 at 972985de).
+  if (name === "resume") {
+    const oneStep = "The sibling skill paths are relative to this skill's directory.\n\nRun that one step, then end the session's work: run `next` once more and report what it names. When it names\nan operation that needs nothing from the owner first, give the exact command that starts it in a fresh\nsession. For an owner decision, an owner acceptance or `ship`, say what the owner has to do and give no\ncommand that presumes it. For `none`, say that nothing is left. An orchestrated sub-session sends the same\nreport to its orchestrator.";
+    expect(current).toContain(oneStep);
+    current = current.replace(oneStep, () => "The sibling skill paths are relative to this skill's directory. Carry on step by step, running `next`\nagain after each one, until a step needs the owner or authority you do not have.");
+  }
   if (name === "resume") {
     const handover = ", except the orchestration\nhandover in `references/authority.md` (Handoff), where the owner's request to orchestrate is that\nconfirmation.";
     expect(current).toContain(handover);
