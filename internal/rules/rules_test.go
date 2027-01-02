@@ -3,8 +3,11 @@ package rules
 import (
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/michielvha/vh-adlc/internal/testrepo"
 )
 
 func standard(t *testing.T) string {
@@ -180,5 +183,25 @@ func TestImplRecords(t *testing.T) {
 func TestFold(t *testing.T) {
 	if got := Fold("  a \t b\n  c  "); got != "a b c" {
 		t.Fatalf("Fold = %q", got)
+	}
+}
+
+// TestParseStrict covers the page that names the strict gate rules: every
+// condition it lists is known, and the refused lines come first.
+func TestParseStrict(t *testing.T) {
+	r, err := Parse([]byte(testrepo.StandardStrict()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"planned", "in-progress", "complete"} {
+		if g := r.Gates[target]; !slices.Contains(g, "lines_known") || !slices.Contains(g, "revision_reviewed") {
+			t.Errorf("gate %s = %q", target, g)
+		}
+	}
+	if g := r.Gates["complete"]; !slices.Contains(g, "tasks_done") || !slices.Contains(g, "criterion_met") {
+		t.Errorf("gate complete = %q", g)
+	}
+	if name, negated := r.Next[0].Condition(); name != "lines_known" || !negated {
+		t.Errorf("the first next rule = %+v", r.Next[0])
 	}
 }

@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from "node:fs";
 import { byteRecords } from "./git-paths";
+import { foldCase } from "./gate-paths";
 
 function git(repo: string, args: string[], input?: Uint8Array): Buffer {
   const run = Bun.spawnSync(["git", "--no-replace-objects", ...args], { cwd: repo, stdin: input, stdout: "pipe", stderr: "pipe", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
@@ -35,8 +36,6 @@ const blobId = (content: Buffer, oid: string) => createHash(oid.length === 64 ? 
 const inside = (dir: string, path: Buffer) => Buffer.concat([Buffer.from(`${dir}/`), path]);
 
 const MAX_LINKS = 40;
-/** One spelling for the names a case-insensitive file system treats as the same file. */
-const foldCase = (path: string) => path.normalize("NFC").toLowerCase().toUpperCase().toLowerCase().normalize("NFC");
 const readable = (path: string) => Buffer.from(path, "latin1").toString();
 /** Follows a path through the tree by its raw names, one part at a time, so no file system has a say in what a name means. */
 export class TreeIndex {

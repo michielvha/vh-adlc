@@ -13,14 +13,15 @@ if [[ ! "$baseline" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 1
 fi
 
+# A new version in a manifest is no product change; any other change in it is.
+manifests=(plugins/vh-adlc/plugin.json plugins/vh-adlc/.claude-plugin/plugin.json plugins/vh-adlc/.antigravity-plugin/plugin.json)
 if git diff --quiet --no-renames "$baseline" "$candidate" -- \
   go.mod go.sum .goreleaser.yml cmd/vh-adlc/ internal/ plugins/vh-adlc/ \
   ':(exclude,glob)**/testdata/**' ':(exclude,glob)**/*_test.go' \
   ':(exclude)internal/testrepo/' \
-  ':(exclude)plugins/vh-adlc/plugin.json' \
-  ':(exclude)plugins/vh-adlc/.claude-plugin/plugin.json' \
+  "${manifests[@]/#/:(exclude)}" \
   ':(exclude)plugins/vh-adlc/vh-adlc.lock.json'; then
-  for manifest in plugins/vh-adlc/plugin.json plugins/vh-adlc/.claude-plugin/plugin.json; do
+  for manifest in "${manifests[@]}"; do
     if git diff --quiet "$baseline" "$candidate" -- "$manifest"; then
       continue
     elif [[ $? != 1 ]]; then
