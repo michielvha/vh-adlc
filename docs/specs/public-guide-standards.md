@@ -300,14 +300,18 @@ is the subject of the branch commit that adds the diagram rule to `blog.md`:
 
 ## Acceptance Criteria
 
-- [x] AC-01: A new diagram in a public guide written with image permission is a draw.io diagram with an icon for each component and an outline for each named platform. The guide has no diagram code block, and an existing Mermaid diagram in the project is unchanged.
+- [ ] AC-01: A new diagram in a public guide written with image permission is a draw.io diagram with an icon for each component and an outline for each named platform. The guide has no diagram code block, and an existing Mermaid diagram in the project is unchanged.
       Evidence: the live trial of T7. The publishing guide shows one draw.io SVG with its source beside it. By eye, each component has an icon, GitHub, GitHub Actions and npm each have an outline, and a fresh export of the source shows the same diagram. The guide has no diagram code block, and the existing Mermaid page is unchanged.
-- [x] AC-02: A public guide written without image permission has no newly drawn diagram in any format, and the handoff names the missing diagram and the reason.
+      R-3: not verified, because the review ran without the live trial.
+- [ ] AC-02: A public guide written without image permission has no newly drawn diagram in any format, and the handoff names the missing diagram and the reason.
       Evidence: the live trial of T7. The rollback guide has no diagram in any format; the handoff names it as missing, gives the refused image permission as the reason and offers the choices.
-- [x] AC-03: Each released version in a new example in a public guide is the newest stable or long-term support release on the day of the handoff, unless its version line gives the reason for an older one or says that the lookup failed. The handoff gives each one a version line.
+      R-3: not verified, because the review ran without the live trial.
+- [ ] AC-03: Each released version in a new example in a public guide is the newest stable or long-term support release on the day of the handoff, unless its version line gives the reason for an older one or says that the lookup failed. The handoff gives each one a version line.
       Evidence: the live trial of T7. The handoff has a version line for actions/checkout v7.0.1 and actions/setup-node v7.2.0, the latest releases on GitHub that day, and for Node.js 26.15.1, the newest long-term support release on nodejs.org.
-- [x] AC-04: Both rules are written out only in `blog.md`. The documentation and onboarding rows of the lifecycle, the documentation impact procedure, the diagram procedure and the implement and ship skills point to them, and the blog editor and the implementation reviewer have their checks. The diagram rule asks for the same reported gap when draw.io is missing or its export fails.
+      R-3: not verified, because the review ran without the live trial.
+- [ ] AC-04: Both rules are written out only in `blog.md`. The documentation and onboarding rows of the lifecycle, the documentation impact procedure, the diagram procedure and the implement and ship skills point to them, and the blog editor and the implementation reviewer have their checks. The diagram rule asks for the same reported gap when draw.io is missing or its export fails.
       Evidence: `bun test tests/vh-adlc/blog.test.ts` passed; its cases cover the one place of each rule, the pointers, the two reviewers and the gap when draw.io fails.
+      R-3: not met, because the onboarding row leaves out the diagram rule and the editor checks internal documents.
 - [ ] AC-05: The user guide explains both rules and how to keep Mermaid, the subject of the branch commit that adds the diagram rule states the new default and that action, and all three plugin manifests carry the same new version.
 
 ## Test Plan
@@ -354,6 +358,7 @@ None.
 | 2026-12-29 | R-1 | spec | `6ff11dd2` | gpt-6.2-sol | procedural | 9 should-fix; run through the Copilot CLI because Codex and Neon 4 had no allowance. F-01 to F-06, F-08 and F-09 applied; F-07 applied except owner edits after the review, declined because issue 204 covers them |
 | 2026-12-29 | R-2 | spec | `3208b4e9` | gpt-6.2-sol | procedural | 5 should-fix; same route as R-1, limited to the changes. F-04 and F-05 applied; F-01 applied except the export-bundle check, F-03 except the key per example; F-02 declined, because tags on one commit run the same code and the latest release is the newest stable one for both actions in the trial. No third review |
 | 2027-01-02 | R-2 | spec | `3cfd5948` | n/a | n/a | accepted by owner |
+| 2027-01-02 | R-3 | implementation | `7850eec5` | gpt-6.2-sol | procedural | AC-04 not met, AC-01 to AC-03 and AC-05 not verified, 5 should-fix; run through the Copilot CLI without the live trial |
 
 ### R-1
 
@@ -480,3 +485,69 @@ CHECKS RUN
 - [Issue 204](https://github.com/michielvha/vh-adlc/issues/204): the pending change to the same files.
 - [Documentation conventions at the pinned revision](https://github.com/vhco-pro/docs/blob/bccc0899925ba4e1a1d1ea801b500160d6a982e1/conventions/documentation.md): the line that recommends Mermaid.
 - [actions/checkout releases](https://github.com/actions/checkout/releases): v7.0.1 was the latest release on 2026-12-29.
+
+### R-3
+
+CRITERION: AC-01 A new diagram in a public guide written with image permission is a draw.io diagram with an icon for each component and an outline for each named platform. The guide has no diagram code block, and an existing Mermaid diagram in the project is unchanged.
+VERDICT: not verified
+EVIDENCE: The live trial could not be run in this review. At the target, the grader accepted copied trial data with a blank SVG and with a Nomnoml diagram block. These probes test the grader, not the writer or the visual result.
+
+CRITERION: AC-02 A public guide written without image permission has no newly drawn diagram in any format, and the handoff names the missing diagram and the reason.
+VERDICT: not verified
+EVIDENCE: The live trial could not be run in this review. At the target, the rollback prompt expressly forbids images, so even a fresh pass on that prompt would not show what the writer does when the owner says nothing about images. The grader also accepted a Markdown reference-style image in the rollback guide.
+
+CRITERION: AC-03 Each released version in a new example in a public guide is the newest stable or long-term support release on the day of the handoff, unless its version line gives the reason for an older one or says that the lookup failed. The handoff gives each one a version line.
+VERDICT: not verified
+EVIDENCE: The live trial and its upstream lookups could not be run in this review. At the target, the offline grader accepted a pinned Node.js version that disagreed with its handoff line, a second Node.js version with no line, and an action reference taken from a YAML comment. The retained capture was used only to test the grader.
+
+CRITERION: AC-04 Both rules are written out only in `blog.md`. The documentation and onboarding rows of the lifecycle, the documentation impact procedure, the diagram procedure and the implement and ship skills point to them, and the blog editor and the implementation reviewer have their checks. The diagram rule asks for the same reported gap when draw.io is missing or its export fails.
+VERDICT: not met
+EVIDENCE: At the target, `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/public-guides` passed, but the source checks found that the onboarding row points only to the version rule even for a public guide, and the editor can require revision for a diagram in an internal document that the writer rule permits. The missing draw.io and failed-export gap is present. A separate probe of the single-source test matched zero of its 27 sentence checks against a paraphrased copy of both rules; the passing test does not establish that the rules have only one home.
+
+CRITERION: AC-05 The user guide explains both rules and how to keep Mermaid, the subject of the branch commit that adds the diagram rule states the new default and that action, and all three plugin manifests carry the same new version.
+VERDICT: not verified
+EVIDENCE: At the target, the guide states both rules and the Mermaid opt-in. `git show` confirmed that `35aec0e6` added the diagram rule and that its subject states the default and operator action; the subject matches `.goreleaser.yml`'s inclusion filter. A direct JSON read confirmed equality of the three manifest fields. The final release-version check was not run, so the composite criterion is not verified.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/lifecycle.md:76`; `plugins/vh-adlc/references/blog.md:165-172,200-224`; `plugins/vh-adlc/references/diagram.md:17,36-52`; `docs/user-guides/workflows.md:258-263,488-491`
+EVIDENCE: Bootstrap can write a public page but says to take only the version rule. Other routes say to take only the named sections, while the diagram section relies on the adjacent image-permission definition. The same section permits requested Mermaid but also says a missing draw.io prerequisite means no diagram in any format; the guide repeats that tension. The guide's architecture section also lists provider assets as a prerequisite without the procedure's provider-free exception.
+PROPOSAL: Route bootstrap public pages to both applicable rules, make the permission definition part of what non-blog routes must load, and clarify which prerequisites apply to requested Mermaid and provider-free diagrams.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md:43-48,82-96`; `plugins/vh-adlc/references/blog.md:200-202,280-284`
+EVIDENCE: The new `other` check exempts READMEs but not internal documents. An internal contributor guide with a valid new Mermaid block can therefore get `Needs revision`; the version check likewise lacks a public-documentation guard. The hard verdict is scoped to entries from the new paragraph, not all `other` entries, and the paragraph preserves issue 204's nonblocking `unverified image` behavior.
+PROPOSAL: Apply the public-documentation scope to both checks, retain the README exception for diagrams, and tie the hard verdict to confirmed violations of the applicable rule.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `tests/vh-adlc/public-guides/run.ts:58-66`; `docs/specs/public-guide-standards.md:305-306,317`
+EVIDENCE: The prompt says the publish diagram is the only image wanted and explicitly forbids creating an image for rollback. A writer that normally assumes permission from silence can still pass by obeying this refusal.
+PROPOSAL: Add a separate request that asks for a guide whose content warrants a diagram but never mentions images or permission. Check that the writer draws nothing and reports the permission gap.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: `tests/vh-adlc/public-guides/grade.ts:24-40,93-111`; `tests/vh-adlc/public-guides/run.ts:89-107`
+EVIDENCE: The copied-run grader passed `/images/publish-flow.svg` by guessing `docs` as a site root rather than checking a served URL. It also passed a blank SVG, a Nomnoml block, and a Markdown reference-style image in rollback. The manual checklist covers visual comparison but does not explicitly check that the guide renders the SVG or that rollback renders no image.
+PROPOSAL: Pin the fixture's link semantics, check the actual embed and supported drawing syntax, and explicitly inspect both rendered pages for cases the grader cannot decide.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: `tests/vh-adlc/public-guides/grade.ts:55-90`; `tests/vh-adlc/public-guides/run.ts:68-84`
+EVIDENCE: The copied-run grader passed `node-version: '26.1.2'` paired with `26.1.2 = 26.15.1`, and ignored a second `node-version` with no line. It accepted checkout in a YAML comment as the required action and accepted `example.invalid` as a release source. Confirming that the release named in the handoff is current would not catch the pinned Node.js mismatch.
+PROPOSAL: Check every relevant reference in the workflow YAML, ignoring comments. Verify that each selector matches its claimed release and that its source is an official release or registry location.
+
+CHECKS RUN
+
+- `cat`, `nl`, `sed`, and `rg` on the review instructions, pinned conventions, feature document, routes, writer, editor, tests, and guide: read the review requirements and traced the scope, permission, and verdict rules. The blog route retains its hunter checks; the other routes explicitly exclude the article workflow.
+- `git rev-parse HEAD refs/review/base`, `git diff refs/review/base...HEAD`, `git log`, `git show 35aec0e6`, `git ls-files`, `git remote`, and `git status --porcelain`: confirmed the target and base, the diagram commit and release-note subject, the tracked manifests, no remote, and a clean checkout. `git diff --check refs/review/base...HEAD` produced no diagnostics.
+- `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/public-guides`: 121 passed, 0 failed.
+- `bun tests/vh-adlc/public-guides/run.ts --grade <copied capture>`: baseline passed. Missing SVG, explicit Mermaid in rollback, and a changed checkout ref without a matching line failed. The unresolved root-relative image path, blank SVG, Nomnoml block, reference-style image, exact Node.js mismatch, unchecked second Node.js version, action reference in a comment, and bogus source URL passed. Changing the Node.js selector without changing its handoff line failed as expected.
+- `bun -e` probes: prepared mutations in scratch copies outside the checkout, reproduced the exact-sentence test's paraphrase blind spot, confirmed the bootstrap and editor scope gaps, and confirmed manifest-field equality. Probe copies were removed.
+- Not checked: live writer behavior, fresh release lookups, visual inspection or a fresh draw.io export, and the final release-version gate. No model client or other test file was run.
