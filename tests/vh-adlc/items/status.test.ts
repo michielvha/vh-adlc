@@ -122,6 +122,15 @@ test("adopt puts each unregistered worktree in one group and registers only what
   expect(finish(f.context, "merged", { word: "the owner dropped it" }).complete).toBe(true);
 });
 
+test("adopt registers above the limit of running items, and start --here does not", async () => {
+  f = fixture(); const c = { ...f.context, running: () => true, settings: { ...f.context.settings, max_running: 1 } };
+  start(c, { name: "first", purpose: "p", chats: [{ harness: "claude", id: "c1" }] });
+  const path = join(f.dir, "old"); git(f.work, "worktree", "add", "-q", "-b", "old", path, "main");
+  expect(() => start(c, { name: "old", purpose: "p", here: path })).toThrow("at most 1 items run at once");
+  const entry = (await unregistered(c, "here")).find(e => e.name === "old")!;
+  expect(await adopt(c, [{ ...entry, ends: "merge", purpose: "p" }])).toEqual({ registered: ["old"], refused: [] });
+});
+
 test("the list names a worktree after its branch and says what is cheap to know about it", async () => {
   f = fixture();
   tree("fix/712-login", join(f.dir, "a/work")); const detached = join(f.dir, "b7/work"); git(f.work, "worktree", "add", "-q", "--detach", detached, "main");
