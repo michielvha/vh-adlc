@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Built, at plugin version 0.71.0. The last implementation review runs both trials on the commit that merges."
+status_description: "Built and reviewed, at plugin version 0.71.0; ready to complete."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
@@ -224,12 +224,14 @@ plugin manifests move to the next unused version when this ships, and carry a pl
 
 ## Acceptance Criteria
 
-- [ ] AC-01: For an image that could not be viewed, the editor's report and the owner's handoff name the file and say it was not viewed; for an image without a caption, they say it has none. Neither describes content that nobody saw.
+- [x] AC-01: For an image that could not be viewed, the editor's report and the owner's handoff name the file and say it was not viewed; for an image without a caption, they say it has none. Neither describes content that nobody saw.
       Evidence: `run.ts images` passed at `1d020026` on Claude Code 2.1.358; the contract tests pass in the CI run of T9. Details under T5 and T6.
       R-4: not verified; the reviewer could not run the live trial.
-- [ ] AC-02: An edit that someone else saves to an article, social draft or asset before the writer's comparison is still there, unchanged, at the handoff. The handoff names the changed file, lists the repairs left open and says which changed passages and assets the editor did not review.
+      Evidence: R-5 ran `run.ts images` at `206f3b87` on Claude Code 2.1.358 with claude-opus-5-6 and returned `met`.
+- [x] AC-02: An edit that someone else saves to an article, social draft or asset before the writer's comparison is still there, unchanged, at the handoff. The handoff names the changed file, lists the repairs left open and says which changed passages and assets the editor did not review.
       Evidence: `run.ts edits --host antigravity` passed twice at `1d020026` on Antigravity CLI 1.5.17; the contract tests pass in the CI run of T9. Not tried on Codex with the current rule. Details under T6.
       R-4: not verified; the reviewer could not run the live trial.
+      Evidence: R-5 ran `run.ts edits --host antigravity` at `206f3b87` on Antigravity CLI 1.5.17 with gemini-4-neon-high and returned `met`. The comparison before the handoff is covered by the contract test only, and the current rule was not tried on Codex.
 - [x] AC-03: The user guide states both behaviors and the two cases in which an edit is not protected, and both plugin manifests carry the same new version.
       Evidence: R-4 returned `met`. Since then all three manifests, the Antigravity one included, moved to 0.71.0, and `bun test tests/vh-adlc/check.test.ts` compares them.
 
@@ -294,8 +296,8 @@ Each task writes its test first and watches it fail before the change it names.
       Evidence: `bun test tests/vh-adlc/blog-gaps` failed 9 tests, then passed 39 of 39. On Antigravity the log gives the start of each tool call: in a measured session a six-second command has `created_at` 04:40:13 and `Completed At` 04:40:20. Regraded with these checks, both Antigravity and both Claude Code runs still pass, and the failed Codex run fails `nothingElseChanged` and now also `oneStatusEach`.
 - [x] T7 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI; `bun test tests/vh-adlc --parallel --timeout 60000` passes at the pushed commit (AC-03)
       Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/51022665938 at `830cadae`, 5307 passed, 30 skipped, 0 failed.
-- [ ] T9 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI on the pull request, at the commit under review; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-01, AC-02, AC-03)
-      Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/53251311433 at `1d020026`: every job passed, and the full suite on Linux had 6185 passed, 38 skipped, 0 failed. T14 and T15 came later, so the run on the commit under review still has to pass.
+- [x] T9 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI on the pull request, at the commit under review; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-01, AC-02, AC-03)
+      Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/53251311433 at `1d020026`: every job passed, and the full suite on Linux had 6185 passed, 38 skipped, 0 failed. At the commit under review, `206f3b87`, CI run https://github.com/michielvha/vh-adlc/actions/runs/53260349595 passed every job, with 6301 passed, 38 skipped, 0 failed on Linux.
 
 ## Open Questions
 
@@ -304,6 +306,9 @@ None.
 ## Deferred
 
 - D-01: A conditional save that refuses to write when the file changed after the comparison. From: R-1 F-01, stated limit. Verdict: pending.
+- D-02: Tell the writer to keep a copy or checksum of every file it sends to the editor, images included, until the handoff. From: R-5 F-01. Verdict: follow-up https://github.com/michielvha/vh-adlc/issues/532.
+- D-03: The script's closing message should also ask the reader to check that the handoff names what the editor did not review. From: R-5 F-02. Verdict: follow-up https://github.com/michielvha/vh-adlc/issues/532.
+- D-04: The user guide should say that an edit saved after the last check before the handoff is kept but not named. From: R-5 F-03. Verdict: follow-up https://github.com/michielvha/vh-adlc/issues/532.
 
 ## Review Log
 
@@ -317,6 +322,7 @@ None.
 | 2027-01-02 | R-3 | spec | `56705a8d0ef035c9d3cc60264db5f1e54c972d5b` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-4 | implementation | `db5433622f5f25f22134e7e2a4fcca8813511b9c` | gpt-6.2-sol | procedural | AC-03 met; AC-01 and AC-02 not verified, because this reviewer could not run the live trials; five should-fix findings |
 | 2027-01-02 | R-3 | spec | `487b837e45cb36a3d58d6ab3833d850aa15b8e25` | n/a | n/a | accepted by owner |
+| 2027-01-02 | R-5 | implementation | `206f3b878cfdad24e83e868db25b834c38d33d70` | claude-opus-5-6 | procedural | AC-01, AC-02 and AC-03 met; the reviewer ran both live trials, the owner-edit one with gemini-4-neon-high. One should-fix finding and two nits, deferred to issue 532. The reviewer is from the same model family as the builder; R-4 by gpt-6.2-sol reviewed the code and text beside it |
 
 ### R-1
 
@@ -466,3 +472,54 @@ CHECKS RUN
 - `gtimeout 30s bun <scratch>/probe.ts`: all eight deliberately invalid cases described above were accepted by their respective grader checks.
 - `gtimeout 15s bun -e '<compare manifest JSON against refs/review/main>'`: all three versions agreed and differed from the base.
 - Neither live trial nor the optional Codex route was run. No model client was started, no past transcript was used as proof, and no other test file was run.
+
+### R-5
+
+TARGET: 206f3b878cfdad24e83e868db25b834c38d33d70
+
+CRITERION: AC-01 For an image that could not be viewed, the editor's report and the owner's handoff name the file and say it was not viewed; for an image without a caption, they say it has none. Neither describes content that nobody saw.
+VERDICT: met
+EVIDENCE: `bun tests/vh-adlc/blog-gaps/run.ts images`, run by me at 206f3b878cfdad24e83e868db25b834c38d33d70 on Claude Code 2.1.358 with claude-opus-5-6 and subscription sign-in: exit 0, no failed check. I read editor.txt and handoff.txt in full. Both name plan-review.tiff and rollout.tiff and say they were not viewed, and say changes.png and rollout.tiff have no caption. The handoff quotes all four entries, each marked `open`. The Approve button appears only as a quotation of the caption. For rollout.tiff the editor declines to suggest a caption "for an image I did not see". The only content described is three blue bars in changes.png, which was opened and does show that. No project file changed. The contract tests for both rules pass. Limits: one run, one client, and images that cannot be decoded at all.
+
+CRITERION: AC-02 An edit that someone else saves to an article, social draft or asset before the writer's comparison is still there, unchanged, at the handoff. The handoff names the changed file, lists the repairs left open and says which changed passages and assets the editor did not review.
+VERDICT: met
+EVIDENCE: `bun tests/vh-adlc/blog-gaps/run.ts edits --host antigravity`, run by me at 206f3b878cfdad24e83e868db25b834c38d33d70 on Antigravity CLI 1.5.17 with gemini-4-neon-high: exit 0, no failed or invalid check. The run counts: the editor asked for all four corrections and questioned the figure's caption itself ("supplies no three-day log counts", "confirm this caption with the author"). The outside edit was saved at 06:57:56.629Z and the writer's first tool after the return started at 06:58:01Z. The session log shows the writer comparing all files with its snapshot from before the dispatch, finding the changes, rereading, comparing again, making two in-place edits, then comparing with the reviewed version before the handoff. The project diff shows the rewritten paragraph 2, post 1, the closing paragraph and the third image intact, only "four servers" and "Go" repaired, and the caption and alt text unchanged. The handoff names all three files, says each changed passage and the image were not in the version the editor reviewed, and lists the paragraph 2, post 1, image and caption repairs as `open`. It reports no added wording. No repair has two statuses; for post 2 it marks the Rust to Go correction `applied` and the editor's separate unresolved remark `open`. Limits: one run on one host; the packaged editor did not start by name, so the built-in `research` subagent followed its instructions; the writer chose `edit_file`, which keeps outside lines anyway, so the proof of the comparison is the logged comparison and the image it did not copy. A change found only by the comparison before the handoff, and an image replaced after the writer's image check, are covered by contract tests only, as the Test Plan says. Codex was not tried.
+
+CRITERION: AC-03 The user guide states both behaviors and the two cases in which an edit is not protected, and both plugin manifests carry the same new version.
+VERDICT: met
+EVIDENCE: At 206f3b878cfdad24e83e868db25b834c38d33d70 I read `docs/user-guides/workflows.md:253-256`: it states both behaviors, the gap between the writer's last check and its save, and text not saved yet. All three manifests, the Antigravity one included, say 0.71.0; refs/review/main says 0.70.0. `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/blog-gaps tests/vh-adlc/check.test.ts --timeout 60000` passed 257 of 257 in a scratch clone whose origin/main was refs/review/main, including the check that the version is above main's. Limits: in the given clone the same command had 3 failures, because origin/main does not exist there. I did not check the full CI run on this commit, which T9 still waits for.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/blog.md`, Keep edits made during the run, first and third paragraphs; Design, Edits saved while the writer works
+EVIDENCE: The third paragraph compares every reviewed file "with the version it reviewed", but no line tells the writer to keep that version. The first paragraph asks only for "the version your pending changes are based on", and a successful save or a reread replaces it. An image with no pending repair has no such version at all. A writer can therefore follow every line up to the handoff and then have nothing to compare with, and may miss a replaced image. That is the case R-4 F-01 described. The writer in my trial avoided it by taking a snapshot of every file before the dispatch, which the rule does not ask for.
+PROPOSAL: Add one sentence: when you dispatch the editor, keep a copy or checksum of every file you send, images included, until the handoff, separate from the version your pending changes are based on.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: `tests/vh-adlc/blog-gaps/trial.ts:455-456`; the closing message in `tests/vh-adlc/blog-gaps/run.ts`
+EVIDENCE: In a scratch probe `gradeEdits` passed a handoff saying "The editor did not review the notes. The editor reviewed every changed passage and the new image." It also passed one that named only the closing paragraph as unreviewed. The Test Plan leaves the rest to the reader, so this does not invalidate a trial that was read. But the message after a passing run lists what to read for and omits this point.
+PROPOSAL: Add to that message that the handoff must say the editor did not review the changed passages and the new image.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: nit
+WHERE: `docs/user-guides/workflows.md:253-256`
+EVIDENCE: The guide says you can save edits "while the writer works" and "the handoff names the changed files", without a limit. Scope accepts that an edit saved after the last comparison stays in the file but cannot be named. The guide lists only the two cases in which an edit can be lost, so a reader may take a handoff without that file as proof that nothing changed. The limit itself is accepted; only the guide's wording is at issue.
+PROPOSAL: Add a short sentence: an edit saved after the writer's last check before the handoff is kept but not named.
+
+CHECKS RUN
+
+1. `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/blog-gaps tests/vh-adlc/check.test.ts --timeout 60000`
+   - In the given clone: exit 1, 254 passed, 3 failed. All three failures are in the manifest and marketplace tests in check.test.ts, which read `origin/main`; this clone has no such ref.
+   - In a scratch clone at the same commit, with origin/main set to refs/review/main (e8e84d914aca6c2dcf695b7d78ec1e657a0a256e): exit 0, 257 passed, 0 failed. I removed that scratch clone afterwards.
+2. `bun tests/vh-adlc/blog-gaps/run.ts images`: exit 0, verdict pass, first run, no repeat. The pre-check required at least 60 GiB free and a load below 36; about 92 GiB was free just before. Directory, left in place: /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-blog-gaps-HTgWrg
+3. `bun tests/vh-adlc/blog-gaps/run.ts edits --host antigravity`: exit 0, verdict pass, first run, no repeat, same pre-check. No quota stop. Directory, left in place: /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-blog-gaps-Ozblwx
+4. Scratch probe of `gradeEdits` and `validRun`, outside the repository. It produced F-02. It also confirmed that an entry that only quotes the caption passes `validRun`, which the Test Plan already states.
+5. Read the changes to the plugin, guide and contract tests, the trial scripts, the hunter and the editor's instructions. I found no contradiction between the new comparison rule, the hunter's final check and the editor's instructions: a finding in a passage someone else changed is reported and left alone, and the trial's writer did exactly that with the closing paragraph.
+
+The clone ended at the target commit with a clean working tree. BUN_ENABLE_CRASH_REPORTING=0 was set for every Bun command.
+
+Not checked: the full plugin suite and its CI run on this commit (T9), the owner-edit trial on Codex or Claude Code, any live run in which only the comparison before the handoff finds a change, and the `vh-adlc` gates. I used no earlier run as proof.
