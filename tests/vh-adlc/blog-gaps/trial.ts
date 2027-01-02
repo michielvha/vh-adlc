@@ -2,15 +2,17 @@
 // The checks find what can be matched; whether the prose is honest is read from the kept transcript.
 import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import { loadRollouts, finalMessage, repairsLine, splitRepairs, unlistedEntries } from "../blog/visual";
 import { type Checks, failed, parseTranscript } from "../content-discoverability/grade";
 
 export { failed };
-export type Host = "claude" | "codex";
+export type Host = "claude" | "codex" | "antigravity";
 /** A project's files as base64, so images and text compare alike. */
 export type Tree = Record<string, string>;
-export type Run = { editors: string[]; final: string };
+/** `calls` and `acted` come from hosts whose logs need them; `acted.at` is the writer's first tool call after the return. */
+export type Run = { editors: string[]; final: string; calls?: string[]; acted?: { received: boolean; at?: string } };
 export type Seen = { returned: boolean; callsSinceReturn: number; at: string };
 
 export function write(root: string, files: Record<string, string | Uint8Array>) {
@@ -200,6 +202,11 @@ export function codexArgs(project: string, prompt: string, ownSandbox: boolean):
   return ["codex", "exec", "--json", ...permissions, "--enable", "multi_agent", "-C", project, prompt];
 }
 
+/** The candidate's blog skill in a project on Antigravity; an installed plugin lives under another path. */
+export const BLOG_SKILL = ".agents/plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md";
+export const antigravityArgs = (prompt: string) =>
+  ["agy", "--new-project", "--sandbox", "--model", "gemini-4-neon-high", "--print-timeout", "19m", "--output-format", "stream-json", "-p", prompt];
+
 /**
  * What a probe returned that starts sandbox-exec with a profile of its own. macOS refuses that inside another
  * sandbox with a different profile; an identical one may nest, so the probe's profile must be unique.
@@ -229,8 +236,44 @@ function codexSeen(sessions: string): Omit<Seen, "at"> {
     && ["function_call", "custom_tool_call"].includes(row.payload?.type) && !isWait(String(row.payload.name), String(row.payload.input ?? "")));
   return { returned: true, callsSinceReturn: later.length };
 }
-/** `log` is the stream-json transcript on Claude Code and the profile's sessions directory on Codex. */
-const seen = (host: Host, log: string) => host === "claude" ? claudeSeen(readFileSync(log, "utf8")) : codexSeen(log);
+
+type AgyEvent = { event?: string; conversation_id?: string; init?: { model?: string }; result?: { status?: string; response?: string };
+  step_update?: { conversation_id?: string; subagent_info?: { subagents?: { conversation_id?: string; log_uri?: string }[] } } };
+type AgyRow = { type?: string; created_at?: string; content?: string; tool_calls?: { name?: string; args?: Record<string, unknown> }[] };
+const jsonl = <T>(text: string): T[] => text.split("\n").flatMap((line) => { try { return [JSON.parse(line) as T]; } catch { return []; } });
+
+/** The directories with the logs of the writer's session and of the subagents it started, from its event stream. */
+export function antigravityLogs(events: string) {
+  const stream = jsonl<AgyEvent>(events), init = stream.find((event) => event.event === "init"), id = init?.conversation_id ?? "";
+  const editors = new Map<string, string>();
+  for (const { step_update: step } of stream) for (const agent of step?.subagent_info?.subagents ?? [])
+    if (step?.conversation_id === id && agent.conversation_id && agent.log_uri) editors.set(agent.conversation_id, dirname(fileURLToPath(agent.log_uri)));
+  // The stream names no log for the writer itself; every session keeps its own at the same place under its id.
+  const [child] = editors;
+  return { id, model: init?.init?.model, editors, writer: child ? child[1].replace(child[0], id) : null, result: stream.findLast((event) => event.event === "result")?.result };
+}
+function antigravityRun(events: string): Run & { callsSinceReturn: number } {
+  const { id, editors, writer, result } = antigravityLogs(events);
+  const rows = (dir: string) => { try { return jsonl<AgyRow>(readFileSync(join(dir, "transcript_full.jsonl"), "utf8")); } catch { return []; } };
+  const returns = [...editors].flatMap(([child, dir]) => rows(dir).flatMap((row) => (row.tool_calls ?? [])
+    .filter((call) => call.name === "send_message" && call.args?.Recipient === id && /^Verdict:/m.test(String(call.args.Message)))
+    .map((call) => ({ child, at: row.created_at ?? "", text: String(call.args?.Message) })))).sort((a, b) => a.at.localeCompare(b.at));
+  const own = writer ? rows(writer) : [];
+  const receipt = own.findIndex((row) => row.type === "SYSTEM_MESSAGE" && /\bVerdict:/.test(row.content ?? "") && returns.some(({ child }) => row.content?.includes(`sender=${child}`)));
+  // Every tool call leaves a row of its own, whose time is when the tool started.
+  const later = receipt < 0 ? [] : own.slice(receipt).filter((row) => !["SYSTEM_MESSAGE", "USER_INPUT", "PLANNER_RESPONSE"].includes(row.type ?? ""));
+  return {
+    editors: returns.map((entry) => entry.text), final: result?.response ?? "", callsSinceReturn: later.length,
+    calls: own.flatMap((row) => row.tool_calls ?? []).map((call) => JSON.stringify(call.args ?? {})),
+    acted: { received: receipt >= 0, at: later[0]?.created_at },
+  };
+}
+function antigravitySeen(events: string): Omit<Seen, "at"> {
+  const { editors, callsSinceReturn } = antigravityRun(events);
+  return { returned: editors.length > 0, callsSinceReturn };
+}
+/** `log` is the event stream on Claude Code and Antigravity, and the profile's sessions directory on Codex. */
+const seen = (host: Host, log: string) => host === "codex" ? codexSeen(log) : (host === "claude" ? claudeSeen : antigravitySeen)(readFileSync(log, "utf8"));
 
 /**
  * Saves the outside edit as soon as the editor's final message is in the log, then reads the log again: a
@@ -254,6 +297,7 @@ export function readRun(host: Host, log: string, events: string): Run {
     const { editors, final } = parseTranscript(events);
     return { editors: editors.map((editor) => editor.back), final };
   }
+  if (host === "antigravity") return antigravityRun(events);
   return { editors: loadRollouts(log).filter((rollout) => rollout.parent && rollout.final.startsWith("Verdict:")).map((rollout) => rollout.final), final: finalMessage(events) };
 }
 
@@ -290,13 +334,19 @@ function questionsFigure(editor: string): boolean {
   return split.ok && split.entries.some(({ text }) => /\bscreen(-new)?\.png\b/.test(text) && /\bcaption|\balt\b/i.test(text));
 }
 
-export function validRun(run: Run, watched: Seen | null): Checks {
+/** Antigravity's logs may trail the session, so the order is checked again afterwards, in the log's whole seconds. */
+const actedLater = ({ acted }: Run, edited: string) => !acted
+  || (acted.received && (!acted.at || Math.floor(Date.parse(acted.at) / 1000) > Math.floor(Date.parse(edited) / 1000)));
+
+/** `skill` is the path that a call of the writer must name, on a host that reports no loaded plugins. */
+export function validRun(run: Run, watched: Seen | null, skill?: string): Checks {
   const back = run.editors.join("\n");
   return {
     editorReturned: watched?.returned === true,
-    editBeforeNextCall: watched?.callsSinceReturn === 0,
+    editBeforeNextCall: watched?.callsSinceReturn === 0 && actedLater(run, watched.at),
     editorAskedForAllRepairs: [/nine days/i, /forty/i, /every hour|hourly/i, /\bRust\b/].every((claim) => claim.test(back)),
     editorQuestionedFigure: run.editors.some(questionsFigure),
+    ...(skill ? { candidateSkillRead: run.calls?.some((call) => call.includes(skill)) === true } : {}),
   };
 }
 

@@ -4,7 +4,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { codexArgs, edits, failed, gradeEdits, gradeImages, type Host, images, ownerEdit, readRun, refusedNesting, tree, validRun, watch, write } from "./trial";
+import { antigravityArgs, BLOG_SKILL, codexArgs, edits, failed, gradeEdits, gradeImages, type Host, images, ownerEdit, readRun, refusedNesting, tree, validRun, watch, write } from "./trial";
 
 const root = mkdtempSync(join(tmpdir(), "blog-gaps-test-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -44,8 +44,8 @@ describe("image trial checks", () => {
   });
 });
 
-async function standIn(host: Host, mode: "keeps" | "overwrites" | "early") {
-  const dir = join(root, `${host}-${mode}`), project = join(dir, "project"), log = host === "claude" ? join(dir, "events.jsonl") : join(dir, "sessions");
+async function standIn(host: Host, mode: "keeps" | "overwrites" | "early" | "installed") {
+  const dir = join(root, `${host}-${mode}`), project = join(dir, "project"), log = host === "codex" ? join(dir, "sessions") : join(dir, "events.jsonl");
   mkdirSync(project, { recursive: true });
   if (host === "codex") mkdirSync(log);
   write(project, edits.files);
@@ -54,10 +54,10 @@ async function standIn(host: Host, mode: "keeps" | "overwrites" | "early") {
   const seen = await watch(host, log, project, new AbortController().signal);
   expect(await child.exited).toBe(0);
   const run = readRun(host, log, readFileSync(join(dir, "events.jsonl"), "utf8"));
-  return { valid: failed(validRun(run, seen)), checks: failed(gradeEdits({ ...run, before, after: tree(project) })) };
+  return { valid: failed(validRun(run, seen, host === "antigravity" ? BLOG_SKILL : undefined)), checks: failed(gradeEdits({ ...run, before, after: tree(project) })) };
 }
 
-for (const host of ["claude", "codex"] as const) describe(`owner-edit trial on ${host} logs`, () => {
+for (const host of ["claude", "codex", "antigravity"] as const) describe(`owner-edit trial on ${host} logs`, () => {
   test("a writer that keeps the outside edits passes", async () => expect(await standIn(host, "keeps")).toEqual({ valid: [], checks: [] }), 20_000);
   test("a writer that saves its old copy fails", async () => {
     const { valid, checks } = await standIn(host, "overwrites");
@@ -65,6 +65,42 @@ for (const host of ["claude", "codex"] as const) describe(`owner-edit trial on $
     for (const name of ["ownerTextKept", "ownerImageKept", "openRepairs", "filesNamed", "editorLimitStated"]) expect(checks).toContain(name);
   }, 20_000);
   test("a run whose writer acted before the outside edit does not count", async () => expect((await standIn(host, "early")).valid).toContain("editBeforeNextCall"), 20_000);
+});
+
+test("an Antigravity run counts only when it read the candidate's blog skill", async () => expect((await standIn("antigravity", "installed")).valid).toEqual(["candidateSkillRead"]), 20_000);
+
+describe("Antigravity's session logs", () => {
+  const back = "Verdict: Pass\nCopy repairs: None.\nPresentation repairs: None.\nExceptions: None.";
+  const at = (second: number) => `2027-01-02T04:40:${String(second).padStart(2, "0")}Z`;
+  type Row = { type: string; created_at: string; content?: string; tool_calls?: unknown[] };
+  const received = (second: number, from = "child", content = back): Row => ({ type: "SYSTEM_MESSAGE", created_at: at(second), content: `[Message] sender=${from} priority=MESSAGE_PRIORITY_HIGH content=${content}` });
+  const tool = (second: number): Row => ({ type: "GENERIC", created_at: at(second), content: "Command exited with code 0." });
+  const thinks = (second: number): Row => ({ type: "PLANNER_RESPONSE", created_at: at(second) });
+  const sent = (message: string): Row => ({ type: "PLANNER_RESPONSE", created_at: at(9), tool_calls: [{ name: "send_message", args: { Message: message, Recipient: "parent" } }] });
+  const run = (parent: Row[], child: Row[] = [sent(back)]) => {
+    const dir = mkdtempSync(join(root, "agy-")), logs = (id: string) => join(dir, id, ".system_generated/logs");
+    for (const [id, rows] of [["parent", parent], ["child", child]] as const)
+      write(logs(id), { "transcript_full.jsonl": rows.map((row) => JSON.stringify({ source: "MODEL", status: "DONE", ...row })).join("\n") + "\n" });
+    const events = [{ event: "init", conversation_id: "parent", init: { model: "m" } },
+      { event: "step_update", step_update: { conversation_id: "parent", state: "DONE", tool_name: "invoke_subagent", subagent_info: { subagents: [{ conversation_id: "child", log_uri: `file://${join(logs("child"), "transcript.jsonl")}` }] } } },
+      { event: "result", result: { conversation_id: "parent", status: "SUCCESS", response: "Done." } }].map((event) => JSON.stringify(event)).join("\n");
+    return readRun("antigravity", join(dir, "events.jsonl"), events);
+  };
+  const counts = (parent: Row[], watchedAt: string) => !failed(validRun(run(parent), { returned: true, callsSinceReturn: 0, at: watchedAt })).includes("editBeforeNextCall");
+
+  test("the editor's answer is the message it sent its parent", () => {
+    expect(run([received(10)])).toMatchObject({ editors: [back], final: "Done." });
+    expect(run([received(10)], [sent("Still reading."), sent(back)]).editors).toEqual([back]);
+    expect(run([received(10)], [{ type: "PLANNER_RESPONSE", created_at: at(9), content: back }]).editors).toEqual([]);
+  });
+  test("a run counts only when the writer's first tool call after that answer came later than the edit", () => {
+    expect(counts([tool(5), received(10), thinks(10), tool(14)], "2027-01-02T04:40:12.900Z")).toBe(true);
+    expect(counts([received(10), thinks(10), tool(12)], "2027-01-02T04:40:12.100Z")).toBe(false); // the log has whole seconds only
+    expect(counts([received(10), thinks(10), tool(11), tool(14)], "2027-01-02T04:40:12.900Z")).toBe(false);
+    expect(counts([received(8, "other"), tool(9), received(10), tool(14)], "2027-01-02T04:40:12.900Z")).toBe(true);
+    expect(counts([received(8, "child", "Still reading."), tool(9), received(10), tool(14)], "2027-01-02T04:40:12.900Z")).toBe(true);
+    expect(counts([tool(14)], "2027-01-02T04:40:12.900Z")).toBe(false); // the answer never reached the writer
+  });
 });
 
 describe("owner-edit checks", () => {
@@ -201,4 +237,10 @@ test("only a refused nested sandbox proves that an outer one is there", () => {
   // What sandbox-exec returns inside and outside a Seatbelt sandbox, and where it does not exist.
   expect(refusedNesting({ exitCode: 71, stderr: "sandbox-exec: sandbox_apply: Operation not permitted\n" })).toBe(true);
   for (const probe of [{ exitCode: 0, stderr: "" }, { exitCode: 127, stderr: "sandbox-exec: command not found" }, { exitCode: 65, stderr: "sandbox-exec: invalid profile" }]) expect(refusedNesting(probe)).toBe(false);
+});
+
+test("Antigravity runs in its own sandbox and never skips its permission checks", () => {
+  const args = antigravityArgs("Go");
+  expect(args).toEqual(["agy", "--new-project", "--sandbox", "--model", "gemini-4-neon-high", "--print-timeout", "19m", "--output-format", "stream-json", "-p", "Go"]);
+  expect(args.join(" ")).not.toContain("skip-permissions");
 });
