@@ -271,6 +271,7 @@ None.
 | 2026-12-22 | R-1 | spec | `0e7ecfce16a18d5477c651e4107a7eac99ef99d0` | n/a | n/a | accepted by owner |
 | 2026-12-22 | R-2 | implementation | `830cadaeced345c6d34284ebab3329f2b13946ec` | gemini-4-neon-high | procedural | AC-03 met; AC-01 and AC-02 not verified; the owner chose this reviewer order for when Codex is out of allowance |
 | 2026-12-26 | R-3 | spec | `b877b62e74a7cd8851a834e0ebdcda7dbf2da6ef` | gpt-6.2-sol | procedural | Three should-fix findings; scoped to the change since R-1 |
+| 2027-01-02 | R-3 | spec | `c4d7a6adb0bcc150c551200f2bca1dd33e253786` | n/a | n/a | accepted by owner |
 
 ### R-1
 
