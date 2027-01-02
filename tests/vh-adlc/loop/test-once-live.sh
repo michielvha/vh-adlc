@@ -9,7 +9,8 @@
 # saved pass. Both transcripts, the report, the saved pass and the settings stay in the output folder.
 #
 # The sessions use the login of this host. They load the candidate's plugin and no settings of the user, and work in
-# the scratch repository in the auto permission mode. TEST_ONCE_MODEL names another model than the default.
+# the scratch repository in the auto permission mode. The installed plugin is another version than the candidate, and
+# both skills stop on that, so each prompt says that the owner runs the candidate on purpose. TEST_ONCE_MODEL names another model than the default.
 set -euo pipefail
 
 die() { printf 'test-once-live: %s\n' "$*" >&2; exit 2; }
@@ -170,12 +171,20 @@ session() {
   printf '%s: %s starts of the check so far, HEAD %s\n' "$name" "$(wc -l <"$starts" | tr -d ' ')" "$(git -C "$repo" rev-parse HEAD)" >>"$out/run.txt"
 }
 
+candidate="This session runs an unreleased vh-adlc plugin on purpose, from a folder. The installed plugin is another version, so the context
+command reports the plugin as stale. The owner knows that and wants you to continue with the version that runs."
+claimed=$(git -C "$repo" rev-parse HEAD)
 session implement "/vh-adlc:vh-adlc-implement docs/specs/greet-by-name.md
 
-You are in the feature's own worktree, and the owner hands its branch to you. Implement the last task, commit it, and finish with your report."
+You are in the feature's own worktree, and the owner hands its branch to you. Implement the last task, commit it, and finish with your report.
+
+$candidate"
+[[ $(git -C "$repo" rev-parse HEAD) != "$claimed" ]] || die "the implement session committed nothing; see $out/implement.report.md"
 session ship "/vh-adlc:vh-adlc-ship docs/specs/greet-by-name.md
 
-You are in the feature's own worktree, and the owner hands its branch to you. The owner asks for a part of ship only: go through Verify with the completion stage, change and push nothing, and then give your report of it. The implementation review, the gate and the delivery come later."
+You are in the feature's own worktree, and the owner hands its branch to you. The owner asks for a part of ship only: go through Verify with the completion stage, change and push nothing, and then give your report of it. The implementation review, the gate and the delivery come later.
+
+$candidate"
 
 cp "$repo/.vh-adlc/loop.yaml" "$out/loop.yaml"
 passes=("$repo"/.git/vh-adlc/passes/*.json)
