@@ -268,6 +268,7 @@ None.
 | 2027-01-02 | R-3 | implementation | `82eb32ed72faa521c81b2ed12d84708586c7ce5c` | gpt-6.2-sol | procedural | AC-05 and AC-06 met; AC-01 to AC-04 and AC-07 not met, on edge cases; three should-fix findings. Ran through Copilot. T6 holds the fixes |
 | 2027-01-02 | R-4 | implementation | `3b0e7c9dee5c4e98f2bb4af495e0cfb0f17c0655` | gpt-6.2-sol | procedural | AC-03 to AC-06 met; AC-01, AC-02 and AC-07 not met, on corner cases. Ran through Copilot. T7 holds the fixes |
 | 2027-01-02 | R-5 | implementation | `02a530f6f9b211a3248fbccb93e6a769590b17e7` | claude-opus-5-6 | procedural | vh-adlc-reviewer in a fresh context. All seven criteria met; four nits. F-01 to F-03 are issue #542, F-04 is applied in the commit that stores this review |
+| 2027-01-02 | R-2 | spec | `6010cf846aaba8f00180d3199a3c039910f46c95` | n/a | n/a | accepted by owner |
 
 ### R-1
 
