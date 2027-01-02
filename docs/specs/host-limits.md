@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2027-01-02; the tasks are planned."
+status: in-progress
+status_description: "Accepted by the owner on 2027-01-02; being built on feat/host-limits."
 issue: https://github.com/michielvha/vh-adlc/issues/531
+branch: feat/host-limits
 goal: "A host takes new work as long as it has room for it, by limits that follow its own disk, CPUs and memory."
 covers:
   - plugins/vh-adlc/scripts/host/capacity.sh
