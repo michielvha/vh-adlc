@@ -112,7 +112,8 @@ The live release-triggered lock workflow was not exercised. No other test files 
 
 After R-1:
 
-- F-01: fixed. The repository root is an assignment of its own, and the test covers every Git command in both modes.
+- F-01: fixed. The repository root is an assignment of its own, and the test makes `rev-parse`,
+  `merge-base`, `diff`, `ls-tree` and `show` fail in both modes. R-1 checked `ls-files` by hand.
 - F-02: fixed. A plugin is new only when the base has none of the three manifests. Otherwise the first one found gives the version to beat.
 - F-03 and F-04: declined by the orchestrator. Such manifests don't come about by accident here, and a review of the change sees them.
 
