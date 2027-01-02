@@ -325,7 +325,8 @@ of the rule, which is why it stands in AC-04.
 Each text task commits its test together with the text, after seeing the test fail without it. T2 makes the commit
 whose subject is the changelog entry in Design (AC-05).
 
-- [ ] T1 `tests/vh-adlc/public-guides/` - the trial script, its checks and their tests; `bun test tests/vh-adlc/public-guides` passes a sound run and rejects each failure the Test Plan names (AC-01, AC-02, AC-03)
+- [x] T1 `tests/vh-adlc/public-guides/` - the trial script, its checks and their tests; `bun test tests/vh-adlc/public-guides` passes a sound run and rejects each failure the Test Plan names (AC-01, AC-02, AC-03)
+      Evidence: `bun test tests/vh-adlc/public-guides`: 31 pass, one sound run accepted and every named failure rejected; the script refuses a wrong schema, a missing GNU `mv` and an uncommitted candidate; no model was called
 - [ ] T2 `plugins/vh-adlc/references/blog.md`, `tests/vh-adlc/blog.test.ts` - the diagram rule and the replaced sentence on the host's image capability, in the words of Design; the new cases in `bun test tests/vh-adlc/blog.test.ts` fail before the text and pass after it (AC-01, AC-02, AC-04, AC-05)
 - [ ] T3 `plugins/vh-adlc/references/blog.md`, `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `tests/vh-adlc/blog.test.ts` - the version rule, what the writer gives the editor and the owner, and the editor's checks; the new cases fail before the text and pass after it (AC-03, AC-04)
 - [ ] T4 `plugins/vh-adlc/references/lifecycle.md`, `plugins/vh-adlc/references/docs-impact.md`, `plugins/vh-adlc/references/diagram.md`, `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `tests/vh-adlc/blog.test.ts` - the pointers from each route and the reviewer's check; the new cases fail before the text and pass after it, and the rules stand in no file but `blog.md` (AC-04)
