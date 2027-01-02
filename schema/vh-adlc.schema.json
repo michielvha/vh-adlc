@@ -48,7 +48,8 @@
             "override",
             "rules_schema",
             "feature_root",
-            "local_format"
+            "local_format",
+            "conventions_repository"
           ],
           "additionalProperties": false,
           "properties": {
@@ -79,6 +80,10 @@
             },
             "local_format": {
               "type": "boolean"
+            },
+            "conventions_repository": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+/[a-z0-9._-]+$"
             }
           }
         }

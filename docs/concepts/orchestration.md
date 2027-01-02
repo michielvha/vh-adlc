@@ -84,8 +84,9 @@ Use vh-adlc-orchestrate to show the status of all hosts.
 | Editing the ledger and archiving finished sub-sessions | Restarting a stopped session, recreating a failed one |
 
 Your request to orchestrate grants exactly these writes: the ledger, dated comments recording your
-answers on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions
-under the close-out rules. It never writes a claimed feature document.
+answers on work-item issues, its own harm statements and handoffs in the ledger, the acceptance row of a feature document
+without a `branch` field for an acceptance you gave in the orchestrator's own session, and archiving the workstream's
+sub-sessions under the close-out rules. It never writes a claimed feature document.
 
 ## Admission
 
@@ -135,15 +136,23 @@ The orchestrator reads `status --hosts` before it starts new work and before it 
 
 The orchestrator checks the running-session limit before it tells a dependent session that its blocker cleared, and
 suspends that session instead when no slot is free. It reports sessions waiting on a permission prompt, without answering the
-prompt.
+prompt. A session that has stopped on an error, a limit or a sign-in counts as failed, so the suspensions below do not
+apply to it.
 
 A session that has finished its one operation, with a next step that needs nothing from you first, is
-suspended at once. Any other is suspended once it has had no runnable work for two passes or 24 hours,
+suspended at once. Any other that has not stopped is suspended once it has had no runnable work for two passes or 24 hours,
 unless your project sets another limit.
 A suspended session writes a handoff, and the orchestrator records it in the ledger and archives the
 session, keeping its worktree and branch. Once the host shows the session archived, any blocker has
 cleared and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its
 place in a resource queue.
+
+A worker that may write keeps its handoff file current from its ready message on, so a turn that ends without
+warning leaves the handoff behind. Each pass also reads the host's record of every live session. When one has
+stopped on an error, a usage or spend limit or an expired sign-in, the orchestrator records it in the ledger as a
+failed session, with the kind of stop and any reset time but without the host's message, and reports the stop to
+you once. It keeps its work item and is not suspended, and you decide how it goes on. Recreating it needs your
+approval.
 
 ## Automatic Goal continuation
 
@@ -167,6 +176,23 @@ stop, tells you at once, and leaves resuming to you.
 
 Every fact and link is verified before it is relayed. Your answers are recorded, dated, on the work
 item's issue, and the sub-session is pointed there.
+
+A message that delivers a result names the request, the exact commit or item it answers and every session
+already known to have the result, also by a separate message. The receiver passes it on only to a session not
+named there.
+
+A brief changes only by a message from the orchestrator that names the rule or scope it replaces and states the
+new one with its limits. Such a message changes coordination within the orchestrator's own grant. A wider scope
+or an exception to a rule needs your decision, which the session reads in the dated record and never takes from
+a quotation. A session that gets an instruction that neither its brief nor such a record covers holds that
+action, asks, and carries on with its other work.
+
+The session in which you give an acceptance records it. For a feature document without a `branch` field, which
+nobody has claimed, that can be the orchestrator: it commits the acceptance row with your words in the commit
+message and changes no status. A claimed feature is accepted in its own session. A relayed acceptance never lets
+a sub-session write that row, and the session that carries the feature on moves its status only on a passing
+gate. In a repository that reserves features, that session also needs your approval to take the reservation
+over.
 
 ## Plugin upgrades: suspend and resume
 
