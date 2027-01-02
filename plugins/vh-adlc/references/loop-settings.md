@@ -53,6 +53,14 @@ reviewer starts. If another fetch holds the lock on the ref, they try once more 
 An `origin` without a URL is refused the same way. Git's own rewriting of URLs (`url.<base>.insteadOf`) applies and counts as
 trusted local configuration.
 
+**The reviewer's program lives outside the repository.** The CLI starts in the files of the reviewed commit, so a script from
+the repository would be that commit's own version. `review` stays pending and starts nothing when `argv[0]` is a relative path
+with a slash, or when `argv[0]` or a word in another argument names a file the reviewed commit holds. An absolute path in the
+checkout and a link to such a file count too. Name a program on `PATH` or by an absolute path elsewhere.
+
+This check reads the `argv` and nothing else. It can't see a path that a shell command puts together, or files a program takes
+from its working directory by itself, as `make`, `npm run` and `python <directory>` do. Don't use those as a reviewer.
+
 | Field | Value |
 | --- | --- |
 | `schema_version` | Required integer `1` when the file exists. |
@@ -331,10 +339,11 @@ nothing and is named in the `reason`. The check reports a change; it does not pr
 | Entry | Compared | Left out |
 | --- | --- | --- |
 | `head`, `head_ref`, `refs`, `index`, `status`, `ignored`, `contents` | The worktree's files, index, `HEAD` and branch | `review_scratch`; other branches, tags, stashes and worktrees |
-| `configuration` | The values of the local and worktree Git configuration, included files counted, and `info/exclude` | `branch.*`, which another session's push or new branch writes; comments; the user's and the system's configuration |
+| `configuration` | The values of the local and worktree Git configuration, included files counted, `info/exclude` and `info/attributes` | `branch.*`, which another session's push or new branch writes; comments; the user's and the system's configuration |
 | `hooks` | Names, modes and contents in the hooks directory in effect for the worktree, which `core.hooksPath` can name | Other hooks directories; files a hook calls elsewhere |
 
-`configuration` and `hooks` need plugin 0.999.0. No configured value is printed. A review on the host has no such check. The
+`configuration` and `hooks` need plugin 0.999.0. They are compared first, and a difference there is reported alone. A
+configuration that Git can no longer read counts as changed. No configured value is printed. A review on the host has no such check. The
 private clone of an implementation review is compared too, with all its refs but without these two entries, because it is thrown away.
 
 ## Instruction freshness

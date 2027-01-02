@@ -249,7 +249,7 @@ Going back to an older plugin restores the former source; nothing has to be conv
 - [x] T13 `tests/vh-adlc/loop/cli.test.ts`, `plugins/vh-adlc/scripts/loop/review-route.ts` - a command route whose program or argument names a file of the reviewed commit stays pending and starts nothing, with and without an origin (R-3 F-01); the new cases fail before the change (AC-01)
 - [x] T14 `tests/vh-adlc/loop/review-route.test.ts`, `plugins/vh-adlc/scripts/loop/review-route.ts` - configuration and hooks are compared before the worktree's files, a configuration Git can't read counts as changed (R-3 F-02), and `info/attributes` is compared (R-3 F-04); the new cases fail before the change (AC-04)
 - [x] T15 `plugins/vh-adlc/scripts/loop/reviewer-policy.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - one list says which roles are reviewer roles (R-3 F-05); `cli.test.ts` passes unchanged (AC-01)
-- [ ] T16 `plugins/vh-adlc/references/loop-settings.md`, `docs/user-guides/configuring-a-repository.md`, `docs/reference/compatibility.md` - the reviewer's program lives outside the repository, and what the check covers; `check.test.ts` passes (AC-05)
+- [x] T16 `plugins/vh-adlc/references/loop-settings.md`, `docs/user-guides/configuring-a-repository.md`, `docs/reference/compatibility.md` - the reviewer's program lives outside the repository, and what the check covers; `check.test.ts` passes (AC-05)
 - [ ] T17 `docs/specs/reviewer-settings-source.md`, `docs/specs/shared-development-loop.md` - the revised Design text and the corrected sentence on the per-user file (R-3 F-03), each in a commit of its own that waits for the owner's acceptance (AC-05)
 
 ## Open Questions

@@ -326,11 +326,13 @@ From 0.70.0 the gate paths also cover agent configuration, Git hooks and attribu
 submodules, so a contract-verified PR that touches one needs the owner. That includes a bot's submodule update.
 
 Plugin 0.999.0 takes the reviewer roles and `review_scratch` from the default branch instead of the reviewed commit or the working
-tree. No settings field changes. Two things break, and each needs an action from you:
+tree. No settings field changes. Three things break, and each needs an action from you:
 
 - A reviewer that exists only on an unmerged branch is no longer used. Merge the reviewer settings first.
 - In a repository with a remote named `origin`, every review needs access to it, a review on the host included. Restore the
   connection and run the review again. A repository without that remote uses its local default branch and says so in the output.
+- A command route whose `argv` names a file of the reviewed commit, such as a wrapper script in the repository, stays pending.
+  Move the script outside the repository and name it by its absolute path or through `PATH`.
 
 A command-route review now also stays pending when the repository's local Git configuration or a hook in effect changed while it
 ran. An older plugin reads the reviewer from its former source again; nothing has to be converted. See the

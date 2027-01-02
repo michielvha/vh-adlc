@@ -317,6 +317,8 @@ roles:
   review stays pending, also for a reviewer on the host: restore the connection and run the review again.
 - A repository without such a remote uses its local `main` or `master`, and the output says so. Whoever can commit to that
   branch can change the reviewer. If it has both or neither, tell the agent the name of the default branch.
+- Keep the reviewer's program and its scripts outside the repository. The reviewer starts in the files of the commit under
+  review, so that commit could change a script kept there. A route whose `argv` names a file of the commit stays pending.
 - `argv` must contain `{prompt}` or `{prompt_file}`; prefer `{prompt_file}`, since a large re-review
   prompt can pass Linux's 128 KiB argument limit.
 - `model_attestation: codex-session` reads the served model from Codex's session log and needs `--json`.
