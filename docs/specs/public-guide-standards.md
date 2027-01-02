@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised after advisory reviews R-1 and R-2; waits for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2027-01-02 at 3cfd5948; tasks T1 to T7 follow."
 issue: https://github.com/michielvha/vh-adlc/issues/518
 goal: "New diagrams in public guides and articles are draw.io diagrams with icons and outlines, and published examples show versions that were looked up on the day they were handed over."
 covers:
