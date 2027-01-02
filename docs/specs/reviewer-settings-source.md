@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Written on 2026-12-23. Revised after advisory review R-1. The owner answered the one open question on 2026-12-23. Waits for acceptance of this text."
+status: planned
+status_description: "Accepted by the owner on 2027-01-02 at 272d3026 after advisory review R-1. Tasks are planned. Spec and code stay on a local branch until the owner asks to ship."
 issue: null
 goal: "The default branch decides who reviews a commit, and a command-route review confirms that the owning repository's Git configuration and hooks did not change while it ran."
 covers:
@@ -232,7 +232,13 @@ Going back to an older plugin restores the former source; nothing has to be conv
 
 ## Tasks
 
-None yet. They follow acceptance.
+- [ ] T1 `tests/vh-adlc/loop/cli.test.ts` - the three tables of cases for the source of the reviewer, its failures and a repository without origin; they fail because `route` reads the working tree and `review` the reviewed commit (AC-01, AC-02, AC-03)
+- [ ] T2 `plugins/vh-adlc/scripts/loop/freshness.ts` - the fetch of one branch of origin becomes a function of its own that needs no common ancestor, and `fetchTip` calls it; `context-freshness.test.ts` passes unchanged (AC-01, AC-02)
+- [ ] T3 `plugins/vh-adlc/scripts/loop/reviewer-policy.ts`, `plugins/vh-adlc/scripts/loop/cli.ts` - the default branch is found as Design says and gives the reviewer roles and `review_scratch` to `route`, resume included, and to `review`; T1 passes (AC-01, AC-02, AC-03)
+- [ ] T4 `tests/vh-adlc/loop/review-route.test.ts` - the table of changed configuration and hooks, and the sibling worktree that creates a branch and a tag and pushes; the changed cases fail because neither is compared (AC-04)
+- [ ] T5 `plugins/vh-adlc/scripts/loop/review-route.ts` - the `configuration` and `hooks` entries of the owning worktree; T4 passes, and each case fails again with its part taken out (AC-04)
+- [ ] T6 `docs/specs/shared-development-loop.md`, `docs/specs/macos-review-boundary.md` - the sentences and notes Design gives, word for word; `vh-adlc lint` and `review check` pass on both (AC-05)
+- [ ] T7 `plugins/vh-adlc/references/loop-settings.md`, `plugins/vh-adlc/references/review-protocol.md`, `docs/reference/agents-and-roles.md`, `docs/reference/compatibility.md`, `docs/user-guides/configuring-a-repository.md` - the source, the three defaults with their cost, the two operator actions, what the check covers and leaves out, and the caller's rules for `pending` and a changed route; `check.test.ts` passes (AC-02, AC-05)
 
 ## Open Questions
 
@@ -243,6 +249,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-23 | R-1 | spec | `5ba25e44ae63fa71561dc4224e04517007610fa1` | gpt-6.2-sol | procedural | Advisory pass through Copilot: 11 should-fix, all handled in the revision |
+| 2027-01-02 | R-1 | spec | `272d30264694d4de213e05ca77f3e58e54217a7e` | n/a | n/a | accepted by owner |
 
 ### R-1
 
