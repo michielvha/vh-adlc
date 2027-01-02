@@ -443,7 +443,7 @@ None.
 | 2026-12-29 | R-2 | spec | `c9f5b44a` | gpt-6.2-sol | procedural | 5 should-fix; same route as R-1, limited to the changes. All applied; F-04 except a live typo case, which stays a text check. No third review |
 | 2027-01-02 | R-2 | spec | `ae05e79c` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-2 | spec | `82ee3fe8` | n/a | n/a | accepted by owner |
-| 2027-01-02 | R-3 | implementation | `58c5d6c2` | gpt-6.2-sol | procedural | AC-07 not met, AC-01 to AC-06 not verified, 2 should-fix; same route as R-1, no live case ran. F-02 and the gaps in the criterion records fixed in T13. F-01 changes accepted text and waits for the owner |
+| 2027-01-02 | R-3 | implementation | `58c5d6c2` | gpt-6.2-sol | procedural | AC-07 not met, AC-01 to AC-06 not verified, 2 should-fix; same route as R-1, no live case ran. F-02 and the gaps in the criterion records fixed in T13. F-01 changes accepted text and waits for the owner. Stored with one change: the heading mark before `CHECKS RUN` is left out, because it would end this section, so `review check` reports a difference |
 
 ### R-1
 
@@ -621,7 +621,7 @@ WHERE: `references/lifecycle.md:73` and `references/authority.md:33,74-88`
 EVIDENCE: The plain merge route has no step to resolve `context` or stop if the guide policy is unknown, although the guide guard depends on what `context` prints. Its exhaustive list of approvals also omits the retained guide sign-off. A fresh session can miss the opt-in, or ask for a second approval after release even though the owner already granted it.
 PROPOSAL: Make the shared merge entry resolve the current guide policy before acting, and include retained guide approval in that route with the same release and content checks.
 
-## CHECKS RUN
+CHECKS RUN
 
 - `bun test tests/vh-adlc/feature-guide.test.ts tests/vh-adlc/blog.test.ts tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/blog/docs-mode.test.ts tests/vh-adlc/scenario-plan.test.ts tests/vh-adlc/public-guides/grade.test.ts` → 215 passed, 6 failed. All six failed at `git config maintenance.auto false` in bare-fixture setup with `fatal: not in a git directory`, before exercising the GitHub stand-in.
 - `bun test tests/vh-adlc/loop/cli.test.ts --test-name-pattern 'feature guide setting'` → 1 passed, 4 failed at the same bare-fixture setup step, before exercising context or command dispatch.
