@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { Checkout, worktrees } from "../branches/branches";
+import { noteCheckout } from "./auto-clean";
 import { markBranch, markTree, ownsBranch, ownsTree } from "./mark";
 import { written } from "./saved";
 import { alone, items, lockReason, ownWork, readItem, valid, withScripts, writeItem, type Chat, type Context, type Ending, type Item } from "./item";
@@ -26,6 +27,7 @@ export function start(c: Context, o: StartOptions): Item {
     if (item.purpose !== o.purpose.trim()) throw new Error(`item "${o.name}" exists already, for: ${item.purpose}`);
     if (item.ended || item.into) throw new Error(`item "${o.name}" is ending already`);
     if (o.here === undefined && item.branch !== (o.branch ?? o.name)) throw new Error(`item "${o.name}" exists already, with branch ${item.branch}`);
+    noteCheckout(c, item.repo);
     const path = item.worktree!, tree = worktrees(checkout).find(t => t.path === path), stranger = (what: string) => new Error(`${what} is not the one this item made: look at it, and use another name`);
     let fresh = false;
     if (!tree) {
