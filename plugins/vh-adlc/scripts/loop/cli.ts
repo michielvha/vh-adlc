@@ -11,7 +11,7 @@
 //   bun scripts/loop/cli.ts claim    --repo <dir> --document <doc> --feature-branch <b> --default-branch <b> --status-description <text>
 //                                    --message <text> [--owned <branch>[,<branch>...]] [--client codex|claude|antigravity] [--no-push true]
 //   bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <sha> --kind spec|implementation
-//                                  --docs-revision <sha> --binary <path> --plugin-pin <pin> [--timeout-ms <n>]
+//                                  --docs-revision <sha> --binary <path> --plugin-pin <pin> [--default-branch <b>] [--timeout-ms <n>]
 //   bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <sha>
 //
 // `route` prints the role and route an operation runs on. `review` runs a reviewer role's command
@@ -69,7 +69,7 @@ export function reviewPrompt(input: { repository: string; document: string; comm
 - vhco-pro/docs revision: ${input.docsRevision}
 - vh-adlc binary: ${input.binary}
 - Plugin pin: ${input.pluginPin}
-${scopeLines(input.scope)}${input.recheck ? `- Re-check: ${input.recheck.criteria.join(", ")}, changed since ${input.recheck.since}\n` : ""}
+${context ? `- Feature guide setting: ${context.feature_guide}\n` : ""}${scopeLines(input.scope)}${input.recheck ? `- Re-check: ${input.recheck.criteria.join(", ")}, changed since ${input.recheck.since}\n` : ""}
 ${context && context.read.length ? `Repository instructions to check the document against: ${context.read.join(", ")}
 ` : ""}${context && context.lenses.length ? `Declared lenses, each a check whose failure is a finding at the given severity:
 ${context.lensText}
@@ -82,6 +82,15 @@ Read the document itself, or in a repeated review its diff, with a command that 
 This dispatch asks for a TARGET line: after the MODEL line, give \`TARGET: ${input.commit}\` with the exact commit you
 reviewed, then the records.
 ${limitLines(input.scope)}`;
+}
+
+/**
+ * The feature_guide value `context` prints, which the spec's author followed. It is information for the
+ * reviewer, not review policy, so the default branch's tip may decide it. Undefined when the checkout's
+ * settings cannot be read; the reviewed commit's own value then applies.
+ */
+function printedFeatureGuide(repo: string, defaultBranch?: string): LoopContext["feature_guide"] | undefined {
+  try { return contextReport(loadLoopSettings(repo), defaultBranch).feature_guide; } catch { return undefined; }
 }
 
 /** The accepted limits a spec review does not raise again; an empty list says so. */
@@ -265,7 +274,7 @@ export async function main(argv: string[]): Promise<number> {
     const prompt = reviewPrompt({ repository: kind === "spec" ? "the current directory, a read-only export of the commit" : "the current directory, a private clone of the reviewed commit",
       document, commit, kind, docsRevision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin"),
       ...(kind === "spec" ? { scope: reviewScope(repo, document, commit) } : {}),
-      recheck }, loopContext(policy));
+      recheck }, { ...loopContext(policy), feature_guide: printedFeatureGuide(repo, options["default-branch"]) ?? policy.feature_guide });
     const cancellation = new AbortController();
     const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
     const cancel = (signal: typeof signals[number]) => cancellation.abort(signal);

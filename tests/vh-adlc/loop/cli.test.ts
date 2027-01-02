@@ -94,6 +94,38 @@ describe("the feature guide setting", () => {
     const { root } = cloned({ ".vh-adlc/loop.yaml": yaml() }, { ".vh-adlc/loop.yaml": yaml("required") });
     expect(cli("context", "--repo", root, "--default-branch", "main").json.feature_guide).toBe("required");
   });
+
+  /** A command route whose reviewer returns the dispatch line that states the setting. */
+  function echoing() {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-guide-stub-"))), stub = join(dir, "reviewer.sh");
+    made.push(dir);
+    writeFileSync(stub, `#!/bin/bash\ncommit=$(grep -o 'Commit: [0-9a-f]*' <<<"$1" | cut -d' ' -f2)\nprintf 'MODEL: m\\nTARGET: %s\\n\\nFINDING: F-01\\nKIND: factual\\nSEVERITY: nit\\nWHERE: Scope\\nEVIDENCE: %s\\nPROPOSAL: none\\n' "$commit" "$(grep '^- Feature guide setting: ' <<<"$1")"\n`);
+    chmodSync(stub, 0o700);
+    return (value?: string) => `${yaml(value)}roles:\n  spec_reviewer:\n    route: command\n    model: m\n    argv: [${stub}, "{prompt}"]\n`;
+  }
+  const reviewed = (root: string, commit: string) => cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
+    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", "--default-branch", "main");
+
+  test("a command review states the value, also when only the default branch's tip has the field (AC-02)", () => {
+    const settings = echoing();
+    for (const [local, tip, value] of [[settings(), undefined, "none"], [settings("required"), undefined, "required"], [settings(), settings("required"), "required"]] as const) {
+      const { root, commit } = cloned({ ".vh-adlc/loop.yaml": local }, tip && { ".vh-adlc/loop.yaml": tip });
+      const run = reviewed(root, commit);
+      expect(run.json.records, run.stderr + JSON.stringify(run.json)).toContain(`EVIDENCE: - Feature guide setting: ${value}\n`);
+    }
+  });
+
+  test("a command review without a reachable default branch states the reviewed commit's value (AC-02)", () => {
+    const { root, origin, commit } = cloned({ ".vh-adlc/loop.yaml": echoing()("required") });
+    rmSync(origin, { recursive: true, force: true });
+    const run = reviewed(root, commit);
+    expect(run.json.records, run.stderr + JSON.stringify(run.json)).toContain("EVIDENCE: - Feature guide setting: required\n");
+  });
+
+  test("the review protocol makes a host dispatch state the value context printed (AC-02)", () => {
+    const protocol = readFileSync(join(import.meta.dir, "../../../plugins/vh-adlc/references/review-protocol.md"), "utf8").replace(/\s+/g, " ");
+    expect(protocol).toContain("the `feature_guide` value that `cli.ts context` printed, as `Feature guide setting: <value>`");
+  });
 });
 
 describe("review", () => {
