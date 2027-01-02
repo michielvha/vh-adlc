@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "T12 to T14 built; review R-6 found AC-05 not met on stale workers that have stopped, which waits for the owner."
+status: complete
+status_description: "Built; R-6 met five criteria, and AC-05 is a residual on #524. The PR waits for the owner's merge."
 issue: null
 branch: feat/orchestration-relay-and-stop-rules
 goal: "An orchestrator's workstream no longer loses turns to a forwarded result the receiver already had, a message that contradicts a brief, a session stopped by a limit that nobody reports, or an acceptance nobody is sure who records."
@@ -270,6 +270,7 @@ operator action is needed. Reverting the commits restores the old wording.
       orchestrating sessions states the exception and the row Design gives it, and neither page contradicts
       the reference on them.
       Evidence: R-6 at `53103068`: not met. Both pages have the four points, the exception and the row, but their plugin upgrade passages suspend every stale worker, a stopped one included.
+      Residual: https://github.com/michielvha/vh-adlc/issues/524
 - [x] AC-06: The three plugin manifests carry the same version, and it is above the version on the default
       branch before this change.
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` at `ba530832`, 135 pass: the equal-manifest and version-above-main cases, at 0.68.0 over 0.67.0.
