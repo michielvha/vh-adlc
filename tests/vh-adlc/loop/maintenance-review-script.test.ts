@@ -17,12 +17,12 @@ function run(records: string) {
   for (const path of [bin, home]) mkdirSync(path);
   const codex = join(bin, "codex");
   writeFileSync(codex, `#!${process.execPath}
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 if (process.argv.includes("--version")) { console.log("codex-cli stand-in"); process.exit(0); }
-const thread = crypto.randomUUID(), commit = Bun.spawnSync(["git", "rev-parse", "HEAD"]).stdout.toString().trim();
+const record = "docs/internal/maintenance/greeting.md", thread = crypto.randomUUID(), commit = Bun.spawnSync(["git", "rev-parse", "HEAD"]).stdout.toString().trim();
 mkdirSync(process.env.CODEX_HOME + "/sessions", { recursive: true });
 writeFileSync(process.env.CODEX_HOME + "/sessions/rollout-x-" + thread + ".jsonl", JSON.stringify({ type: "turn_context", payload: { model: "gpt-6.2-sol" } }) + "\\n");
-for (const event of [{ type: "thread.started", thread_id: thread }, { type: "item.completed", item: { type: "command_execution", aggregated_output: "x" } },
+for (const event of [{ type: "thread.started", thread_id: thread }, { type: "item.completed", item: { type: "command_execution", command: "cat " + record, exit_code: 0, aggregated_output: readFileSync(record, "utf8") } },
   { type: "item.completed", item: { type: "agent_message", text: "MODEL: gpt-6.2-sol\\nTARGET: " + commit + "\\n\\n" + ${JSON.stringify(records)} } }]) console.log(JSON.stringify(event));
 `);
   chmodSync(codex, 0o700);

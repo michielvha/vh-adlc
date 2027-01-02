@@ -98,12 +98,13 @@ export function maintenancePrompt(input: { record: string; commit: string; outco
 - Maintenance record: ${input.record}
 - Commit: ${input.commit}
 - Authorized outcome: ${input.outcome}
-- vhco-pro/docs revision: ${input.docsRevision}
-- Verified page cache for that revision: ${docsCache(input.docsRevision)}
+- Conventions source: ${sourceName(input.docsRevision)}
+- Verified page cache for that source: ${docsCache(input.docsRevision)}
 - Framework references, with the maintenance procedure in lifecycle.md: ${references}
 ${context.read.length ? `- Repository instructions: ${context.read.join(", ")}\n` : ""}
 The dispatcher read every page the repository routes you to in that cache just before starting you. Reply \`PAGE NOT CACHED: <page>\` only after
 your own command to read that page's exact path failed in this review; the dispatcher checks the claim.
+Read the maintenance record itself with a command that prints it.
 
 This dispatch asks for a TARGET line: after the MODEL line, give \`TARGET: ${input.commit}\` with the exact commit you
 reviewed, then the records.

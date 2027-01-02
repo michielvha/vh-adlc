@@ -6,6 +6,7 @@ import { pagesStub, pathWithYamlReader } from "./pages-stub";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { mentionedFile } from "../../../plugins/vh-adlc/scripts/loop/review-route";
+import { sourceName } from "../../../plugins/vh-adlc/scripts/loop/pages";
 import { loadLoopSettings } from "../../../plugins/vh-adlc/scripts/loop/settings";
 import { markedProcesses, OWNER_MARKER_VARIABLE } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 
@@ -370,7 +371,8 @@ describe("the default branch decides who reviews", () => {
   // Four places hold settings that differ in every field. Only `settled`, on the branch origin names now, may choose.
   const HOLDERS = ["settled", "former", "commit", "tree"] as const;
   type Holder = typeof HOLDERS[number];
-  const KINDS = [["spec", "spec review", "spec_reviewer"], ["implementation", "review", "implementation_reviewer"]] as const;
+  const KINDS = [["spec", "spec review", "spec_reviewer"], ["implementation", "review", "implementation_reviewer"],
+    ["maintenance", "maintenance review", "maintenance_reviewer"]] as const;
 
   /**
    * One stub CLI for each holder. It saves what it was started with, then runs `act` and answers as `model`, when those files exist.
@@ -437,7 +439,7 @@ ${name === attested ? "    model_attestation: codex-session\n" : ""}`).join("")}
   const outcome = ({ code, json }: ReturnType<typeof cliWith>) => ({ code, json });
   const route = (root: string, operation: string, flags: string[] = [], env = {}) => outcome(cliWith(env, "route", "--repo", root, "--operation", ...operation.split("/").flatMap((part, i) => i ? ["--continues", part] : [part]), ...flags));
   const review = (root: string, commit: string, kind: string, flags: string[] = [], env = {}) => outcome(cliWith({ ...STUB.env, ...env }, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", kind,
-    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", ...flags));
+    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", ...(kind === "maintenance" ? ["--outcome", "Fix it."] : []), ...flags));
 
   describe.each(KINDS)("for the %s review", (kind, operation, role) => {
     test.each([["an ordinary clone", {}], ["a shallow clone", { shallow: true }], ["a commit without common history", { unrelated: true }], ["a command route only on the default branch", { commit: undefined }]] as const)("in %s", (_, options) => {
@@ -447,7 +449,7 @@ ${name === attested ? "    model_attestation: codex-session\n" : ""}`).join("")}
       expect(review(root, commit, kind)).toMatchObject({ code: 0, json: { role, status: "ready", model: "gpt-settled", target: commit } });
       expect(stubs.started()).toEqual(["settled"]);
       expect(readFileSync(join(stubs.dir, "settled.args"), "utf8")).toBe("settled-argument\ngpt-settled\n");
-      const prompt = readFileSync(join(stubs.dir, "settled.prompt"), "utf8"), own = "commit" in options ? [] : ["commit-rules.md", "commit-procedure.md", "commit-lens"];
+      const prompt = readFileSync(join(stubs.dir, "settled.prompt"), "utf8"), own = "commit" in options ? [] : ["commit-rules.md", "commit-procedure.md", ...(kind === "maintenance" ? [] : ["commit-lens"])];
       expect([...new Set(prompt.match(/\b(?:settled|former|commit|tree)-(?:rules\.md|procedure\.md|lens)/g) ?? [])].sort()).toEqual([...own].sort());
     });
 
@@ -601,13 +603,13 @@ ${name === attested ? "    model_attestation: codex-session\n" : ""}`).join("")}
       const { root, commit, ran } = wrapped((_root, dir) => [join(dir, "outside.sh"), "{prompt}", join(dir, "elsewhere/tools/r.sh"), "docs", "tools/r-notes", "MY-AGENTS.md", "{export_dir}", "tools/absent.sh", join(dir, "checkout/untracked.sh")]);
       writeFileSync(join(root, "untracked.sh"), "");
       for (const [kind] of KINDS) expect(review(root, commit, kind)).toMatchObject({ code: 0, json: { status: "ready" } });
-      expect(readFileSync(ran, "utf8")).toBe("outside.sh\noutside.sh\n");
+      expect(readFileSync(ran, "utf8")).toBe("outside.sh\n".repeat(KINDS.length));
     });
   });
 
   test("this repository's own reviewer routes name none of its files", () => {
     const own = resolve(import.meta.dir, "../../.."), files = git(own, "ls-files").split("\n"), { roles } = loadLoopSettings(own, { overridePath: null });
-    for (const [, , role] of KINDS) expect([role, roles[role].route, mentionedFile(roles[role].argv!, files)]).toEqual([role, "command", undefined]);
+    for (const role of ["spec_reviewer", "implementation_reviewer"] as const) expect([role, roles[role].route, mentionedFile(roles[role].argv!, files)]).toEqual([role, "command", undefined]);
   });
 
   test("a reviewer that moved to the host after the route was read starts nothing", () => {
@@ -822,7 +824,8 @@ describe("maintenance review", () => {
 
   test("prints the host route and starts nothing when only the implementation reviewer has a command route", () => {
     const { root, commit, seen } = setup(command("implementation_reviewer"));
-    expect(review(root, commit)).toEqual({ code: 0, json: { status: "host", role: "maintenance_reviewer", route: "host" } });
+    const { code, json } = review(root, commit);
+    expect({ code, json }).toEqual({ code: 0, json: { status: "host", role: "maintenance_reviewer", route: "host", reviewer_settings: LOCAL_MAIN } });
     expect(existsSync(seen)).toBe(false);
   });
   test("gives the configured CLI the maintenance instructions and each dispatch value, and nothing for feature reviews", () => {
@@ -830,7 +833,7 @@ describe("maintenance review", () => {
     expect(review(root, commit, "--outcome", "Fix the greeting.").json).toMatchObject({ role: "maintenance_reviewer", status: "ready", target: commit, records: "NO FINDINGS\n" });
     const prompt = readFileSync(seen, "utf8"), references = resolve(import.meta.dir, "../../../plugins/vh-adlc/references");
     expect(prompt).toContain(readFileSync(join(references, "maintenance-review.md"), "utf8").trim());
-    for (const value of [`Maintenance record: ${RECORD}`, `Commit: ${commit}`, "Authorized outcome: Fix the greeting.", "docs revision: abc", references, `TARGET: ${commit}`, "PAGE NOT CACHED: <page>", "AGENTS.md"])
+    for (const value of [`Maintenance record: ${RECORD}`, `Commit: ${commit}`, "Authorized outcome: Fix the greeting.", `Conventions source: ${sourceName("abc")}`, references, `TARGET: ${commit}`, "PAGE NOT CACHED: <page>", "AGENTS.md"])
       expect(prompt).toContain(value);
     for (const other of ["# vh-adlc reviewer", "spec-lens", "- Scope:", "- Review kind:"]) expect(prompt).not.toContain(other);
   });
