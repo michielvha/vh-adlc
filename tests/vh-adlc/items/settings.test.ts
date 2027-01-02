@@ -26,7 +26,8 @@ test("a full file is read and anything unknown or unsafe is refused by name", ()
   f = fixture();
   put("schema_version: 1\nworktrees: ../trees\ndisposable: [node_modules/]\nscripts: [scripts/db.sh]\nresources:\n  database:\n    create: sh scripts/db.sh create\n    remove: sh scripts/db.sh remove\n");
   git(f.work, "push", "-q", "origin", "main");
-  expect(read()).toMatchObject({ worktrees: "../trees", max_running: 3, disposable: ["node_modules/"], resources: { database: { remove: "sh scripts/db.sh remove" } } });
+  expect(read()).toMatchObject({ worktrees: "../trees", disposable: ["node_modules/"], resources: { database: { remove: "sh scripts/db.sh remove" } } });
+  expect(read()!.max_running).toBeUndefined();
   for (const [text, word] of [["schema_version: 2\n", "schema_version"], ["schema_version: 1\nextra: 1\n", "extra"], ["schema_version: 1\nmax_running: 0\n", "max_running"], ["schema_version: 1\nresources: {db: {create: x}}\n", "remove"], ["schema_version: 1\nscripts: [../x]\n", "scripts"], ["schema_version: 1\ndisposable: [\"\"]\n", "disposable"]]) {
     put(text!); git(f.work, "push", "-q", "origin", "main"); expect(read).toThrow(word!);
   }

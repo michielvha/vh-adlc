@@ -97,8 +97,10 @@ Before starting any work, the orchestrator checks:
 2. **Gates.** If the next gate the work reaches is blocked for everyone, it waits.
 3. **Exclusive resources.** One heavy job at a time on each.
 
-The `start` command checks the rest, and refuses when the host has no room or when `max_running` items of this orchestrator
-already have a running chat. Nothing overrides that, not even an urgent request from you.
+The `start` command checks the rest, and refuses when the host has no room or when this orchestrator has as many
+items with a running chat as it may have there. That number follows the CPUs and memory of the host, unless
+[the repository or the host names one](../user-guides/configuring-a-repository.md#how-many-items-run-at-once).
+Nothing overrides that, not even an urgent request from you.
 
 For each admitted work item the orchestrator uses an independent host worker session. It uses owner-visible sessions where supported and groups the workers by workstream where the host supports and permits grouping. The ledger records the actual session identity and owned worktree, and the worker verifies its checkout before it can change assigned work. A Goal continues the orchestrator's coordination. If visibility or grouping is unavailable the orchestrator reports that limitation; if independent workers are unavailable the work stays queued.
 
