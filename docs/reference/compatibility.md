@@ -332,6 +332,7 @@ tree. No settings field changes. Three things break, and each needs an action fr
 - In a repository with a remote named `origin`, every review needs access to it, a review on the host included. Restore the
   connection and run the review again. A repository without that remote uses its local default branch and says so in the output.
 - A command route whose `argv` names a file of the reviewed commit, such as a wrapper script in the repository, stays pending.
+  Instruction text in `argv` counts too.
   Move the script outside the repository and name it by its absolute path or through `PATH`.
 
 A command-route review now also stays pending when the repository's local Git configuration or a hook in effect changed while it

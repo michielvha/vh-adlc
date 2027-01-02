@@ -53,13 +53,14 @@ reviewer starts. If another fetch holds the lock on the ref, they try once more 
 An `origin` without a URL is refused the same way. Git's own rewriting of URLs (`url.<base>.insteadOf`) applies and counts as
 trusted local configuration.
 
-**The reviewer's program lives outside the repository.** The CLI starts in the files of the reviewed commit, so a script from
-the repository would be that commit's own version. `review` stays pending and starts nothing when `argv[0]` is a relative path
-with a slash, or when `argv[0]` or a word in another argument names a file the reviewed commit holds. An absolute path in the
-checkout and a link to such a file count too. Name a program on `PATH` or by an absolute path elsewhere.
+**The reviewer's program, and everything it loads, must lie outside the repository.** The CLI starts in the files of the
+reviewed commit, so a script from the repository would be that commit's own version. Whoever writes the route on the default
+branch has to see to this. What `vh-adlc` guarantees is that the branch under review can't change the route.
 
-This check reads the `argv` and nothing else. It can't see a path that a shell command puts together, or files a program takes
-from its working directory by itself, as `make`, `npm run` and `python <directory>` do. Don't use those as a reviewer.
+`review` catches common mistakes: it stays pending and starts nothing when `argv[0]` is a relative path with a slash, when the
+program or a whole argument leads to a file the reviewed commit holds, or when an argument contains the path of such a file as
+text. In a path with a slash the extension may be missing. So instruction text in `argv` may not name a repository file either.
+This check proves nothing: a command can reach a file in many ways that its arguments don't show.
 
 | Field | Value |
 | --- | --- |
