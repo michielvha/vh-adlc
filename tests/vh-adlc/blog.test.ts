@@ -864,13 +864,27 @@ describe("edits made during the run (blog-image-gaps-and-owner-edits AC-02)", ()
   test("every save is compared with the version the pending changes are based on", () => {
     expect(rule()).toContain("For each article, social draft and asset, keep the version your pending changes are based on, in context or under the system temporary directory.");
     expect(rule()).toContain("Rereading the file does not replace that version;");
-    expect(rule()).toContain("Right before every save, compare the file on disk with it. A file that appeared or disappeared has changed too.");
+    expect(rule()).toContain("A file that appeared or disappeared has changed too.");
     expect(rule()).toContain("Change an existing text file with small in-place edits, never by writing back a whole kept copy.");
+  });
+
+  test("an image is compared before a repair that describes it is saved", () => {
+    expect(rule()).toContain("Right before every save, compare the file on disk with it. Before saving a repair that describes an image, compare that image too.");
+  });
+
+  test("a repair that depends on something the other edit replaced stays open, without a version of the writer's own", () => {
+    expect(rule()).toContain("A repair that depends on something the other edit replaced no longer fits: leave it `open` as the editor wrote it, and write no version of your own.");
+    expect(rule()).toContain("When an image was replaced, that includes the repairs to its caption and alt text.");
+  });
+
+  test("the handoff gives each repair one status and names wording nobody reviewed", () => {
+    expect(rule()).toContain("Each repair is either `applied` or `open`, never both. Quote as unreviewed any wording you added that the editor neither saw nor proposed.");
   });
 
   test("a changed file is reread, its new passages stay, and a second change stops the saves", () => {
     expect(rule()).toContain("When the file changed, do not save. Reread it and base your pending changes on that version;");
-    expect(rule()).toContain("Leave every passage and asset the other edit touched as it is, apply only the repairs that still fit elsewhere, and leave the rest `open`. Never recreate a deleted file. Compare again before saving.");
+    expect(rule()).toContain("Leave every passage and asset the other edit touched as it is, apply only the repairs that still fit elsewhere, and leave the rest `open`.");
+    expect(rule()).toContain("Never recreate a deleted file. Compare again before saving.");
     expect(rule()).toContain("If the file changed a second time, stop saving to it and leave its repairs `open`.");
   });
 
