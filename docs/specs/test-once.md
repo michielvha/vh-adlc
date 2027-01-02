@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Being specified; reviews R-1 and R-2 are applied, the last cuts are unreviewed, and the owner's four choices are folded in."
+status: planned
+status_description: "Accepted by the owner and planned in eleven tasks; the build starts after host limits."
 issue: https://github.com/michielvha/vh-adlc/issues/527
 goal: "On one clone and its worktrees, a declared check that passed on the same inputs is answered from that pass and not run again."
 covers:
@@ -364,7 +364,20 @@ Each check counts its own starts in a file outside the repository, so a test see
 
 ## Tasks
 
-None yet; written once the document is planned.
+In T1 to T7 the tests are written first and seen failing, and go into the same commit as the change that makes them pass.
+Every new test of a run counts the starts of its check, as the Test Plan says.
+
+- [ ] T1 `plugins/vh-adlc/scripts/loop/settings.ts`, `plugins/vh-adlc/scripts/loop/rungs.ts`, `tests/vh-adlc/loop/settings.test.ts` - the parser accepts `inputs` and refuses each wrong form with the name of its field; `bun test tests/vh-adlc/loop/settings.test.ts` passes (AC-10)
+- [ ] T2 `plugins/vh-adlc/scripts/loop/saved-pass.ts`, `tests/vh-adlc/loop/saved-pass.test.ts` - the hash and the reasons for unknown inputs: changing any one part of the hash changes it, the same files before and after a commit give the same hash, and each case that cannot be known gives its reason; `bun test tests/vh-adlc/loop/saved-pass.test.ts` passes (AC-02, AC-03)
+- [ ] T3 `plugins/vh-adlc/scripts/loop/saved-pass.ts`, `plugins/vh-adlc/scripts/loop/rungs.ts`, `plugins/vh-adlc/scripts/loop/cli.ts`, `tests/vh-adlc/loop/saved-pass.test.ts`, `tests/vh-adlc/loop/rungs.test.ts`, `tests/vh-adlc/loop/cli.test.ts` - `rungs --run true` saves only a complete pass and reuses it at both stages, in another worktree and after the merge, through the command line; a rung without `inputs` behaves as before and the existing cases keep their expectations; the three test files pass (AC-01, AC-02, AC-03, AC-04, AC-05)
+- [ ] T4 `plugins/vh-adlc/scripts/loop/saved-pass.ts`, `plugins/vh-adlc/scripts/loop/rungs.ts`, `plugins/vh-adlc/scripts/loop/cli.ts`, `tests/vh-adlc/loop/saved-pass.test.ts` - one call reads the inputs once and again only after a check has run, and the report gives the time and names a rung that ran faster; four reused rungs start a declared command once and four that run start it five times (AC-13)
+- [ ] T5 `plugins/vh-adlc/scripts/loop/saved-pass.ts`, `plugins/vh-adlc/scripts/loop/rungs.ts`, `plugins/vh-adlc/scripts/loop/cli.ts`, `tests/vh-adlc/loop/saved-pass.test.ts` - `rungs --again true` runs a rung that has a saved pass, a failure then removes that pass, and a pass dated 31 days back is not reused and is deleted at the next save (AC-07)
+- [ ] T6 `plugins/vh-adlc/scripts/loop/cli.ts`, `tests/vh-adlc/loop/cli.test.ts` - `rungs --only <rung> --run true` runs or reuses that rung alone, prints the whole output of a failure on standard error, never advances a stage, and exits 2 for each refused use; `bun test tests/vh-adlc/loop/cli.test.ts` passes (AC-08)
+- [ ] T7 `plugins/vh-adlc/scripts/loop/merge.ts`, `plugins/vh-adlc/scripts/loop/cli.ts`, `tests/vh-adlc/loop/merge.test.ts` - `merge-eligibility` accepts a saved pass under the default branch's definition, names it in `reason` and takes `--again true`; the existing refusals stay; `bun test tests/vh-adlc/loop/merge.test.ts` passes (AC-06, AC-07)
+- [ ] T8 `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/references/loop-settings.md`, `plugins/vh-adlc/references/authority.md`, `tests/vh-adlc/direct-operation-compatibility.test.ts` - the rules of "What replaces each rule" are in the texts sessions follow, and both skills change only in Loop routes; `bun test tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/check.test.ts` passes (AC-11, AC-12)
+- [ ] T9 `docs/concepts/authority.md`, `docs/user-guides/configuring-a-repository.md`, `docs/reference/compatibility.md` - the concept page and its diagram, the guide and the compatibility entry state everything AC-12 lists; `bun test tests/vh-adlc/check.test.ts` passes and the diagram renders (AC-12)
+- [ ] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `docs/reference/compatibility.md` - the three manifests and the compatibility entry carry the same new version; `bun test tests/vh-adlc --parallel --timeout 60000` passes in CI (AC-12)
+- [ ] T11 `tests/vh-adlc/loop/test-once-live.sh` - the live run with two fresh sessions: the counter is 1, and ship's report names the reused rung with the commit and date of its run; the evidence names the kept transcripts (AC-11)
 
 ## Open Questions
 
