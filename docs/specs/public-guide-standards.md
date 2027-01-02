@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Revision accepted by the owner on 2027-01-02 at a9e83b2c; T8 to T10 and T6 follow."
+status: in-progress
+status_description: "T8 and T9 apply review R-3; T10 (live trial) and T6 (version) remain."
 issue: https://github.com/michielvha/vh-adlc/issues/518
 branch: feat/public-guide-standards
 goal: "New diagrams in public guides and articles are draw.io diagrams with icons and outlines, and published examples show versions that were looked up on the day they were handed over."
