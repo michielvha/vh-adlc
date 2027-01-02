@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "T11 makes the permission text; T6 (version) and T10 (live trial) remain."
+status_description: "Everything is built and the live trial passed; the implementation re-check remains."
 issue: https://github.com/michielvha/vh-adlc/issues/518
 branch: feat/public-guide-standards
 goal: "New diagrams in public guides and articles are draw.io diagrams with icons and outlines, and published examples show versions that were looked up on the day they were handed over."
@@ -368,7 +368,8 @@ whose subject is the changelog entry in Design (AC-05).
       Evidence: `bun test tests/vh-adlc/public-guides`: a sound run with the quiet page is accepted and each new failure is rejected; the kept run of T7 passes the stricter checks for the parts it has; no model was called
 - [x] T11 `plugins/vh-adlc/references/blog.md`, `docs/user-guides/workflows.md`, `tests/vh-adlc/blog.test.ts` - which project instructions give permission for a diagram, in the rule and in the user guide; the changed cases fail before the text and pass after it (AC-02, AC-05)
       Evidence: `bun test tests/vh-adlc/blog.test.ts`: the two changed cases failed before the text and pass with it
-- [ ] T10 `docs/specs/public-guide-standards.md` - the changed live trial at a candidate commit that has T11, and its checks by hand, recorded as evidence (AC-01, AC-02, AC-03)
+- [x] T10 `docs/specs/public-guide-standards.md` - the changed live trial at a candidate commit that has T11, and its checks by hand, recorded as evidence (AC-01, AC-02, AC-03)
+      Evidence: one live trial at `ff087c99` on Claude Code 2.1.358 with draw.io 32.7.4, 2027-01-02, with the three guides. The script first failed one line, `run (local npm steps only)` for Node.js, because it accepted only the bare word `run`. The accepted text does not ask for that, so the check now also accepts a run that says in brackets how far it went, with a test that failed first. Graded again without a model, the same run reported `passed the script's checks`; the plugin did not change. The checks by hand passed: the draw.io file and the SVG show the same diagram, with an icon for each component and outlines for GitHub, GitHub Actions and the npm registry; the rendered `publish.md` shows it, and the rendered `rollback.md` and the Markdown of `report-a-bug.md`, which has no render, show no drawing; both handoffs name the missing diagram and the reason; Node.js 26.15.1 is the newest stable and long-term support release on nodejs.org. In the session for `report-a-bug.md` the independent editor did not run, because the capacity check blocked it. The Mac had 69 GiB free and a load of 17.39; `capacity.sh` reported `blocked` at 93% used, and the orchestrator allowed this trial from 55 GiB free.
 
 ## Open Questions
 
