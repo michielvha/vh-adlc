@@ -82,12 +82,15 @@ export async function runRungs(repo: string, rungs: Rung[], options: { timeoutMs
   for (const rung of rungs) {
     if (off) { results.push({ name: rung.name, state: "not run", off_commit: true, reason: off, commit }); continue; }
     const inputs = rung.inputs && await passes.inputs(rung), hash = inputs && "hash" in inputs ? inputs.hash : undefined;
-    const earlier = hash === undefined ? undefined : passes.find(hash);
+    const earlier = hash === undefined || passes.again ? undefined : passes.find(hash);
     if (earlier) { results.push(reusedResult(rung, earlier, commit)); continue; }
+    // A run that is stopped halfway must not leave the pass it was meant to replace.
+    if (hash !== undefined && passes.again) passes.remove(hash);
     const before = hash === undefined ? undefined : { hash, worktree: await passes.worktree(), uncommitted: uncommittedPaths(repo).length > 0 };
     const started = performance.now();
     const result = await runRung(repo, rung, commit, options.timeoutMs);
     const duration_ms = Math.round(performance.now() - started);
+    if (inputs) passes.timedRun(rung.name, duration_ms);
     if (rung.command !== undefined) { off = drift(); passes.forget(); }
     if (off) results.push({ ...result, state: result.state === "passed" ? "not run" : result.state, off_commit: true, reason: `${result.reason}, but after the command ${off}` });
     else results.push(result);

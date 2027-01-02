@@ -31,6 +31,7 @@ import { reviewBoundaryAvailable, runReviewRoute, unreadableRepository } from ".
 import { contextReport, loopContext, type LoopContext } from "./procedure";
 import { cacheReviewPages, docsCache, sourceName } from "./pages";
 import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, uncommittedPaths, type RungStage } from "./rungs";
+import { SavedPasses } from "./saved-pass";
 import { ciReport, conventionSupportsSkipPaths, deliveryVerdict, repositoryVisibility, skipMarker } from "./delivery";
 import { claim, claimedDocument, isolation } from "./claim";
 import { mergeEligibility } from "./merge";
@@ -212,7 +213,8 @@ export async function main(argv: string[]): Promise<number> {
     // Each --record holds one record or several joined by ";". A ";" splits only where another
     // <rung>=passed|failed: follows, so a record's own text may contain one.
     const recorded = records(options.record);
-    const results = options.run === "true" ? (await runRungs(repo, applicable, { committedOnly: stage === "completion" })).map(({ output, ...rest }) => {
+    const passes = new SavedPasses(repo, { again: options.again === "true" });
+    const results = options.run === "true" ? (await runRungs(repo, applicable, { committedOnly: stage === "completion", passes })).map(({ output, ...rest }) => {
       const record = recorded.get(rest.name);
       const procedure = applicable.find(rung => rung.name === rest.name)?.procedure !== undefined;
       return { ...rest, ...(record && procedure && !rest.off_commit ? record : {}), output_tail: output?.slice(-2000) };
@@ -230,7 +232,8 @@ export async function main(argv: string[]): Promise<number> {
       name: rung.name, state: "not run" as const, commit: head,
       reason: deferred.includes(rung.name) ? "it runs at the completion stage only"
         : `its path condition does not hold for this feature (${rung.when === "always" ? "always" : rung.when.paths.join(", ")})` }) : [];
-    console.log(JSON.stringify({ declared, stage, range: delta.range, paths: delta.paths, applicable: applicable.map(r => r.name), deferred, results: report, ...uncommitted, ...verdict }));
+    console.log(JSON.stringify({ declared, stage, range: delta.range, paths: delta.paths, applicable: applicable.map(r => r.name), deferred, results: report, ...uncommitted,
+      ...(options.run === "true" && applicable.some(rung => rung.inputs) ? { inputs: passes.report() } : {}), ...verdict }));
     return verdict.advance ? 0 : 3;
   }
   if (command === "review") {

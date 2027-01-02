@@ -60,7 +60,9 @@ function covers(pattern: string, folder: string): boolean {
 /** The saved passes of the clone that holds `repo`, and the inputs of its rungs, for one call of the command. */
 export class SavedPasses {
   /** The time spent on reading files and running the declared commands. */
-  readingMs = 0;
+  private readingMs = 0;
+  private readonly ran: { name: string; ms: number }[] = [];
+  /** Run every rung, also one with a saved pass. */
   readonly again: boolean;
   private readonly repo: string;
   private readonly platform: Platform;
@@ -78,6 +80,16 @@ export class SavedPasses {
 
   /** A check ran, so the files and the output of the declared commands have to be read again. */
   forget() { this.current = undefined; }
+
+  /** Notes how long a rung with inputs ran, for the report. */
+  timedRun(name: string, ms: number) { this.ran.push({ name, ms }); }
+
+  /** The time this call spent on reading, and the rungs that ran in less time than that. */
+  report(): { reading_ms: number; faster_than_reading: string[]; advice?: string } {
+    const faster = this.ran.filter(run => run.ms < this.readingMs).map(run => run.name);
+    return { reading_ms: Math.max(1, Math.round(this.readingMs)), faster_than_reading: faster,
+      ...(faster.length ? { advice: "these rungs ran in less time than it took to read the inputs; if that is usual, remove `inputs` from them" } : {}) };
+  }
 
   /** The hash of everything the rung declares its result to depend on, or why that cannot be known. */
   async inputs(rung: Rung): Promise<InputsHash> {

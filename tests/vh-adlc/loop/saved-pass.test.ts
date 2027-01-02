@@ -297,6 +297,61 @@ describe("only a complete pass is saved", () => {
   });
 });
 
+describe("the reading of the inputs", () => {
+  test("four rungs on the same inputs run a declared command once when reused and five times when they run", async () => {
+    const repo = repository(), version = `echo x >> ${join(repo.tools, "asked")}; cat ${join(repo.tools, "version")}`;
+    const rungs = [1, 2, 3, 4].map(n => ({ ...rungFor(repo, { name: `unit-${n}`, command: counting(repo, `: ${n}`) }), inputs: { paths: ["**"], except: ["docs/**"], commands: [version] } }));
+    await runRungs(repo.root, rungs, { passes: new SavedPasses(repo.root) });
+    expect([starts(repo), starts(repo, "asked")]).toEqual([4, 5]);
+    const results = await runRungs(repo.root, rungs, { passes: new SavedPasses(repo.root) });
+    expect(results.every(result => result.reused)).toBe(true);
+    expect([starts(repo), starts(repo, "asked")]).toEqual([4, 6]);
+  });
+
+  test("a changed file is read again in the same call, also when its size and time stay", async () => {
+    const repo = repository(), passes = new SavedPasses(repo.root), rung = rungFor(repo), file = join(repo.root, "src/app.txt"), old = new Date(1_000_000);
+    utimesSync(file, old, old);
+    const before = await passes.inputs(rung);
+    writeFileSync(file, "xyz\n"); utimesSync(file, old, old);
+    passes.forget();
+    expect(await passes.inputs(rung)).not.toEqual(before);
+  });
+});
+
+describe("running again on purpose", () => {
+  test("a call that asks for it starts a rung with a saved pass, and a pass replaces the old one", async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
+    await call(repo, rung);
+    expect((await call(repo, rung, { again: true })).reused).toBeUndefined();
+    expect(starts(repo)).toBe(2);
+    expect((await call(repo, rung)).reused).toBeDefined();
+  });
+
+  test("a failure then removes the saved pass, and it is gone already while the check runs", async () => {
+    const repo = repository(), fail = join(repo.tools, "fail"), rung = rungFor(repo, { command: counting(repo, `[ ! -e ${fail} ] || { ls .git/vh-adlc/passes > ${join(repo.tools, "listed")}; exit 1; }`) });
+    await call(repo, rung);
+    writeFileSync(fail, "");
+    expect((await call(repo, rung, { again: true })).state).toBe("failed");
+    expect(readFileSync(join(repo.tools, "listed"), "utf8")).toBe("");
+    rmSync(fail);
+    expect((await call(repo, rung)).reused).toBeUndefined();
+    expect(starts(repo)).toBe(3);
+  });
+
+  test("a pass of 31 days ago is not reused, one of 29 days ago is, and saving deletes the old one", async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
+    await call(repo, rung);
+    const name = saved(repo)[0]!, file = join(passesDir(repo), name), pass = JSON.parse(readFileSync(file, "utf8"));
+    const age = (days: number) => { const at = new Date(Date.now() - days * 24 * 60 * 60_000); writeFileSync(file, JSON.stringify({ ...pass, passed_at: at.toISOString() })); utimesSync(file, at, at); };
+    age(29); expect((await call(repo, rung)).reused).toBeDefined();
+    age(31);
+    await call(repo, { ...rung, command: `${rung.command} ` });
+    expect(saved(repo)).toHaveLength(1); expect(saved(repo)).not.toContain(name);
+    age(31); expect((await call(repo, rung)).reused).toBeUndefined();
+    expect(starts(repo)).toBe(3);
+  });
+});
+
 describe("the rungs command", () => {
   const loop = (repo: Repository) => `schema_version: 1
 verification_rungs:
@@ -337,5 +392,33 @@ verification_rungs:
     const merge = git(root, "rev-parse", "HEAD");
     expect(rungs(root, "--merge", merge)).toMatchObject(reusedAt(merge));
     expect(starts(repo)).toBe(1);
+  });
+
+  test("the report gives the time spent on reading, names a rung that ran faster, and --again runs it", () => {
+    const repo = repository(), { root } = repo;
+    write(root, { ".vh-adlc/loop.yaml": `${loop(repo)}  - name: plain\n    when: always\n    command: "true"\n` }); commitAll(root, "settings");
+    const first = rungs(root, "--base", "main").json;
+    expect(first.inputs).toEqual({ reading_ms: expect.any(Number), faster_than_reading: ["unit"], advice: expect.stringContaining("remove `inputs`") });
+    expect(first.inputs.reading_ms).toBeGreaterThan(0);
+    const second = rungs(root, "--base", "main").json;
+    expect(second.results[0].reused).toBeDefined(); expect(second.inputs).toEqual({ reading_ms: expect.any(Number), faster_than_reading: [] });
+    expect(rungs(root, "--base", "main", "--again", "true").json.results[0].reused).toBeUndefined();
+    expect(starts(repo)).toBe(2);
+    write(root, { ".vh-adlc/loop.yaml": "schema_version: 1\nverification_rungs:\n  - name: plain\n    when: always\n    command: \"true\"\n" }); commitAll(root, "no inputs");
+    expect(rungs(root, "--base", "main").json).not.toHaveProperty("inputs");
+  });
+
+  test("a check held in one worktree does not hold up a call in another", async () => {
+    const repo = repository(), { root, dir } = repo, go = join(repo.tools, "go"), second = join(dir, "second");
+    write(root, { ".vh-adlc/loop.yaml": loop(repo).replace(JSON.stringify(counting(repo)), JSON.stringify(counting(repo, `if [ -e held ]; then while [ ! -e ${go} ]; do sleep 0.05; done; fi`))), ".gitignore": "ignored/\nheld\n" });
+    commitAll(root, "settings"); writeFileSync(join(root, "held"), "");
+    git(root, "worktree", "add", "-q", "-b", "feat/y", second);
+    const held = Bun.spawn([process.execPath, CLI, "rungs", "--repo", root, "--run", "true", "--base", "main"], { stdout: "pipe", stderr: "pipe", env: { ...process.env, XDG_CONFIG_HOME: join(tmpdir(), "vh-saved-pass-no-override") } });
+    try {
+      while (starts(repo) < 1) await Bun.sleep(20);
+      expect(rungs(second, "--base", "main")).toMatchObject({ code: 0, json: { results: [{ state: "passed" }] } });
+      expect(held.exitCode).toBeNull();
+    } finally { writeFileSync(go, ""); }
+    expect(await held.exited).toBe(0);
   });
 });
