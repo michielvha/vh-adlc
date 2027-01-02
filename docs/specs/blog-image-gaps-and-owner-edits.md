@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2 January 2027; ready to build T8, T10 and T11."
+status: in-progress
+status_description: "Building T8, T10 and T11. The live trials wait for disk space and, for Codex, for 5 January 2027."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
