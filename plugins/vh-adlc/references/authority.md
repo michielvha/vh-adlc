@@ -29,7 +29,8 @@ additional execution or publication permission.
 | Apply a label plan with the labels helper | The owner's approval of that exact plan digest for that repository (`references/issues.md`) |
 | Push the feature branch, create or update its PR, update the linked issue | An explicit ship request, whether directly named or selected through intake |
 | Record a merged feature's follow-up review: file the selected follow-up and gap issues, create one temporary worktree on a new `docs/follow-up-<slug>` branch from the remote default branch, commit the verdicts there, push that branch and open or update its PR | When every pending entry is a drop, an explicit ship request, or the owner's approval to merge the feature's PR when the review runs right after that merge. Otherwise the owner's one answer, which covers recording also when no issue is filed. Only that answer allows filing, and only the issues it selects (`skills/vh-adlc-ship/SKILL.md`). None of these merges the PR (the Merge row decides that, including a contract-verified merge), never pushes the default branch, and needs no writer handoff, because it edits only the merged document's Deferred section |
-| Merge | Separate approval for that exact action; the explicitly selected audit batch's current/adopted `conditional-merge` permission and all retained gates in [audit.md](audit.md); or, for a contract-verified change in a repository that opted in, every condition in [Contract-verified merge](#contract-verified-merge). Any one of them also covers that PR's `after-merge` branch cleanup in [branches.md](branches.md). A follow-up PR that records drops without an owner answer always needs that separate approval |
+| Make a feature's guide in a project with `feature_guide: required`: one `docs/guide-<slug>` worktree and branch, its commits, its push and its PR, and the `Guide:` line in the feature PR (`references/feature-guide.md`) | An explicit ship request for that feature. It does not cover a merge. A restriction such as no-push still applies, and the guide then stays a local handoff |
+| Merge | Separate approval for that exact action; the explicitly selected audit batch's current/adopted `conditional-merge` permission and all retained gates in [audit.md](audit.md); or, for a contract-verified change in a repository that opted in, every condition in [Contract-verified merge](#contract-verified-merge); or the owner's sign-off of a feature's guide, for that guide PR only, after the release and for the signed content. Any one of them also covers that PR's `after-merge` branch cleanup in [branches.md](branches.md). A follow-up PR that records drops without an owner answer always needs that separate approval. With `feature_guide: required`, every route also needs the conditions in [Feature guide merges](#feature-guide-merges) |
 | Rebuild/restart an owned audit verification runtime | Current explicit permission or adopted `live-verify` naming that exact owned development target and method, with all local ownership/restriction gates |
 | Tag, release, deploy, restart an unrelated/shared app, end a live session | Separate approval for that exact action; audit grants none of these effects |
 | Destructive Git or data operations, history rewrites, credential changes | Separate approval for that exact action; never a commit a Review Log row names, which no approval allows (see Preservation) |
@@ -70,13 +71,38 @@ Changed evidence or payload invalidates its item. Separately approved plan patch
 checks and the shown local plan commit; report commits remain opt-in. Triage grants no issue
 implementation, feature shipment, merge, release or credential authority.
 
+## Feature guide merges
+
+This section applies only when `cli.ts context` prints `feature_guide` as `required`. It holds for every route in the
+Merge row, a contract-verified merge included, and for every request to merge, also one that does not name ship.
+
+- **The PR that sets a feature document `complete`** merges only when the `Guide:` line in its body says `none` with a
+  reason, or links a guide PR that is settled. `none` counts only when the `Guide:` line in the document's Scope says
+  `none` too, or when the PR's line carries the owner's word as `(owner, <date>)`. A linked guide counts only when its
+  `Guide for:` line names this feature PR. Right before the merge, compare the guide PR's head and whole diff with
+  the commit in its `Signed off:` line, and the feature PR's head with `steps run on`. The guide is settled when its
+  diff is what was signed, apart from the corrections that line lists, and the steps ran on the feature PR's current
+  head or on a commit that differs from it in no covered file. Any other difference stops the merge, and you ask the
+  owner again.
+- **A guide PR**, which has a `Guide for:` line in its body, merges only after its feature has merged and the release is
+  verified as `references/feature-guide.md` (After the release) describes. Compare its diff with the signed commit in
+  the same way. The values filled in after the release, which its `After the release:` line lists, are the only other
+  difference allowed. Also compare its `After the release:` line with the release text in `Signed off:`. A difference
+  stops the merge, and you ask the owner again. Read the `Guide:` line of the feature PR that `Guide for:` names. It
+  must link this guide PR. When it says `none`, the owner has dropped the guide, and it does not merge. The owner's
+  reply in `Signed off:` is the approval for this merge, so do not ask for a second one.
+
+A progress PR of an unfinished feature may merge without a guide, because the guide belongs to the PR that completes
+the feature. A missing `Guide:` line on a completing PR, `pending`, or a guide PR you cannot read stops the merge.
+
 ## Contract-verified merge
 
 The owner decides open-ended work. A change whose correctness executable checks against a fixed
 contract fully decide is mechanical, and in a repository that opted in it merges through its gates
 without a separate owner approval. The opt-in is the `contract_verified_merge` block of the default
 branch's `.vh-adlc/loop.yaml` ([loop settings](loop-settings.md#contract-verified-merge)). A repository
-without it keeps the Merge row's other two routes and nothing else.
+without it keeps the Merge row's other routes and nothing else.
+[Feature guide merges](#feature-guide-merges) holds for this route too.
 
 A PR is a contract-verified change, and the agent may merge it, only when all of these hold:
 

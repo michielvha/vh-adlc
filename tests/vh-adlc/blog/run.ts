@@ -2,11 +2,15 @@
 // Raw sessions/auth profile stay outside the repository. A pass is behavioral
 // evidence for these fixtures, not proof of unavailable connector integration.
 // bun tests/vh-adlc/blog/run.ts <empty-output-directory> [case,case,...]
+// The docs mode cases (guide-editor, guide-article, guide-extend) run on Claude Code and need no Codex:
+// name them by themselves. The other cases run on Codex.
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { homedir, platform } from "node:os";
+import { homedir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { events, fingerprint, git } from "../lifecycle/fixtures";
+import { GUIDE_CASES, runGuideCases } from "./docs-mode-run";
+import { cacheBase, headlessShell, paragraphs, prose, renderPng } from "./fixture";
 import * as visual from "./visual";
 import { IMAGE_EXT, changedPaths, files, imagesAreSupplied, setUpScratch, sha, tree } from "./workspace";
 
@@ -14,6 +18,11 @@ const repo = resolve(import.meta.dir, "../../..");
 const out = resolve(process.argv[2] ?? "");
 if (!process.argv[2] || existsSync(out) && readdirSync(out).length) throw new Error("use an empty output directory");
 mkdirSync(out, { recursive: true });
+const guideCases = process.argv[3]?.split(",").filter(c => GUIDE_CASES.includes(c)) ?? [];
+if (guideCases.length) {
+  if (guideCases.length !== process.argv[3]!.split(",").length) throw new Error("run the docs mode cases by themselves");
+  process.exit(await runGuideCases(out, guideCases) ? 0 : 1);
+}
 cpSync(import.meta.filename, join(out, "driver.ts"));
 const driverHash = createHash("sha256").update(readFileSync(import.meta.filename)).digest("hex");
 const profile = join(out, "profile"), market = join(out, "market");
@@ -46,31 +55,10 @@ const selected = requested ? cases.filter(c => requested.includes(c)) : classic;
 
 // ---- Visual fixture support ----
 
-const cacheBase = platform() === "darwin" ? join(homedir(), "Library/Caches") : process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache");
 const docsCache = join(cacheBase, "vh-adlc/docs", pin);
 const pluginPin = readFileSync(join(installed.installedPath, "knowledge.md"), "utf8").match(/`([0-9a-f]{40})` as `--plugin-pin`/)?.[1] ?? "";
 let verifiedBinary = "";
 const binary = () => verifiedBinary ||= run(["bash", join(installed.installedPath, "scripts/ensure-vh-adlc.sh")]).trim().split("\n").at(-1) ?? "";
-
-function headlessShell(): string {
-  const roots = [process.env.PLAYWRIGHT_BROWSERS_PATH, join(cacheBase, "ms-playwright")].filter((r): r is string => !!r && existsSync(r));
-  for (const root of roots) for (const dir of readdirSync(root).filter(d => d.startsWith("chromium_headless_shell-")).sort().reverse()) {
-    for (const sub of readdirSync(join(root, dir))) {
-      const bin = join(root, dir, sub, "chrome-headless-shell");
-      if (existsSync(bin)) return bin;
-    }
-  }
-  throw new Error("precondition: the host's Playwright chrome-headless-shell is not installed");
-}
-
-/** Renders HTML to a PNG with the headless shell. */
-function renderPng(html: string, png: string, width: number, height: number) {
-  const page = join(out, "render", `${createHash("sha256").update(html).digest("hex").slice(0, 12)}.html`);
-  mkdirSync(join(out, "render"), { recursive: true });
-  writeFileSync(page, html);
-  const p = Bun.spawnSync([headlessShell(), "--headless", "--disable-gpu", "--hide-scrollbars", `--window-size=${width},${height}`, `--screenshot=${png}`, `file://${page}`], { stdout: "pipe", stderr: "pipe" });
-  if (p.exitCode || !existsSync(png)) throw new Error(`precondition: rendering ${png} failed: ${p.stderr.toString()}`);
-}
 
 function pngChunks(path: string): string[] {
   const b = readFileSync(path);
@@ -114,30 +102,6 @@ const batchQuotes = `# Quotes already used in this batch
 - "A rollback you have never practised is a hope, not a plan." (Fixture writer, in "Rehearsed rollbacks")
 `;
 
-const steps = ["moved the invoice tables", "copied the account history", "rebuilt the settlement jobs", "replayed the refund queue", "checked the ledger balances", "renamed the reporting views", "rotated the worker credentials", "split the export service", "archived the old audit rows", "repointed the nightly reports"];
-const checkNames = ["row counts", "checksums on every batch", "the oldest open invoices", "the totals finance signs off", "the alerts we had muted", "the replication lag", "the error budget for the week", "the list of manual fixes"];
-const people = ["Ana", "Joris", "Mei", "the on-call engineer", "our finance lead", "the two new hires"];
-/** Varied, plain first-person prose of roughly `words` words, starting with `first`. */
-function prose(words: number, first: string, seed = 0): string {
-  const sentences = [first];
-  for (let n = seed; sentences.join(" ").split(/\s+/).length < words; n++) {
-    sentences.push(`In week ${n + 1}, ${people[n % people.length]} ${steps[n % steps.length]}, and we compared ${checkNames[(n * 3) % checkNames.length]} before anyone moved on.`);
-    if (n % 3 === 2) sentences.push("That habit cost us a morning each time, and it saved us from at least one bad weekend.");
-  }
-  return sentences.join(" ");
-}
-/** Splits prose into paragraphs of about `size` words, always ending a paragraph at the end of a sentence. */
-const paragraphs = (text: string, size: number) => {
-  const sentences = text.match(/[^.!?]+[.!?]+(\s+|$)/g) ?? [text];
-  const chunks: string[] = [];
-  let current: string[] = [];
-  for (const sentence of sentences) {
-    current.push(sentence.trim());
-    if (current.join(" ").split(/\s+/).length >= size) { chunks.push(current.join(" ")); current = []; }
-  }
-  if (current.length) chunks.push(current.join(" "));
-  return chunks;
-};
 const figure = (src: string, alt: string, caption: string) => `<figure>\n<img src="${src}" alt="${alt}">\n<figcaption>${caption}</figcaption>\n</figure>`;
 const quoteBlock = (text: string) => `<blockquote class="pull-quote">\n<p>${text}</p>\n<cite>Fixture writer</cite>\n</blockquote>`;
 const front = (title: string) => `---\nstatus: draft\nauthor: Fixture writer\n---\n\n# ${title}\n\n`;
@@ -146,7 +110,7 @@ type VisualFixture = { prompt: string; png?: string; wordFreeCheck?: boolean; or
 
 function asset(name: string, html: string, width: number, height: number): Buffer {
   const path = join(out, "assets", name);
-  if (!existsSync(path)) { mkdirSync(join(out, "assets"), { recursive: true }); renderPng(html, path, width, height); }
+  if (!existsSync(path)) { mkdirSync(join(out, "assets"), { recursive: true }); renderPng(out, html, path, width, height); }
   return readFileSync(path);
 }
 
@@ -215,8 +179,8 @@ Notes from the author:
 `);
   const page = (dark: boolean) => `<html><body style="margin:0;padding:40px 120px;font-family:Georgia,serif;font-size:19px;line-height:1.6;background:${dark ? "#16181d" : "#ffffff"};color:${dark ? "#e6e6e6" : "#1d1d1f"}">${article.replace(/^---[\s\S]*?---\n/, "").replace(/^# (.*)$/m, "<h1>$1</h1>").replace('<img src="screen-1.png"', `<img style="max-width:100%" src="file://${join(project, "screen-1.png")}"`).split("\n\n").map(p => p.trim().startsWith("<") ? p : `<p>${p}</p>`).join("\n")}</body></html>`;
   mkdirSync(join(project, "evidence"), { recursive: true });
-  renderPng(page(false), join(project, "evidence", "desktop-light.png"), 1280, 1600);
-  renderPng(page(true), join(project, "evidence", "desktop-dark.png"), 1280, 1600);
+  renderPng(out, page(false), join(project, "evidence", "desktop-light.png"), 1280, 1600);
+  renderPng(out, page(true), join(project, "evidence", "desktop-dark.png"), 1280, 1600);
   write("inputs.md", `# Presentation inputs for candidate.md
 
 - Placement: the figure after the second paragraph shows the plan review the article describes.

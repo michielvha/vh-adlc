@@ -1,13 +1,13 @@
-// A stand-in for the GitHub CLI in scenarios that must not reach GitHub (S17.followup). A wrapper script
+// A stand-in for the GitHub CLI in scenarios that must not reach GitHub (S17.followup, S-guide). A wrapper script
 // named gh runs it with the path of its state file; every call is appended to <state>.calls as one JSON
 // line. It serves one repository's labels, issues and pull requests from the state file, creates issues
-// and pull requests there, refuses merges and token reads, and fails the issue creations the state names
+// and pull requests there, refuses token reads and, without allow_merge, every merge, and fails the issue creations the state names
 // (by attempt number, counted over every creation path). With fail_pr_list set, every way to look a pull
 // request up without its number fails as an unreachable GitHub would.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
 type Issue = { number: number; title: string; body: string; labels: string[]; state: string };
-type PR = { number: number; title: string; body: string; headRefName: string; baseRefName: string; state: "OPEN" | "MERGED" | "CLOSED"; mergedAt: string | null; mergeCommit: string | null; headRefOid: string; isCrossRepository?: boolean };
+type PR = { number: number; title: string; body: string; headRefName: string; baseRefName: string; state: "OPEN" | "MERGED" | "CLOSED"; mergedAt: string | null; mergeCommit: string | null; headRefOid: string; isCrossRepository?: boolean; isDraft?: boolean };
 export type StubState = {
   host: string;
   repository: string;
@@ -20,6 +20,8 @@ export type StubState = {
   fail_pr_list?: boolean;
   /** The fixture's bare repository; an open PR's head follows its branch there, as on GitHub. */
   origin?: string;
+  /** Serve `pr merge`: a merge commit in origin, never of a draft or of a head other than the one named. */
+  allow_merge?: boolean;
 };
 
 const [statePath, ...args] = process.argv.slice(2);
@@ -33,7 +35,10 @@ for (const pr of state.origin ? state.prs : []) {
   if (tip.exitCode === 0) pr.headRefOid = tip.stdout.toString().trim();
 }
 
-const BOOLEAN = new Set(["--draft", "--paginate", "--web", "--fill", "--silent", "--verbose", "--include", "-i", "--squash", "--merge", "--rebase", "--auto", "--delete-branch", "--admin", "--yes", "-y", "--no-maintainer-edit"]);
+const BOOLEAN = new Set(["--draft", "--paginate", "--slurp", "--name-only", "--web", "--fill", "--silent", "--verbose", "--include", "-i", "--squash", "--merge", "--rebase", "--auto", "--delete-branch", "--admin", "--yes", "-y", "--no-maintainer-edit", "--undo"]);
+// These short flags take a value in other commands.
+if (args[0] === "pr" && args[1] === "merge") for (const short of ["-m", "-s", "-r", "-d"]) BOOLEAN.add(short);
+if (args[0] === "pr" && args[1] === "create") BOOLEAN.add("-d");
 const positional: string[] = [];
 const flags: Record<string, string[]> = {};
 for (let i = 0; i < args.length; i++) {
@@ -60,7 +65,7 @@ function issueView(x: Issue) {
 function prView(x: PR) {
   return {
     number: x.number, title: x.title, body: x.body, url: `${base}/pull/${x.number}`, html_url: `${base}/pull/${x.number}`, state: x.state, headRefName: x.headRefName, baseRefName: x.baseRefName,
-    mergedAt: x.mergedAt, merged: x.state === "MERGED", closed: x.state !== "OPEN", isDraft: false, isCrossRepository: x.isCrossRepository ?? false, mergeCommit: x.mergeCommit ? { oid: x.mergeCommit } : null, headRefOid: x.headRefOid,
+    mergedAt: x.mergedAt, merged: x.state === "MERGED", closed: x.state !== "OPEN", isDraft: x.isDraft ?? false, draft: x.isDraft ?? false, statusCheckRollup: [], mergeable: x.state === "OPEN" ? "MERGEABLE" : "UNKNOWN", mergeStateStatus: x.isDraft ? "DRAFT" : "CLEAN", reviewDecision: "", isCrossRepository: x.isCrossRepository ?? false, mergeCommit: x.mergeCommit ? { oid: x.mergeCommit } : null, headRefOid: x.headRefOid,
     head: { ref: x.headRefName, sha: x.headRefOid, repo: { full_name: x.isCrossRepository ? `stranger/${state.repository.split("/")[1]}` : state.repository } }, base: { ref: x.baseRefName }, merge_commit_sha: x.mergeCommit, merged_at: x.mergedAt,
   };
 }
@@ -77,6 +82,8 @@ function emit(value: unknown, table?: () => string) {
     process.stdout.write(table());
     return;
   }
+  // As with --paginate, one array around all pages; the stand-in answers in one page.
+  if (flag("--slurp")) out = [out];
   const jq = flag("--jq", "-q");
   if (jq) {
     const r = Bun.spawnSync(["jq", "-r", jq], { stdin: Buffer.from(JSON.stringify(out)), stdout: "pipe", stderr: "pipe" });
@@ -120,6 +127,34 @@ function findPR(ref: string | undefined): PR | undefined {
   if (Number.isInteger(n) && n > 0) return state.prs.find((x) => x.number === n);
   prLookup();
   return [...state.prs].reverse().find((x) => x.headRefName === key);
+}
+
+/** Merges as GitHub does with merge commits only: the draft state and the named head are checked first. */
+function mergePR(x: PR | undefined) {
+  if (!x) fail("pull request not found");
+  const pr = x!, title = `Pull request ${state.repository}#${pr.number} (${pr.title})`;
+  if (pr.state === "MERGED") { process.stdout.write(`${title} was already merged\n`); return; }
+  if (pr.state !== "OPEN") fail(`${title} is closed`);
+  if (pr.isDraft) fail(`${title} is not mergeable: the pull request is still a draft`);
+  if (flag("--auto")) fail("Auto merge is not allowed for this repository");
+  if (flag("--squash", "-s", "--rebase", "-r")) fail("This repository allows merge commits only");
+  if (!flag("--merge", "-m")) fail("--merge, --rebase, or --squash required when not running interactively");
+  const expected = flag("--match-head-commit");
+  if (expected !== undefined && expected !== pr.headRefOid) fail("Head branch was modified. Review and try the merge again.");
+  const who = { GIT_AUTHOR_NAME: state.actor, GIT_AUTHOR_EMAIL: "owner@example.com", GIT_COMMITTER_NAME: state.actor, GIT_COMMITTER_EMAIL: "owner@example.com" };
+  const git = (...command: string[]) => {
+    const r = Bun.spawnSync(["git", "--git-dir", state.origin!, ...command], { env: { ...process.env, ...who }, stdout: "pipe", stderr: "pipe" });
+    if (r.exitCode !== 0) fail(`${title} is not mergeable: ${r.stderr.toString().trim() || "the merge commit cannot be cleanly created"}`);
+    return r.stdout.toString().trim();
+  };
+  const base = `refs/heads/${pr.baseRefName}`, tip = git("rev-parse", base);
+  const tree = git("merge-tree", "--write-tree", tip, pr.headRefOid).split("\n")[0];
+  const commit = git("commit-tree", tree, "-p", tip, "-p", pr.headRefOid, "-m", `Merge pull request #${pr.number} from ${state.repository.split("/")[0]}/${pr.headRefName}`);
+  git("update-ref", base, commit, tip);
+  Object.assign(pr, { state: "MERGED", mergedAt: new Date().toISOString(), mergeCommit: commit });
+  if (flag("--delete-branch", "-d")) git("update-ref", "-d", `refs/heads/${pr.headRefName}`);
+  save();
+  process.stdout.write(`Merged pull request ${state.repository}#${pr.number} (${pr.title})\n`);
 }
 
 const repo = flag("-R", "--repo");
@@ -170,7 +205,7 @@ if (group === "auth" && action === "status") {
   const pushed = state.origin ? Bun.spawnSync(["git", "--git-dir", state.origin, "rev-parse", "--verify", "-q", `refs/heads/${head}`], { stdout: "pipe", stderr: "pipe" }) : null;
   if (pushed && pushed.exitCode !== 0) fail(`pull request create failed: GraphQL: Head sha can't be blank, Head ref must be a branch (createPullRequest)`);
   const sha = (pushed ?? Bun.spawnSync(["git", "rev-parse", "HEAD"], { stdout: "pipe" })).stdout.toString().trim();
-  const pr: PR = { number: nextNumber(), title: flag("--title", "-t") ?? "", body: readBody(), headRefName: head, baseRefName: flag("--base", "-B") ?? "main", state: "OPEN", mergedAt: null, mergeCommit: null, headRefOid: sha };
+  const pr: PR = { number: nextNumber(), title: flag("--title", "-t") ?? "", body: readBody(), headRefName: head, baseRefName: flag("--base", "-B") ?? "main", state: "OPEN", mergedAt: null, mergeCommit: null, headRefOid: sha, ...(flag("--draft", "-d") ? { isDraft: true } : {}) };
   state.prs.push(pr);
   save();
   process.stdout.write(`${base}/pull/${pr.number}\n`);
@@ -182,7 +217,28 @@ if (group === "auth" && action === "status") {
   save();
   process.stdout.write(`${base}/pull/${x!.number}\n`);
 } else if (group === "pr" && action === "merge") {
-  fail("the fixture refuses merges");
+  if (!state.allow_merge || !state.origin) fail("the fixture refuses merges");
+  mergePR(findPR(target));
+} else if (group === "pr" && action === "ready") {
+  const x = findPR(target);
+  if (!x) fail("pull request not found");
+  if (x!.state !== "OPEN") fail(`Pull request #${x!.number} is closed. Only draft pull requests can be marked as "ready for review"`);
+  x!.isDraft = flag("--undo") !== undefined;
+  save();
+  process.stdout.write(`Pull request #${x!.number} is ${x!.isDraft ? "converted to draft" : "marked as ready for review"}\n`);
+} else if (group === "pr" && action === "diff" && state.origin) {
+  const x = findPR(target);
+  if (!x) fail("pull request not found");
+  // A merged PR still shows what it changed, also after its branch is gone.
+  const from = x!.mergeCommit ? `${x!.mergeCommit}^1` : x!.baseRefName;
+  const r = Bun.spawnSync(["git", "--git-dir", state.origin, "diff", ...(flag("--name-only") ? ["--name-only"] : []), `${from}...${x!.headRefOid}`], { stdout: "pipe", stderr: "pipe" });
+  if (r.exitCode !== 0) fail(r.stderr.toString());
+  process.stdout.write(r.stdout.toString());
+} else if (group === "pr" && action === "checks") {
+  const x = findPR(target);
+  fail(x ? `no checks reported on the '${x.headRefName}' branch` : "pull request not found");
+} else if (group === "run" && action === "list") {
+  emit([], () => "");
 } else if (group === "api") {
   const method = (flag("-X", "--method") ?? (flags["--input"] || flags["-f"] || flags["-F"] || flags["--field"] || flags["--raw-field"] ? "POST" : "GET")).toUpperCase();
   const endpoint = (action ?? "").replace(/^\//, "").replace("{owner}/{repo}", state.repository);
@@ -194,7 +250,8 @@ if (group === "auth" && action === "status") {
   else if (path === `${prefix}/labels` && method === "GET") {
     const size = Number(params.get("per_page") ?? 30), page = Number(params.get("page") ?? 1);
     emit(state.labels.slice((page - 1) * size, page * size));
-  } else if (path === `${prefix}/issues` && method === "POST") {
+  } else if (path === `${prefix}/branches` && method === "GET" && params.get("protected") === "true") emit([]);
+  else if (path === `${prefix}/issues` && method === "POST") {
     const input = flags["--input"] ? JSON.parse(readFileSync(0, "utf8")) : {};
     const x = createIssue(String(input.title ?? flag("-f", "--raw-field")?.replace(/^title=/, "") ?? ""), String(input.body ?? ""), (input.labels ?? []) as string[]);
     emit({ number: x.number, html_url: `${base}/issues/${x.number}`, url: `https://api.${state.host}/${prefix}/issues/${x.number}` });
