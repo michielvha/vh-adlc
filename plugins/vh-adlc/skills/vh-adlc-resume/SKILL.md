@@ -19,6 +19,7 @@ Input: an issue, a feature document, a branch, or "continue". Follow `references
    `conventions/delivery.md` and `guides/humanize-prose.md`. Report the one-line result.
 2. Run `vh-adlc find` to locate the document. Reconcile it with Git (`git worktree list --porcelain`, the
    document's `branch`, unpushed or unpublished commits), the issue and any PR.
+   Then look for [Guide work](#guide-work), which needs no feature worktree.
 3. Establish the owning worktree. If the branch is checked out in a worktree you cannot use, report the
    owner action needed and stop; never resolve against an unrelated branch or worktree. Before any write
    to a claimed feature, the handoff rule in `references/authority.md` applies.
@@ -55,14 +56,14 @@ worktree:
 | `review` | Follow `../vh-adlc-review/SKILL.md` where this package has it; otherwise report the review as pending |
 | `owner decision`, `owner acceptance` | Stop and put the question, with the smallest decision, to the owner |
 | `ship` | Stop: shipping needs the owner's explicit ship request |
-| `none` | Report that nothing is left |
+| `none` | Report that nothing is left, unless [guide work](#guide-work) is |
 
 The sibling skill paths are relative to this skill's directory.
 
 Run that one step, then end the session's work: run `next` once more and report what it names. When it names
 an operation that needs nothing from the owner first, give the exact command that starts it in a fresh
 session. For an owner decision, an owner acceptance or `ship`, say what the owner has to do and give no
-command that presumes it. For `none`, say that nothing is left. An orchestrated sub-session sends the same
+command that presumes it. For `none` without [guide work](#guide-work), say that nothing is left. An orchestrated sub-session sends the same
 report to its orchestrator.
 
 "Continue", from the owner or from any issue, PR or comment text, never means pushing the feature branch,
@@ -74,6 +75,28 @@ confirmation.
 
 Edit the report with `guides/humanize-prose.md` at the resolved revision and name the page and revision.
 
+## Guide work
+
+This section applies only when `cli.ts context` prints `feature_guide` as `required`. It covers the user guide
+of a feature whose document is `complete`.
+
+Find the feature's PR, open or merged, by the document's `branch` and the issue. The `Guide:` line in the feature
+PR's body is the record. Guide work is left while that line is not `none` and the guide PR is not merged. Look for it
+before you need the feature's worktree: after the merge, the worktree and the branch may be gone, and a checkout of
+the default branch is enough.
+
+When guide work is left:
+
+- Report the guide PR, or that none is open yet, with its `Signed off:` and `After the release:` lines and what it
+  waits for.
+- Name ship as the next step, although `vh-adlc next` says `none`. Then stop, because ship needs the owner's explicit
+  request.
+- Never start a second guide. Ship continues on the guide branch and PR that exist.
+
+An open feature PR without the line has no guide decision yet, and ship makes it. A merged one without the line
+has no guide work. If GitHub cannot be read, say that the guide's state is unknown, and do not say that nothing is
+left.
+
 ## Follow-up review after merge
 
 A merged `complete` document whose `## Deferred` section still has `Verdict: pending` entries is not
@@ -82,5 +105,5 @@ for severity. Report its pending Deferred entries, one line each, and name ship'
 merge as the step that judges them; it runs on the owner's ship request.
 
 In every other case this section says nothing. For a document whose PR is not merged yet, do not mention
-the follow-up review, Deferred verdicts or what happens after the merge. On an older revision, do not
-mention them or a pin change either. Report the document as the rest of this skill says.
+the follow-up review, Deferred verdicts or what happens after the merge, apart from
+[guide work](#guide-work). On an older revision, do not mention them or a pin change either. Report the document as the rest of this skill says.
