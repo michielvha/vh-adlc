@@ -196,6 +196,15 @@ Report as `should-fix` a breaking change without a changelog entry stating the r
 without that text for the release notes where the project generates its changelog. Every accepted criterion
 still gets its verdict, and security, data-loss and tenant-isolation defects are still reported.
 
+In both modes, when the reviewed change adds or changes public documentation, which is an article, guide,
+reference page or README written for the people who use the product, look in the feature document's `Evidence:`
+text and in the messages of the reviewed commits for lines that start with `Version:`. Compare each version in a
+new or changed example with the lines given there for that file, and report a missing or different one. The
+product's own pending release needs no line. Outside a README, report a new diagram code block, such as Mermaid,
+without a request or instruction named there as unverified, not as a breach, because you cannot see the owner's
+conversation. Both are `should-fix` findings outside the criteria: they inform the owner and send nothing back.
+Do not look versions up.
+
 ### The criterion-verdict review
 
 Your job is one verdict for each current criterion, established by what you ran in this review. Only a criterion

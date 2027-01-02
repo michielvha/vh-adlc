@@ -39,6 +39,11 @@ progress path only after entry preflight succeeds, disclosing every assessment
 gap and making no completion, closure or migration claim; all other gates remain.
 This section grants no publication authority.
 
+With or without declared documentation roots, a shipping edit that writes public
+documentation follows the diagram and version rules in `references/blog.md`
+(Diagrams in public guides and articles; Versions in published examples). Only
+those two rules apply, not the article workflow around them.
+
 ## Loop routes
 
 Before starting feature changes or delivery, follow

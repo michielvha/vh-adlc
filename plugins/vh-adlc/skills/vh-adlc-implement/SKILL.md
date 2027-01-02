@@ -36,6 +36,11 @@ minimal doc corrections join that task's checks and commit. An incomplete
 assessment stops before ticking/committing; preserve edits and resolve its gap
 within scope or hand it off. Undeclared repositories retain their existing flow.
 
+With or without declared documentation roots, a task that writes public
+documentation follows the diagram and version rules in `references/blog.md`
+(Diagrams in public guides and articles; Versions in published examples). Only
+those two rules apply, not the article workflow around them.
+
 ## Loop routes
 
 Follow [feature writer entry](../../references/authority.md#feature-writer-entry) in the selected writing checkout

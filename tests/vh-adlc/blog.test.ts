@@ -964,4 +964,42 @@ describe("diagrams and versions in public documentation", () => {
       ["the verdict", "An `other` entry or exception from this paragraph makes the verdict `Needs revision`"],
     ]);
   });
+
+  test("every route points to its rules in blog.md and takes nothing else from it", () => {
+    const row = (name: string) => raw("plugins/vh-adlc/references/lifecycle.md").split("\n").find((line) => line.startsWith(`| ${name} |`)) ?? "";
+    const section = (skill: string) => fold(partOf(`plugins/vh-adlc/skills/${skill}/SKILL.md`, "## Documentation impact"));
+    const both = "follow the diagram and version rules in `references/blog.md` (Diagrams in public guides and articles; Versions in published examples)";
+    const only = "Only those two rules apply, not the article workflow around them.";
+    for (const text of [row("Documentation or a convention"), fold(raw("plugins/vh-adlc/references/docs-impact.md"))]) {
+      expect(text).toContain(both);
+      expect(text).toContain(only);
+    }
+    expect(row("Bootstrap or onboarding")).toContain("follow the version rule in `references/blog.md` (Versions in published examples). Only that rule applies, not the article workflow around it.");
+    for (const [skill, writer] of [["vh-adlc-implement", "a task"], ["vh-adlc-ship", "a shipping edit"]] as const) {
+      expect(section(skill)).toContain(`With or without declared documentation roots, ${writer} that writes public documentation ${both.replace("follow ", "follows ")}`);
+      expect(section(skill)).toContain(only);
+    }
+    const diagram = fold(raw("plugins/vh-adlc/references/diagram.md"));
+    expect(diagram).toContain("`references/blog.md` (Diagrams in public guides and articles) decides when a page gets a diagram and in which format; only that rule applies here, not the article workflow around it");
+    expect(diagram).toContain("A small flow, a sequence or a CI handoff follows the same icon and outline rules below, with no provider asset when it shows no provider");
+  });
+
+  test("no other plugin file repeats a sentence of either rule", () => {
+    const sentences = [DIAGRAMS, VERSIONS].flatMap((heading) => fold(quoted(heading)).split(/(?<=\.) /)).filter((sentence) => sentence.length > 60);
+    expect(sentences.length).toBeGreaterThan(15);
+    const files = [...new Bun.Glob("**/*.md").scanSync({ cwd: pkg })].filter((path) => path !== "references/blog.md");
+    expect(files.length).toBeGreaterThan(50);
+    expect(files.flatMap((path) => { const text = read(path); return sentences.filter((sentence) => text.includes(sentence)).map((sentence) => `${path}: ${sentence}`); })).toEqual([]);
+  });
+
+  test("the implementation reviewer compares version lines and only informs", () => {
+    states(fold(partOf("plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md", "## An implementation review")), [
+      ["both places where the lines can be", "look in the feature document's `Evidence:` text and in the messages of the reviewed commits"],
+      ["a missing or different line", "Compare each version in a new or changed example with the lines given there for that file, and report a missing or different one"],
+      ["the product's pending release", "The product's own pending release needs no line"],
+      ["an unexplained code block is unverified", "without a request or instruction named there as unverified, not as a breach"],
+      ["findings outside the criteria", "Both are `should-fix` findings outside the criteria: they inform the owner and send nothing back"],
+      ["no lookup", "Do not look versions up"],
+    ]);
+  });
 });
