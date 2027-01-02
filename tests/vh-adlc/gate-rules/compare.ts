@@ -12,7 +12,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { PIN_BRIDGES } from "../../../plugins/vh-adlc/scripts/loop/review-scope";
+import { PIN_BRIDGES } from "../../../plugins/vh-adlc/scripts/loop/gate-paths";
 
 export const COMMANDS = [["gate", "planned"], ["gate", "in-progress"], ["gate", "complete"], ["lint"], ["next"], ["fresh"]];
 
