@@ -32,7 +32,7 @@ For a new owner message, apply `references/orchestrate.md` (Owner-directed work)
    `scripts/ensure-vh-adlc.sh` prints, never a `vh-adlc` found on PATH.
 3. Run `bun scripts/items/cli.ts status --hosts --repo <checkout>` and act on it as `references/items.md` describes. When the repository has no
    `.vh-adlc/items.yaml` on its default branch, propose adding it to the owner. Until it is there, follow `references/branches.md` for cleanup, and
-   start no more workers than three at a time after a passing `scripts/host/capacity.sh`.
+   after a passing `scripts/host/capacity.sh` start no more workers at a time than the number on its `sessions:` line.
 4. Follow `references/orchestrate.md` for the whole workstream.
 
 Coordinate through actual independent host worker sessions as `references/orchestrate.md` (The brief) requires. Use owner-visible workers and workstream grouping where supported, record each actual native session identity and owned worktree, and verify the worker's own checkout before its first mutation. A Goal continues the orchestrator's coordination; admitted workers carry out their assigned work.

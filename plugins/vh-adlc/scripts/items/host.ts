@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Run } from "../branches/branches";
+import type { Capacity } from "./item";
 import { carried } from "./remote";
 
 const inside = (path: string, dir: string) => path === dir || path.startsWith(`${dir}/`);
@@ -48,7 +49,10 @@ export function describe(run: Run, pids: number[]): string[] {
   return pids.map(pid => known.get(pid) ?? `process ${pid}`);
 }
 
-export function capacity(run: Run, folder: string): { ok: boolean; detail: string } {
+export function capacity(run: Run, folder: string): Capacity {
   const r = run(["bash", ...(carried() ? ["-c", carried()!.capacity, "capacity"] : [join(import.meta.dir, "../host/capacity.sh")]), folder, process.env.TMPDIR || "/tmp"]);
-  return { ok: r.code === 0, detail: r.stdout.split("\n").filter(line => line.startsWith("blocked")).join("; ") || r.stderr.trim() || "the capacity check failed" };
+  if (r.code !== 0) return { ok: false, detail: r.stdout.split("\n").filter(line => line.startsWith("blocked")).join("; ") || r.stderr.trim() || "the capacity check failed" };
+  const [, count, origin] = /^sessions: (\d+) ((?:by default|from) .+)$/m.exec(r.stdout) ?? [];
+  if (!count || !origin) return { ok: false, detail: "the capacity check printed no sessions line" };
+  return { ok: true, detail: "", sessions: { count: Number(count), origin, own: origin.startsWith("from ") } };
 }

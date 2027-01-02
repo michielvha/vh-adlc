@@ -39,10 +39,14 @@ export interface Item {
   reminded?: string;
 }
 /** `revision` is the commit the settings were read from, and `scripts` the paths its resource commands need. */
-export interface Settings { revision: string; scripts: string[]; worktrees: string; max_running: number; disposable: string[]; resources: Record<string, { create: string; remove: string }> }
+export interface Settings { revision: string; scripts: string[]; worktrees: string; /** Absent: the host decides. */ max_running?: number | undefined; disposable: string[]; resources: Record<string, { create: string; remove: string }> }
+/** What the capacity check said. Without room there is no number. */
+export type Capacity = { ok: true; detail: ""; sessions: Sessions } | { ok: false; detail: string; sessions?: undefined };
+/** How many items of one responsible chat run at once on this host. `own` is a number that somebody chose for it. */
+export interface Sessions { count: number; origin: string; own: boolean }
 export interface Context {
   repo: string; repository: string; state: string; run: Run; chat: string; settings: Settings;
-  capacity: () => { ok: boolean; detail: string };
+  capacity: () => Capacity;
   /** The processes that work in a directory. */
   busy: (path: string) => number[];
   /** Whether a chat still runs. Throws when this host cannot tell. */

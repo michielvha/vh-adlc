@@ -38,7 +38,7 @@ const allowed: Record<string, string[]> = {
 };
 const say = (line: string) => writeSync(1, `${line}\n`);
 
-const unused: Settings = { revision: "", scripts: [], resources: {}, disposable: [], max_running: 3, worktrees: "" };
+const unused: Settings = { revision: "", scripts: [], resources: {}, disposable: [], worktrees: "" };
 /** Reading needs no settings file, so a repository can be looked at before it uses work items. */
 function context(repo: string, chat: string, repository: string | undefined, reading: boolean): Context & { carry?: Settings } {
   const checkout = new Checkout({ repo, repository }), main = realpathSync(worktrees(checkout)[0]!.path);
