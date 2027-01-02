@@ -58,7 +58,9 @@ the author has since rejected.
 Read and run `references/llm-tell-hunter.md` from the installed package on
 every draft, revision, review and promotion. Run it before dispatch and again
 on the final copy after repairs. Include unchanged prose, captions and every
-draft in a set. Review-only runs report repairs without changing the text.
+draft in a set. Review-only runs report repairs without changing the text. In a
+passage someone else changed during the run, report a finding and leave the text as
+it is.
 
 ## Write and check
 
@@ -77,6 +79,36 @@ installing an unreleased feature branch.
 Read a new editing setup against a small representative sample before a batch.
 One unchanged keep-example does not establish that every article can be rewritten
 without review.
+
+### Keep edits made during the run
+
+The owner may edit a file while you work. For each article, social draft and asset,
+keep the version your pending changes are based on, in context or under the system
+temporary directory. Rereading the file does not replace that version; only a
+successful save, or working an outside change in as described below, does. Right
+before every save, compare the file on disk with it. Before saving a repair that
+describes an image, compare that image too. A file that appeared or disappeared has
+changed too. Change an existing text file with small in-place edits, never by writing
+back a whole kept copy.
+
+When the file changed, do not save. Reread it and base your pending changes on that
+version; the rules on what a revision keeps now apply to it. Leave every passage and
+asset the other edit touched as it is, apply only the repairs that still fit
+elsewhere, and leave the rest `open`. A repair that depends on something the other
+edit replaced no longer fits: leave it `open` as the editor wrote it, and write no
+version of your own. When an image was replaced, that includes the repairs to its
+caption and alt text. Never recreate a deleted file. Compare again before saving. If
+the file changed a second time, stop saving to it and leave its repairs `open`.
+
+Right before the handoff, compare every file the editor reviewed, images included,
+with the version it reviewed, also when you saved nothing. After a self-edit, use the
+version you checked. A difference that is not your own change was made during the
+run: leave it as it is and name it in the handoff.
+
+The handoff names each file that changed, lists the repairs left open and says which
+of the changed passages and assets were not in the version the editor reviewed. Each
+repair is either `applied` or `open`, never both. Quote as unreviewed any wording you
+added that the editor neither saw nor proposed.
 
 ## Compose the reading experience
 
@@ -409,6 +441,10 @@ line or after a `- ` or `* ` list marker:
   problem found, without a semicolon. When nothing was rendered, the line is
   `Rendered checks: unverified, <reason>`. Every new article and presentation
   revision handoff has this line, and rendered checks are recorded only there.
+
+Say which images were not viewed and which have no caption. Never describe an
+unviewed image from its file name, caption or supplied description. Mark an
+`unverified image` entry `open` unless the run removed that image.
 
 When a discoverability review was requested, give each reader question its own line
 with its source, its verdict and the location, plus the minimal repair or the missing
