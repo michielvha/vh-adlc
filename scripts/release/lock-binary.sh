@@ -5,7 +5,7 @@
 #
 # It does nothing (exit 0, "skip: ...") when the lock already names the tag, when the tag is older
 # than the locked version, or when nothing under cmd/, internal/, go.mod or go.sum changed since the
-# locked version's tag, test files aside: most releases rebuild an unchanged binary.
+# locked version's tag, Go test files and internal/testrepo/ aside: most releases rebuild an unchanged binary.
 # Otherwise it downloads the release, requires checksums.txt to carry a good signature from the key in
 # release-signing-key.asc, checks every archive against it, writes plugins/vh-adlc/vh-adlc.lock.json
 # with each archive's digest and its extracted binary's digest, and bumps the plugin's patch version.
@@ -26,9 +26,10 @@ skip() { echo "skip: $1"; output changed=false; exit 0; }
 locked=$(jq -r .version "$LOCK")
 [ "$version" = "$locked" ] && skip "the lock already names $version"
 [ "$(printf '%s\n%s\n' "$locked" "$version" | sort -V | tail -1)" = "$locked" ] && skip "$version is older than the locked $locked"
-# has-product-changes.sh leaves out the same test files. internal/testrepo is imported by tests only.
+# Only files that can't reach the binary are left out: Go tests, and internal/testrepo, which only tests import.
+# has-product-changes.sh also leaves out every testdata/. Here such a change counts, because a program could embed it.
 git diff --quiet "v$locked" "$tag" -- cmd internal go.mod go.sum \
-  ':(exclude,glob)**/testdata/**' ':(exclude,glob)**/*_test.go' ':(exclude)internal/testrepo/' &&
+  ':(exclude,glob)**/*_test.go' ':(exclude)internal/testrepo/' &&
   skip "no binary change between v$locked and $tag"
 
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
