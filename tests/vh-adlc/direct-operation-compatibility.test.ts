@@ -124,6 +124,17 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     expect(current.split(before + addition + after).length - 1).toBe(1);
     current = current.replace(before + addition + after, before + original + after);
   };
+  // Feature guides (docs/specs/feature-guides.md, accepted 2027-01-02) add guide work to resume, in its own
+  // section and in two pointers to it. The section applies only with feature_guide: required.
+  if (name === "resume") {
+    const start = current.indexOf("## Guide work\n");
+    expect(start).toBeGreaterThan(0);
+    const next = current.indexOf("\n## ", start + 1), end = next < 0 ? current.length : next + 1;
+    expect(current.slice(start, end)).toStartWith("## Guide work\n\nThis section applies only when `cli.ts context` prints `feature_guide` as `required`.");
+    current = (current.slice(0, start) + current.slice(end)).replace(/\n+$/, "\n");
+    removeApproved("the issue and any PR.\n", "   Then look for [Guide work](#guide-work), which needs no feature worktree.\n", "3. Establish the owning worktree.");
+    removeApproved("| `none` | Report that nothing is left", ", unless [guide work](#guide-work) is", " |");
+  } else expect(current).not.toContain("## Guide work\n");
   // Public marketplaces and logo (docs/specs/public-marketplaces-and-logo.md) trims vh-adlc-spec/SKILL.md
   // below Antigravity's 24,000-byte load cap by relocating reference blocks into references/spec-reference.md.
   // Restore them before the bounded-spec-review assertions below so step 1 matches verbatim.
