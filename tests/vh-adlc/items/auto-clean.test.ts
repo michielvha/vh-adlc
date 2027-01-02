@@ -37,6 +37,22 @@ test("every checkout that counts and the caches are cleaned, with exactly these 
   expect(JSON.stringify(stored())).not.toContain("failed");
 });
 
+test("a chat that starts or ends a turn in an unrelated repository starts the cleanup of every checkout", async () => {
+  setup(); f.context.state = join(f.dir, "xdg/vh-adlc/items"); noted();
+  const other = second(join(f.dir, "other")); start({ ...f.context, repo: other, settings: { ...f.context.settings, worktrees: join(f.dir, "more") } }, { name: "two", purpose: "p" });
+  const cwd = join(f.dir, "unrelated"); mkdirSync(cwd); git(cwd, "init", "-q");
+  const wired = (JSON.parse(readFileSync(join(s.plugin, "hooks/hooks.json"), "utf8")) as { hooks: Record<string, { hooks: { command: string }[] }[]> }).hooks;
+  for (const event of ["SessionStart", "Stop"]) {
+    for (const name of ["auto-clean.look", "auto-clean.json"]) rmSync(join(f.context.state, name), { force: true });
+    for (const repo of [f.work, other]) mkdirSync(`${repo}-old`);
+    const r = Bun.spawnSync(["sh", "-c", wired[event]![0]!.hooks[0]!.command], { cwd, env: { ...process.env, HOME: f.dir, CLAUDE_PLUGIN_ROOT: s.plugin, XDG_STATE_HOME: join(f.dir, "xdg"), CLAUDE_CONFIG_DIR: join(f.dir, "claude"), CODEX_HOME: join(f.dir, "codex"), VH_ADLC_ITEMS_PLATFORM: "linux" }, stdin: Buffer.from(JSON.stringify({ session_id: "stranger", cwd, hook_event_name: event })), stdout: "pipe", stderr: "pipe" });
+    expect([r.exitCode, r.stdout.toString(), r.stderr.toString()]).toEqual([0, "", ""]);
+    for (let i = 0; i < 300 && (s.waiting() < 6 || existsSync(join(f.context.state, "auto-clean.lock"))); i++) await Bun.sleep(100);
+    expect(s.calls().sort()).toEqual([...caches, ...plain(), ...plain(other)].sort());
+    expect([existsSync(`${f.work}-old`), existsSync(`${other}-old`)]).toEqual([false, false]);
+  }
+});
+
 test("each part runs again only after its own time, whatever the disk and the load are", () => {
   setup(); noted(); look();
   const bin = join(f.dir, "busy"), ran = join(f.dir, "ran"); mkdirSync(bin);

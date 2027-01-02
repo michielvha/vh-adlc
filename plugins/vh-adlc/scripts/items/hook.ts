@@ -5,6 +5,7 @@
 import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { lookDue } from "./auto-clean";
 import { chats, places } from "./chats";
 import { alive, alone, aways, items, itemName, ownWork, quote, readItem, stateRoot, writeItem, type Away, type Chat, type Context, type Item } from "./item";
 
@@ -118,11 +119,29 @@ async function enter(input: Input, id: string, names: string[], everything: Mine
 const tell = (text: string) => JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } });
 const codex = (input: Input) => input.transcript_path ? input.transcript_path.startsWith(at.codex) || /\/rollout-[^/]*$/.test(input.transcript_path) : process.env.CODEX_THREAD_ID === input.session_id;
 
+/** Starts the cleanup of this host when its last look was more than an hour ago. Two that start together are sorted out by the script. */
+async function cleanup(): Promise<void> {
+  if ((process.env.VH_ADLC_ITEMS_PLATFORM ?? process.platform) !== "linux" || !existsSync(state) || !lookDue(state, Date.now())) return;
+  const { spawn: detach } = await import("node:child_process"), out = openSync(join(state, "hook.log"), "a", 0o600);
+  const child = detach(process.execPath, [join(import.meta.dir, "auto-clean.ts")], { cwd: homedir(), detached: true, stdio: ["ignore", out, out] });
+  child.on("error", log); child.unref();
+}
+/** Keeps a failure out of the chat. */
+function log(error: unknown): void {
+  try {
+    const file = join(state, "hook.log"); mkdirSync(state, { recursive: true, mode: 0o700 });
+    if (existsSync(file) && statSync(file).size > 1 << 20) rmSync(file);
+    appendFileSync(file, `${new Date().toISOString()} ${event}: ${error instanceof Error ? error.message : String(error)}\n`, { mode: 0o600 });
+  } catch { /* nothing left to tell */ }
+}
+
 const merges = /\bgh\s+pr\s+merge\b|\bgit\b[^|;&\n]*\spush\b/;
 let event = "hook";
 try {
   const input = JSON.parse(await Bun.stdin.text()) as Input, id = input.session_id;
   event = input.hook_event_name ?? event;
+  // It is for the whole host, so it does not depend on the chat or its items.
+  if (event === "SessionStart" || event === "Stop") await cleanup().catch(log);
   if (id && existsSync(state) || id && event === "SessionStart") {
     let out: string | undefined;
     if (event === "Stop") out = await stop(input, id!);
@@ -130,10 +149,4 @@ try {
     else if (event === "PostToolUse" && typeof input.tool_input?.command === "string" && merges.test(input.tool_input.command)) await background([...all(), ...repositories().flatMap(folder => aways(records(folder, "")))].filter(item => item.owner === id), true);
     if (out) writeSync(1, out + "\n");
   }
-} catch (error) {
-  try {
-    const log = join(state, "hook.log"); mkdirSync(state, { recursive: true, mode: 0o700 });
-    if (existsSync(log) && statSync(log).size > 1 << 20) rmSync(log);
-    appendFileSync(log, `${new Date().toISOString()} ${event}: ${error instanceof Error ? error.message : String(error)}\n`, { mode: 0o600 });
-  } catch { /* nothing left to tell */ }
-}
+} catch (error) { log(error); }
