@@ -203,7 +203,8 @@ test("two chats that start together give one cleanup, and a host that is not Lin
   await until(() => s.waiting() === 4); await settle(); await Bun.sleep(500); await settle();
   expect(s.calls()).toHaveLength(4); expect(s.asked()).toHaveLength(1);
   // Nothing else on the host gets slower for it.
-  expect(s.priority()).toEqual(Bun.which("ionice") ? ["19", "idle"] : ["19"]);
+  // The lowest is 19 on Linux and 20 on macOS.
+  const [nice, disk] = s.priority(); expect(Number(nice)).toBeGreaterThanOrEqual(19); expect(disk).toBe(Bun.which("ionice") ? "idle" : undefined);
 });
 
 test("a hook that fails, or whose plugin folder is gone, ends without output and without an error", () => {

@@ -123,7 +123,8 @@ const codex = (input: Input) => input.transcript_path ? input.transcript_path.st
 async function cleanup(): Promise<void> {
   if ((process.env.VH_ADLC_ITEMS_PLATFORM ?? process.platform) !== "linux" || !existsSync(state) || !lookDue(state, Date.now())) return;
   const { spawn: detach } = await import("node:child_process"), out = openSync(join(state, "hook.log"), "a", 0o600);
-  const child = detach("sh", ["-c", 'command -v ionice >/dev/null 2>&1 && exec ionice -c 3 nice -n 19 "$@"; exec nice -n 19 "$@"', "sh", process.execPath, join(import.meta.dir, "auto-clean.ts")], { cwd: homedir(), detached: true, stdio: ["ignore", out, out] });
+  // nice adds to the priority that the chat has, from -20, and the system stops at the lowest one.
+  const child = detach("sh", ["-c", 'command -v ionice >/dev/null 2>&1 && exec ionice -c 3 nice -n 39 "$@"; exec nice -n 39 "$@"', "sh", process.execPath, join(import.meta.dir, "auto-clean.ts")], { cwd: homedir(), detached: true, stdio: ["ignore", out, out] });
   child.on("error", log); child.unref();
 }
 /** Keeps a failure out of the chat. */
