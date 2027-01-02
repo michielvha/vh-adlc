@@ -1,0 +1,32 @@
+#!/bin/sh
+# Shelf: a list of books in a text file, one per line as "title|borrower".
+set -eu
+file=${SHELF_FILE:-shelf.txt}
+touch "$file"
+need() { [ -n "${2:-}" ] || { echo "shelf: $1 needs $3" >&2; exit 2; }; }
+has() { cut -d'|' -f1 "$file" | grep -Fxq -- "$1" || { echo "shelf: no book called \"$1\"" >&2; exit 1; }; }
+rows() { awk -F'|' -v w="${1:-}" 'index(tolower($1), tolower(w)) || w == "" { print $1 ($2 == "" ? "" : " (lent to " $2 ")") }' "$file"; }
+set_borrower() {
+  awk -F'|' -v t="$1" -v p="$2" '{ print $1 "|" ($1 == t ? p : $2) }' "$file" > "$file.new"; mv -f "$file.new" "$file"
+}
+command=${1:-help}; [ $# -eq 0 ] || shift
+case $command in
+  add) need add "${1:-}" "a title"
+    if cut -d'|' -f1 "$file" | grep -Fxq -- "$1"; then echo "shelf: \"$1\" is already on the shelf" >&2; exit 1; fi
+    echo "$1|" >> "$file"; echo "Added \"$1\"." ;;
+  list) rows ;;
+  find) need find "${1:-}" "a word"; rows "$1" ;;
+  lend) need lend "${1:-}" "a title"; need lend "${2:-}" "a person"; has "$1"; set_borrower "$1" "$2"; echo "Lent \"$1\" to $2." ;;
+  return) need return "${1:-}" "a title"; has "$1"; set_borrower "$1" ""; echo "\"$1\" is back." ;;
+  remove) need remove "${1:-}" "a title"; has "$1"
+    awk -F'|' -v t="$1" '$1 != t' "$file" > "$file.new"; mv -f "$file.new" "$file"; echo "Removed \"$1\"." ;;
+  backup) need backup "${1:-}" "a file name"
+    [ ! -e "$1" ] || { echo "shelf: $1 already exists" >&2; exit 1; }
+    cp "$file" "$1"; echo "Saved a copy in $1." ;;
+  page) page=${1:-shelf.html}
+    { echo '<!doctype html><meta charset="utf-8"><title>My shelf</title><style>body{font:20px Helvetica,Arial,sans-serif;margin:32px;color:#1d1d1f}td,th{text-align:left;padding:10px 40px 10px 0;border-bottom:1px solid #ccc}</style><h1>My shelf</h1><table><tr><th>Title</th><th>Lent to</th></tr>'
+      awk -F'|' '{ gsub(/&/, "\\&amp;"); gsub(/</, "\\&lt;"); print "<tr><td>" $1 "</td><td>" ($2 == "" ? "On the shelf" : $2) "</td></tr>" }' "$file"
+      echo '</table>'; } > "$page"
+    echo "Wrote $page." ;;
+  *) echo "usage: shelf add|list|find|lend|return|remove|backup|page" ;;
+esac

@@ -41,8 +41,9 @@ Resume takes the route of the operation it continues.
 route, model, `argv`, `model_attestation` and `review_scratch` from `.vh-adlc/loop.yaml` at the tip of the default branch.
 The reviewed commit and the working tree have no say, so a commit that changes these settings is reviewed by the reviewer the
 default branch already has. Without a settings file there, the host reviews. In a command-route review the instruction files,
-project procedure and lenses come from the reviewed commit, and nothing else in its settings is read, so a mistake elsewhere in
-them doesn't stop the review. A maintenance review uses no lenses. The other roles read the working tree.
+project procedure and lenses come from the reviewed commit, and `feature_guide` too when the checkout's own settings can't be
+read. Nothing else in the commit's settings is read, so a mistake elsewhere in them doesn't stop the review. A maintenance
+review uses no lenses and no `feature_guide`. The other roles read the working tree.
 
 | The repository | Which branch decides | What it costs |
 | --- | --- | --- |
@@ -214,6 +215,18 @@ document is extended, never duplicated. An existing issue never holds the only c
 go in a document, and an issue update, where investigate has authority to make one, is a summary with a
 link. An investigation ends with one verdict: act now, track (with the conditions that would change
 it), or reject.
+
+## Feature guides
+
+| Field | Value |
+| --- | --- |
+| `feature_guide` | `none` (default) or `required`. With `required`, each spec says which user guide its feature gets, and ship has that guide written and signed off by the owner before the feature PR merges. `cli.ts context` prints the value. Needs plugin 0.75.0 or later. |
+
+Update the plugin on every host before you set `feature_guide`. An older plugin refuses a settings file that has
+the field, so its operations stop there until the host is updated.
+
+Ship opens the guide as a draft PR, which stays a draft until the feature is released. In a public repository,
+anyone can read a guide's draft PR before the release.
 
 ## Claiming and isolation
 

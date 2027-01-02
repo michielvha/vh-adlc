@@ -230,6 +230,10 @@ If no image can be reused either, report the missing diagram as a presentation g
 Leave an existing diagram in its format unless the request asks to convert or replace it. Correcting a label
 or a step in it is not a replacement.
 
+An instruction to use a named format for diagrams, such as "Use Mermaid for diagrams in public documentation",
+settles the format and also gives the permission. Permission for another kind of image, such as a hero image
+on every page, does not cover a diagram.
+
 ### Presentation inputs
 
 The writer supplies the editor with:
@@ -314,7 +318,26 @@ request or instruction behind a new diagram code block.
 Report an outdated version in protected copy or in text about a past release, and do not change it. The
 product's own pending release gets no version line: the launch-draft rule under Write and check covers it.
 
+When only part of the example ran, the line names that part, as in `run (local npm steps only)`.
+
 ## Write a task guide
+
+Write every guide, tutorial or reference page in docs mode, whether the request comes from the owner or from a
+feature's `Guide:` line, and whatever the loop settings say. In docs mode:
+
+- From Compose the reading experience, only Asset and quote integrity, Diagrams in public guides and articles,
+  Presentation inputs and Rendering checks apply. A guide needs no picture or pull quote to break up its prose, has no
+  `No-visual exception:` line, and shows an image only where it helps the reader do or check a step.
+- The three revision kinds do not apply. One request may extend a guide with text and images together. Everything the
+  request does not touch stays as it was, and a review-only request changes no file.
+- The sources are the accepted spec, the code and the running product. The voice follows the project's existing guides
+  and its instructions. The text has no personal experience and no pull quotes.
+- Treat a release that is not out yet as Write and check says for a launch draft. The handoff lists the steps and
+  values that wait for it.
+- Give the editor the line `Mode: docs`. It then asks for no picture or pull quote to break up the prose.
+
+In a project with documentation impact roots, give a new page the `covers` metadata that `references/docs-impact.md`
+reads, so that a later change to the feature finds the guide.
 
 Put the audience's starting state, required checks, steps and visible end result
 on the reader path. Separate journeys such as first setup, restore and migration
@@ -415,7 +438,8 @@ describes rather than by listing the cache, so neither of you searches outside t
 project, the package and those pages. Supply the original and candidate, source-position
 inventory, edit reasons, source evidence, voice references, protected spans and
 the Presentation inputs. Add the version lines and the request or instruction behind any
-diagram code block. When a discoverability review was requested, add the
+diagram code block. In docs mode, put `Mode: docs` on a line of its own.
+When a discoverability review was requested, add the
 discoverability opt-in and the reader questions. For task guides, also supply the actual screenshots,
 their provenance and placements, and observed rehearsal results. For a new article, supply the brief and notes instead of
 an original. Include social copy in a promotion run; for several drafts, supply the
@@ -484,11 +508,11 @@ results for the relevant reader actions here, and the version lines that Version
 published examples asks for. For revisions, summarize
 routine repairs and surface factual corrections, meaning changes and unresolved
 questions with the affected passages. Group batch exceptions in one report.
-Report the treatments placed, no-visual exceptions, presentation gaps and
-rendered checks, or their limits, including every unverified check the editor
-named. Give each treatment placed its own line naming its image file, or at least
-the first five words of its pull quote, and the point it serves. Two of these are fixed lines, each at most once, at the start of a handoff
-line or after a `- ` or `* ` list marker:
+Report the presentation gaps and rendered checks, or their limits, including every
+unverified check the editor named. For an article, also report the treatments placed,
+each on its own line naming its image file, or at least the first five words of its
+pull quote, and the point it serves, and the no-visual exceptions. Two of these are
+fixed lines, each at most once, at the start of a handoff line or after a `- ` or `* ` list marker:
 
 - `No-visual exception: <category>: <explanation>`. The category is `short-read`
   (the piece reads in one sitting), `format` (the destination format cannot hold a
@@ -499,8 +523,8 @@ line or after a `- ` or `* ` list marker:
   is a theme name the site supports, with spaces written as hyphens, or `default`
   for a site with one theme; the result is `pass`, `unverified, <reason>` or the
   problem found, without a semicolon. When nothing was rendered, the line is
-  `Rendered checks: unverified, <reason>`. Every new article and presentation
-  revision handoff has this line, and rendered checks are recorded only there.
+  `Rendered checks: unverified, <reason>`. Every new article, guide in
+  docs mode and presentation revision handoff has this line, and rendered checks are recorded only there.
 
 Say which images were not viewed and which have no caption. Never describe an
 unviewed image from its file name, caption or supplied description. Mark an

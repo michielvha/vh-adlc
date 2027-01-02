@@ -73,7 +73,7 @@ export function reviewPrompt(input: { repository: string; document: string; comm
 - Conventions source: ${sourceName(input.docsRevision)}
 - vh-adlc binary: ${input.binary}
 - Plugin pin: ${input.pluginPin}
-${scopeLines(input.scope)}${input.recheck ? `- Re-check: ${input.recheck.criteria.join(", ")}, changed since ${input.recheck.since}\n` : ""}
+${context ? `- Feature guide setting: ${context.feature_guide}\n` : ""}${scopeLines(input.scope)}${input.recheck ? `- Re-check: ${input.recheck.criteria.join(", ")}, changed since ${input.recheck.since}\n` : ""}
 ${context && context.read.length ? `Repository instructions to check the document against: ${context.read.join(", ")}
 ` : ""}${context && context.lenses.length ? `Declared lenses, each a check whose failure is a finding at the given severity:
 ${context.lensText}
@@ -110,6 +110,15 @@ Read the maintenance record itself with a command that prints it.
 This dispatch asks for a TARGET line: after the MODEL line, give \`TARGET: ${input.commit}\` with the exact commit you
 reviewed, then the records.
 `;
+}
+
+/**
+ * The feature_guide value `context` prints, which the spec's author followed. It is information for the
+ * reviewer, not review policy, so the default branch's tip may decide it. Undefined when the checkout's
+ * settings cannot be read; the reviewed commit's own value then applies.
+ */
+function printedFeatureGuide(repo: string, defaultBranch?: string): LoopContext["feature_guide"] | undefined {
+  try { return contextReport(loadLoopSettings(repo), defaultBranch).feature_guide; } catch { return undefined; }
 }
 
 /** The accepted limits a spec review does not raise again; an empty list says so. */
@@ -309,11 +318,11 @@ export async function main(argv: string[]): Promise<number> {
     }
     // What the reviewer reads and judges by is the reviewed commit's, never the working tree's. Nothing else in that
     // commit's settings is read, so a broken role there can't stop the default branch's reviewer.
-    const context = loopContext(loadLoopSettingsAt(repo, commit, { overridePath: null, only: kind === "maintenance" ? ["project_procedure", "instruction_files"] : ["project_procedure", "instruction_files", "lenses"] }));
+    const context = loopContext(loadLoopSettingsAt(repo, commit, { overridePath: null, only: kind === "maintenance" ? ["project_procedure", "instruction_files"] : ["project_procedure", "instruction_files", "lenses", "feature_guide"] }));
     const prompt = kind === "maintenance" ? maintenancePrompt({ record: document, commit, outcome: options.outcome!, docsRevision: need(options, "docs-revision") }, context) : reviewPrompt({ repository: kind === "spec" ? "the current directory, a read-only export of the commit" : "the current directory, a private clone of the reviewed commit",
       document, commit, kind, docsRevision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin"),
       ...(kind === "spec" ? { scope: reviewScope(repo, document, commit) } : {}),
-      recheck }, context);
+      recheck }, { ...context, feature_guide: printedFeatureGuide(repo, options["default-branch"]) ?? context.feature_guide });
     const cancellation = new AbortController();
     const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
     const cancel = (signal: typeof signals[number]) => cancellation.abort(signal);

@@ -633,7 +633,8 @@ describe("visual reading handoff status markers", async () => {
   });
   test("the skill entry states the handoff rule for treatments and editor entries", () => {
     const skill = fold(raw(SKILL));
-    expect(skill).toMatch(/each treatment placed on its own line with the point it serves/);
+    expect(skill).toMatch(/For an article, the handoff names each treatment placed on its own line with the point it serves/);
+    expect(fold(raw(REF))).toMatch(/For an article, also report the treatments placed, each on its own line/);
     expect(skill).toMatch(/quotes every entry of the editor's last `Presentation repairs` line, marked `applied` or `open`/);
   });
 });
@@ -937,6 +938,8 @@ describe("diagrams and versions in public documentation", () => {
       ["a line on where images are kept is no permission", "An instruction that only says where images or their sources are kept is not permission"],
       ["a project can permit diagrams in advance", 'One such as "Add a diagram where it helps the reader." is permission'],
       ["no permission, no draw.io or a failed export leaves a reported gap", "Without permission, draw no diagram in any format. Do the same when a draw.io diagram cannot be made, because a prerequisite of the diagram procedure is missing or its export fails"],
+      ["a project that names a format also permits the drawing", 'An instruction to use a named format for diagrams, such as "Use Mermaid for diagrams in public documentation", settles the format and also gives the permission'],
+      ["permission for another image is none for a diagram", "Permission for another kind of image, such as a hero image on every page, does not cover a diagram"],
       ["the permission has its place named", "The image permission under Asset and quote integrity still applies, whatever the format"],
       ["a diagram without a provider", "Provider assets are a prerequisite only for a diagram that shows that provider"],
       ["requested Mermaid without draw.io", "a code block that was asked for needs no draw.io"],
@@ -957,6 +960,7 @@ describe("diagrams and versions in public documentation", () => {
       ["a failed lookup falls back or leaves the example out", "If the lookup fails, use the version the project's own files use, or leave the example out and report the gap"],
       ["protected copy and past releases are reported, not changed", "Report an outdated version in protected copy or in text about a past release, and do not change it"],
       ["the product's pending release needs no line", "The product's own pending release gets no version line"],
+      ["a partial run says what ran", "When only part of the example ran, the line names that part, as in `run (local npm steps only)`"],
       ["a task and a shipping edit each have a place for the lines", "in its `Evidence:` text. A shipping edit has no task, so it puts them in the message of the commit"],
     ]);
   });
@@ -1025,6 +1029,7 @@ describe("diagrams and versions in public documentation", () => {
       ["how to keep Mermaid", "To keep Mermaid, say so in your request or in your project's own instructions"],
       ["how to ask for diagrams in advance", 'To get diagrams without asking each time, write for example "Add a diagram where it helps the reader." in those instructions; a line that only says where images are kept is not permission'],
       ["when a diagram is missing", "Without permission for images, or when draw.io cannot run, the handoff reports the missing diagram"],
+      ["what a line on the format or on other images permits", "Such a line also gives the permission to draw them. Permission for another kind of image, such as a hero image, does not"],
       ["Mermaid without draw.io", "Mermaid that you ask for needs no draw.io"],
       ["the version lines", "one `Version:` line for each version, with its source, the date and whether the example ran"],
       ["an older version", "An older version comes with a reason"],
@@ -1033,5 +1038,47 @@ describe("diagrams and versions in public documentation", () => {
     const context = fold(partOf("docs/specs/blog-visual-reading.md", "## Context"));
     expect(context).toContain("[public guide standards](public-guide-standards.md)");
     expect(context).toContain("\"With permission it uses the host's image capability inside the authorized destination\"");
+  });
+});
+
+// docs/specs/feature-guides.md: every guide is written and edited in docs mode; articles keep their rules (AC-06).
+describe("docs mode", () => {
+  const states = (text: string, rules: [string, string][]) => { for (const [name, rule] of rules) expect(text, name).toContain(rule); };
+
+  test("covers every guide request and leaves the article rules out", () => {
+    const rule = fold(partOf(REF, "## Write a task guide"));
+    states(rule, [
+      ["every request", "Write every guide, tutorial or reference page in docs mode, whether the request comes from the owner or from a feature's `Guide:` line, and whatever the loop settings say."],
+      ["what stays of the reading experience", "From Compose the reading experience, only Asset and quote integrity, Diagrams in public guides and articles, Presentation inputs and Rendering checks apply."],
+      ["no decoration", "A guide needs no picture or pull quote to break up its prose, has no `No-visual exception:` line, and shows an image only where it helps the reader do or check a step."],
+      ["text and images in one request", "The three revision kinds do not apply. One request may extend a guide with text and images together."],
+      ["the rest is kept", "Everything the request does not touch stays as it was, and a review-only request changes no file."],
+      ["the sources", "The sources are the accepted spec, the code and the running product."],
+      ["the voice", "The voice follows the project's existing guides and its instructions. The text has no personal experience and no pull quotes."],
+      ["a pending release", "Treat a release that is not out yet as Write and check says for a launch draft. The handoff lists the steps and values that wait for it."],
+      ["the editor is told", "Give the editor the line `Mode: docs`."],
+      ["later changes find the page", "give a new page the `covers` metadata that `references/docs-impact.md` reads"],
+    ]);
+    expect(fold(partOf(REF, "## Independent edit"))).toContain("In docs mode, put `Mode: docs` on a line of its own.");
+    expect(fold(partOf(REF, "## Handoff"))).toContain("Every new article, guide in docs mode and presentation revision handoff has this line");
+  });
+
+  test("the skill names the mode, and the article sentences stay for articles", () => {
+    const skill = fold(raw(SKILL));
+    states(skill, [
+      ["the mode", "Write a guide, tutorial or reference page in docs mode, as Write a task guide in `references/blog.md` says."],
+      ["articles only", "In docs mode the visual reading pass, the three revision kinds and the handoff's line for each placed treatment do not apply."],
+      ["articles keep the pass", "For a new long-form article, complete the visual reading pass"],
+    ]);
+  });
+
+  test("the editor drops three labels only when the writer names the mode", () => {
+    const editor = fold(raw(EDITOR));
+    states(editor, [
+      ["the switch", "When the writer's inputs hold the line `Mode: docs`, the candidate is a guide, tutorial or reference page. Do not use the labels `no body treatment`, `unbroken prose` and `invalid exception` for it."],
+      ["everything else applies", "Every other check applies, the task guide checks below included."],
+      ["articles as before", "Without that line, use all labels."],
+      ["the article rule stays", "long-form articles without a treatment inside the body, `no body treatment`"],
+    ]);
   });
 });

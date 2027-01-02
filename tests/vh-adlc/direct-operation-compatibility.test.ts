@@ -124,6 +124,32 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     expect(current.split(before + addition + after).length - 1).toBe(1);
     current = current.replace(before + addition + after, before + original + after);
   };
+  // Feature guides (docs/specs/feature-guides.md, accepted 2027-01-02) add guide work to resume, in its own
+  // section and in two pointers to it. The section applies only with feature_guide: required.
+  if (name === "resume") {
+    const start = current.indexOf("## Guide work\n");
+    expect(start).toBeGreaterThan(0);
+    const next = current.indexOf("\n## ", start + 1), end = next < 0 ? current.length : next + 1;
+    expect(current.slice(start, end)).toStartWith("## Guide work\n\nThis section applies only when `cli.ts context` prints `feature_guide` as `required`.");
+    current = (current.slice(0, start) + current.slice(end)).replace(/\n+$/, "\n");
+    removeApproved("the issue and any PR.\n", "   Then look for [Guide work](#guide-work), which needs no feature worktree.\n", "3. Establish the owning worktree.");
+    removeApproved("| `none` | Report that nothing is left", ", unless [guide work](#guide-work) is", " |");
+  } else expect(current).not.toContain("## Guide work\n");
+  // Ship gains its own section, which applies only with the setting, and a sentence on the PR's line. The sections
+  // removed above hold the other pointers, which feature-guide.test.ts checks.
+  if (name === "ship") {
+    const start = current.indexOf("## Feature guide\n");
+    expect(start).toBeGreaterThan(current.indexOf("## Deliver\n"));
+    const end = current.indexOf("\n## ", start + 1) + 1;
+    expect(current.slice(start, end)).toStartWith("## Feature guide\n\nThis section applies only when `cli.ts context` prints `feature_guide` as `required`.");
+    current = current.slice(0, start) + current.slice(end);
+    removeApproved("`references/authority.md` applies before the first write.", " With `feature_guide: required`, look for\n   [guide work](#feature-guide) of a merged feature before you need that worktree.", "\n3. Before any GitHub write");
+    removeApproved("editing the message with `guides/humanize-prose.md`.", " With\n   `feature_guide: required`, this is the feature branch's last commit: word `status_description` so that it stays\n   true after the merge, and name no PR or merge that it waits for.", "\n\nA feature with unmet criteria");
+    removeApproved("a residual says `Refs`.", " With `feature_guide: required`, the body also has\n   the `Guide:` line of [Feature guide](#feature-guide).", " Edit the body with `guides/humanize-prose.md`\n   at the revision.");
+    removeApproved("merging waits for the owner.", "\nWith `feature_guide: required`, every ship report also lists the open guide PRs whose feature has merged, and what each\none waits for.", "\n");
+  } else expect(current).not.toContain("## Feature guide\n");
+  if (name === "spec") removeApproved("with a Test Plan row naming a real check.\n",
+    "- When `cli.ts context` prints `feature_guide` as `required`, write the `Guide:` line in Scope as\n  `references/spec-reference.md` (The guide line) says.\n", "- Where the design changes state");
   // Public marketplaces and logo (docs/specs/public-marketplaces-and-logo.md) trims vh-adlc-spec/SKILL.md
   // below Antigravity's 24,000-byte load cap by relocating reference blocks into references/spec-reference.md.
   // Restore them before the bounded-spec-review assertions below so step 1 matches verbatim.

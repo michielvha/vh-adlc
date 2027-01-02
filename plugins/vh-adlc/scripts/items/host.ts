@@ -38,10 +38,16 @@ export function busy(run: Run, dir: string): number[] {
   return [...seen].filter(([pid, p]) => dirs.some(at => (p.cwd !== undefined && inside(p.cwd, at)) || (!own.has(pid) && names(p, at)))).map(([pid]) => pid);
 }
 
+function check(run: Run, folder: string, ...options: string[]): { blocked?: string; out: string } {
+  const r = run(["bash", ...(carried() ? ["-c", carried()!.capacity, "capacity"] : [join(import.meta.dir, "../host/capacity.sh")]), ...options, folder, process.env.TMPDIR || "/tmp"]);
+  return { out: r.stdout, ...(r.code === 0 ? {} : { blocked: r.stdout.split("\n").filter(line => line.startsWith("blocked")).join("; ") || r.stderr.trim() || "the capacity check failed" }) };
+}
+/** Why the disk has no room, without a look at the load. */
+export const full = (run: Run, folder: string) => check(run, folder, "--no-load").blocked;
 export function capacity(run: Run, folder: string): Capacity {
-  const r = run(["bash", ...(carried() ? ["-c", carried()!.capacity, "capacity"] : [join(import.meta.dir, "../host/capacity.sh")]), folder, process.env.TMPDIR || "/tmp"]);
-  if (r.code !== 0) return { ok: false, detail: r.stdout.split("\n").filter(line => line.startsWith("blocked")).join("; ") || r.stderr.trim() || "the capacity check failed" };
-  const [, count, origin] = /^sessions: (\d+) ((?:by default|from) .+)$/m.exec(r.stdout) ?? [];
+  const r = check(run, folder);
+  if (r.blocked !== undefined) return { ok: false, detail: r.blocked };
+  const [, count, origin] = /^sessions: (\d+) ((?:by default|from) .+)$/m.exec(r.out) ?? [];
   if (!count || !origin) return { ok: false, detail: "the capacity check printed no sessions line" };
   return { ok: true, detail: "", sessions: { count: Number(count), origin, own: origin.startsWith("from ") } };
 }
