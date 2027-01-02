@@ -47,7 +47,8 @@ Plugin versions live in their manifests. The binary release version has its own
 sequence; changing a plugin manifest does not update the binary
 [lock file](../../plugins/vh-adlc/vh-adlc.lock.json).
 
-A change to a plugin needs a version above the one on `main`. Two PRs that take the same number merge without a conflict, and
+A change to a plugin needs a version above the one on `main`. Only `MAJOR.MINOR.PATCH` versions count, without leading zeroes, and
+all manifests of a plugin need the same version. Two PRs that take the same number merge without a conflict, and
 hosts that already have that version may never see the second change. CI checks this for `vh-adlc` and
 `github-app-registration`, but only against `main` as it is during the run. Right before you merge a PR that changes a plugin,
 check again:
@@ -59,12 +60,13 @@ scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main origin/<bran
 
 After each release, the [lock workflow](../../.github/workflows/lock.yml) runs
 `scripts/release/lock-binary.sh` with the new tag. Most releases rebuild an unchanged binary, and the script
-does nothing unless `cmd/`, `internal/`, `go.mod` or `go.sum` changed since the locked version. Changes to test
-files, `testdata/` and `internal/testrepo/` don't count. When the binary did change, it requires `checksums.txt` to be signed by the
+does nothing unless `cmd/`, `internal/`, `go.mod` or `go.sum` changed since the locked version. Changes to Go
+test files and `internal/testrepo/` don't count. A change to another `testdata/` does, although CI's check for a
+release ignores it: a program could embed such a file, and an extra lock does no harm. When the binary did change, it requires `checksums.txt` to be signed by the
 release key, checks every archive against it, writes the lock with each archive's and binary's digest,
 and bumps the plugin's patch version. The workflow then opens a `chore` PR with the release App's token,
 waits for its CI and merges it when every check passes and its plugin version is still above the one on
-`main`. Otherwise the job fails and leaves the PR open for a maintainer. If another merge took the version, raise it in both
+`main`. Otherwise the job fails and leaves the PR open for a maintainer. If another merge took the version, raise it in all three
 manifests on the PR's branch, wait for CI and merge the PR by hand. Some plugin tests run the locked binary, so that CI run is where a binary change that alters
 their results shows up. Run the script locally with a tag to do the same by hand.
 

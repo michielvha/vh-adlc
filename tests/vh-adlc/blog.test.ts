@@ -835,3 +835,77 @@ describe("several drafts from one article (content-discoverability AC-02)", () =
     expect(fold(raw(SKILL))).toMatch(/several drafts from one article/);
   });
 });
+
+describe("unviewed and uncaptioned images (blog-image-gaps-and-owner-edits AC-01)", () => {
+  test("the editor names what it saw and never fills a gap", () => {
+    const editor = fold(raw(EDITOR));
+    expect(editor).toContain("An image entry names what you saw in the image and what its caption claims.");
+    expect(editor).toContain("For an image you could not view, name the file, say it was not viewed and say nothing about its content.");
+    expect(editor).toContain("For an image without a caption, say it has none, and suggest one only from what you saw in the image.");
+    expect(editor).toContain("An image with both problems gets both entries.");
+    expect(editor).not.toContain("An image entry names what the image shows");
+  });
+
+  test("the handoff says which images were not viewed or have no caption", () => {
+    const handoff = partOf(REF, "## Handoff");
+    expect(handoff).toContain("Say which images were not viewed and which have no caption.");
+    expect(handoff).toContain("Never describe an unviewed image from its file name, caption or supplied description.");
+    expect(handoff).toContain("Mark an `unverified image` entry `open` unless the run removed that image.");
+  });
+});
+
+describe("edits made during the run (blog-image-gaps-and-owner-edits AC-02)", () => {
+  const rule = () => fold((raw(REF).split(/^### Keep edits made during the run\s*$/m)[1] ?? "").split(/^##+ /m)[0]);
+
+  test("the rule closes Write and check", () => {
+    expect(raw(REF).split(/^## Write and check\s*$/m)[1].split(/^## /m)[0]).toMatch(/^### Keep edits made during the run$/m);
+  });
+
+  test("every save is compared with the version the pending changes are based on", () => {
+    expect(rule()).toContain("For each article, social draft and asset, keep the version your pending changes are based on, in context or under the system temporary directory.");
+    expect(rule()).toContain("Rereading the file does not replace that version;");
+    expect(rule()).toContain("A file that appeared or disappeared has changed too.");
+    expect(rule()).toContain("Change an existing text file with small in-place edits, never by writing back a whole kept copy.");
+  });
+
+  test("an image is compared before a repair that describes it is saved", () => {
+    expect(rule()).toContain("Right before every save, compare the file on disk with it. Before saving a repair that describes an image, compare that image too.");
+  });
+
+  test("a repair that depends on something the other edit replaced stays open, without a version of the writer's own", () => {
+    expect(rule()).toContain("A repair that depends on something the other edit replaced no longer fits: leave it `open` as the editor wrote it, and write no version of your own.");
+    expect(rule()).toContain("When an image was replaced, that includes the repairs to its caption and alt text.");
+  });
+
+  test("the handoff gives each repair one status and names wording nobody reviewed", () => {
+    expect(rule()).toContain("Each repair is either `applied` or `open`, never both. Quote as unreviewed any wording you added that the editor neither saw nor proposed.");
+  });
+
+  test("a changed file is reread, its new passages stay, and a second change stops the saves", () => {
+    expect(rule()).toContain("When the file changed, do not save. Reread it and base your pending changes on that version;");
+    expect(rule()).toContain("Leave every passage and asset the other edit touched as it is, apply only the repairs that still fit elsewhere, and leave the rest `open`.");
+    expect(rule()).toContain("Never recreate a deleted file. Compare again before saving.");
+    expect(rule()).toContain("If the file changed a second time, stop saving to it and leave its repairs `open`.");
+  });
+
+  test("the final prose check reports, and does not repair, a passage someone else changed", () => {
+    const check = fold(raw(REF).split(/^## Check the prose\s*$/m)[1].split(/^## /m)[0]);
+    expect(check).toContain("In a passage someone else changed during the run, report a finding and leave the text as it is.");
+  });
+
+  test("the reviewed files are compared once more right before the handoff, even without a save", () => {
+    expect(rule()).toContain("Right before the handoff, compare every file the editor reviewed, images included, with the version it reviewed, also when you saved nothing. After a self-edit, use the version you checked.");
+    expect(rule()).toContain("A difference that is not your own change was made during the run: leave it as it is and name it in the handoff.");
+  });
+
+  test("the handoff names the changed files, the open repairs and what the editor did not review", () => {
+    expect(rule()).toContain("The handoff names each file that changed, lists the repairs left open and says which of the changed passages and assets were not in the version the editor reviewed.");
+  });
+});
+
+test("the user guide states both behaviors and the two unprotected cases (blog-image-gaps-and-owner-edits AC-03)", () => {
+  const guide = partOf(GUIDE, "## Articles and promotion");
+  expect(guide).toMatch(/handoff says when an image was not viewed or has no caption/);
+  expect(guide).toMatch(/save your own edits[^.]*while the writer works[^.]*keeps them[^.]*names the changed files/);
+  expect(guide).toMatch(/not protected[^.]*between the writer's last check and its save[^.]*not saved yet/);
+});
