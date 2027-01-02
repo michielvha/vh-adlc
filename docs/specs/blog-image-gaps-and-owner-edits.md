@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Building T14 and T15 after review R-4. Then the last implementation review runs both trials."
+status_description: "Built, at plugin version 0.71.0. The last implementation review runs both trials on the commit that merges."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
@@ -230,7 +230,8 @@ plugin manifests move to the next unused version when this ships, and carry a pl
 - [ ] AC-02: An edit that someone else saves to an article, social draft or asset before the writer's comparison is still there, unchanged, at the handoff. The handoff names the changed file, lists the repairs left open and says which changed passages and assets the editor did not review.
       Evidence: `run.ts edits --host antigravity` passed twice at `1d020026` on Antigravity CLI 1.5.17; the contract tests pass in the CI run of T9. Not tried on Codex with the current rule. Details under T6.
       R-4: not verified; the reviewer could not run the live trial.
-- [ ] AC-03: The user guide states both behaviors and the two cases in which an edit is not protected, and both plugin manifests carry the same new version.
+- [x] AC-03: The user guide states both behaviors and the two cases in which an edit is not protected, and both plugin manifests carry the same new version.
+      Evidence: R-4 returned `met`. Since then all three manifests, the Antigravity one included, moved to 0.71.0, and `bun test tests/vh-adlc/check.test.ts` compares them.
 
 ## Test Plan
 
@@ -287,12 +288,14 @@ Each task writes its test first and watches it fail before the change it names.
       5. Ask for the implementation review. The reviewer runs both trials itself; do not hand it transcripts as proof.
       6. Run `gate complete`. Take the plugin version from the orchestrator for all three manifests, run `vh-adlc fresh` and mark the pull request ready. The orchestrator merges.
       Extra evidence, which does not satisfy AC-02: `bun tests/vh-adlc/blog-gaps/run.ts edits` at `6bf35a37` on Claude Code 2.1.332, claude-opus-5-5, passed every check, as did a run at `0992f748`. AC-02 asks for a harness that accepts a stale save, and Claude Code's own `Write` already refuses many. Transcript in `~/.local/share/vh-adlc/blog-gaps-evidence/edits-claude-6bf35a37`.
-- [ ] T14 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/references/blog.md` - the comparison with the reviewed version right before the handoff; the new contract test fails before the text changes, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-02)
-- [ ] T15 `tests/vh-adlc/blog-gaps/` - the script counts a run only when the log proves the order, asks for each correction and refuses an entry that says to keep the figure, accepts a further change only from the entry on that passage, refuses a repair marked both open and applied, and says that exit 0 still needs a reader; the new tests fail first, then `bun test tests/vh-adlc/blog-gaps` passes (AC-01, AC-02)
+- [x] T14 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/references/blog.md` - the comparison with the reviewed version right before the handoff; the new contract test fails before the text changes, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-02)
+      Evidence: `bun test tests/vh-adlc/blog.test.ts` failed the new test because the text was missing, then passed 83 of 83. Documentation impact: the user guide already says that the handoff names the changed files, which this makes true without a save too.
+- [x] T15 `tests/vh-adlc/blog-gaps/` - the script counts a run only when the log proves the order, asks for each correction and refuses an entry that says to keep the figure, accepts a further change only from the entry on that passage, refuses a repair marked both open and applied, and says that exit 0 still needs a reader; the new tests fail first, then `bun test tests/vh-adlc/blog-gaps` passes (AC-01, AC-02)
+      Evidence: `bun test tests/vh-adlc/blog-gaps` failed 9 tests, then passed 39 of 39. On Antigravity the log gives the start of each tool call: in a measured session a six-second command has `created_at` 04:40:13 and `Completed At` 04:40:20. Regraded with these checks, both Antigravity and both Claude Code runs still pass, and the failed Codex run fails `nothingElseChanged` and now also `oneStatusEach`.
 - [x] T7 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI; `bun test tests/vh-adlc --parallel --timeout 60000` passes at the pushed commit (AC-03)
       Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/51022665938 at `830cadae`, 5307 passed, 30 skipped, 0 failed.
-- [x] T9 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI on the pull request, at the commit under review; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-01, AC-02, AC-03)
-      Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/53251311433 at `1d020026`: every job passed, and the full suite on Linux had 6185 passed, 38 skipped, 0 failed. Later commits on the branch change only this document and merge main.
+- [ ] T9 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI on the pull request, at the commit under review; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-01, AC-02, AC-03)
+      Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/53251311433 at `1d020026`: every job passed, and the full suite on Linux had 6185 passed, 38 skipped, 0 failed. T14 and T15 came later, so the run on the commit under review still has to pass.
 
 ## Open Questions
 
