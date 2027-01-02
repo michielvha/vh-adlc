@@ -112,12 +112,10 @@ export function repositoryConfigurationDigest(root: string, skip?: RegExp): stri
     const value = separator < 0 ? "no value" : digest(pair.subarray(separator + 1));
     values.set(key, [...(values.get(key) ?? []), value]);
   }
-  const info = (name: string) => {
-    const path = logicalGit(root, ["rev-parse", "--path-format=absolute", "--git-path", `info/${name}`]).toString().replace(/\n$/u, "");
-    return existsSync(path) ? digest(readFileSync(path)) : undefined;
-  };
-  // Without an attributes file the digest stays what it was before that file counted.
-  const ignore = info("exclude") ?? "absent", attributes = info("attributes");
+  const exclude = logicalGit(root, ["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"]).toString().replace(/\n$/u, "");
+  const content = (path: string) => existsSync(path) ? digest(readFileSync(path)) : undefined;
+  // Git keeps both files in one directory. Without an attributes file the digest stays what it was before that file counted.
+  const ignore = content(exclude) ?? "absent", attributes = content(join(dirname(exclude), "attributes"));
   return digest(JSON.stringify({ values: [...values].sort(([left], [right]) => Buffer.compare(Buffer.from(left, "hex"), Buffer.from(right, "hex"))), ignore, attributes }));
 }
 
