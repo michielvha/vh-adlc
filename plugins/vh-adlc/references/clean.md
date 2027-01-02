@@ -35,7 +35,8 @@ an agent.
 ## The automatic run
 
 The hooks for the start of a chat and the end of a turn start a cleanup in the background when the host runs
-Linux and the last look was more than an hour ago. No chat waits for it or is told about it. The chat can be in
+Linux and the last look was more than an hour ago. No chat waits for it or is told about it. It runs with the lowest CPU priority and,
+where `ionice` is installed, the lowest disk priority. The chat can be in
 any repository.
 
 A checkout counts when `start` or `adopt` ran there, or an item from before plugin 0.77.0 names it, and its

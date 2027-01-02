@@ -202,6 +202,8 @@ test("two chats that start together give one cleanup, and a host that is not Lin
   for (const chat of chats) expect([await chat.exited, await new Response(chat.stdout).text(), await new Response(chat.stderr).text()]).toEqual([0, "", ""]);
   await until(() => s.waiting() === 4); await settle(); await Bun.sleep(500); await settle();
   expect(s.calls()).toHaveLength(4); expect(s.asked()).toHaveLength(1);
+  // Nothing else on the host gets slower for it.
+  expect(s.priority()).toEqual(Bun.which("ionice") ? ["19", "idle"] : ["19"]);
 });
 
 test("a hook that fails, or whose plugin folder is gone, ends without output and without an error", () => {

@@ -93,12 +93,14 @@ export function standIn(dir: string) {
   mkdirSync(at);
   const answer = (name: Answer, out: unknown, code = 0) => { writeFileSync(join(at, name), typeof out === "string" ? out : JSON.stringify({ schema_version: 1, knowledge: null, ...(out as object) })); writeFileSync(join(at, `${name}.code`), String(code)); };
   for (const [name, out] of Object.entries(reports)) answer(name as Answer, out);
-  writeFileSync(program, `#!/bin/sh\ncd "${at}" || exit 9\necho "$*" >> calls\nkind=plain mode=real repo=\nfor a; do [ "$a" = --caches ] && kind=caches; [ "$a" = --dry-run ] && mode=dry; [ "$last" = --repo ] && repo=$a; last=$a; done\nwhile [ -f "$kind-$mode.hang" ]; do sleep 0.1; done\n[ "$kind-$mode" = plain-real ] && rm -rf "$repo-old"\ncat "$kind-$mode"\nexit "$(cat "$kind-$mode.code")"\n`); chmodSync(program, 0o755);
+  writeFileSync(program, `#!/bin/sh\ncd "${at}" || exit 9\necho "$*" >> calls\nps -o ni= -p $$ | tr -d ' ' > nice; ionice > ionice 2>/dev/null\nkind=plain mode=real repo=\nfor a; do [ "$a" = --caches ] && kind=caches; [ "$a" = --dry-run ] && mode=dry; [ "$last" = --repo ] && repo=$a; last=$a; done\nwhile [ -f "$kind-$mode.hang" ]; do sleep 0.1; done\n[ "$kind-$mode" = plain-real ] && rm -rf "$repo-old"\ncat "$kind-$mode"\nexit "$(cat "$kind-$mode.code")"\n`); chmodSync(program, 0o755);
   const installer = join(plugin, "scripts/ensure-vh-adlc.sh"), install = (body: string) => writeFileSync(installer, `echo "$*" >> "${asked}"\n${body}\n`);
   install(`echo "${program}"`);
   const lines = (file: string) => existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
   return {
     plugin, answer, install, /** Until `go`, or until the folder is gone. */ hang: (name: Answer) => writeFileSync(join(at, `${name}.hang`), ""), go: (name: Answer) => rmSync(join(at, `${name}.hang`)), asked: () => lines(asked),
+    /** The priority of the last call: its niceness, and its disk class where the host has one. */
+    priority: () => [...lines(join(at, "nice")), ...lines(join(at, "ionice"))],
     /** The calls since the last look at them. */
     calls: () => { const all = lines(calls); rmSync(calls, { force: true }); return all; },
     waiting: () => lines(calls).length,
