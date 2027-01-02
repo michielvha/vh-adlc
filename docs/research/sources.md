@@ -11,7 +11,7 @@ status: active
 
 | Source | Verdict and reason | Received | Follow-ups |
 | --- | --- | --- | --- |
-| [mac-tidy](sources/source-mac-tidy.md) | Better than ours: heavy commands wait in one queue per machine, in a hook, and it watches memory. Our capacity check does neither. | 2027-01-02 |  |
+| [mac-tidy](sources/source-mac-tidy.md) | Better than ours: limits that fit the machine, cleanup without asking, and stopping leftover processes. A queue for heavy runs was not taken. | 2027-01-02 | [michielvha/vh-adlc#531](https://github.com/michielvha/vh-adlc/issues/531) |
 | [Aether Flash](sources/source-aether-flash.md) | No: the app runs on Apple Silicon only and is days old. The model inside it works without the app. | 2026-12-29 |  |
 | [Agentify Codebase](sources/source-agentify-codebase.md) | Already have it: checks over written rules, short sessions, cheaper models. Our code files are not the cost here. | 2026-12-29 |  |
 | [Automating the Infrastructure That Builds Software](sources/source-automating-the-infrastructure-that-builds-software.md) | Try it first: measure the wait for human review and test an acceptance example where a passing producer leaves its consumer showing stale data. | 2026-12-29 | [michielvha/vh-adlc#52](https://github.com/michielvha/vh-adlc/issues/52#issuecomment-8171811365), [michielvha/vh-adlc#474](https://github.com/michielvha/vh-adlc/issues/474#issuecomment-8171811316) |
