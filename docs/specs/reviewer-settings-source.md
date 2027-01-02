@@ -1,7 +1,7 @@
 ---
 status: in-progress
 branch: feat/reviewer-settings-source
-status_description: "Accepted by the owner on 2027-01-02 at 272d3026 after advisory review R-1. T8 to T12 handle implementation review R-2; waits for the re-check and for the owner's acceptance of the revised maintenance reviewer spec. Spec and code stay on a local branch until the owner asks to ship."
+status_description: "Accepted by the owner on 2027-01-02 at 272d3026 after advisory review R-1. T8 to T12 handled implementation review R-2 and T13 to T17 handle R-3. Spec and code stay on a local branch until the owner asks to ship."
 issue: null
 goal: "The default branch decides who reviews a commit, and a command-route review confirms that the owning repository's Git configuration and hooks did not change while it ran."
 covers:
@@ -55,8 +55,8 @@ for word, and the lines that change in the maintenance reviewer spec. Accepting 
 the two complete specs. The maintenance reviewer spec gets its own acceptance.
 
 No question is open. The one advisory review returned eleven findings, all handled in this text.
-You accepted this text on 2027-01-02. It is built on a local branch. The first implementation
-review left three criteria open; the last tasks handle them and its three findings.
+You accepted this text on 2027-01-02. It is built on a local branch. Each of the two implementation
+reviews left three criteria open; the last tasks handle them and the findings.
 
 ### Background
 
@@ -246,6 +246,11 @@ Going back to an older plugin restores the former source; nothing has to be conv
 - [x] T10 `tests/vh-adlc/loop/cli.test.ts`, `plugins/vh-adlc/scripts/loop/cli.ts`, `plugins/vh-adlc/scripts/loop/reviewer-policy.ts` - `review` is pending for a target that is no commit, on a host route too (R-2 F-01), and both commands refuse an origin without a URL (R-2 F-03); the new cases fail before the change (AC-01, AC-02)
 - [x] T11 `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/references/loop-settings.md` - what `status: error` means for the caller (R-2 F-02), and Git's URL rewriting as trusted local configuration (R-2 F-03); `check.test.ts` passes (AC-02, AC-05)
 - [x] T12 `docs/specs/maintenance-reviewer-role.md` - the passages Design names take the default branch's settings, as a draft that waits for the owner's acceptance; `vh-adlc lint` passes (AC-05)
+- [ ] T13 `tests/vh-adlc/loop/cli.test.ts`, `plugins/vh-adlc/scripts/loop/review-route.ts` - a command route whose program or argument names a file of the reviewed commit stays pending and starts nothing, with and without an origin (R-3 F-01); the new cases fail before the change (AC-01)
+- [ ] T14 `tests/vh-adlc/loop/review-route.test.ts`, `plugins/vh-adlc/scripts/loop/review-route.ts` - configuration and hooks are compared before the worktree's files, a configuration Git can't read counts as changed (R-3 F-02), and `info/attributes` is compared (R-3 F-04); the new cases fail before the change (AC-04)
+- [ ] T15 `plugins/vh-adlc/scripts/loop/reviewer-policy.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - one list says which roles are reviewer roles (R-3 F-05); `cli.test.ts` passes unchanged (AC-01)
+- [ ] T16 `plugins/vh-adlc/references/loop-settings.md`, `docs/user-guides/configuring-a-repository.md`, `docs/reference/compatibility.md` - the reviewer's program lives outside the repository, and what the check covers; `check.test.ts` passes (AC-05)
+- [ ] T17 `docs/specs/reviewer-settings-source.md`, `docs/specs/shared-development-loop.md` - the revised Design text and the corrected sentence on the per-user file (R-3 F-03), each in a commit of its own that waits for the owner's acceptance (AC-05)
 
 ## Open Questions
 
@@ -258,6 +263,7 @@ None.
 | 2026-12-23 | R-1 | spec | `5ba25e44ae63fa71561dc4224e04517007610fa1` | gpt-6.2-sol | procedural | Advisory pass through Copilot: 11 should-fix, all handled in the revision |
 | 2027-01-02 | R-1 | spec | `272d30264694d4de213e05ca77f3e58e54217a7e` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-2 | implementation | `2381f52acc24454f6cfe1284f1ecd10d09c1e7b0` | gpt-6.2-sol | procedural | AC-02 and AC-03 met, AC-01 untested, AC-04 and AC-05 not met; 3 should-fix |
+| 2027-01-02 | R-3 | implementation | `f36c24066f79f2d2b6c3fcbce6f9bd47634bcec3` | claude-opus-5-6 | procedural | AC-02 and AC-03 met, AC-01, AC-04 and AC-05 not met; 3 should-fix, 2 nits |
 
 ### R-1
 
@@ -380,3 +386,60 @@ SEVERITY: should-fix
 WHERE: Origin transport validation, `plugins/vh-adlc/scripts/loop/reviewer-policy.ts:21-30,50-55`
 EVIDENCE: Origin presence is checked by name, not by a usable URL. In the URL-less fixture Git diagnosed `'origin' does not appear to be a git repository`, rather than diagnosing a missing URL. A separate benign URL-alias probe confirmed that both discovery and fetch honor Git's `insteadOf` resolution. The procedure does not state that the effective transport configuration is trusted input to reviewer selection.
 PROPOSAL: Reject a configured origin without a usable URL before discovery, and document that the effective URL and its Git rewrite rules are part of the policy trust boundary.
+
+### R-3
+
+CRITERION: AC-01 For any reviewed commit, the reviewer that `route` names and `review` runs, its arguments, its model check and the directories left out of the check after the review are those on the branch that origin names as its default at that moment, a resumed review included, whatever the commit, the working tree or a local record of origin says. A `--default-branch` that names another branch leaves the review pending. On a command route the instruction files, project procedure and lenses are the commit's.
+VERDICT: not met
+EVIDENCE: At TARGET I added a probe to a scratch copy of `tests/vh-adlc/loop/cli.test.ts`. The default branch held a command route with `argv: [./tools/r.sh, "{model}", "{prompt}"]` and its own `tools/r.sh`. The reviewed branch changed only `tools/r.sh`. `cli.ts review` ran the branch's script and returned `status: ready` with the record `FINDING: program of BRANCH`, for a spec and for an implementation review. `argv: [bash, tools/r.sh, ...]` gave the same result. The cause is `review-route.ts:602`, which starts the command in the export or clone of the reviewed commit, so a relative path names the commit's file. For such a route the reviewer that runs is the commit's and not the default branch's. The rest of the criterion holds: `cli.test.ts` passed 140 of 140, covering direct and resumed routes, a stale local record of origin's `HEAD`, a shallow clone, unrelated history, a contradicting flag, arguments, scratch directories and the commit's three context inputs. The gap R-2 named is closed: with the `model_attestation` handoff removed from `cli.ts`, the new test failed for both kinds. Limitation: the probe used a repository without an origin; the working directory and launch code are the same with one.
+
+CRITERION: AC-02 When a repository has an origin and its default branch can't be determined or fetched, both commands report the review as pending with the reason and start no reviewer. The review procedure starts no host reviewer either, and says what to do when the route changes between its two calls.
+VERDICT: met
+EVIDENCE: At TARGET `bun test tests/vh-adlc/loop/cli.test.ts` passed 140 of 140. For a host and a command route it covers an unreachable origin, an origin with no, an empty or a blank URL, a detached `HEAD`, a contradicting flag, an invalid flag, a missing branch and a held lock. Each gives exit 3, `pending`, the fitting reason and no started stub. The URL cases all failed with the URL check removed, the contradiction case failed with its check removed, and the lock case failed with the second fetch removed. I read `review-protocol.md:11-14` and `:58-59`: `pending` and `error` start no reviewer, and a `host` answer from `review` leads to one more `route` call and then to a pending review.
+
+CRITERION: AC-03 Without a remote named `origin` the local default branch decides, and the output names that branch. When there is no single candidate, the review stays pending and the reason names the flag that settles it.
+VERDICT: met
+EVIDENCE: At TARGET the "with no remote" and "with only a remote named upstream" tables in `cli.test.ts` passed. They cover `main`, `master`, a branch the flag names, both branches, neither, a flag that names only a tag, and a flag that is an expression. In my own probe a repository without an origin returned the model on `main` with `reviewer_settings` naming `local branch main`, and `--default-branch ../tags/t1` stayed pending with a reason that names the flag.
+
+CRITERION: AC-04 When the owning repository's effective local Git configuration or a hook in effect differs after a command-route review, the review stays pending, stores nothing and names which of the two changed. Another session's new branch, push, tag or `branch.*` setting during the review does not leave it pending.
+VERDICT: not met
+EVIDENCE: At TARGET I set `core.bare=true` in the owning repository while a stub reviewer ran through `cli.ts review`. The command returned exit 2 with `{"status":"error","reason":"git status failed: fatal: this operation must be run in a work tree"}`. It stored nothing, but it was not `pending` and did not name `configuration`. `runReviewRoute` also threw instead of returning `pending` for a changed `core.worktree` in a main worktree, a worktree-level `core.bare`, `core.ignorecase=maybe` and a syntax error in an included file. The cause is `review-route.ts:589`, where `snapshot` runs its Git commands before `repositoryControls` is compared, and nothing catches their failure. The rest holds: `review-route.test.ts` passed 162 of 162, which includes the key without a value that R-2 reported, every hook case, and a sibling worktree's branch, tag, push and `branch.*` setting. Removing the `configuration` entry, the `hooks` entry, the `branch.*` exception or the new "no value" mark each made the matching tests fail.
+
+CRITERION: AC-05 The accepted documents hold the sentences and notes this Design gives, and no other current statement in them contradicts this document. The references, the user guide, the compatibility page and the release notes state the source, the three defaults with their cost, the operator actions, and what the check covers and leaves out.
+VERDICT: not met
+EVIDENCE: At TARGET `docs/specs/shared-development-loop.md:357-359`, in Design, still says that a per-user file "may override `argv[0]` and nothing else; the model, the arguments and the role mapping always come from the committed file." This document's Design says that `loop.local.yaml` keeps two powers, the executable's path and the opt-in to a host review without a process boundary. The new paragraph at lines 317-322 of the same file says so too. "The committed file" also leaves out that the default branch's file decides. The same sentence was corrected in `loop-settings.md` and the user guide, but not here. The rest holds. A whitespace-folded comparison found the quoted shared-loop paragraph once, the superseded note twice, the added clause once and the macOS text once. `maintenance-reviewer-role.md` now takes the route, the model comparison, AC-02 and its test row from the default branch, and I found no sentence there that gives the reviewed commit a say in who reviews. The references, user guide, compatibility page and release notes state the listed points. `vh-adlc lint` passed on all four specs. Limitation: I did not run `tests/vh-adlc/check.test.ts`, because the dispatch excluded other test files.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/loop/review-route.ts:588,602`; `plugins/vh-adlc/references/loop-settings.md`, Roles; AC-01
+EVIDENCE: A default-branch route of `[./tools/r.sh, ...]` or `[bash, tools/r.sh, ...]` ran the reviewed branch's version of the script, and its reply came back `ready`. A branch can therefore write its own passing review in any repository that keeps its reviewer wrapper in the tree. The references do not warn about this. Routes that name a program on PATH or by absolute path, such as the documented Codex example, are not affected.
+PROPOSAL: Refuse a relative `argv[0]` that contains a slash, and refuse or take from the default branch any other argument that names a repository file. At the least, document that the reviewer's program must live outside the reviewed tree, and test both forms.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/loop/review-route.ts:589,621`; AC-04
+EVIDENCE: A configuration change that makes Git refuse the worktree, such as `core.bare=true`, ends the review with `status: error` and a Git message, and does not name `configuration`. The reviewer's reply is lost from the output as well.
+PROPOSAL: Compare `configuration` and `hooks` before the worktree snapshot, and return `pending` naming the changed entry, or `configuration` when it can no longer be read. Add `core.bare` and a broken included file to the table of cases.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/specs/shared-development-loop.md:357-359`; AC-05
+EVIDENCE: The sentence allows a per-user override of `argv[0]` "and nothing else" and names "the committed file" as the source. Lines 317-322 of the same Design allow a second override and name the default branch.
+PROPOSAL: Say that the per-user file may replace `argv[0]` and opt in to a host review where no process boundary exists, and that the model, arguments and role mapping come from the default branch. Add this sentence to the edits this document's Design lists.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: `plugins/vh-adlc/scripts/loop/review-route.ts:115-117,237-240`; `loop-settings.md`, What the check after a review covers
+EVIDENCE: I wrote `* merge=ours` to the owning repository's `.git/info/attributes` while a stub reviewer ran, and the review was `ready`. That file changes how Git merges, diffs and filters. `info/exclude` beside it is compared, and the table does not list `info/attributes` as left out.
+PROPOSAL: Add `info/attributes` to the `configuration` digest, or name it under "Left out".
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: `docs/specs/maintenance-reviewer-role.md`, Design, Role and route; `plugins/vh-adlc/scripts/loop/reviewer-policy.ts:12-16`
+EVIDENCE: The draft says that adding the role to `LOOP_ROLES` and `REVIEWER_ROLES` in `settings.ts` is enough. `reviewerRole` compares with the two present role names, so `route --operation "maintenance review"` would still read the working tree. The draft's planned AC-02 test starts only `review`, so it would not show this.
+PROPOSAL: Let `reviewerRole` use `REVIEWER_ROLES`, or name `reviewer-policy.ts` in the draft's Design and add a `route` case to its AC-02 row.
