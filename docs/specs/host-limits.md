@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Being specified; review R-1 is applied, those changes are unreviewed, and one question waits for the owner."
+status_description: "Being specified; reviews R-1 and R-2 are applied, and one question waits for the owner."
 issue: https://github.com/michielvha/vh-adlc/issues/531
 goal: "A host takes new work as long as it has room for it, by limits that follow its own disk, CPUs and memory."
 covers:
@@ -45,7 +45,8 @@ all the time.
 The second is the number of work items that one orchestrator keeps running on a machine. Without a setting it is 3,
 on 4 CPUs and on 40. After this change it is one for each CPU and one for each 4 GiB of memory, whichever gives
 less, and never below 3. An 18-CPU machine with 48 GiB gets 12. A number you set yourself in
-`.vh-adlc/items.yaml` still counts. `VH_ADLC_MAX_RUNNING` sets the number for one machine.
+`.vh-adlc/items.yaml` still counts. You can also write a number for one machine in a small file there. When there are
+two numbers, the smaller one counts.
 
 Work that only reads, such as an investigation or a review of a spec, no longer waits for a busy processor. It
 checks the disk only. That was asked for in issue #150.
@@ -54,15 +55,15 @@ No limit becomes tighter than today. If you set the percentage yourself, it stil
 more work on a machine that is already busy.
 
 The risk is memory. The number comes from the memory a machine has, and not from what is free at that moment. Two
-orchestrators on one machine each get the full number, as today. If that is too much on a machine, set
-`VH_ADLC_MAX_RUNNING` there.
+orchestrators on one machine each get the full number, as today. If that is too much on a machine, write a
+lower number in its file, `~/.config/vh-adlc/max-running`.
 
 More sessions at once also use up your model allowance faster. That is why the number is the one question for you,
 under Open Questions.
 
 This part can ship before the automatic cleanup, which has its own document: [automatic cleanup](automatic-cleanup.md).
 It needs no change to your settings and no new permission. Until it ships, `VH_ADLC_MAX_USED_PCT=101` in the
-environment of your sessions switches the percentage off. Nothing is built. One review is applied; its changes are not reviewed yet.
+environment of your sessions switches the percentage off. Nothing is built. Two reviews are applied.
 
 ### Background
 
@@ -87,7 +88,7 @@ processes that ran used 70 to 240 MB each. Builds and tests that sessions start 
 In:
 
 - the disk rule of `capacity.sh`;
-- the default of `max_running`, and `VH_ADLC_MAX_RUNNING` for one host;
+- the default of `max_running`, and a number for one host in `~/.config/vh-adlc/max-running`;
 - `capacity.sh --no-load`, and a list of the work that uses it.
 
 Out:
@@ -141,16 +142,29 @@ The number is the smaller of the CPU count and the memory divided by 4 GiB, roun
 4 GiB for each item is a judgement: a chat itself is small, and the rest is for the build or test it starts. It is
 not a measured need.
 
-`start` already runs `capacity.sh` first. When the settings name no `max_running`, it takes the number from that
-line. The number is worked out by the script on the host where the item starts. For work on another host the
-script travels along (`plugins/vh-adlc/scripts/items/remote.ts:35`), and an absent `max_running` stays absent in the
-settings that travel. The refusal says where the number comes from: the settings,
-the variable, or the size of the host.
+A host can have its own number in the file `~/.config/vh-adlc/max-running`, beside the list of `hosts`. It holds one whole
+number from 1. The line then reads:
 
-`VH_ADLC_MAX_RUNNING` in the environment of a host replaces the default there, up or down, and the line says so. When
-the settings name a number too, the smaller of the two counts. A value that is not a whole number from 1 blocks, with a line that
-says why. For work started from another host it must be set where a command over `ssh` sees it. Use it in a container, where the CPUs and memory can
-be those of the whole machine, and where two orchestrators share a host.
+```text
+sessions: 5 from ~/.config/vh-adlc/max-running
+```
+
+A file with anything else in it blocks, with a line that says why.
+
+`start` already runs `capacity.sh` first, and reads the number and its origin from that line. The limit is:
+
+| Number in the repository's settings | Number in the host's file | Limit |
+| --- | --- | --- |
+| No | No | The default for the size of the host |
+| Yes | No | The repository's number, also above the host's default |
+| No | Yes | The host's number, also above its default |
+| Yes | Yes | The smaller of the two |
+
+The refusal names the limit and where it comes from. All of this happens on the host where the item starts. For work on another host the
+script travels along (`plugins/vh-adlc/scripts/items/remote.ts:35`) and reads that host's file. An absent `max_running` stays absent in the
+settings that travel.
+
+Write a number in the file for a container, where the CPUs and memory can be those of the whole machine, and for a host that two orchestrators share.
 
 A repository without `.vh-adlc/items.yaml` has no `start`. There the orchestrate skill allows three workers at a
 time. It will allow the number on the `sessions:` line.
@@ -172,6 +186,8 @@ worktree and cannot know what the chat will do in it.
 - The percentage goes away as a default instead of moving to 95%. A percentage is the wrong measure for a big disk
   at any value.
 - The number of items never falls below today's 3, also on a host with 2 CPUs. Lower would stop work that runs today.
+- The host's number is in a file of its own. An environment variable set in a shell profile is not there for a command over `ssh`. `host.yaml`
+  refuses a field it does not know, so a new one there would stop `clean` and `env` of an older binary.
 - The sum is in `capacity.sh` only, because that script already runs on every host and is what the skill without
   `start` uses.
 
@@ -184,13 +200,12 @@ worktree and cannot know what the chat will do in it.
   only when it is set.
 - [ ] AC-03: `capacity.sh` prints the default number for the host as the table under Design gives it, 3 when that is
   higher than the result, and 3 when the memory cannot be read.
-- [ ] AC-04: Without `max_running` in the settings, `start` allows as many running items of one chat as the host
-  gives, and refuses the next one with the number and its origin. With `max_running`, that number applies, also
-  when it is lower than 3. `VH_ADLC_MAX_RUNNING` replaces the host's number, and the smaller one counts when both are set.
-- [ ] AC-05: An item started on another host without `max_running` gets the number of that host.
+- [ ] AC-04: `start` allows as many running items of one chat as the table of limits gives, in each of its four cases, and refuses the
+  next one with the limit and its origin. A host file without a whole number from 1 blocks.
+- [ ] AC-05: An item started on another host is held to that host's file or size, and not to this host's.
 - [ ] AC-06: With `--no-load`, the load never blocks and the disk still does. Without it, the load blocks as today.
 - [ ] AC-07: `loop.md` names the work for each form of the check. `items.md`, `orchestrate.md`, the orchestrate skill, the
-  guides and the concept page give the new default and the variable, and no longer 3 as the limit. The compatibility page says what changes and how to keep the old limits.
+  guides and the concept page give the new default and the host's file, and no longer 3 as the limit. The compatibility page says what changes and how to keep the old limits.
 
 ## Test Plan
 
@@ -202,8 +217,8 @@ memory file is read from a path that a test can set.
 | AC-01 | `tests/vh-adlc/host-capacity.test.ts`: the four sizes of the table, each at its minimum and 1 KiB below it, and a 900 GiB disk at 97% with 27 GiB free. All `VH_ADLC_*` variables are unset, and the printed minimum is checked |
 | AC-02 | The same file: a 16 GiB filesystem with the variable at 20 blocks; 91% used blocks with the percentage at 90 and passes without it |
 | AC-03 | The same file: the four hosts of the table; 4 CPUs with 32 GiB gives 4; 31.1 GiB with 8 CPUs gives 8; 2 CPUs with 16 GiB gives 3; unreadable memory gives 3 |
-| AC-04 | `tests/vh-adlc/items/start.test.ts`: the last item that fits and the first that does not, for the host's number, `max_running: 2`, the variable, and both with either one lower. Each refusal names the origin. `settings.test.ts`: an absent number stays absent. `host-capacity.test.ts`: an invalid variable blocks |
-| AC-05 | `tests/vh-adlc/items/cli.test.ts`, with a stand-in for `ssh` and a remote number above and one below this host's: `start --host` fills the remote number and is refused at the next item |
+| AC-04 | `tests/vh-adlc/items/start.test.ts`, on a host whose default is 3: no number; `max_running: 2`; `max_running: 5`; a file with 5; a file with 4 beside `max_running: 5`, and the reverse. Each case fills the limit, is refused at the next item and names the origin. `settings.test.ts`: an absent number stays absent. `host-capacity.test.ts`: an empty file, `0` and a word block |
+| AC-05 | `tests/vh-adlc/items/cli.test.ts`, with a stand-in for `ssh` that has its own home folder and no variables of the caller: `start --host` fills the remote number, once from its size and once from its file, and is refused at the next item |
 | AC-06 | `tests/vh-adlc/host-capacity.test.ts`: a load above the limit with and without the option, and a full disk with it |
 | AC-07 | The implementation reviewer reads the pages against the criterion |
 
@@ -230,6 +245,7 @@ None yet; written once the document is planned.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2027-01-02 | R-1 | spec | `d0182968d5714f75485ee93ebb64545a07d846af` | gemini-4-neon-high | procedural | Four should-fix findings and one nit. One reply covered this document and its sibling; only this document's findings are here, with the shared list of checks. The reply names no model; the dispatching session took the ID from the event log. One private temporary path is shortened to `/var/folders/<user>/` |
+| 2027-01-02 | R-2 | spec | `c341d2ada814a98caa6d480d31774398a687ffc4` | gemini-4-neon-high | procedural | Two should-fix findings, both about the variable that the previous revision added. One reply covered this document and its sibling; only this document's findings are here, with the shared list of checks. One home directory path is written as `~` |
 
 ### R-1
 
@@ -277,6 +293,38 @@ CHECKS RUN
 - `bun test tests/vh-adlc/items/hooks.test.ts`: cancelled at 5 minutes (exceeded the 5-minute command limit). Observed log output before cancellation: the first test (`the responsible chat is refused once with the exact command, and then can end`) failed after 242,477 ms in `plugins/vh-adlc/scripts/items/saved.ts:30` because macOS `/usr/bin/git` inside the sandbox emitted `git: error: couldn't create cache file '/var/folders/<user>/T/xcrun_db-*' (errno=Operation not permitted)` on stderr, which slowed every `git` call and triggered `saved.ts`'s non-empty-stderr check.
 - `go test ./internal/clean`: cancelled at 5 minutes with no stdout/stderr flushed yet (temp directory activity showed `TestCleanRefusalsas_root*` still running slowly under the same macOS `xcrun_db` sandbox delay on every `git` subprocess).
 - Could not check: full completion of `bun test tests/vh-adlc/items/hooks.test.ts` and `go test ./internal/clean` within the 5-minute cap in this macOS sandbox due to `xcrun_db` failures on `/var/folders/...`, nor Linux-only runtime behavior of `vh-adlc clean` and `ps` on a real Linux host. All factual findings above were verified directly against the committed source and documentation files at `d0182968d5714f75485ee93ebb64545a07d846af`.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (How many items), Acceptance Criteria (AC-04), Test Plan (AC-04)
+EVIDENCE: This traces to the R-1 F-01 fix adding `VH_ADLC_MAX_RUNNING`. Design (lines 144-145) says "`start` already runs `capacity.sh` first. When the settings name no `max_running`, it takes the number from that line." Design (lines 150-151) contradicts that: "`VH_ADLC_MAX_RUNNING` in the environment of a host replaces the default there, up or down, and the line says so. When the settings name a number too, the smaller of the two counts." Owner summary (line 48) says "`VH_ADLC_MAX_RUNNING` sets the number for one machine" without stating that a lower `max_running` in `.vh-adlc/items.yaml` still caps it, and Design shows only `sessions: 12 by default (18 CPUs, 48 GiB memory)` (line 128) without specifying the exact `sessions:` text for `VH_ADLC_MAX_RUNNING`. An implementation following line 144 ignores `VH_ADLC_MAX_RUNNING` whenever `max_running` is set. An implementation that instead always computes `min(settings.max_running, sessions)` without distinguishing `VH_ADLC_MAX_RUNNING` from the host default caps `max_running: 5` down to 3 on a 4-CPU, 8 GiB host with `VH_ADLC_MAX_RUNNING` unset, violating Owner summary (line 53: "No limit becomes tighter than today") and AC-04 ("With `max_running`, that number applies"). Test Plan AC-04 (line 205) tests only `max_running: 2` (below the host default floor of 3), so that wrong `min(settings.max_running, sessions)` build passes every test.
+PROPOSAL: Align Design lines 144 and 150-151 by stating that `start` always reads both the number and its origin from the `sessions:` line (giving the exact format when `VH_ADLC_MAX_RUNNING` is set), uses `settings.max_running` alone when the variable is unset, and takes the smaller of `settings.max_running` and `VH_ADLC_MAX_RUNNING` when both are set. Update Owner summary line 48 to state that `VH_ADLC_MAX_RUNNING` caps a higher repository number without raising a lower one, and add a `start.test.ts` case in Test Plan AC-04 with `max_running` above the host default (for example `max_running: 5` on a 3-session host with no variable).
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (How many items), Acceptance Criteria (AC-05, AC-07)
+EVIDENCE: This traces to the R-1 F-01 fix. `plugins/vh-adlc/scripts/items/remote.ts:38` invokes remote `start --host` via `ssh -o BatchMode=yes -o ConnectTimeout=10 host "bun run - ... --json"`. A non-interactive `ssh` command does not source `~/.profile`, `~/.bash_profile`, `~/.zshrc`, or the interactive body of Debian/Ubuntu `~/.bashrc`, and OpenSSH `sshd` ignores `~/.ssh/environment` unless `PermitUserEnvironment yes` is enabled. Owner summary (lines 57-58) tells the owner "If that is too much on a machine, set `VH_ADLC_MAX_RUNNING` there", and Design (line 152) says only "For work started from another host it must be set where a command over `ssh` sees it" without saying where an unprivileged user can set it. AC-05 and Test Plan AC-05 do not verify remote `VH_ADLC_MAX_RUNNING` (`tests/vh-adlc/items/fixture.ts:71` runs `exec sh -c "$1"`, which inherits the caller's shell environment rather than simulating a non-interactive `ssh` session). On a remote host where the user sets `VH_ADLC_MAX_RUNNING` in a normal shell profile, `start --host` silently ignores it and falls back to the uncapped host default (12 or 32).
+PROPOSAL: Either read a per-host cap from a host-local file that works identically locally and over `ssh`, or state plainly in Owner summary, Design and `docs/reference/compatibility.md` (AC-07) that `VH_ADLC_MAX_RUNNING` applies to local shells, containers and `ssh` hosts configured to export it to non-interactive commands, naming the exact configuration needed for `ssh`.
+
+CHECKS RUN
+- `git rev-parse HEAD && git diff d0182968d5714f75485ee93ebb64545a07d846af c341d2ada814a98caa6d480d31774398a687ffc4 -- docs/specs/host-limits.md docs/specs/automatic-cleanup.md`: exited 0; confirmed HEAD `c341d2ada814a98caa6d480d31774398a687ffc4` and read the full diff of both documents (stderr showed macOS sandbox `xcrun_db` warnings on `/var/folders/<user>/`).
+- `export TMPDIR=/tmp; git rev-parse HEAD && git diff --stat d0182968d5714f75485ee93ebb64545a07d846af c341d2ada814a98caa6d480d31774398a687ffc4 && ls -la internal/clean/ cmd/vh-adlc/ && go version && go env GOROOT`: exited 0; confirmed only the two spec files changed (`2 files changed, 280 insertions(+), 105 deletions(-)`), Go version `go1.27.5 darwin/arm64`, and `GOROOT` `/opt/homebrew/Cellar/go/1.27.5/libexec`.
+- `ls -la /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/cache/ && git log --oneline -n 5 && ls -la docs/specs/`: exited 0; confirmed Go 1.27.5 cache source files and commit history (`c341d2ad` on `d0182968`).
+- `grep -rn "OutputFile\|\.Put(\|PutExecutable\|PutBytes\|PutNoVerify\|trim\.txt\|GOCACHE" /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/work/ /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/cache/`: exited 0; verified callers of `Put` and `OutputFile` in `cmd/go/internal/work/` and `cache/`.
+- `grep -rn "OutputFile\|\.Put(" /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/ && ls -la internal/report/`: exited 0; located all `Put` and `OutputFile` callers across `cmd/go/internal/` and listed `internal/report/`.
+- `grep -rn "cache\.Get\|cache\.Put\|markUsed\|trim\.txt\|GOCACHE" /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/`: exited 0; verified every `markUsed`, `cache.Get*`, `cache.Put*` and `trim.txt` site in Go 1.27.5.
+- `grep -rn "GOCACHE\|trim" /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/clean/ /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/cfg/ /opt/homebrew/Cellar/go/1.27.5/libexec/src/cmd/go/internal/test/`: exited 0; verified `go clean -cache`, `cfg`, and `test` cache handling.
+- `ls -la tests/vh-adlc/items/ tests/vh-adlc/ && grep -n "clean\|cleanup\|max_running\|capacity\.sh" docs/user-guides/workflows.md docs/reference/operations.md`: exited 0; confirmed test layout and doc references.
+- `grep -rn "VH_ADLC_MAX_USED_PCT\|VH_ADLC_MIN_FREE_GIB\|capacity\.sh\|host\.yaml" plugins/ docs/ --exclude-dir=specs --exclude-dir=internal`: exited 0; checked all references to capacity environment variables and `host.yaml`.
+- `ps -p $$ -o pid=,etime=,rss=,time=,comm= && go env GOCACHE`: exited 127 (`zsh:1: operation not permitted: ps` in sandbox).
+- `go env GOCACHE`: exited 0; printed `~/Library/Caches/go-build`.
+- `git status --short`: exited 0 with no changed files; confirmed the checkout remained untouched.
+- Read directly: `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, cached `conventions/feature-documents.md` and `guides/humanize-prose.md` at `bccc0899925ba4e1a1d1ea801b500160d6a982e1`, both spec documents, `plugins/vh-adlc/scripts/host/capacity.sh`, `plugins/vh-adlc/scripts/items/{settings,start,remote,cli,host,hook,adopt,finish,status,item}.ts`, `plugins/vh-adlc/scripts/ensure-vh-adlc.sh`, `internal/clean/{clean,manifest,files,host,env}.go`, `internal/report/codes.go`, `cmd/vh-adlc/main.go`, `schema/vh-adlc.schema.json`, `plugins/vh-adlc/references/{clean,authority,items,orchestrate,loop}.md`, `plugins/vh-adlc/skills/{vh-adlc-clean,vh-adlc-orchestrate}/SKILL.md`, `docs/{reference/compatibility,reference/cli,concepts/authority,concepts/orchestration,get-started/installation,user-guides/configuring-a-repository,user-guides/orchestrating-sessions}.md`, `tests/vh-adlc/host-capacity.test.ts`, `tests/vh-adlc/items/{start,cli,fixture,hooks,status}.test.ts`, and Go 1.27.5 `src/cmd/go/internal/{cache/cache.go,cache/default.go,cache/prog.go,cache/hash.go,work/buildid.go,work/exec.go,work/action.go,clean/clean.go}`.
+- Could not check: running `ps -o pid=,etime=,rss=,time=,comm=` (blocked by sandbox with `operation not permitted`), Linux-only runtime behavior of `vh-adlc clean`, `ps` and `ssh`, and the test suites (not run per dispatch instruction).
 
 ## Sources
 
