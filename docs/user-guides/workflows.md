@@ -195,13 +195,18 @@ Dependabot config and no Renovate. See the
 Use vh-adlc-clean to free space.
 ```
 
+On Linux much of this goes by itself once you use work items: see
+[host cleanup](../get-started/installation.md#host-cleanup) for what goes, how often and how to switch it
+off. Use the operation when you want space now, or for the parts that need your request.
+
 The operation runs `vh-adlc clean --dry-run` when you ask for cleanup or the session is blocked on
 space. It reports the plan and applies it with the same cleanup flags only after the dry run answers
 without a failing finding. By default it removes only `/tmp` entries and the project's temp root.
 When you ask for cleanup, it adds `--siblings`,
 which removes old entries beside the repository that the project's `siblings` rules match, such as an
 abandoned run folder or old reviews in an archive. Ask for `--compose` or `--kind` by flag to include
-all eligible matches for that engine. Operations keep their scratch
+all eligible matches for that engine. Last, it removes old entries of the Go build cache with
+`vh-adlc clean --caches` and reports how large the other caches are. Operations keep their scratch
 under the temp root or `/tmp`, so new runs leave nothing beside the repository. Add a `siblings` rule
 only once every host that uses the repository runs a binary that accepts
 `vh-adlc clean --dry-run --siblings`; an older binary refuses the whole manifest.

@@ -254,6 +254,36 @@ If some of them already have a test database, say which: the list cannot know, a
 
 Nothing is removed by that. Work you say is needed gets a purpose and an ending; the rest stays listed until you decide.
 
+## Free disk space
+
+Switch on [work items](#turn-on-work-items) first, because they free the most. In one project, three hosts had 576 worktrees, and 231 of them held
+work that was already on the default branch. Each had its own `node_modules` of about 1 GB. With work items, a worktree goes once its work is
+merged, with its `node_modules`, `target`, `.venv` and other build output. `adopt` does the same for the worktrees you have already.
+
+On Linux, the plugin then also [cleans the host by itself](../get-started/installation.md#host-cleanup). Two files change what it does:
+
+| File | What it does |
+| --- | --- |
+| `.vh-adlc/cleanup.yaml` on the default branch | Names the temporary folders of this project, with their age. Without it only the Go build cache is cleaned. The [clean reference](../../plugins/vh-adlc/references/clean.md#the-manifest) has the format |
+| `~/.config/vh-adlc/caches.yaml` on a host | Raises the age for the Go build cache, or switches its cleanup off |
+
+```yaml
+# ~/.config/vh-adlc/caches.yaml
+go: 48h
+```
+
+`go` takes an age from 24 hours, or `off`. Without the file the age is 24 hours. Go builds again what went, when a project needs it.
+
+If the Go build cache grows fast and you work in many worktrees, run this once on the host:
+
+```sh
+go env -w GOFLAGS=-trimpath
+```
+
+Without it, the folder of a package is part of its key in the cache, so each worktree builds its own copy. In a small test module, a second worktree
+added 7 files (436 KB) without the setting and 2 files (16 KB) with it. The cost: stack traces show shortened paths, and a test that finds its files through
+`runtime.Caller` can break. `go env -w` replaces the value that is there, so add `-trimpath` to your own flags if `go env GOFLAGS` shows any.
+
 ## Declare verification rungs
 
 Rungs replace the commands in `AGENTS.md` with named checks that run at the right moments:

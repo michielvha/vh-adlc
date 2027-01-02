@@ -390,9 +390,9 @@ Frees the space that killed runs left behind.
 
 | | |
 | --- | --- |
-| Use it when | You ask for cleanup, or the session is blocked on space. |
+| Use it when | You ask for cleanup, or the session is blocked on space. On Linux the plugin's hooks also run `vh-adlc clean` [by themselves](../get-started/installation.md#host-cleanup), without this operation. |
 | You give | The cleanup request. Ask for `--compose` or `--kind` by flag to include that engine. Each flag applies to all eligible matches for that engine. |
-| It changes | It runs `vh-adlc clean --dry-run`, shows the plan, and applies with the same cleanup flags only after the dry run answers without a failing finding. It removes entries in `/tmp` and the project's temp root that the built-in rules or `.vh-adlc/cleanup.yaml` match. A cleanup request adds `--siblings`. Each of `--compose` and `--kind` requires a request for that flag. |
+| It changes | It runs `vh-adlc clean --dry-run`, shows the plan, and applies with the same cleanup flags only after the dry run answers without a failing finding. It removes entries in `/tmp` and the project's temp root that the built-in rules or `.vh-adlc/cleanup.yaml` match. A cleanup request adds `--siblings`. Each of `--compose` and `--kind` requires a request for that flag. It then does the same with `vh-adlc clean --caches`, which removes old entries of the host's Go build cache. |
 | It stops | If the dry run has a failing finding, it reports it and stops. What it keeps, you decide. |
 
 See [host cleanup](cli.md#host-cleanup) in the CLI reference.

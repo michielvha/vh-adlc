@@ -47,6 +47,7 @@ The work item commands are not in the binary. They are a script in the plugin, r
 | `settings read --stdin` | What value does the YAML settings file on stdin hold? |
 | `env [--sh]` | Where is this project's temp root? Creates it if needed. |
 | `clean [--dry-run] [--older-than <duration>] [--compose] [--kind] [--siblings]` | What did killed runs leave behind? Removes it unless `--dry-run` is given. |
+| `clean --caches [--dry-run]` | How large are the caches on this host? Removes old entries of the Go build cache unless `--dry-run` is given. |
 | `jobs install`, `jobs update`, `jobs uninstall`, `jobs status` and `jobs serve` | Which [agent jobs](../user-guides/agent-jobs.md) run on this host? `status` only reads; the others manage the service. |
 
 `lint` also lists, under `data.uncovered_paths`, the repository files that Scope, Design, the criteria, the
@@ -141,6 +142,23 @@ the note `siblings-unavailable`. An older binary refuses a manifest with a
 `siblings` section, so add one only once every host runs a binary that accepts
 `vh-adlc clean --dry-run --siblings`.
 
+`clean --caches` works for the user and the host. It reads no repository, needs no Git and
+starts no other tool. It removes entries of the Go build cache that were not used for 25
+hours, and reports the size of that cache and of those of npm, pnpm, Yarn, Bun, uv, pip,
+Poetry, Cargo, Gradle, Maven, NuGet, Composer, ccache, sccache, Swift, Ruby and Go modules. It
+changes nothing in those others. `~/.config/vh-adlc/caches.yaml` on the host raises the
+age of 24 hours, to which Go's own hour is added, or switches the Go cleanup off:
+
+```yaml
+go: 48h
+```
+
+`go` takes an age from 24 hours, or `off`. A wrong file gives `caches-invalid`, and a
+cache folder that is not safe to clean gives `cache-refused`. `--caches` goes with
+`--dry-run` only; any other option gives `usage`.
+
+On Linux the plugin's hooks run `clean` and `clean --caches` [by themselves](../get-started/installation.md#host-cleanup).
+
 ## Output and exit codes
 
 Commands return one JSON object with `schema_version`, `command`, `result`,
@@ -175,7 +193,7 @@ These start, show and end [work items](../concepts/orchestration.md#work-items).
 | `finish <name> --word <text>` | Ends items because somebody said so |
 | `finish --archived <chat>` | Records that a Claude chat was archived |
 | `set <name>` | Changes the purpose, the ending or what it waits for. `--resource` adds a resource, such as a test database, and makes it |
-| `status` | Shows everything and changes nothing |
+| `status` | Shows everything, with the last [automatic cleanup](../get-started/installation.md#host-cleanup) of each host, and changes nothing |
 | `adopt --output <file>`, `adopt --from <file>` | Lists unregistered worktrees in groups, and registers what you decided |
 
 `finish --ready`, `finish --word`, `status` and `adopt --output` take `--hosts` for all your hosts. Every command takes `--repo` and `--json`, and `--help` lists all
@@ -183,7 +201,7 @@ options. A name may have a type prefix: `start docs/setup-guide` makes that bran
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | Done. For `status`: everything was printed; read its last line for `clean`, `left` or `incomplete` |
+| 0 | Done. For `status`: everything was printed; read its last line for `clean`, `left` or `incomplete`. A failed automatic cleanup gives `left` |
 | 1 | Something is left or was refused, and the output names it |
 | 2 | The command could not run |
 
