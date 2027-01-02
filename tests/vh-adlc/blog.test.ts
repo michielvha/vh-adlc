@@ -897,5 +897,5 @@ test("the user guide states both behaviors and the two unprotected cases (blog-i
   const guide = partOf(GUIDE, "## Articles and promotion");
   expect(guide).toMatch(/handoff says when an image was not viewed or has no caption/);
   expect(guide).toMatch(/save your own edits[^.]*while the writer works[^.]*keeps them[^.]*names the changed files/);
-  expect(guide).toMatch(/not protected[^.]*same moment as the writer's own save[^.]*not saved yet/);
+  expect(guide).toMatch(/not protected[^.]*between the writer's last check and its save[^.]*not saved yet/);
 });

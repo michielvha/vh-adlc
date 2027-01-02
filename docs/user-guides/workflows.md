@@ -252,8 +252,8 @@ handoff says the edit was a self-edit.
 
 The handoff says when an image was not viewed or has no caption. You can save your own edits to an
 article, social draft or image while the writer works: it keeps them, and the handoff names the changed
-files and the repairs left open. Two cases are not protected: an edit saved at the same moment as the
-writer's own save, and text you have not saved yet.
+files and the repairs left open. Two cases are not protected: an edit saved between the writer's last check
+and its save, and text you have not saved yet.
 
 To check that an article answers what its readers ask, request a discoverability review and give the
 reader questions, for example `vh-adlc-blog review the discoverability of <article> for "<question>"`.
