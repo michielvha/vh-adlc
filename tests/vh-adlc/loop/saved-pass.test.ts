@@ -1,10 +1,12 @@
 // Saved passes: what the hash of a rung's inputs covers, and when a rung is answered from an earlier pass.
 import { afterAll, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { SavedPasses, type Platform } from "../../../plugins/vh-adlc/scripts/loop/saved-pass";
-import type { Rung } from "../../../plugins/vh-adlc/scripts/loop/rungs";
+import { mayAdvance, runRungs, type Rung, type RungResult } from "../../../plugins/vh-adlc/scripts/loop/rungs";
+
+const CLI = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts");
 
 const made: string[] = [];
 afterAll(() => { for (const dir of made) { Bun.spawnSync(["chmod", "-R", "u+rwx", dir]); rmSync(dir, { recursive: true, force: true }); } });
@@ -39,6 +41,18 @@ function rungFor({ tools }: Repository, change: Partial<Rung> = {}): Rung {
     inputs: { paths: ["**"], except: ["docs/**"], commands: [`cat ${join(tools, "version")}`] }, ...change };
 }
 const PLATFORM: Platform = { system: "linux", release: "6.1", processor: "x64" };
+
+/** A command that counts its starts in a file outside the repository, then does `rest`. */
+const counting = ({ tools }: Repository, rest = "true", name = "starts") => `echo x >> ${join(tools, name)}; ${rest}`;
+const starts = ({ tools }: Repository, name = "starts") => existsSync(join(tools, name)) ? readFileSync(join(tools, name), "utf8").length / 2 : 0;
+const passesDir = ({ root }: Repository) => join(root, ".git/vh-adlc/passes");
+const saved = (repo: Repository) => existsSync(passesDir(repo)) ? readdirSync(passesDir(repo)) : [];
+
+/** Runs one rung as a call of its own, so nothing but a saved pass can carry over. */
+async function call(repo: Repository, rung: Rung, options: { platform?: Partial<Platform>; committedOnly?: boolean; again?: boolean } = {}): Promise<RungResult> {
+  const passes = new SavedPasses(repo.root, { again: options.again, platform: { ...PLATFORM, ...options.platform }, commandTimeoutMs: 200 });
+  return (await runRungs(repo.root, [rung], { passes, committedOnly: options.committedOnly }))[0]!;
+}
 
 /** One case for each part of the hash: it changes only that part. */
 const PARTS: [string, (repo: Repository) => { rung?: Partial<Rung>; platform?: Partial<Platform> } | void][] = [
@@ -145,5 +159,183 @@ describe("the hash of a rung's inputs", () => {
     const repo = repository();
     symlinkSync("src", join(repo.root, "alias"));
     expect(await hash(repo)).toHaveProperty("hash");
+  });
+});
+
+describe("reusing a saved pass", () => {
+  for (const [part, change] of PARTS) test(`the rung runs again when this changed: ${part}`, async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
+    await call(repo, rung);
+    expect((await call(repo, rung)).reused).toBeDefined();
+    expect(starts(repo)).toBe(1);
+    const changed = change(repo) ?? {};
+    const result = await call(repo, { ...rung, ...changed.rung, command: `${rung.command}${changed.rung?.command ? " " : ""}` }, { platform: changed.platform });
+    expect(result).toMatchObject({ state: "passed" });
+    expect(result.reused).toBeUndefined();
+    expect(starts(repo)).toBe(2);
+  });
+
+  test("the rung runs again when a tool prints another version on standard error", async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
+    rung.inputs!.commands = [`cat ${join(repo.tools, "version")} >&2`];
+    await call(repo, rung);
+    write(repo.tools, { version: "2\n" });
+    expect((await call(repo, rung)).reused).toBeUndefined();
+    expect(starts(repo)).toBe(2);
+  });
+
+  for (const [what, change, reason] of UNKNOWN) test(`two calls give two starts and no saved pass with ${what}`, async () => {
+    const repo = repository(), rung = { ...rungFor(repo, { command: counting(repo) }), ...change(repo) };
+    for (const count of [1, 2]) {
+      expect(await call(repo, rung)).toMatchObject({ state: "passed", not_saved: expect.stringContaining(reason) });
+      expect(starts(repo)).toBe(count);
+    }
+    expect(saved(repo)).toEqual([]);
+  });
+
+  test("a rung without inputs runs at every call and writes nothing", async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
+    delete rung.inputs;
+    for (const count of [1, 2]) {
+      expect(await call(repo, rung)).toEqual({ name: "unit", state: "passed", reason: "exit 0", commit: git(repo.root, "rev-parse", "HEAD"), exit_code: 0, output: "" });
+      expect(starts(repo)).toBe(count);
+    }
+    expect(existsSync(join(repo.root, ".git/vh-adlc"))).toBe(false);
+  });
+
+  test("a saved pass holds what the Design lists and no output", async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo, "echo secret") });
+    write(repo.root, { "src/app.txt": "APP\n" });
+    await call(repo, rung);
+    const [name] = saved(repo), pass = JSON.parse(readFileSync(join(passesDir(repo), name!), "utf8"));
+    expect(Object.keys(pass).sort()).toEqual(["commit", "duration_ms", "hash", "passed_at", "rung", "uncommitted", "version"]);
+    expect(pass).toMatchObject({ hash: name!.replace(".json", ""), rung: "unit", commit: git(repo.root, "rev-parse", "HEAD"), uncommitted: true });
+    expect(git(repo.root, "status", "--porcelain")).toBe("M src/app.txt");
+  });
+
+  test("a saved pass cut in half leads to a run", async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
+    await call(repo, rung);
+    const file = join(passesDir(repo), saved(repo)[0]!), text = readFileSync(file, "utf8");
+    writeFileSync(file, text.slice(0, text.length / 2));
+    expect((await call(repo, rung)).reused).toBeUndefined();
+    expect(starts(repo)).toBe(2);
+    expect((await call(repo, rung)).reused).toBeDefined();
+  });
+
+  test("the result stands when the pass cannot be written, and the report says so", async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
+    // A file in the place of the directory refuses a write for every user, root included.
+    writeFileSync(join(repo.root, ".git/vh-adlc"), "");
+    const result = await call(repo, rung);
+    expect(result).toMatchObject({ state: "passed", not_saved: expect.stringContaining("the pass could not be written") });
+    expect(mayAdvance([result], { head: result.commit, declared: true }).advance).toBe(true);
+  });
+});
+
+describe("only a complete pass is saved", () => {
+  const endings: [string, Partial<Rung> & { command: string }, RungResult["state"]][] = [
+    ["a failure", { command: "exit 1" }, "failed"],
+    ["a timeout", { command: "sleep 30", timeout_minutes: 0.005 }, "not run"],
+    ["a killed run", { command: "kill -9 $$" }, "failed"],
+    ["a command that could not run", { command: "no-such-tool-anywhere" }, "not run"],
+    ["a command that may not run", { command: "exit 126" }, "not run"],
+    ["skipped mandatory subchecks", { command: "echo 'skipped: db'", skipped_pattern: "^skipped: (.+)$" }, "not run"],
+  ];
+  for (const [what, change, state] of endings) test(`${what} leaves no saved pass`, async () => {
+    const repo = repository(), rung = rungFor(repo, { ...change, command: counting(repo, change.command) });
+    expect((await call(repo, rung)).state).toBe(state);
+    expect(saved(repo)).toEqual([]);
+    await call(repo, rung);
+    expect(starts(repo)).toBe(2);
+  });
+
+  test("a rung the owner allowed for one run leaves no saved pass", async () => {
+    const repo = repository(), result = await call(repo, rungFor(repo, { command: counting(repo, "exit 127") }));
+    expect(mayAdvance([result], { head: result.commit, declared: true, allowances: ["unit"] }).advance).toBe(true);
+    expect(saved(repo)).toEqual([]);
+  });
+
+  test("an input that changed during the run leaves no saved pass for the old or the new content", async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo, `[ -e ${join(repo.tools, "once")} ] || { touch ${join(repo.tools, "once")}; echo new > src/app.txt; }`) });
+    expect(await call(repo, rung)).toMatchObject({ state: "passed", not_saved: "its inputs changed while the check ran" });
+    expect(saved(repo)).toEqual([]);
+    await call(repo, rung);
+    expect(starts(repo)).toBe(2);
+    write(repo.root, { "src/app.txt": "app\n" });
+    await call(repo, rung);
+    expect(starts(repo)).toBe(3);
+  });
+
+  for (const committedOnly of [false, true]) {
+    const stage = committedOnly ? "completion" : "task";
+    for (const [what, act, undo] of [
+      ["a file left under except", "echo left > docs/left.md", (root: string) => rmSync(join(root, "docs/left.md"))],
+      ["a changed file under except", "echo b > docs/a.md", (root: string) => write(root, { "docs/a.md": "a\n" })],
+      ["a moved HEAD", "git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m moved", (root: string) => git(root, "reset", "-q", "--hard", "HEAD^")],
+    ] as const) test(`${what} leaves no saved pass at the ${stage} stage, and a later clean pass is saved`, async () => {
+      const repo = repository(), mark = join(repo.tools, "act");
+      writeFileSync(mark, "");
+      const rung = rungFor(repo, { command: counting(repo, `[ ! -e ${mark} ] || { ${act}; }`) });
+      expect((await call(repo, rung, { committedOnly })).state).toBe(committedOnly ? "not run" : "passed");
+      expect(saved(repo)).toEqual([]);
+      undo(repo.root); rmSync(mark);
+      expect((await call(repo, rung, { committedOnly })).reused).toBeUndefined();
+      expect(starts(repo)).toBe(2);
+      expect((await call(repo, rung, { committedOnly })).reused).toBeDefined();
+      expect(starts(repo)).toBe(2);
+    });
+  }
+
+  test("a failure removes a pass another session saved for the same inputs meanwhile", async () => {
+    const repo = repository(), other = join(repo.tools, "other.json"), rung = rungFor(repo);
+    const hash = await new SavedPasses(repo.root, { platform: PLATFORM }).inputs({ ...rung, command: counting(repo, `cp ${other} .git/vh-adlc/passes/$(cat ${join(repo.tools, "hash")}).json; exit 1`) }) as { hash: string };
+    mkdirSync(passesDir(repo), { recursive: true });
+    write(repo.tools, { hash: hash.hash, "other.json": "{}" });
+    expect((await call(repo, { ...rung, command: counting(repo, `cp ${other} .git/vh-adlc/passes/$(cat ${join(repo.tools, "hash")}).json; exit 1`) })).state).toBe("failed");
+    expect(saved(repo)).toEqual([]);
+  });
+});
+
+describe("the rungs command", () => {
+  const loop = (repo: Repository) => `schema_version: 1
+verification_rungs:
+  - name: unit
+    when: always
+    command: ${JSON.stringify(counting(repo))}
+    inputs: { paths: ["**"], except: ["docs/**"], commands: ["cat ${join(repo.tools, "version")}"] }
+`;
+  function rungs(repo: string, ...args: string[]) {
+    const run = Bun.spawnSync([process.execPath, CLI, "rungs", "--repo", repo, "--run", "true", ...args],
+      { stdout: "pipe", stderr: "pipe", env: { ...process.env, XDG_CONFIG_HOME: join(tmpdir(), "vh-saved-pass-no-override") } });
+    return { code: run.exitCode, json: JSON.parse(run.stdout.toString()), stderr: run.stderr.toString() };
+  }
+
+  test("a pass with uncommitted work answers the completion stage, another worktree and the merge commit", () => {
+    const repo = repository(), { root, dir } = repo;
+    write(root, { ".vh-adlc/loop.yaml": loop(repo) }); commitAll(root, "settings");
+    git(root, "switch", "-q", "-c", "feat/x");
+    write(root, { "src/app.txt": "APP\n" });
+    const ranAt = git(root, "rev-parse", "HEAD");
+    expect(rungs(root, "--stage", "task", "--base", "main")).toMatchObject({ code: 0, json: { results: [{ name: "unit", state: "passed", reason: "exit 0" }] } });
+
+    const reusedAt = (head: string) => ({ code: 0, json: { advance: true, results: [{ name: "unit", state: "passed", commit: head,
+      reused: { commit: ranAt, uncommitted: true, passed_at: expect.any(String) }, reason: expect.stringContaining(`at ${ranAt.slice(0, 7)} with uncommitted changes on 20`) }] } });
+    write(root, { "docs/a.md": "b\n" });
+    expect(rungs(root, "--stage", "completion", "--base", "main")).toMatchObject({ code: 3 });
+    expect(rungs(root, "--base", "main").json.results[0]).toMatchObject({ off_commit: true });
+    const head = commitAll(root, "work");
+    expect(rungs(root, "--stage", "completion", "--base", "main")).toMatchObject(reusedAt(head));
+
+    const second = join(dir, "second");
+    git(root, "worktree", "add", "-q", "-b", "feat/y", second, head);
+    write(second, { "docs/c.md": "c\n" });
+    const other = commitAll(second, "a document");
+    expect(rungs(second, "--stage", "completion", "--base", "main")).toMatchObject(reusedAt(other));
+
+    git(root, "switch", "-q", "main"); git(root, "merge", "-q", "--no-ff", "-m", "merge", "feat/x");
+    const merge = git(root, "rev-parse", "HEAD");
+    expect(rungs(root, "--merge", merge)).toMatchObject(reusedAt(merge));
+    expect(starts(repo)).toBe(1);
   });
 });

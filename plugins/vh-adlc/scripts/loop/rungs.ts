@@ -6,6 +6,7 @@
 // or that exact skipped subcheck, for this run.
 import type { LoopSettings } from "./settings";
 import { diffPaths, statusEntries } from "./git-paths";
+import { SavedPasses } from "./saved-pass";
 
 /** Where a rung runs: at each task's verification, and at push, completion and delivery. */
 export const RUNG_STAGES = ["task", "completion"] as const;
@@ -14,7 +15,11 @@ export type RungStage = typeof RUNG_STAGES[number];
 export type RungInputs = { paths: string[]; except: string[]; commands: string[] };
 export type Rung = { name: string; when: "always" | { paths: string[] }; stages: RungStage[]; command?: string; procedure?: string; skipped_pattern?: string; timeout_minutes?: number; inputs?: RungInputs };
 export type RungState = "passed" | "failed" | "not run";
-export type RungResult = { name: string; state: RungState; reason: string; commit: string; exit_code?: number; skipped?: string[]; timed_out?: true; output?: string; off_commit?: true };
+export type RungResult = { name: string; state: RungState; reason: string; commit: string; exit_code?: number; skipped?: string[]; timed_out?: true; output?: string; off_commit?: true;
+  /** The run this result relies on, when a saved pass answered the rung. */
+  reused?: { commit: string; passed_at: string; uncommitted: boolean };
+  /** Why a rung with inputs that passed left no saved pass. */
+  not_saved?: string };
 
 function git(repo: string, args: string[]): string {
   const run = Bun.spawnSync(["git", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
@@ -61,8 +66,10 @@ export function uncommittedPaths(repo: string): string[] {
  * merge eligibility, the worktree must hold exactly that commit before and after every command: otherwise what
  * was checked says nothing about the commit being pushed, delivered or merged. The command that moved away from
  * it blocks, and so do the rungs after it, written procedures included.
+ *
+ * A rung with `inputs` that already passed on the same inputs is answered from that saved pass and does not run.
  */
-export async function runRungs(repo: string, rungs: Rung[], options: { timeoutMs?: number; committedOnly?: boolean } = {}): Promise<RungResult[]> {
+export async function runRungs(repo: string, rungs: Rung[], options: { timeoutMs?: number; committedOnly?: boolean; passes?: SavedPasses } = {}): Promise<RungResult[]> {
   const commit = git(repo, ["rev-parse", "HEAD"]).trim();
   const drift = () => {
     if (!options.committedOnly) return "";
@@ -70,15 +77,49 @@ export async function runRungs(repo: string, rungs: Rung[], options: { timeoutMs
     if (head !== commit) return `HEAD is at ${head.slice(0, 7)} and not at ${commit.slice(0, 7)}. A check may not switch commits`;
     return paths.length ? `uncommitted changes are not part of ${commit.slice(0, 7)}: ${paths.slice(0, 5).join(", ")}${paths.length > 5 ? ` and ${paths.length - 5} more` : ""}. Commit or undo only what this feature or its checks changed. When any of it is other work, leave it alone and run the stage in a clean worktree at this commit. A report a check generates goes outside the checkout or to an ignored path` : "";
   };
-  const results: RungResult[] = [];
+  const results: RungResult[] = [], passes = options.passes ?? new SavedPasses(repo);
   let off = drift();
   for (const rung of rungs) {
     if (off) { results.push({ name: rung.name, state: "not run", off_commit: true, reason: off, commit }); continue; }
+    const inputs = rung.inputs && await passes.inputs(rung), hash = inputs && "hash" in inputs ? inputs.hash : undefined;
+    const earlier = hash === undefined ? undefined : passes.find(hash);
+    if (earlier) { results.push(reusedResult(rung, earlier, commit)); continue; }
+    const before = hash === undefined ? undefined : { hash, worktree: await passes.worktree(), uncommitted: uncommittedPaths(repo).length > 0 };
+    const started = performance.now();
     const result = await runRung(repo, rung, commit, options.timeoutMs);
-    if (rung.command !== undefined) off = drift();
-    results.push(off ? { ...result, state: result.state === "passed" ? "not run" : result.state, off_commit: true, reason: `${result.reason}, but after the command ${off}` } : result);
+    const duration_ms = Math.round(performance.now() - started);
+    if (rung.command !== undefined) { off = drift(); passes.forget(); }
+    if (off) results.push({ ...result, state: result.state === "passed" ? "not run" : result.state, off_commit: true, reason: `${result.reason}, but after the command ${off}` });
+    else results.push(result);
+    if (!inputs) continue;
+    const last = results.at(-1)!;
+    const unsaved = before === undefined ? (inputs as { unknown: string }).unknown
+      : last.state !== "passed" ? "the rung did not pass"
+      : await changedDuring(repo, rung, commit, passes, before)
+        ?? passes.save({ hash: before.hash, rung: rung.name, commit, uncommitted: before.uncommitted, passed_at: new Date().toISOString(), duration_ms });
+    if (unsaved === undefined) continue;
+    // Another session may have saved a pass for these inputs meanwhile. This run is newer and does not support it.
+    const kept = before && passes.remove(before.hash);
+    if (last.state === "passed") last.not_saved = kept ? `${unsaved}; ${kept}` : unsaved;
+    else if (kept) last.not_saved = kept;
   }
   return results;
+}
+
+/** Why a pass says nothing about the inputs it started on: they, the commit or another file changed while it ran. */
+async function changedDuring(repo: string, rung: Rung, commit: string, passes: SavedPasses, before: { hash: string; worktree: string }): Promise<string | undefined> {
+  try {
+    if (git(repo, ["rev-parse", "HEAD"]).trim() !== commit) return "HEAD moved while the check ran";
+    const after = await passes.inputs(rung);
+    if ("unknown" in after) return after.unknown;
+    if (after.hash !== before.hash) return "its inputs changed while the check ran";
+    return await passes.worktree() === before.worktree ? undefined : "a file in the worktree changed while the check ran";
+  } catch (error) { return `the worktree could not be read after the check: ${(error as Error).message}`; }
+}
+
+function reusedResult(rung: Rung, pass: { commit: string; passed_at: string; uncommitted: boolean }, commit: string): RungResult {
+  return { name: rung.name, state: "passed", commit, reused: { commit: pass.commit, passed_at: pass.passed_at, uncommitted: pass.uncommitted },
+    reason: `reused: it passed on the same inputs at ${pass.commit.slice(0, 7)}${pass.uncommitted ? " with uncommitted changes" : ""} on ${pass.passed_at}, so it did not run again` };
 }
 
 async function runRung(repo: string, rung: Rung, commit: string, timeoutMs?: number): Promise<RungResult> {
