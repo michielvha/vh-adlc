@@ -568,6 +568,7 @@ ${name === attested ? "    model_attestation: codex-session\n" : ""}`).join("")}
     }
     test.each<[string, (root: string, dir: string) => string[], string]>([
       ["as the program", () => ["./tools/r.sh", "{prompt}"], "./tools/r.sh"],
+      ["as a relative program that the commit does not hold", () => ["./tools/absent.sh", "{prompt}"], "./tools/absent.sh"],
       ["that is found through PATH", () => ["r.sh", "{prompt}"], "r.sh"],
       ["as an interpreter's argument", () => ["bash", "tools/r.sh", "{prompt}"], "tools/r.sh"],
       ["inside a shell command", () => ["sh", "-c", 'exec "tools/r.sh" "$1"', "sh", "{prompt}"], "tools/r.sh"],
