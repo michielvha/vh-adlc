@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "T8, T10 and T11 are built. The live trials wait for disk space and, for Codex, for 5 January 2027; then the implementation review."
+status: draft
+status_description: "In revision: the owner wants the AC-02 trial on another harness than Codex. Only the harness of that trial changes; waits for renewed acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
