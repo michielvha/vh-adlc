@@ -60,7 +60,9 @@ your acceptance will name the commit the review read, and you or the agent can c
 
 A renamed document has one more limit. The gate asks Git for its old name. If the document changed so much that Git does
 not recognise it, or if several feature documents moved at once, the gate cannot be sure what you accepted. It then asks
-for a review of exactly the current text.
+for a review of exactly the current text. A review on 2027-01-02 showed that Git can also name a wrong document, and the
+gate then passes on text nobody reviewed. So the gate stops asking Git before these rules are switched on
+([issue 528](https://github.com/michielvha/vh-adlc/issues/528)).
 
 One more fix comes along: the newest review is the one with the highest number, wherever its row stands. Until now
 it was the last row.
@@ -72,18 +74,20 @@ completely and says which rule it does not know. When this repository moves its 
 older plugin stops at its first check until its plugin is updated. To go back, the pin is moved back first and the
 plugin after it.
 
-On 2027-01-02, eleven of the 97 documents here would fail a new rule: eight finished features and three in progress.
-Four of the finished ones fail the existing acceptance check today already. The text you accepted said six documents.
-Nothing happens to a finished feature unless someone runs its gate again. The three in progress, `owner-ask-links`,
-`unattended-workstream-dispatch` and `work-item-lifecycle`, each need one spec review of the text you already accepted.
+On 2027-01-02, 13 of the 97 documents here would fail a new rule: nine finished features, three in progress and one
+planned. Four of the finished ones and the planned one fail the existing acceptance check today already. The text you
+accepted said six documents. Nothing happens to a finished feature unless someone runs its gate again. The planned one,
+`retro-report-quality`, needs a spec review and an acceptance at a commit that is on GitHub. The
+three in progress, `owner-ask-links`, `unattended-workstream-dispatch` and `work-item-lifecycle`, each need one spec review of the text you already accepted.
 In the last one, the decided question under Open Questions must also move or get the form of a question.
 
 Some mistakes stay unseen, above all a criterion or question written as a plain paragraph. Limits lists them.
 
 Step 1, the binary part, is built on a feature branch and has had three implementation reviews. Their findings are
-answered there; the last answers were not reviewed again, and step 3 gets a review of the whole feature. The counts come from that binary with the drafted conventions page. The pins, skills and pages of step 3
-are still to do. Accepting this text allows building it on a feature branch. Merging,
-releasing, the change to the shared conventions page and each pin move need your approval separately.
+answered there. A limited review of the last answers followed on 2027-01-02; what it found has to be repaired before the
+rules are switched on (tasks T26 to T28). Step 3 gets a review of the whole feature. The counts come from that binary
+with the drafted conventions page. The pins, skills and pages of step 3 are still to do. Accepting this
+text allows building it on a feature branch. Merging, releasing, the change to the shared conventions page and each pin move need your approval separately.
 
 ### Background
 
@@ -133,9 +137,12 @@ Two were added on the same day, when the finished binary ran over 78 documents: 
 Design [#453](https://github.com/michielvha/vh-adlc/pull/453) changed after the count, and
 `remote-gui-reusable-profiles`, which fails only in a clone without the pull request head that holds its accepted commit.
 
-Counted again over the 97 documents on 2027-01-02, after main was merged at `48a28579`, two things differ.
+Counted again over the 97 documents on 2027-01-02, after main was merged at `48a28579`, four things differ.
 `work-item-lifecycle` (in-progress) fails `lines_known` and `revision_reviewed`, and passes `accepted` today.
 `unattended-workstream-dispatch` passes `accepted` now, so `revision_reviewed` is a new failure for it.
+`session-cockpit` (complete) fails `criterion_met`, and passes `accepted` today: its latest implementation review found
+no criterion met. `retro-report-quality` (planned) fails `revision_reviewed` and already fails `accepted`, in every clone
+without its accepted commit `2f15a22e`, which is not on GitHub.
 
 Four documents name accepted commits that were not in the first clone. Five of those eight commits are in pull
 request heads on GitHub and were read. Three are gone everywhere that was checked: `a90306d1` in `remote-gui`, which
@@ -436,6 +443,12 @@ fails the run. It prints the number of documents and commands, so a short run sh
 These start when the owner has approved the conventions change, that page is merged, and the binary of step 1 is
 released and locked.
 
+A [limited review](../internal/analysis/strict-gate-rules-limited-review.md) of step 1 found what T26 to T28 repair.
+[Issue 528](https://github.com/michielvha/vh-adlc/issues/528) has the reproductions. No pin moves before it is closed.
+
+- [ ] T26 `internal/gate/gate.go`, `internal/gate/gate_test.go` - the gate follows no renamed document: one that is missing at the accepted or reviewed commit fails `revision_reviewed` with that reason, and a new review or acceptance at the new path solves it; each of the five cases in issue 528 passes the gate before the change and fails it after; where AC-02 promises more, a revision is proposed to the owner first (AC-01, AC-02)
+- [ ] T27 `internal/doc/lines_test.go`, `internal/doc/testdata/finished-features.txt` - in the change that moves the pin, the test fails again for every document in `docs/specs/` that Background does not list, and the list of finished features is gone (AC-06)
+- [ ] T28 `plugins/vh-adlc/scripts/loop/review-scope.ts`, `tests/vh-adlc/loop/review-scope.test.ts` - a newest row that names a file or a tree, has an unknown kind, or has a short ID that is also a tag gives a full pass (AC-07)
 - [ ] T9 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md`, `tests/vh-adlc/direct-operation-compatibility.test.ts` - the four rules in both skills; the test that requires their texts fails before the change and passes after (AC-10)
 - [ ] T10 `docs/concepts/statuses-and-gates.md`, `docs/concepts/feature-documents.md`, `docs/concepts/reviews-and-acceptance.md`, `docs/user-guides/configuring-a-repository.md`, `docs/reference/compatibility.md` - the rules, both orders for the pin and the plugin, and each breaking change with its operator action; every row of the Conditions table and of Breaking changes is found in the pages (AC-10, AC-11)
 - [ ] T11 `AGENTS.md`, `plugins/vh-adlc/knowledge.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `tests/vh-adlc/fixtures.test.ts`, `tests/vh-adlc/fixtures/build.ts` - both pins and the plugin version, with a test that the strict fixture's rules block equals the pinned page's; the test fails when the fixture differs, and `bun test tests/vh-adlc` passes in CI (AC-09)
