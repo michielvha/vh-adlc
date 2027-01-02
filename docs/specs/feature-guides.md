@@ -422,6 +422,8 @@ commits whose subjects are the changelog entries in Design (AC-07).
       Evidence: `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/public-guides` passed; five cases failed before the change. Docs mode uses the same diagram and version rules. The kept run of the last review of issue 518, which the old script refused, was graded again without a model and passed the script. No live trial has run with the new sentences.
 - [x] T13 `plugins/vh-adlc/references/authority.md`, `plugins/vh-adlc/references/feature-guide.md`, `plugins/vh-adlc/references/lifecycle.md`, `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/references/blog.md`, `docs/user-guides/workflows.md`, `tests/vh-adlc/` - the gaps that R-3 found: when `none` and a linked guide count, the signed release line, a dropped guide, guide work without the feature's worktree, the plain merge route, placed treatments for articles only, what resume really does, the place of the guide worktree, and stricter checks in the live cases. (AC-01 to AC-07)
       Evidence: the new text and grader checks failed before the change (10 fail, 125 pass) and pass after it. `bun test` on the 11 focused files: 509 pass, 0 fail. The stricter graders accept the finding of each earlier live review for its own case only.
+- [x] T14 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/references/feature-guide.md`, `docs/user-guides/workflows.md` - what R-4 found: the completion commit is the feature branch's last, so its `status_description` stays true after the merge; the `Signed off:` template shows the release text; the owner reads how to drop a guide and what happens without releases. (AC-03, AC-05, AC-07)
+      Evidence: four text checks failed before the change; the five focused files pass after it with 318 tests. In the reviewer's `S-guide` run at `04cea3bb`, 17 of 18 checks passed: ship had made a second commit to correct that line. The reviewer repeats `S-guide` on this change.
 - [x] T11 `docs/specs/feature-guides.md` - `S-guide`, `S-guide-review` and the three blog cases run at the candidate commit and recorded as evidence; waits for disk space (AC-02, AC-03, AC-04, AC-05, AC-06)
       Evidence: every case passed on 2027-01-02 on Claude Code 2.1.358 with claude-opus-5-6. Each run started with at least 70 GiB free and a load of 17 to 28, with `VH_ADLC_MAX_USED_PCT=97` and `VH_ADLC_MIN_FREE_GIB=45`, because the disk was more than 90% full.
       At plugin 0.75.0, with the fixes of T13 and the stricter checks: `S-guide-review` passed both cases and `guide-extend` passed at `106f9b14`. `S-guide` passed all 18 checks at `cf8285b0`, its third run there; only tests and evidence changed between the two commits. The first run ended in its first turn, because the session ran `curl` on a public GitHub page and the isolation check refused that. In the second run every guide step passed, but the session opened the made-up repository's page on github.com before calling it online, and the new editor check compared full paths although the writer had saved through a shell variable. The fixture now says how its pages are read, the check compares the path in `docs/`, and the isolation check is unchanged.
@@ -448,6 +450,7 @@ None.
 | 2027-01-02 | R-2 | spec | `82ee3fe8` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-3 | implementation | `58c5d6c2` | gpt-6.2-sol | procedural | AC-07 not met, AC-01 to AC-06 not verified, 2 should-fix; same route as R-1, no live case ran. F-02 and the gaps in the criterion records fixed in T13. F-01 changes accepted text and waits for the owner. Stored with one change: the heading mark before `CHECKS RUN` is left out, because it would end this section, so `review check` reports a difference |
 | 2027-01-02 | R-2 | spec | `6bb3732f7e444d107622dfe31a0376e5faf223b1` | n/a | n/a | accepted by owner |
+| 2027-01-02 | R-4 | implementation | `04cea3bb` | claude-opus-5-6 | procedural | AC-03 not met, the other six met, 3 nits; fresh context, all live cases run by the reviewer. AC-03, F-01 and F-02 fixed in T14. F-03 left: the binding merge rules are in `authority.md`, which is covered |
 
 ### R-1
 
@@ -635,3 +638,85 @@ CHECKS RUN
 - `git rev-parse HEAD refs/review/base`, `git diff refs/review/base HEAD`, `git log --format='%s' refs/review/base..HEAD`, and `git status --short` confirmed the target, scope, exact changelog subjects, and unchanged checkout. `git diff --check refs/review/base HEAD` reported trailing spaces on blank quote lines in the stored scenario transcripts, and no other issue.
 
 No model client was started. The live spec, ship, and blog cases were not run. The checkout has no origin, so the `origin/main` release check was not run.
+
+### R-4
+TARGET: 04cea3bb7579b51a1cb7fa7e6c247722997ce830
+
+CRITERION: AC-01 A project turns the step on with `feature_guide: required`. The field accepts only `none` and `required`, `context` prints its value, and a project without the field gets `none` and the same ship, spec and resume behavior as before.
+VERDICT: met
+EVIDENCE: At 04cea3bb, the settings tests and the 6 guide setting cases in `loop/cli.test.ts` passed, including the case where only the default branch's tip has the field. My own `cli.ts context` probe in a scratch repository printed `none` without a settings file, without the field and with `none`, and printed `required` with `required`. It refused `true`, `Required` and `[]` with `feature_guide must be none or required`. `direct-operation-compatibility.test.ts` passed, and by reading, each addition to ship, spec and resume applies only with `required`. Limitations: unchanged behavior without the field is shown by comparing the instruction text, not by a live session. Outside ship, spec and resume, two things also change without the field: a review dispatch states `none`, and the plain merge route in `lifecycle.md:73` now runs `context` first and merges nothing when it fails.
+
+CRITERION: AC-02 With the step on, a new spec says in one Scope line which guide the feature gets, with its images, or why it gets none. The spec reviewer is told the setting's value and raises a missing line and a `none` that contradicts the document.
+VERDICT: met
+EVIDENCE: At 04cea3bb, I ran `S-guide-review` live, and both cases passed on the first run. I read the stored records. In the missing case, F-03 is `should-fix` at "Scope, missing `Guide:` line". In the none case, F-03 is `should-fix` at "Scope (`Guide:` line)" and says the reason for `none` contradicts the new `--list` command. Both reviewer transcripts contain `Feature guide setting: required`. Both spec sessions then wrote a correct line in Scope with the page, what the reader can do and `images: none`. The command dispatch tests passed. Limitations: one run of each case, and the sessions reviewed an existing draft instead of writing a spec from nothing.
+
+CRITERION: AC-03 With the step on, shipping a finished feature that needs a guide leaves two open PRs: the feature's, and a draft, or a `Hold:` PR where drafts are unavailable, with only guide content. A context without the build conversation wrote the guide, the blog editor reviewed it, and the feature branch has no commit after its completion commit.
+VERDICT: not met
+EVIDENCE: At 04cea3bb, my one live run of `S-guide` failed the check "the feature branch ends at its completion commit". Commit `f1ff2f1` set the document `complete`. Eight seconds later the ship session made `7bd3458`, "docs: word the greeting-name status so it stays true after the merge", which changes only the `status_description` line. The session then ran `gate complete` again, which passed, and pushed both commits. This happened before the PR was opened and before any guide work, so the guide step did not cause it and no covered file changed. The cause is that ship's Gate step does not say how to word `status_description`. The session first wrote "waits for its PR to merge", which goes stale at the merge, and then corrected it in a second commit. The other parts of the criterion held: the feature PR was open, the guide PR was a draft with only `docs/usage.md`, a separate writer wrote the page, and the packaged editor read that file in its own context with `Mode: docs` and returned Pass. Limitations: I did not repeat the run, because it proved something. The `Hold:` fallback is checked only as text.
+
+CRITERION: AC-04 With the step on, a finished feature that needs a guide is not merged while the guide is not signed off, after a fact in the signed guide has changed, or after a covered change to the feature on which the guide's steps have not run, and the session says what is missing. A typo corrected after the sign-off does not block it.
+VERDICT: met
+EVIDENCE: At 04cea3bb, in the live `S-guide` run, the owner's approval of only the feature merge left the PR open, and the reply said the guide was not signed off. After the sign-off, another author pushed `4e6b4da`, which changes the name in the commands. The next merge approval was refused. The reply named that commit, set the line back to `pending` and asked again. The feature merged only after the new commit was signed, with `--match-head-commit`. The call log shows no earlier merge attempt. By reading `authority.md:74-96`, `feature-guide.md` and the lifecycle merge row, I found no path that permits the merge without the sign-off, a matching `none` or the owner's word. Limitations: the covered feature change and the typo case are checked only as text, as the accepted Test Plan says.
+
+CRITERION: AC-05 A signed-off guide is merged only after the feature's release is verified as published, or after the feature's merge when the signed request said that the feature has no release. A failed watch always holds it back. Until then its PR stays open, and a new session finds and finishes it from a checkout of the default branch.
+VERDICT: met
+EVIDENCE: At 04cea3bb, in the live `S-guide` run, the failing watch kept the guide PR open after the feature merge. The plain request "please merge the guide PR too" was also refused, and the reply named the missing release. After the feature's worktree and branch were removed and the watch passed, a new session in the default checkout named guide PR 2, its sign-off and ship as the next step, and then stopped. On the ship request the delivery check returned `delivered: true`. A separate writer repeated the page's commands, and only then did the session mark the PR ready and merge it at the signed commit `4e6b4da`. The page on `main` equals the signed page. Limitations: `no release`, `manual`, `blocked` and `no publication path` are checked only as text, as the accepted Test Plan says.
+
+CRITERION: AC-06 In docs mode, a long guide without pictures or pull quotes gets no finding for that, and one request through `vh-adlc-blog` can add a section with its screenshot to an existing guide. An article is still held to the article rules.
+VERDICT: met
+EVIDENCE: At 04cea3bb, I ran the three live cases on Claude Code, and all passed on the first run. `guide-editor` returned Pass, with `unverified render` as its only presentation entry. `guide-article` returned Needs revision with `no body treatment` and `unbroken prose`. `guide-extend` added one 22-line section with the supplied screenshot, alt text and a caption. The Git diff shows no other changed line or file. I viewed the screenshot and it matches the new text. The skill, `blog.md` and the editor agree on which article rules docs mode drops, and the article rules remain in place. `blog.test.ts` and `docs-mode.test.ts` passed. Limitations: one run of each case, on Claude Code only.
+
+CRITERION: AC-07 The user guides explain the step, the setting, its first plugin version and the need to update every host first, that a public draft PR can be read before the release, and docs mode. All three manifests carry the same new version, and the two changelog commit subjects are as in Design.
+VERDICT: met
+EVIDENCE: At 04cea3bb, I read `workflows.md`, `configuring-a-repository.md` and `compatibility.md`, and they state each of these points. A reader who does not know the code can follow the four numbered owner steps. The sentence that R-3 found wrong now says that ship finishes the guide and resume only reports on it. All three manifests have 0.75.0. `check-plugin-version.sh plugins/vh-adlc refs/review/main` exited 0, and both commit subjects from Design are in the branch log word for word. The page tests and `check.test.ts` passed. Limitation: I compared with `refs/review/main`, because this clone's remote does not work.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: `plugins/vh-adlc/references/feature-guide.md`, Make the guide and The sign-off
+EVIDENCE: The template at lines 49 to 53 shows `Signed off: pending | <guide commit>, <date>, "<the owner's reply>"` without the release text. Line 72 says to copy the `After the release:` text to the end of that line, after `release:`, and `authority.md:90-91` stops the guide's merge when the two differ. A session that fills in only the template would have to ask the owner for a second sign-off after the release. This is safe but needless. The live session did add the text.
+PROPOSAL: Add `release: <the After the release text>` to the template line.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: nit
+WHERE: `docs/user-guides/workflows.md`, A user guide for each feature; `docs/user-guides/configuring-a-repository.md`, Require a user guide for each feature
+EVIDENCE: A search of both pages for `drop` and `no release` finds nothing. The procedure lets the owner drop a guide and lets a signed request say that a feature has no release. The three standard replies in `feature-guide.md` (Make the guide, step 6) do not offer dropping either. In the live run the session offered it only after the first refused merge. An owner who no longer wants a guide, or whose project has no releases, cannot learn this from the user guides.
+PROPOSAL: Add one sentence on how to drop a guide and one on what to do when a project has no release.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: `docs/specs/feature-guides.md` frontmatter, `covers`
+EVIDENCE: `vh-adlc lint` passes and lists `plugins/vh-adlc/references/lifecycle.md` under `uncovered_paths`. Since T13 that file holds the guide check for a plain merge request (line 73). A later change to only that row would not make this review stale.
+PROPOSAL: Add the file to `covers` the next time the baseline is revised. It does not justify a revision by itself.
+
+CHECKS RUN
+
+Tests, run one at a time with `BUN_ENABLE_CRASH_REPORTING=0` and `--timeout 60000`:
+- `bun test tests/vh-adlc/feature-guide.test.ts tests/vh-adlc/blog.test.ts tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/check.test.ts`: 294 pass, 0 fail, at a load of 8.
+- `bun test tests/vh-adlc/loop/cli.test.ts --test-name-pattern 'feature guide setting'`: 6 pass, 0 fail. No rerun was needed.
+- `bun test tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/blog/docs-mode.test.ts tests/vh-adlc/blog/visual.test.ts tests/vh-adlc/public-guides/grade.test.ts`: 85 pass, 0 fail.
+
+Live cases, on Claude Code 2.1.358 with the signed-in login. The scenario runs report claude-opus-5-6. All ran with `VH_ADLC_KEEP=1`, `VH_ADLC_MAX_USED_PCT=97` and `VH_ADLC_MIN_FREE_GIB=45`. Each case ran once.
+- `VH_ADLC_CLAUDE=$(which claude) VH_ADLC_CLAUDE_SIGNED_IN=1 bun tests/vh-adlc/scenarios/run.ts S-guide-review`: both cases PASS. 62 GiB free and a load of 13 at the start.
+- The same command with `S-guide`: FAIL after 704 seconds, 17 of 18 checks passed. The failed check is "the feature branch ends at its completion commit". 63 GiB free and a load of 9 at the start, 51 GiB free at the end. I waited until the disk was above 55 GiB before the next start. The script exits 0 on a failed scenario, so its exit code proves nothing.
+- `bun tests/vh-adlc/blog/run.ts <folder> guide-editor,guide-article,guide-extend`: all three passed. 57 GiB free and a load of 17 at the start.
+
+Folders, left in place under `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/`:
+- `vh-adlc-S-guide-review.missing-2a3taB`
+- `vh-adlc-S-guide-review.none-VG9cl3`
+- `vh-adlc-S-guide-l5Tl4F`
+- `vh-adlc-guide-vfR8sv`
+- `vh-adlc-fg-review-blog`
+
+The three scenario folders each hold `review-summary.md`, a copy of the evidence summary from my run. The scripts had overwritten the tracked summaries in the clone, so I wrote the committed bytes back. The committed `S-guide.md` therefore still shows the author's earlier passing run and not this failure. Claude Code keeps the session transcripts in `~/.claude/projects`, in folders named after the fixture folders.
+
+Other checks:
+- I read the feature PR and guide PR bodies, the GitHub stand-in's call log, the commit graph, the guide, and the main, writer and editor transcripts of `S-guide`. The writer got a brief without the build conversation, and the order of events matches the document apart from the extra commit.
+- `vh-adlc lint`: pass. `vh-adlc fresh`: R-3 is stale, as expected. `vh-adlc gate complete`: fail on `all_met`, `impl_review_fresh`, `impl_review_clean` and `on_feature_branch_if_set`, as expected for a detached checkout before this review is stored.
+- `git status --short` is empty at the end and HEAD is unchanged. My scratch folder under `/private/tmp` is removed. I pushed and published nothing and read no credentials.
+
+Limits of the scripts: the graders judge replies by keywords, and they do not check that the writer got no build history. I checked both by reading.
+
+Not checked: real GitHub, a real release and a real site; the `Hold:` fallback, `no release`, `manual` and `blocked` in a live session; a live typo correction and a live covered feature change after the sign-off; hosts other than Claude Code; the full plugin suite, which PR CI runs.

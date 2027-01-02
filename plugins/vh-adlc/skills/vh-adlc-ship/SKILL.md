@@ -96,7 +96,9 @@ including its report when the resolved convention does not support declared path
    `vh-adlc gate complete <doc>` first, before staging the completion update, whatever the issue linkage.
    On `fail`, report each condition and stop; relevant uncommitted changes go back to `/vh-adlc-implement`,
    and unrelated dirty work is never staged or discarded. On `pass`, set `complete`, run `vh-adlc lint`, and
-   commit the completion update with the gate's line, editing the message with `guides/humanize-prose.md`.
+   commit the completion update with the gate's line, editing the message with `guides/humanize-prose.md`. With
+   `feature_guide: required`, this is the feature branch's last commit: word `status_description` so that it stays
+   true after the merge, and name no PR or merge that it waits for.
 
 A feature with unmet criteria can still ship as an in-progress PR when the owner asks: skip the gate and
 the completion update, and say in the PR what remains.

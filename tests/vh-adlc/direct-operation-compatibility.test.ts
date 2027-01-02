@@ -144,6 +144,7 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     expect(current.slice(start, end)).toStartWith("## Feature guide\n\nThis section applies only when `cli.ts context` prints `feature_guide` as `required`.");
     current = current.slice(0, start) + current.slice(end);
     removeApproved("`references/authority.md` applies before the first write.", " With `feature_guide: required`, look for\n   [guide work](#feature-guide) of a merged feature before you need that worktree.", "\n3. Before any GitHub write");
+    removeApproved("editing the message with `guides/humanize-prose.md`.", " With\n   `feature_guide: required`, this is the feature branch's last commit: word `status_description` so that it stays\n   true after the merge, and name no PR or merge that it waits for.", "\n\nA feature with unmet criteria");
     removeApproved("a residual says `Refs`.", " With `feature_guide: required`, the body also has\n   the `Guide:` line of [Feature guide](#feature-guide).", " Edit the body with `guides/humanize-prose.md`\n   at the revision.");
     removeApproved("merging waits for the owner.", "\nWith `feature_guide: required`, every ship report also lists the open guide PRs whose feature has merged, and what each\none waits for.", "\n");
   } else expect(current).not.toContain("## Feature guide\n");

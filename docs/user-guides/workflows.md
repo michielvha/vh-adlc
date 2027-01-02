@@ -244,6 +244,9 @@ the guide later, once the release that the request names is published. Until the
 reminder. If the session has ended by then, ask to ship the feature again, and it finishes the guide. If you ask to
 resume the feature instead, you get a report on the guide, with ship named as the next step.
 
+To drop a guide, say so with your reason, before or after the merge. The feature then needs no guide. If your project
+has no releases, the request says so, and the guide may follow the feature's merge once you sign it off.
+
 If a step, command, value, limit or screenshot changes after your sign-off, you are asked again. A corrected typo does
 not ask, and neither does a value that the request said would be filled in after the release.
 

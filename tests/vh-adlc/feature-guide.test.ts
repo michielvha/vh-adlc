@@ -112,6 +112,7 @@ describe("ship makes the guide and has it signed off (AC-01, AC-03, AC-04, AC-05
       "A no is the owner's word: write it as `Guide: none, <reason> (owner, <date>)`.",
       "Guide work is left while the line is not `none` and the guide PR is not merged.",
       "never start a second draft");
+    expect(section(skill, "## Make the feature shippable")).toContain("With `feature_guide: required`, this is the feature branch's last commit: word `status_description` so that it stays true after the merge, and name no PR or merge that it waits for.");
     expect(section(skill, "## Deliver")).toContain("With `feature_guide: required`, the body also has the `Guide:` line of [Feature guide](#feature-guide).");
   });
 
@@ -127,12 +128,13 @@ describe("ship makes the guide and has it signed off (AC-01, AC-03, AC-04, AC-05
       "`skills/vh-adlc-blog/SKILL.md` in docs mode",
       "The blog editor reviews the result in its own context.",
       "open a draft PR",
+      "Say as well that the owner can drop the guide with a reason.",
       "an ordinary PR whose title starts with `Hold:`",
       "If you cannot start a separate context, stop with a handoff that names the guide as the remaining work, and do not write it here.",
       "the page as GitHub displays it at the pushed commit, and you say that the site's rendering is unverified",
       "The fix goes back through implementation and review.",
       "A document that names no release path decides nothing.");
-    expect(read(page)).toContain('Guide for: <feature PR link>, steps run on <feature commit>\nSigned off: pending | <guide commit>, <date>, "<the owner\'s reply>"\nAfter the release: <release paths to wait for, or no release>; <steps to repeat and values to fill in, or none>\n');
+    expect(read(page)).toContain('Guide for: <feature PR link>, steps run on <feature commit>\nSigned off: pending | <guide commit>, <date>, "<the owner\'s reply>" release: <text of the line below>\nAfter the release: <release paths to wait for, or no release>; <steps to repeat and values to fill in, or none>\n');
   });
 
   test("the sign-off quotes the owner, covers the whole diff and ends with a change of fact", () => {
@@ -228,6 +230,8 @@ describe("the user guides explain the step (AC-07)", () => {
       "If a step, command, value, limit or screenshot changes after your sign-off, you are asked again. A corrected typo does not ask",
       "In a public repository, anyone can read the guide's draft pull request before the release.",
       "It cannot stop GitHub's merge button.",
+      "To drop a guide, say so with your reason, before or after the merge. The feature then needs no guide.",
+      "If your project has no releases, the request says so, and the guide may follow the feature's merge once you sign it off.",
       "If the session has ended by then, ask to ship the feature again, and it finishes the guide.",
       "If you ask to resume the feature instead, you get a report on the guide, with ship named as the next step.",
       "A guide in another repository than its feature is not covered.");

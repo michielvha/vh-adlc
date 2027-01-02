@@ -45,10 +45,11 @@ Guide work is left while the line is not `none` and the guide PR is not merged. 
 6. **Ask.** Give the owner the rendered page, the feature commit the steps ran on, what could not be checked, the
    `After the release:` line and three exact replies. The first signs the guide off at its commit and approves its
    merge after the release. The second also approves the feature PR's merge at its head. The third asks for changes.
+   Say as well that the owner can drop the guide with a reason.
 
 ```text
 Guide for: <feature PR link>, steps run on <feature commit>
-Signed off: pending | <guide commit>, <date>, "<the owner's reply>"
+Signed off: pending | <guide commit>, <date>, "<the owner's reply>" release: <text of the line below>
 After the release: <release paths to wait for, or no release>; <steps to repeat and values to fill in, or none>
 ```
 
