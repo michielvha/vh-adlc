@@ -368,6 +368,7 @@ None.
 | 2026-12-29 | R-2 | spec | `3208b4e9` | gpt-6.2-sol | procedural | 5 should-fix; same route as R-1, limited to the changes. F-04 and F-05 applied; F-01 applied except the export-bundle check, F-03 except the key per example; F-02 declined, because tags on one commit run the same code and the latest release is the newest stable one for both actions in the trial. No third review |
 | 2027-01-02 | R-2 | spec | `3cfd5948` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-3 | implementation | `7850eec5` | gpt-6.2-sol | procedural | AC-04 not met, AC-01 to AC-03 and AC-05 not verified, 5 should-fix; run through the Copilot CLI without the live trial |
+| 2027-01-02 | R-2 | spec | `a9e83b2cd4112e84924f0132ddebbaf1df632a41` | n/a | n/a | accepted by owner |
 
 ### R-1
 
