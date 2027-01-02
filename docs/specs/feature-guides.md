@@ -392,7 +392,20 @@ publishes to a real site.
 
 ## Tasks
 
-None yet; written once the document is planned.
+Each text task commits its test together with the text, after seeing the test fail without it. T1 and T6 make the
+commits whose subjects are the changelog entries in Design (AC-07).
+
+- [ ] T1 `plugins/vh-adlc/scripts/loop/settings.ts`, `plugins/vh-adlc/scripts/loop/procedure.ts`, `plugins/vh-adlc/references/loop-settings.md`, `tests/vh-adlc/loop/settings.test.ts`, `tests/vh-adlc/loop/cli.test.ts` - the field `feature_guide`, its value in `context` and its documentation; the new cases in both test files fail before the change and pass after it (AC-01, AC-07)
+- [ ] T2 `plugins/vh-adlc/scripts/loop/cli.ts`, `plugins/vh-adlc/references/review-protocol.md`, `tests/vh-adlc/loop/cli.test.ts` - the value in every review dispatch, taken from the default branch's tip when only that has the field; the new case fails before the change and passes after it (AC-02)
+- [ ] T3 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `tests/vh-adlc/feature-guide.test.ts` - the `Guide:` line in Scope and the reviewer's check; the new cases fail before the text and pass after it (AC-02)
+- [ ] T4 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/references/authority.md`, `tests/vh-adlc/feature-guide.test.ts` - the guide step, the sign-off, both merge conditions, publication after the release and the authority for them; the new cases fail before the text and pass after it (AC-03, AC-04, AC-05)
+- [ ] T5 `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `tests/vh-adlc/feature-guide.test.ts` - guide work found from the default checkout, before the worktree is needed; the new case fails before the text and passes after it (AC-05)
+- [ ] T6 `plugins/vh-adlc/references/blog.md`, `plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md`, `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `tests/vh-adlc/blog.test.ts` - docs mode for the writer and the editor; the new cases fail before the text and pass after it (AC-06, AC-07)
+- [ ] T7 `docs/user-guides/workflows.md`, `docs/user-guides/configuring-a-repository.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/feature-guide.test.ts` - the step, the setting, its first version, the readable draft PR and docs mode; the new cases fail before the text and pass after it (AC-07)
+- [ ] T8 `tests/vh-adlc/scenarios/gh-stub.ts`, `tests/vh-adlc/scenarios/run.ts`, `tests/vh-adlc/feature-guide.test.ts` - `S-guide`, `S-guide-review` and a stand-in that keeps draft state, head and merged state; tests without a model show that it refuses to merge a draft or another head (AC-02, AC-03, AC-04, AC-05)
+- [ ] T9 `tests/vh-adlc/blog/run.ts` - the three live cases for docs mode, with tests of their checks (AC-06)
+- [ ] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - the version the orchestrator assigns; `bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main` passes (AC-07)
+- [ ] T11 `docs/specs/feature-guides.md` - `S-guide`, `S-guide-review` and the three blog cases run at the candidate commit and recorded as evidence; waits for disk space, and the blog cases for Codex allowance (AC-02, AC-03, AC-04, AC-05, AC-06)
 
 ## Open Questions
 
