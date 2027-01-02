@@ -1,6 +1,6 @@
 // Entry for the loop operations (references/loop-settings.md, references/review-protocol.md).
 //
-//   bun scripts/loop/cli.ts route   --repo <dir> --operation <op> [--continues <op>]
+//   bun scripts/loop/cli.ts route   --repo <dir> --operation <op> [--continues <op>] [--default-branch <branch>]
 //   bun scripts/loop/cli.ts context --repo <dir>
 //   bun scripts/loop/cli.ts rungs   --repo <dir> (--base <branch> | --merge <sha>) [--stage task|completion] [--allow <rung>[,<rung/subcheck>...]] [--run true]
 //                                   [--record <rung>=passed|failed:<what was observed>[;<rung>=...]]
@@ -11,10 +11,10 @@
 //   bun scripts/loop/cli.ts claim    --repo <dir> --document <doc> --feature-branch <b> --default-branch <b> --status-description <text>
 //                                    --message <text> [--owned <branch>[,<branch>...]] [--client codex|claude|antigravity] [--no-push true]
 //   bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <sha> --kind spec|implementation
-//                                  --docs-revision <sha> --binary <path> --plugin-pin <pin> [--timeout-ms <n>]
+//                                  --docs-revision <sha> --binary <path> --plugin-pin <pin> [--default-branch <branch>] [--timeout-ms <n>]
 //   bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <sha>
 //
-// `route` prints the role and route an operation runs on. `review` runs a reviewer role's command
+// `route` prints the role and route an operation runs on; the default branch decides a reviewer's. `review` runs a reviewer role's command
 // route and prints its outcome; for a host route it prints the route and runs nothing, because the
 // host dispatches its own reviewer. `review-scope` prints the scope of a spec review at the commit: the
 // previous spec review, the document diff since it, and whether the pass is full and why. Output is one
@@ -32,6 +32,7 @@ import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, 
 import { ciReport, conventionSupportsSkipPaths, deliveryVerdict, repositoryVisibility, skipMarker } from "./delivery";
 import { claim, claimedDocument, isolation } from "./claim";
 import { mergeEligibility } from "./merge";
+import { reviewerPolicy, reviewerRole } from "./reviewer-policy";
 import { diffPaths, rangePaths } from "./git-paths";
 import { reviewScope, type ReviewScope } from "./review-scope";
 import { execFileSync, execSync } from "node:child_process";
@@ -150,7 +151,7 @@ export async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
   const options = args(rest);
   const repo = need(options, "repo");
-  // A review reads its policy from the reviewed commit; only the other commands read the working tree.
+  // A review takes its reviewer from the default branch and the rest from the reviewed commit, never from the working tree.
   if (command === "review-scope") {
     console.log(JSON.stringify(reviewScope(repo, need(options, "document"), need(options, "commit"))));
     return 0;
@@ -160,16 +161,21 @@ export async function main(argv: string[]): Promise<number> {
     const result = await mergeEligibility(repo, { base: need(options, "base"), head: need(options, "head"), className: need(options, "class"), records: records(options.record) });
     console.log(JSON.stringify(result)); return result.eligible ? 0 : 3;
   }
-  const settings = command === "review" ? (undefined as unknown as ReturnType<typeof loadLoopSettings>) : loadLoopSettings(repo);
   if (command === "route") {
     const operation = need(options, "operation") as LoopOperation;
+    // A reviewer's route is the one `review` takes, so neither reads the working tree for it.
+    const reviewer = reviewerRole(operation, options.continues as Exclude<LoopOperation, "resume"> | undefined);
+    const decided = reviewer ? reviewerPolicy(repo, options["default-branch"]) : { settings: loadLoopSettings(repo) };
+    if ("pending" in decided) { console.log(JSON.stringify({ role: reviewer, status: "pending", reason: decided.pending })); return 3; }
+    const { settings } = decided, source = "source" in decided ? { reviewer_settings: decided.source } : {};
     const boundaryAvailable = settings.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;
-    console.log(JSON.stringify(routeFor(settings, operation, {
+    console.log(JSON.stringify({ ...routeFor(settings, operation, {
       ...(options.continues ? { continues: options.continues as Exclude<LoopOperation, "resume"> } : {}),
       ...(boundaryAvailable === undefined ? {} : { boundaryAvailable }),
-    })));
+    }), ...source }));
     return 0;
   }
+  const settings = command === "review" ? (undefined as unknown as ReturnType<typeof loadLoopSettings>) : loadLoopSettings(repo);
   if (command === "context") { console.log(JSON.stringify(contextReport(settings, options["default-branch"]))); return 0; }
   if (command === "isolation") { console.log(JSON.stringify(isolation(settings, repo, { hostWorktreeTool: options["host-worktree-tool"] === "true" }))); return 0; }
   if (command === "claim") {
@@ -236,12 +242,13 @@ export async function main(argv: string[]): Promise<number> {
     if (kind !== "spec" && kind !== "implementation") throw Error("--kind must be spec or implementation");
     const unreadable = unreadableRepository(repo);
     if (unreadable) { console.log(JSON.stringify({ status: "pending", reason: unreadable })); return 3; }
-    // The review policy is the one committed at the reviewed commit, never the working tree's.
-    const policy = loadLoopSettingsAt(repo, need(options, "commit"));
+    const decided = reviewerPolicy(repo, options["default-branch"]);
+    if ("pending" in decided) { console.log(JSON.stringify({ role: reviewerRole(kind === "spec" ? "spec review" : "review"), status: "pending", reason: decided.pending })); return 3; }
+    const policy = decided.settings, source = decided.source ? { reviewer_settings: decided.source } : {};
     const boundaryAvailable = policy.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;
     const route = routeFor(policy, kind === "spec" ? "spec review" : "review",
       boundaryAvailable === undefined ? {} : { boundaryAvailable });
-    if (route.route !== "command" || !route.argv) { console.log(JSON.stringify({ status: "host", ...route })); return 0; }
+    if (route.route !== "command" || !route.argv) { console.log(JSON.stringify({ status: "host", ...route, ...source })); return 0; }
     const document = need(options, "document"), commit = need(options, "commit");
     let recheck: { criteria: string[]; since: string } | undefined;
     if (kind === "implementation" && options.recheck) {
@@ -252,20 +259,21 @@ export async function main(argv: string[]): Promise<number> {
           since: readGit(repo, "rev-parse", "--verify", "--end-of-options", `${since}^{commit}`).toString().trim(),
         };
       } catch {
-        console.log(JSON.stringify({ role: route.role, status: "pending", reason: `Git could not resolve the re-check base ${since} to a commit` }));
+        console.log(JSON.stringify({ role: route.role, status: "pending", reason: `Git could not resolve the re-check base ${since} to a commit`, ...source }));
         return 3;
       }
     }
     // The reviewer reads every routed page from the cache and may not be able to fetch one itself.
     const pages = cacheReviewPages({ repo, commit, revision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin") });
     if (pages.missing.length) {
-      console.log(JSON.stringify({ role: route.role, status: "pending", reason: `convention pages the reviewer reads could not be cached: ${pages.missing.join(", ")} (${pages.reason})` }));
+      console.log(JSON.stringify({ role: route.role, status: "pending", reason: `convention pages the reviewer reads could not be cached: ${pages.missing.join(", ")} (${pages.reason})`, ...source }));
       return 3;
     }
     const prompt = reviewPrompt({ repository: kind === "spec" ? "the current directory, a read-only export of the commit" : "the current directory, a private clone of the reviewed commit",
       document, commit, kind, docsRevision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin"),
       ...(kind === "spec" ? { scope: reviewScope(repo, document, commit) } : {}),
-      recheck }, loopContext(policy));
+      // What the reviewer reads and judges by is the reviewed commit's, never the working tree's.
+      recheck }, loopContext(loadLoopSettingsAt(repo, commit)));
     const cancellation = new AbortController();
     const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
     const cancel = (signal: typeof signals[number]) => cancellation.abort(signal);
@@ -286,7 +294,7 @@ export async function main(argv: string[]): Promise<number> {
         await setImmediate();
         if (cancellation.signal.aborted) outcome = stopped();
       }
-      console.log(JSON.stringify({ role: route.role, ...outcome, ...(outcome.status === "ready" ? savedRecords(outcome.records) : {}) }));
+      console.log(JSON.stringify({ role: route.role, ...outcome, ...(outcome.status === "ready" ? savedRecords(outcome.records) : {}), ...source }));
       return outcome.status === "ready" ? 0 : 3;
     } finally {
       for (const signal of signals) process.off(signal, cancel);
