@@ -72,10 +72,11 @@ completely and says which rule it does not know. When this repository moves its 
 older plugin stops at its first check until its plugin is updated. To go back, the pin is moved back first and the
 plugin after it.
 
-Ten of the 78 documents here would fail a new rule: eight finished features and two in progress. Five of the ten fail
-the existing acceptance check today already. The text you accepted said six; it left out four of those five. Nothing happens
-to a finished feature unless someone runs its gate again. Of the two in progress, `owner-ask-links` needs one spec
-review of the text you already accepted, and `unattended-workstream-dispatch` cannot pass its gate today either.
+On 2027-01-02, eleven of the 97 documents here would fail a new rule: eight finished features and three in progress.
+Four of the finished ones fail the existing acceptance check today already. The text you accepted said six documents.
+Nothing happens to a finished feature unless someone runs its gate again. The three in progress, `owner-ask-links`,
+`unattended-workstream-dispatch` and `work-item-lifecycle`, each need one spec review of the text you already accepted.
+In the last one, the decided question under Open Questions must also move or get the form of a question.
 
 Some mistakes stay unseen, above all a criterion or question written as a plain paragraph. Limits lists them.
 
@@ -131,6 +132,10 @@ What the rules would stop, counted over the 77 documents in `docs/specs/` on 202
 Two were added on the same day, when the finished binary ran over 78 documents: `shared-development-loop`, whose
 Design [#453](https://github.com/michielvha/vh-adlc/pull/453) changed after the count, and
 `remote-gui-reusable-profiles`, which fails only in a clone without the pull request head that holds its accepted commit.
+
+Counted again over the 97 documents on 2027-01-02, after main was merged at `48a28579`, two things differ.
+`work-item-lifecycle` (in-progress) fails `lines_known` and `revision_reviewed`, and passes `accepted` today.
+`unattended-workstream-dispatch` passes `accepted` now, so `revision_reviewed` is a new failure for it.
 
 Four documents name accepted commits that were not in the first clone. Five of those eight commits are in pull
 request heads on GitHub and were read. Three are gone everywhere that was checked: `a90306d1` in `remote-gui`, which
@@ -422,6 +427,9 @@ fails the run. It prints the number of documents and commands, so a short run sh
       Evidence: `go test ./internal/doc`, this commit, both cases failed before the change and pass after, a destination on the next line is not read (D-03)
 - [x] T24 `plugins/vh-adlc/scripts/loop/review-scope.ts`, `tests/vh-adlc/loop/review-scope.test.ts` - a repeated review number, a Commit cell that is no plain commit ID and the ID of a tag object give a full pass (R-4, AC-07)
       Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts`, this commit, five new cases failed before the change and all 43 pass after; none of the 78 documents here is in doubt, and `compare.ts` gives 0 differences on 468 commands against releases 0.74.4 and 0.74.5, none
+
+- [x] T25 `internal/doc/lines_test.go`, `internal/doc/testdata/finished-features.txt` - the check of the documents here fails only for the features finished on 2027-01-02, and logs any other document with a refused line, so a rule that is not in force stops no change (AC-06, AC-08)
+      Evidence: `go test ./internal/doc -run LinesKnownInThisRepository -v`, this commit, passes and logs `work-item-lifecycle` only, which Background lists; with main merged at `48a28579`, `compare.ts` with the current pin gives 0 differences over 97 documents and 582 commands against release 0.83.0 and against main, none
 
 ### Step 3: the pins, skills and pages
 
