@@ -620,3 +620,59 @@ describe("rung stages", () => {
     }
   });
 });
+
+describe("one rung alone", () => {
+  const settings = (dir: string, commands: { far: string; late: string }) => `schema_version: 1
+verification_rungs:
+  - name: far
+    when: { paths: ["nowhere/**"] }
+    command: ${JSON.stringify(`echo x >> ${dir}/far; ${commands.far}`)}
+    inputs: { paths: ["**"], except: ["docs/**"], commands: ["echo 1"] }
+  - name: late
+    when: always
+    stages: [completion]
+    command: ${JSON.stringify(`echo x >> ${dir}/late; ${commands.late}`)}
+    inputs: { paths: ["**"], except: ["docs/**"], commands: ["echo 1"] }
+  - name: written
+    when: always
+    procedure: docs/check.md
+`;
+  function setup(commands = { far: "true", late: "true" }) {
+    const counters = mkdtempSync(join(tmpdir(), "vh-loop-only-")); made.push(counters);
+    const { root } = repo({ ".vh-adlc/loop.yaml": settings(counters, commands), "src/a.txt": "a\n" });
+    return { root, count: (name: string) => existsSync(join(counters, name)) ? readFileSync(join(counters, name), "utf8").length / 2 : 0 };
+  }
+
+  test("it runs whatever its path condition and stage, leaves the others alone, and never lets a stage advance", () => {
+    const { root, count } = setup();
+    for (const name of ["far", "late"]) expect(cli("rungs", "--repo", root, "--only", name, "--run", "true")).toMatchObject({ code: 0, stderr: "", json: { only: name, advance: false, results: [{ name, state: "passed", reason: "exit 0" }] } });
+    expect([count("far"), count("late")]).toEqual([1, 1]);
+    const again = cli("rungs", "--repo", root, "--only", "far", "--run", "true");
+    expect(again).toMatchObject({ code: 0, json: { advance: false, results: [{ name: "far", state: "passed", reused: {} }] } });
+    expect(again.json.results).toHaveLength(1);
+    const stage = cli("rungs", "--repo", root, "--base", "main", "--run", "true").json;
+    expect(stage.results.find((result: { name: string }) => result.name === "late")).toMatchObject({ state: "passed", reused: {} });
+    expect([count("far"), count("late")]).toEqual([1, 1]);
+    cli("rungs", "--repo", root, "--only", "far", "--run", "true", "--again", "true");
+    expect([count("far"), count("late")]).toEqual([2, 1]);
+  });
+
+  test("a failure exits 3 and prints the whole output on standard error", () => {
+    const { root } = setup({ far: "seq 1 5000; echo broken >&2; exit 1", late: "true" });
+    const run = cli("rungs", "--repo", root, "--only", "far", "--run", "true");
+    expect(run).toMatchObject({ code: 3, json: { advance: false, results: [{ name: "far", state: "failed" }] } });
+    const lines = run.stderr.split("\n");
+    expect(lines[0]).toBe("1"); expect(lines).toContain("5000"); expect(lines).toContain("broken");
+    expect(run.json.results[0].output_tail.length).toBeLessThanOrEqual(2000);
+  });
+
+  test("an unknown name, a written procedure and options of a stage are refused", () => {
+    const { root, count } = setup(), only = (...args: string[]) => cli("rungs", "--repo", root, "--only", ...args);
+    expect(only("none", "--run", "true")).toMatchObject({ code: 2, json: { reason: expect.stringContaining("no verification rung named none") } });
+    expect(only("written", "--run", "true")).toMatchObject({ code: 2, json: { reason: expect.stringContaining("written procedure") } });
+    expect(only("far")).toMatchObject({ code: 2, json: { reason: expect.stringContaining("--run true") } });
+    for (const [flag, value] of [["--base", "main"], ["--merge", "HEAD"], ["--stage", "task"], ["--record", "written=passed:seen"], ["--allow", "far"]] as const)
+      expect(only("far", "--run", "true", flag, value)).toMatchObject({ code: 2, json: { reason: expect.stringContaining(flag) } });
+    expect(count("far")).toBe(0);
+  });
+});
