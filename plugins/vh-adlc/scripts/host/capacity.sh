@@ -3,7 +3,7 @@
 # sub-agent, or launching parallel or long local work (reviews, test suites, cluster runs).
 #
 # Usage: capacity.sh [--no-load] [PATH...]   (defaults to the working directory and the temp directory)
-# --no-load leaves out the load average, for work that only reads.
+# --no-load checks the disk only, for work that only reads: no load average and no number of items.
 # Prints one line per check and ends with `capacity: ok` (exit 0) or `capacity: blocked` (exit 1).
 #
 # Thresholds, each overridable through the environment:
@@ -13,7 +13,7 @@
 #   VH_ADLC_MAX_LOAD_PER_CPU       one-minute load average per CPU        (default 2)
 #
 # The line `sessions: N ...` says how many items of one chat may run here. scripts/items/host.ts reads it, so
-# its words are a contract. N follows the CPUs and the memory, unless ~/.config/vh-adlc/max-running holds a number.
+# its words are a contract. N follows the CPUs and the memory, unless ~/.config/vh-adlc/max-running holds a number (1 to 9999).
 # That is a file and not a variable, because a command over ssh does not read a shell profile.
 #
 # Btrfs needs its own check: when metadata chunks are full and no device has unallocated space for a
@@ -39,7 +39,9 @@ else
 fi
 
 blocked=0
-seen=" "
+nl='
+'
+seen=$nl
 
 # gt A B: succeeds when the number A is greater than B (decimals allowed).
 gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 > b + 0) }'; }
@@ -50,23 +52,30 @@ for path in "${paths[@]}"; do
     blocked=1
     continue
   fi
-  # POSIX df: filesystem, 1024-blocks, used, available, capacity, mounted on.
-  line=$(df -Pk "$path" 2>/dev/null | awk 'NR == 2')
+  # POSIX df: filesystem, 1024-blocks, used, available, capacity, mounted on. Both names may contain spaces, so the
+  # row is read from its numbers. Printed here: size, available, used share, mount.
+  line=$(df -Pk "$path" 2>/dev/null | awk 'NR == 2 && match($0, /[ \t][0-9]+[ \t]+[0-9]+[ \t]+-?[0-9]+[ \t]+[0-9]+%[ \t]+\//) {
+    split(substr($0, RSTART, RLENGTH), n); sub(/%/, "", n[4])
+    print n[1], n[3], n[4], substr($0, RSTART + RLENGTH - 1)
+  }')
   if [ -z "$line" ]; then
     echo "blocked $path: df could not read the filesystem"
     blocked=1
     continue
   fi
-  mount=$(echo "$line" | awk '{ print $NF }')
-  case "$seen" in *" $mount "*) continue ;; esac
-  seen="$seen$mount "
+  read -r size_kib avail_kib used_pct mount <<<"$line"
+  case "$seen" in *"$nl$mount$nl"*) continue ;; esac
+  seen="$seen$mount$nl"
 
-  avail_kib=$(echo "$line" | awk '{ print $4 }')
-  used_pct=$(echo "$line" | awk '{ gsub("%", "", $5); print $5 }')
-  free_gib=$(awk -v k="$avail_kib" 'BEGIN { printf "%.1f", k / 1048576 }')
-  # The exact sizes decide; only what is printed is rounded.
-  min_kib=$(echo "$line" | awk -v set="$min_free_gib" '{ min = $2 / 4; if (min > 20 * 1048576) min = 20 * 1048576; if (set != "") min = set * 1048576; printf "%.2f", min }')
-  limit="limit: $(awk -v k="$min_kib" 'BEGIN { v = sprintf("%.1f", k / 1048576); sub(/[.]0$/, "", v); print v }') GiB free"
+  # Whole KiB decide, each rounded once and up; only what is printed is rounded to read easily.
+  if [ -n "$min_free_gib" ]; then
+    min_kib=$(awk -v set="$min_free_gib" 'BEGIN { k = set * 1048576; w = sprintf("%.0f", k); if (w + 0 < k) w = sprintf("%.0f", w + 1); print w }')
+    limit="limit: $min_free_gib GiB free"
+  else
+    min_kib=$(((size_kib + 3) / 4))
+    if [ "$min_kib" -gt 20971520 ]; then min_kib=20971520; fi
+    limit="limit: $(awk -v k="$min_kib" 'BEGIN { v = sprintf("%.1f", k / 1048576); sub(/[.]0$/, "", v); print v }') GiB free"
+  fi
   state=ok
   if gt "$min_kib" "$avail_kib"; then
     state=blocked
@@ -79,6 +88,10 @@ for path in "${paths[@]}"; do
   fi
   if [ "$state" = blocked ]; then
     blocked=1
+    # Cut off and not rounded, so that room just below the limit does not read as the limit.
+    free_gib=$(awk -v k="$avail_kib" 'BEGIN { printf "%.2f", int(k / 1048576 * 100) / 100 }')
+  else
+    free_gib=$(awk -v k="$avail_kib" 'BEGIN { printf "%.1f", k / 1048576 }')
   fi
   echo "$state $mount: ${free_gib} GiB free, ${used_pct}% used ($limit)"
 
@@ -115,32 +128,34 @@ if [ "$check_load" -eq 1 ] && [ -n "${load1:-}" ]; then
   echo "$state load: ${load1} over ${cpus} CPUs (limit: ${limit})"
 fi
 
-own="${HOME:-}/.config/vh-adlc/max-running"
-if [ -e "$own" ] || [ -L "$own" ]; then
-  # Every blank goes only from the ends, so two numbers never read as one.
-  count=$(awk 'NR == 1 { gsub(/^[ \t\r]+|[ \t\r]+$/, ""); n = $0 } NR > 1 && /[^ \t\r]/ { n = "" ; exit } END { print n }' "$own" 2>/dev/null)
-  case "$count" in
-    '' | 0* | *[!0-9]*)
-      echo "blocked sessions: ~/.config/vh-adlc/max-running must hold one whole number from 1"
-      blocked=1
-      ;;
-    *) echo "sessions: $count from ~/.config/vh-adlc/max-running" ;;
-  esac
-else
-  # A test points VH_ADLC_MEMINFO at a file of its own. macOS has no such file.
-  memory=$(awk '$1 == "MemTotal:" { printf "%.0f", $2 / 1048576 * 1000 }' "${VH_ADLC_MEMINFO:-/proc/meminfo}" 2>/dev/null)
-  if [ -z "$memory" ]; then
-    memory=$(sysctl -n hw.memsize 2>/dev/null | awk '{ printf "%.0f", $1 / 1073741824 * 1000 }')
+# Work that only reads starts no item, so the number of items does not matter to it and is not read.
+if [ "$check_load" -eq 1 ]; then
+  own="${HOME:-}/.config/vh-adlc/max-running"
+  if [ -e "$own" ] || [ -L "$own" ]; then
+    # Every blank goes only from the ends, so two numbers never read as one.
+    count=$(awk 'NR == 1 { gsub(/^[ \t\r]+|[ \t\r]+$/, ""); n = $0 } NR > 1 && /[^ \t\r]/ { n = "" ; exit } END { print n }' "$own" 2>/dev/null)
+    case "$count" in
+      '' | 0* | *[!0-9]* | ?????*)
+        echo "blocked sessions: ~/.config/vh-adlc/max-running must hold one whole number from 1 to 9999, without a leading zero"
+        blocked=1
+        ;;
+      *) echo "sessions: $count from ~/.config/vh-adlc/max-running" ;;
+    esac
+  else
+    # A test points VH_ADLC_MEMINFO at a file of its own. macOS has no such file.
+    memory=$(awk '$1 == "MemTotal:" { print $2 }' "${VH_ADLC_MEMINFO:-/proc/meminfo}" 2>/dev/null)
+    case "$memory" in '' | *[!0-9]*) memory=$(sysctl -n hw.memsize 2>/dev/null | awk '{ printf "%.0f", $1 / 1024 }') ;; esac
+    # $memory is in KiB. One item for each CPU and each 4 GiB, and never fewer than 3.
+    count=0
+    size=unknown
+    if [ -n "$memory" ]; then
+      count=$(((memory + 2097152) / 4194304))
+      size="$(((memory + 524288) / 1048576)) GiB"
+    fi
+    if [ "$count" -gt "$cpus" ]; then count=$cpus; fi
+    if [ "$count" -lt 3 ]; then count=3; fi
+    echo "sessions: $count by default ($cpus CPUs, $size memory)"
   fi
-  # $memory is in thousandths of a GiB. One item for each CPU and each 4 GiB, and never fewer than 3.
-  awk -v cpus="$cpus" -v memory="$memory" 'BEGIN {
-    count = int(memory / 4000 + 0.5)
-    if (count > cpus) count = cpus
-    if (count < 3) count = 3
-    size = "unknown"
-    if (memory != "") size = sprintf("%.0f GiB", memory / 1000)
-    printf "sessions: %d by default (%d CPUs, %s memory)\n", count, cpus, size
-  }'
 fi
 
 if [ "$blocked" -ne 0 ]; then

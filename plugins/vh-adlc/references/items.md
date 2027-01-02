@@ -115,7 +115,7 @@ resources:
 | `scripts` | The files those commands need. They run from a temporary copy of the default branch, so a branch cannot change them |
 
 Without `max_running`, a host runs one item for each CPU or one for each 4 GiB of memory, whichever gives less, and never fewer than 3. For one host you can write another
-number, up or down, in its file `~/.config/vh-adlc/max-running`, which holds only that number. When the repository and the host both name a number, the smaller one counts.
+number, up or down, in its file `~/.config/vh-adlc/max-running`, which holds only that number, from 1 to 9999. When the repository and the host both name a number, the smaller one counts.
 Write one for a container, which can show the CPUs and memory of the whole machine. `scripts/host/capacity.sh` prints the host's number, and `start` names the limit and where it
 comes from when it refuses.
 

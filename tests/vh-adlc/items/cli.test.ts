@@ -179,10 +179,10 @@ test("set gives a registered worktree a test database, also when it is run from 
 
 test("an item on another host is held to that host's size or file, and not to this one's", () => {
   const run = setup(), work = far(f), home = join(f.dir, "far"), here = (args: string[]) => run(f.work, args, { CODEX_THREAD_ID: "boss", HOME: f.dir, VH_ADLC_MEMINFO: join(f.dir, "meminfo") });
-  // Each host has its own number of CPUs and memory for more items than that.
+  // This host is held by its 3 CPUs and the other by its 20 GiB of memory, so a mix of the two gives another number than 5.
   const tool = (name: string, body: string) => { writeFileSync(join(f.dir, "bin", name), `#!/bin/sh\n${body}\n`); chmodSync(join(f.dir, "bin", name), 0o755); };
   tool("getconf", `cat "$HOME/cpus"`); writeFileSync(join(f.dir, "meminfo"), `MemTotal: ${400 * 1024 * 1024} kB\n`);
-  writeFileSync(join(f.dir, "cpus"), "3\n"); writeFileSync(join(home, "cpus"), "5\n");
+  writeFileSync(join(f.dir, "cpus"), "3\n"); writeFileSync(join(home, "cpus"), "8\n"); writeFileSync(join(home, "meminfo"), `MemTotal: ${20 * 1024 * 1024} kB\n`);
   mkdirSync(join(home, "claude/sessions"), { recursive: true }); writeFileSync(join(home, "claude/sessions/1.json"), JSON.stringify({ pid: process.pid, sessionId: "w" }));
   let n = 0;
   const go = () => {
@@ -191,7 +191,7 @@ test("an item on another host is held to that host's size or file, and not to th
     return r;
   };
   for (let i = 0; i < 5; i++) expect(go()).toMatchObject({ code: 0, err: "" });
-  const full = go(); expect(full.code).not.toBe(0); expect(full.err).toContain("at most 5 items run at once, by default (5 CPUs, 400 GiB memory)");
+  const full = go(); expect(full.code).not.toBe(0); expect(full.err).toContain("at most 5 items run at once, by default (8 CPUs, 20 GiB memory)");
   mkdirSync(join(f.dir, ".config/vh-adlc"), { recursive: true }); writeFileSync(join(f.dir, ".config/vh-adlc/max-running"), "1\n");
   mkdirSync(join(home, ".config/vh-adlc"), { recursive: true }); writeFileSync(join(home, ".config/vh-adlc/max-running"), "6\n");
   expect(go()).toMatchObject({ code: 0, err: "" });
