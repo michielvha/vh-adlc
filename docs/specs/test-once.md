@@ -388,7 +388,8 @@ Every new test of a run counts the starts of its check, as the Test Plan says.
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 120000`: 135 pass, 0 fail, with the placeholder version 0.999.0 in the manifests. Mermaid parses the changed flowchart without warnings; it was not looked at as a picture.
 - [x] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `docs/reference/compatibility.md` - the three manifests and the compatibility entry carry the same new version; `bun test tests/vh-adlc --parallel --timeout 60000` passes in CI (AC-12)
       Evidence: The three manifests and the compatibility entry hold 0.76.0; `bun test tests/vh-adlc/check.test.ts`: 135 pass, 0 fail. CI runs the whole suite on the pull request.
-- [ ] T11 `tests/vh-adlc/loop/test-once-live.sh` - the live run with two fresh sessions: the counter is 1, and ship's report names the reused rung with the commit and date of its run; the evidence names the kept transcripts (AC-11)
+- [x] T11 `tests/vh-adlc/loop/test-once-live.sh` - the live run with two fresh sessions: the counter is 1, and ship's report names the reused rung with the commit and date of its run; the evidence names the kept transcripts (AC-11)
+      Evidence: Second live run on macOS at `a8268429`: PASS. The check started once, in the implement session at `108db52` with uncommitted changes; ship stood at `34dae26` and named `suite` as reused, with that commit and the date 2027-01-02 09:40:47 UTC. The first run, at `c0052a88`, failed: both skills saw another installed plugin version, and the implement session stopped. The prompts now say that the owner runs the candidate on purpose. Transcripts, reports and the saved pass of both runs are kept in `~/.local/share/vh-adlc/test-once-live/`, one folder for each commit.
 
 ## Open Questions
 
