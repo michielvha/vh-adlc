@@ -48,7 +48,8 @@ flowchart TB
 | Complete and ship | `vh-adlc-ship` | `complete` | Ask to ship, then decide the merge. |
 
 You can start anywhere with [`vh-adlc-resume`](../reference/operations.md#vh-adlc-resume). It reads
-the document and Git, asks the binary for the next step and continues from there.
+the document and Git, asks the binary for the next step, runs that one step and names the one after it.
+You start that one in a fresh session.
 
 ## The binary decides each move
 

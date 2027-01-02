@@ -11,9 +11,10 @@ invoke the plugin's operations; direct CLI use is useful when inspecting a resul
 or integrating the checks into another tool.
 
 The binary answers mechanical questions and prints a JSON report. It does not
-edit feature documents, fetch Git refs, or run the agent workflow. Two commands
-act on the host: `env` creates a project's temp root and `clean` removes what a
-project's killed runs left behind.
+edit feature documents, fetch Git refs, or run the agent workflow. Three commands
+act on the host: `env` creates a project's temp root, `clean` removes what a
+project's killed runs left behind, and `cockpit` serves the optional
+[Session Cockpit](../get-started/installation.md#optional-session-cockpit) for a Codex chat.
 
 ## Get the binary
 
@@ -29,6 +30,9 @@ VH_ADLC=$(bash plugins/vh-adlc/scripts/ensure-vh-adlc.sh)
 "$VH_ADLC" --version
 ```
 
+The work item commands are not in the binary. They are a script in the plugin, run with
+`bun plugins/vh-adlc/scripts/items/cli.ts`; see [Work item commands](#work-item-commands).
+
 ## Commands
 
 | Command | Question |
@@ -43,6 +47,7 @@ VH_ADLC=$(bash plugins/vh-adlc/scripts/ensure-vh-adlc.sh)
 | `settings read --stdin` | What value does the YAML settings file on stdin hold? |
 | `env [--sh]` | Where is this project's temp root? Creates it if needed. |
 | `clean [--dry-run] [--older-than <duration>] [--compose] [--kind] [--siblings]` | What did killed runs leave behind? Removes it unless `--dry-run` is given. |
+| `jobs install`, `jobs update`, `jobs uninstall`, `jobs status` and `jobs serve` | Which [agent jobs](../user-guides/agent-jobs.md) run on this host? `status` only reads; the others manage the service. |
 
 `lint` also lists, under `data.uncovered_paths`, the repository files that Scope, Design, the criteria, the
 Test Plan and Tasks name but `covers` leaves out. The list never fails the document: add the files whose
@@ -50,8 +55,8 @@ change can affect the feature. It skips directories, patterns, files cited with 
 files at the repository root or without a lowercase extension, and, outside Tasks, new files under a new
 top-level directory.
 
-Every command above except `settings read`, `env` and `clean` requires
-`--plugin-pin`, a full 40-character lowercase SHA. Those three read no
+Every command above except `settings read`, `env`, `clean` and `jobs` requires
+`--plugin-pin`, a full 40-character lowercase SHA. Those four read no
 conventions, so they need no pin, ignore one if given and report `knowledge: null`.
 Read the current value from [knowledge.md](../../plugins/vh-adlc/knowledge.md).
 `--repo <dir>` selects the repository and defaults to the current directory.
@@ -79,6 +84,17 @@ mapping keys sorted, and reports `knowledge: null`. It refuses anything outside
 its strict subset of YAML with `malformed`, `data: null` and one
 `settings-invalid` finding. The finding gives a fixed reason and, when known, a
 line number. It never holds text from the file.
+
+## Session Cockpit
+
+`cockpit` belongs to the separate **vh-adlc-cockpit** plugin and does not follow the report format or the exit
+codes below. It takes no pin.
+
+| Command | Does |
+| --- | --- |
+| `cockpit <codex://threads/ID>` | Shows the chat with that deep link, and prints the address to open. |
+| `cockpit --events-dir <directory> hooks-config` | Prints the project hook definitions for live activity, for you to review. |
+| `cockpit --help` | Lists the options. |
 
 ## Host cleanup
 
@@ -140,3 +156,29 @@ line, and `env --sh` prints shell lines. See the
 `local-format` means the repository uses its own feature format; the binary did
 not decide the gate. Read the report's findings before continuing. A failed or
 unavailable deterministic check must not be reported as a pass.
+
+## Work item commands
+
+These start, show and end [work items](../concepts/orchestration.md#work-items). They need Bun, Git and an authenticated `gh`.
+
+| Command | What it does |
+| --- | --- |
+| `start <name> --purpose <text>` | Makes a branch, a worktree and each `--resource`, and records them. `--here` registers the present worktree |
+| `finish <name>`, `finish --ready` | Ends one item, or every item that is proven finished |
+| `finish <name> --into <parent>` | Ends all but the branch, which ends with the parent |
+| `finish <name> --word <text>` | Ends items because somebody said so |
+| `finish --archived <chat>` | Records that a Claude chat was archived |
+| `set <name>` | Changes the purpose, the ending or what it waits for. `--resource` adds a resource, such as a test database, and makes it |
+| `status` | Shows everything and changes nothing |
+| `adopt --output <file>`, `adopt --from <file>` | Lists unregistered worktrees in groups, and registers what you decided |
+
+`finish --ready`, `finish --word`, `status` and `adopt --output` take `--hosts` for all your hosts. Every command takes `--repo` and `--json`, and `--help` lists all
+options. A name may have a type prefix: `start docs/setup-guide` makes that branch, for the item `docs-setup-guide`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Done. For `status`: everything was printed; read its last line for `clean`, `left` or `incomplete` |
+| 1 | Something is left or was refused, and the output names it |
+| 2 | The command could not run |
+
+The [work items reference](../../plugins/vh-adlc/references/items.md) has every option.

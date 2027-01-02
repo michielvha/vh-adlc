@@ -5,6 +5,11 @@ The optional `.vh-adlc/loop.yaml` is data, schema_version 1, written as block YA
 `triage-settings.md`: a settings file under another suffix fails and names `.vh-adlc/loop.yaml`. With
 no settings file, every loop role keeps the host default and no binary is needed.
 
+Settings read at a commit, for a review or a merge check, come from that commit's own files. Their paths must then match
+the commit's exact letter case on every host, the settings file's own path included. A path the commit has only in
+another letter case is refused, with both spellings in the reason. This comes before the check on the suffix, so a
+leftover such as `.vh-adlc/loop.YML` is refused for its letter case.
+
 ## Terms
 
 | Term | Meaning |
@@ -57,7 +62,13 @@ Resume takes the route of the operation it continues.
 
 Before merge the feature delta is the branch against its merge base with the default branch, plus every
 uncommitted change; after merge it is the merge commit against its first parent. Every applicable rung
-must pass at the commit being pushed or delivered; a result recorded at another commit does not count. The
+must pass at the commit being pushed or delivered; a result recorded at another commit does not count. At
+the completion stage, a staged, unstaged or untracked file that Git does not ignore leaves every rung not run,
+recorded procedures included, and no allowance applies. A command that leaves such a file behind or moves
+`HEAD` blocks too, and the rungs after it do not run. Commit or undo only what the feature or its checks changed;
+when any of it is other work, leave it alone and run the stage in a clean worktree at the same commit. Send a
+report that a check generates outside the checkout or to an ignored path, or every run is stopped by it. The task stage still runs
+and lists such files under `uncommitted`; the task's commit must hold them. The
 one exemption is ship's completion commit: ship runs the completion stage just before its Gate step, and
 pushes the completion commit that follows without a second run when that commit changes only the feature
 document and the push happens in the same ship run. A retried or resumed push runs the completion stage
@@ -110,8 +121,29 @@ every merge keeps needing separate owner approval.
 | `contract_verified_merge.classes[].rungs` | At least one declared verification rung. Each must pass at the exact PR head, whatever its path condition says; no allowance applies. |
 | `contract_verified_merge.owner_gated_paths` | Optional globs that always need the owner, even inside a class: security-sensitive code, a CI system outside `.github/workflows/`, release configuration. |
 
-Gate paths need the owner whatever the settings say: `.vh-adlc/**`, `.github/workflows/**`, every
-`AGENTS.md` and `CLAUDE.md`, the project procedure and every instruction file.
+Gate paths need the owner whatever the settings say:
+
+- `.vh-adlc/**`, the project procedure and every declared instruction file;
+- agent instructions: every `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md` and `GEMINI.md`, and
+  `.github/copilot-instructions.md`;
+- `workflows`, `instructions`, `agents`, `prompts`, `skills` and `hooks` under `.github`;
+- agent configuration in any directory: `.claude`, `.codex`, `.cursor`, `.gemini` and `.agents`, and `.mcp.json`;
+- Git hooks in any `.githooks` or `.husky` directory, every `.gitattributes`, and `.gitmodules`;
+- `CODEOWNERS` in the root, `.github` or `docs`.
+
+These and `owner_gated_paths` match in any letter case. In `owner_gated_paths` a leading `./` or `/` is ignored, and a
+trailing `/` covers everything below; without it, `deploy` names only that path.
+
+Every symlink and submodule the PR adds, changes, moves or removes needs the owner, wherever it is and whatever takes its
+place, because it decides which files answer to the paths below it. So a submodule update waits for the owner, a bot's
+included, and so does a harmless link. The links and submodules a PR leaves alone cost nothing.
+
+One change is not seen: a PR that adds or changes files where an existing link points, or below it. Such a file counts
+under its own path only, so add that path to `owner_gated_paths` when the link leads there from a protected one.
+
+The check needs the full history: a shallow clone, or one with grafts, is refused.
+
+`scripts/loop/gate-paths.ts` holds the list. Declare anything else that needs the owner in `owner_gated_paths`.
 
 ```yaml
 contract_verified_merge:
@@ -154,7 +186,13 @@ it), or reject.
 `bun scripts/loop/cli.ts claim` claims a planned feature from any worktree at the freshly fetched
 default-branch tip with no tracked change, whether `HEAD` is detached, on the default branch or on a
 branch this session created or was handed (`--owned`). It refuses an unrelated branch, a stale tip or a
-stray change before writing anything; the fetch may move only remote-tracking refs. It pushes the claim
+stray change before writing anything; the fetch may move only remote-tracking refs. Before
+it reserves or writes anything, it refuses a branch name that is invalid or that exists on `origin` or locally,
+also as a parent or child of another branch and in other letter case. It refuses a document that is not `planned`
+or names another branch. It sets `status`, `status_description` and `branch`, and only where each stands at most
+once, on one line, as a plain or quoted value without a comment; for any other form it names the line. It does not
+judge the rest of the document: run `vh-adlc gate in-progress <doc>` first. A document that changes during the
+claim is left alone and the claim is refused. It pushes the claim
 with `git push origin HEAD:<default branch>` and then creates the feature branch in that worktree. A
 rejected push keeps the local claim commit, creates no feature branch and reports the claim pending.
 `bun scripts/loop/cli.ts isolation --host-worktree-tool true|false` says whether to continue, to ask the
@@ -204,8 +242,8 @@ developer_instructions="Inspect the repository with shell commands before you an
 ```
 
 In the `argv` it also covers a prompt written by hand and run with the same arguments. With
-`model_attestation: codex-session`, the route leaves a review pending when no command the reviewer ran
-returned output.
+`model_attestation: codex-session`, the route leaves a review pending unless one of the reviewer's successful commands returned
+text of the document (`references/review-protocol.md`, Routes).
 
 The route's boundary limits different things on each host, so the sandbox Codex needs differs too:
 

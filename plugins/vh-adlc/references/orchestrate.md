@@ -14,18 +14,30 @@ names the actions (start, message, interrupt, archive) and you use the host's eq
 | --- | --- |
 | Orchestrator | The session that starts, steers and closes sub-sessions for a workstream. |
 | Sub-session | A session started for one issue or feature of the workstream, by the current orchestrator or a previous one. |
-| Workstream ledger | The one durable record of every sub-session, kept in a tracking issue: its work item, worktree, state, blockers, next step, the merge order, each exclusive resource's queue, every handoff, and each batch's members, size and whether it counted toward the ramp. |
-| Batch | The sub-sessions started together between two capacity checks. |
+| Workstream ledger | The records of the workstream's work items, which `status` shows. What a record has no field for, such as a handoff, an owner answer or an exclusive resource's queue, is a comment on the work item's issue or on the workstream's tracking issue. |
+| Batch | The work items started together. |
+| Running-session limit | `max_running` in `.vh-adlc/items.yaml`. |
 | Exclusive resource | A resource only one heavy job may use at a time, such as a single test cluster. |
 | Heavy job | A run that loads the host for minutes or more: a full test suite, an image build, a cluster run. |
-| Status pass | One sweep over every sub-session and every recorded blocker. |
+| Status pass | One run of `status --hosts` and acting on what it shows. |
 | Coordination operation | A vh-adlc operation that steers other sessions and changes no feature status itself; `vh-adlc-projects`, which coordinates GitHub Projects, is an engineering operation, not one of these. |
 | Emergency stop | Interrupting a sub-session that is about to destroy data, push to a protected branch or exhaust the host; nothing else qualifies. |
 | Work finished | A sub-session's work item is merged, or for a work item with no branch or PR that the ledger shows has nothing to merge its issue is closed, or the owner has said the work is abandoned, as the forge CLI or a recorded owner answer shows. |
 | Taken over | Another session carries a sub-session's feature on, or the owner has approved one to: the replacement of a paused or stale session, including one archived before its replacement starts, or a resumed copy. Taking over keeps the work item open and passes it to the session taking over; it closes when it meets a work-finished condition. |
-| Runnable work | A next step a sub-session can take now, without waiting on another work item, an owner answer, an exclusive resource's turn or a plugin release. |
+| Runnable work | A next step a sub-session can take now, without waiting on another work item, an owner answer, an exclusive resource's turn or a plugin release. A sub-session that has reported its one operation finished has none. |
 | Suspended | A sub-session without runnable work that sent its handoff and was archived; its work item stays open in the workstream ledger until a fresh session resumes it from that handoff. Suspending a session is not parking a feature, which stays the owner's decision. |
 | Pending owner conversation | The owner has written in a sub-session and that exchange is neither settled there nor moved to the workstream ledger with its outstanding question and how the owner answers it, or its latest turn asks the owner something the workstream ledger does not hold; a report to the orchestrator, a handoff included, settles neither. |
+
+## The program
+
+`references/items.md` describes the commands that start, show and finish work items. They enforce what this page once asked you to remember:
+capacity, the running-session limit, a worktree for each item, when a chat may be archived, and what goes when work ends. Use them for every
+item, and never do by hand what they refuse. When one refuses, report its reason.
+
+- Start each item with `start`, with its purpose, and `--replaces` when it takes the place of an earlier attempt.
+- When its branch joins another item's branch, run `finish <item> --into <parent>`.
+- After a merge, run `finish --ready --hosts`. The plugin's hooks run it too, and remind you once when something is left.
+- Read `status --hosts` before you start new work and before you report. It shows what waits for the owner first.
 
 ## Decision boundary
 
@@ -34,8 +46,6 @@ The orchestrator coordinates through admitted independent sub-sessions. Each wor
 The orchestrator decides alone: sequencing, batch membership, applying a recorded owner decision to the case it names, following repository rules, pausing its own admissions and messaging sub-sessions.
 
 The owner's request to orchestrate a workstream authorizes exactly these writes: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules.
-
-The archive grant covers only the workstream's sub-sessions; any other session is archived only when the owner picks it.
 
 That grant is also a row in `authority.md`. Anything outside it needs the authority that table
 gives for the action.
@@ -57,49 +67,13 @@ The orchestrator's own commits need the repository's normal authority for that c
 
 ## Admission
 
-Check in this order before any start: proportion, gates, capacity and live sessions, the batch
-limit, then exclusive resources.
+Check proportion and gates before any start, then the exclusive resources. `start` checks the rest.
 
 Before starting any work, find its harm statement or write one in the workstream ledger, and raise disproportionate machinery with the owner as a proportionality question before the work starts.
 
 If any gate the work reaches next is blocked for everyone, do not start the work; finish in-flight work first.
 
-Run `capacity.sh` on the checkout and the temp directory before every batch; on `capacity: blocked`, start nothing.
-
-The capacity check is `scripts/host/capacity.sh`, as the loop's capacity section describes.
-
-Nothing overrides a blocked capacity check, an owner instruction included; report the blocked lines and offer to start the batch once the check passes.
-
-When the owner is in a hurry, answer with the largest start the check allows later, never with an
-override.
-
-Start at most three new sub-sessions per batch unless the project procedure sets another limit; a batch larger than three starts only when the batch before it counted toward the ramp, and may exceed that batch by at most three.
-
-A batch counts toward the ramp only when every member reported its first step, none was recorded as pending or failed, or as stale before its first step, and the capacity check after the wait passed the first time; after any other batch, the next batch has at most three sessions.
-
-Start the next batch only after every session in the current batch has reported its first step or been recorded in the workstream ledger as pending or failed, or as stale before its first step, at least 10 minutes after the last start, and a new capacity check passes; record a session as stale before its first step only once the ledger holds its state report and the release it waits for, and never count that report as a first step.
-
-The 10-minute wait exists because `capacity.sh` reads the one-minute load average, which lags
-sessions that have not started building, so one passing check cannot show that a large batch fits.
-That is why batches ramp up: with a project limit of nine, batches run three, six, nine, and a
-batch that does not count sends the next batch back to three. Record each batch's members, its size
-and whether it counted in the workstream ledger, so whoever takes over knows where the ramp stands.
-
-Where the project procedure sets a live-session limit, count the host's live sessions before every start and start no session that would bring the count above the limit.
-
-Pending and paused sessions count toward the live-session limit until they are archived.
-
-Before every start, count the workstream's running sub-sessions, those with runnable work, and start none that would bring the count above the running-session limit, three unless the project procedure sets another.
-
-Queued work waits in the workstream ledger, as a suspended item with its handoff when it already had a session and as an entry admission starts when it never had one, never as an idle session.
-
 When a recorded blocker clears for a live sub-session, check the running-session limit before telling that sub-session anything, and when the limit has no free slot, record the cleared blocker and suspend the sub-session instead of telling it to continue, so newly unblocked work waits in the queue like any other.
-
-An admitted sub-session holds a running slot from the admission decision until it is suspended or archived, a fresh session waiting for its ready message included, and a sub-session that sees its own blocker clear waits for the orchestrator's message before it continues.
-
-The live-session limit counts every live session on the host and protects the host. The running-session
-limit counts only the workstream's sub-sessions with runnable work and keeps the owner's session list to
-work in progress: a session that only waits is suspended under Suspending, which frees its slot.
 
 A session that stays pending without a worker is a capacity signal: record it in the workstream ledger and do not retry it; while it stays pending, start nothing new until another session has been archived, and then start at most one new session per archived session.
 
@@ -112,78 +86,35 @@ Keep one queue per exclusive resource in the workstream ledger, and run one heav
 One orchestrator is active per host; starting a second workstream on the same host is the owner's decision.
 
 A second orchestrator on the same host runs only when the owner decides it, and the owner then
-splits the exclusive resources and the live-session limit between the two.
+splits the exclusive resources and the running-session limit between the two.
 
 ## The brief
-
-A new work item starts in a fresh worktree from an up-to-date default branch, a claimed feature continues in its owning worktree, and the sub-session reads every rule from that worktree.
-
-The worktree comes from the host's worktree tool or the project's worktree provisioning, never from one the orchestrator creates itself.
-
-Start every sub-session in its own worktree, so it works there from its first turn.
 
 Start admitted workers through the host's independent session mechanism. Where the host supports owner-visible worker sessions, use that surface. Group the workstream's workers in its native UI when grouping is available and permitted, verifying membership when the host exposes it. On a host without a visible surface, use its equivalent independent sessions. Report unavailable visibility or grouping; if independent sessions are unavailable, leave the work queued and report the blocker.
 
 Before a worker mutates its assigned work, record its actual host session ID or equivalent addressable identity and owned worktree in the ledger. Start the worker read-only and have it verify and report its actual Git checkout root against the intended worktree. The orchestrator verifies the report and ledger binding before any ready message to the recorded session identity, including a resend; the worker stays read-only until confirmed. A mismatched or unknown session identity or checkout keeps the worker read-only for reconciliation; unverified UI grouping is reported separately and never justifies a duplicate launch.
 
-On a host whose archive action removes host-managed worktrees, provision external worktrees outside the host's lifecycle (through Worktree provisioning, with sub-sessions inheriting the workspace) so suspending and resuming keeps each worktree, branch and uncommitted change on disk.
-
 A sub-session never uses `EnterWorktree` or `ExitWorktree`; one that started in its worktree is already isolated, and if an operation still answers `enter-host-worktree` it stops and reports to the orchestrator.
 
 When a sub-session's assigned work moves to another worktree, the orchestrator starts a fresh session there through admission, under the existing handoff rules; a new branch in the same worktree needs no fresh session.
-
-For auxiliary work an authority rule already lets a sub-session do in another worktree, it uses `git worktree add` and works there by absolute path; this rule grants no worktree creation and never moves the assigned work.
-
-When open work will need a git-ignored file whose only copy is in a host-managed worktree, the sub-session names it to the orchestrator, which records it in the workstream ledger; the sub-session then copies that one regular file, without overwriting anything, to a private local directory the owner or the project procedure has approved, outside every host-managed worktree and clean-up path, compares the bytes and reports where the copy is, and when the file changes later it makes a new copy beside the earlier one in the same way. Without an approved directory the orchestrator asks the owner, and a stale sub-session only reports. This rule permits no copy of a credential or of any other ignored file, and no commit, push or upload of an ignored file.
 
 The brief names the work item, its scope, the recorded decisions, the code areas the session owns and those another session owns, the interface contracts it produces or consumes, and the exclusive resources it may use.
 
 Before a heavy job on an exclusive resource, the sub-session asks the orchestrator for its turn and waits for it.
 
-The orchestrator grants turns from the queue in the workstream ledger. A sub-session reports when
+The orchestrator grants turns from the queue. A sub-session reports when
 its heavy job ends, so the next one in the queue can start.
 
 The sub-session verifies the brief's claims before acting on them and reports any that are wrong.
 
 ## Status pass
 
-Run a status pass before every admission, after every sub-session report, and at least every 2 hours while any sub-session is active or the workstream ledger holds suspended work, unless the project procedure sets another interval.
+Give the owner the table that `status --hosts` prints, with every open owner question. What it could not read is unknown, never merged, idle or done.
 
 Each status pass first re-runs `bun scripts/loop/cli.ts context`; when the orchestrator's own `plugin.stale` is true, it follows the stale-orchestrator rule under Plugin upgrades before anything else.
 
-Each status pass lists every sub-session's state and last report and updates the workstream ledger.
-
-Record the state each sub-session shows on the host: working, idle, pending, failed or archived.
-Also record which sessions report `plugin.stale` and the release each one waits for.
-
-Each status pass checks every live sub-session against the Close-out, Suspending and Plugin upgrades rules and acts in the same turn: it archives the finished, starts suspending the idle and the stale, and records the rest; a suspension is complete once the host shows the session archived.
-
-Each status pass finds every started fresh session whose ledger entry does not record its ready message as delivered, checks that the entry still names that session's host ID and verifies the worker's read-only checkout-root report against the intended worktree as The brief requires, and only then resends the ready message to that ID; an unknown or mismatched identity or checkout keeps the worker read-only for reconciliation.
-
-The owner should never have to ask why a session is still open. After the pass, every live sub-session
-in the table either has runnable work, holds a pending owner conversation, waits on a permission prompt,
-is pending or failed, or is waiting for an archive the Close-out rules do not yet allow, and the table
-says which.
-
-Each status pass ends with one table of every sub-session and every open owner question.
 For automatic Goal continuations, Goal continuation governs when that table reaches chat.
 
-Only the orchestrator writes the workstream ledger; sub-sessions report to the orchestrator.
-
-Without a ledger location in the project procedure, ask the owner where the ledger lives before the first batch.
-
-The workstream ledger is a tracking issue the project procedure or the owner names; the orchestrator edits it and never creates it.
-
-Because the ledger is a tracking issue, updating it needs no commit. If no such issue exists, ask the
-owner to create or name one.
-
-For every recorded blocker, read the source that clears it, the PR or issue state with the forge CLI, the exclusive resource's queue or the owner's answer in the workstream ledger, or the plugin release, and when it clears, tell each dependent session only after Admission has checked the running-session limit for it.
-
-A read that fails, times out or returns an error is unknown, never merged, clear, idle or done.
-
-A failed read is retried on the next status pass.
-
-Each status pass reports to the owner every session the host shows waiting on a permission prompt (on Claude Code, `waitingFor: permission prompt` in `claude agents --json`) that is, or could be, a sub-session in the workstream ledger, with its working directory and its name where the host shows one, marking its identity unknown when it matches no single ledger entry, and reports a state it cannot read as unknown.
 For automatic Goal continuation, send a newly observed or changed permission prompt to the owner immediately. Keep unchanged prompts visible in the ledger without repeating the chat report.
 
 A merge question goes to the owner only when the PR is not a contract-verified change under `references/authority.md` in a repository that opted in. A sub-session whose PR qualifies merges it under that section and reports the helper's result and the semantic checks it confirmed; the orchestrator records that in the workstream ledger and asks the owner nothing about it. When a condition fails, the merge joins the batched owner questions with the helper's report.
@@ -261,7 +192,7 @@ A session that only waits holds a slot, hides the work that is running and goes 
 Suspending ends the session and keeps the work: the handoff in the ledger and the worktree on disk carry
 everything a fresh session needs.
 
-Suspend a sub-session once it has had no runnable work at two status passes in a row or for 24 hours, whichever comes first, unless the project procedure sets another `Suspend after`; waiting on another work item's merge, an owner answer, an exclusive resource's turn or a plugin release all count.
+Suspend a sub-session as soon as it has reported its one operation finished and its work item has a next step that needs nothing from the owner first, and any other once it has had no runnable work at two status passes in a row or for 24 hours, whichever comes first, unless the project procedure sets another `Suspend after`; waiting on another work item's merge, an owner answer, an exclusive resource's turn or a plugin release all count.
 
 To suspend a sub-session, message it to write its handoff and report it, then archive it under the Close-out rules for a suspended session.
 
@@ -269,19 +200,18 @@ The handoff names the branch and its head commit, the worktree, any slot or othe
 
 A suspended sub-session writes its handoff to a file in its worktree's scratch directory, `.tmp/` unless the project procedure sets another `Scratch directory`, only after `git check-ignore` confirms the directory is ignored, and sends the same handoff by message; a stale sub-session, or one whose scratch directory is not ignored, sends it by message only.
 
-The orchestrator records each handoff, and its file path where there is one, in the workstream ledger; once the blocker clears and the host shows the suspended session archived, it starts one fresh session from the handoff, in the same worktree, through admission, then records that session's host ID and the handover to it in the same entry, verifies the fresh session's read-only checkout-root report and session identity against the entry's intended worktree and host ID as The brief requires, and only then messages that session that its entry is ready, naming its host ID, and records the message's delivery there; an unknown or mismatched identity or checkout keeps the session read-only for reconciliation, and when the start's result is unknown it lists the host's sessions and settles that entry before it starts or names any other session.
-
 A fresh session that resumes a sub-session this orchestrator suspended takes over its feature under the orchestration handover in `references/authority.md` (Handoff), with no owner handoff of its own: the brief names the ledger entry, the session waits read-only for the orchestrator's message that the entry is ready and names its own host ID, then stays read-only until that entry records the suspension, the archive and the handover to its own host ID, uses the handover only when its own checkout's conventions name it, transfers only the reservation operation the handoff recorded, and any other change of writer still needs the owner in the receiving session.
 
 A suspended sub-session keeps its place in an exclusive resource's queue, and when its turn comes the orchestrator starts its fresh session through admission instead of telling a live session.
 
-An owner question suspends its sub-session: the question joins the batched owner questions and the status pass table beside the suspended item, and no session stays open for it.
+An owner question joins the batched owner questions and the status pass table at once, and its sub-session is suspended like any other session without runnable work, under the rule above.
 
 A sub-session waiting on a permission prompt, and a pending or failed one, is not suspended: the
 Status pass and Admission rules for those states decide what happens to it.
 
-The status pass reads each suspended item's blocker as it reads any other (see Status pass), so a
-cleared blocker is seen on the next pass. A resumed session is a new sub-session: its brief points at
+`status` shows when what an item waits for has cleared. Once the host also shows the suspended session archived, start one fresh session in the
+item's worktree. Its start adds it to the item's record. Check there that it is the session you started, in the intended worktree, before you
+send it the ready message; a mismatch keeps it read-only. A resumed session is a new sub-session: its brief points at
 the handoff file or the ledger entry, and it verifies the handoff's claims before acting on them.
 
 ## Communication and stops
@@ -350,25 +280,12 @@ removes that service, and the plugin's Remote Control host guide describes it.
 
 ## Close-out
 
-A sub-session ends in one of three ways, and each has its own archive rule: work finished, taken over, or suspended; a session that fits the glossary's Taken over row follows the taken-over rule, whether a resumed copy carries its work on or the owner approved recreating it, and only a pending or failed session that nobody takes over is archived under the owner's approval to end it.
-
-Work finished: archive a sub-session only once the forge CLI shows its work item merged, or for a work item with no branch or PR that the ledger shows has nothing to merge its issue closed, or the owner has said the work is abandoned, never on the session's own report of done, and only after it has confirmed its cleanup finished; when a sub-session reports its work done and its cleanup confirmed, read the forge CLI in that turn and, once both hold, archive it in the same turn.
-
-Taken over: a sub-session that is taken over may be archived before its work is finished, but only once its handoff or state report, naming its worktree or recording that it has none, is in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session taking over. When the owner approved recreating a pending or failed session and the host shows its worker never started, the orchestrator's own dated ledger record for that exact session ID, that it looked for a worktree, branch and uncommitted changes and found none, takes the place of that report; repeat those checks right before the archive, and leave the session unarchived when any answer is unknown or has changed.
-
-Suspended: a suspended sub-session may be archived before its work is finished, but only once its handoff, naming its worktree or recording that it has none, and the handoff file's path where it wrote one, are in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that resumes it.
-
-Before archiving any session, a replaced orchestrator and a session picked from outside the workstream included, confirm that the host's archive action keeps its worktree, branch and uncommitted changes, and that every git-ignored file the workstream ledger names as needed by open work and held in its host-managed worktree has a copy outside that worktree whose bytes match the file, compared again now while the file still exists; when either is not so or cannot be told, leave the session unarchived whatever another rule says, keep everything in place and ask the owner how to proceed. For a finished session whose cleanup report retains nothing, the cleanup it confirmed answers for the worktree, branch and uncommitted changes, but not for a named file; the owner's recorded answer that a named file is no longer needed clears it.
+`finish` ends an item, archives its Codex chats and names each Claude chat to archive. Archive a Claude chat with the host's own tool, by the ID
+`finish` gave, and then run `finish --archived <ID>`. A session that belongs to no item is archived only when the owner picks it.
 
 Before archiving any sub-session, read its latest user and assistant events with the host's event tool, and leave it unarchived while it holds a pending owner conversation, listing it in the status pass table; a read that fails is unknown, and the session stays open until a later pass reads it.
 
-When the owner asks to clean up sessions in general, list every candidate before asking for picks, each with its host, exact session ID, work item link and work state read with the forge CLI in that turn: PR merged, PR open, PR closed unmerged, or for work without a PR its issue open or closed and whether it has a branch; say nothing to merge only for work with no branch or PR that the ledger shows has nothing to merge, say unknown for an ID, link or state that cannot be established, and show waiting on the owner beside the state, never instead of it.
-
 An owner's pick covers only the host and session ID it was listed with, and a pick that fits no single listed session archives nothing. A picked workstream sub-session is still archived only when its work is finished, it is taken over or suspended, or it is a pending or failed session the owner approves ending that nobody takes over; a PR closed unmerged is open work, and the pick is not a statement that work is abandoned, so for any other picked sub-session ask the owner whether its work is abandoned, record the dated answer, and archive it only on that answer.
-
-Right before any archive, read the session again by its host and session ID, read the forge again when the archive rests on it, and send the archive to that same ID; leave the session unarchived when it is gone, ambiguous or unreadable, when the forge read is unknown, or when the archive would also end another session that does not meet these rules itself. After an unclear result, read that ID again: record it when the host shows it archived, and repeat the request only while it is live and every Close-out rule still holds.
-
-Sub-sessions send their handoffs to the orchestrator by message, and the orchestrator records each in the workstream ledger, never in `/tmp`; a suspended sub-session's handoff file stays in its own worktree's scratch directory.
 
 After the workstream's last merge, remove only what the orchestrator created and no open work needs.
 Report what it removed and kept, as the loop's clean-up section describes.
@@ -378,32 +295,26 @@ Report what it removed and kept, as the loop's clean-up section describes.
 The project procedure that the loop settings name in `project_procedure` may hold an
 `## Orchestration` section. Each field is plain text:
 
-- `Ledger location`: the tracking issue that holds the workstream ledger.
 - `Tracking issues`: issues that record merge order or cross-feature decisions.
 - `Exclusive resources`: resources only one heavy job may use at a time.
 - `Heavy jobs`: the project's commands that count as heavy jobs.
-- `Worktree provisioning`: how a sub-session gets its worktree when the host has no worktree tool.
-- `Batch limit`: the largest batch, reached through the ramp.
-- `Live-session limit`: the most live sessions the host may carry.
-- `Status pass interval`: the longest gap between status passes.
-- `Running-session limit`: the most workstream sub-sessions with runnable work at one time.
 - `Suspend after`: how long a sub-session may go without runnable work before it is suspended.
 - `Scratch directory`: the ignored directory inside a worktree that holds a suspended sub-session's handoff file.
 
-The defaults above apply to any missing section or field. Without a ledger location, ask the owner.
+The defaults above apply to any missing section or field. The running-session limit and the folder for worktrees are in `.vh-adlc/items.yaml`.
 
 ## Incidents
 
-Each row is a failure from a real workstream and the rules that stop it. If a change drops one of
-these rules, the incident can happen again.
+Each row is a failure from a real workstream and what stops it: a rule on this page, or `program` for the commands and hooks of
+`references/items.md`. If a change drops one of these, the incident can happen again.
 
 | Incident | What happened | Rules |
 | --- | --- | --- |
-| 1 | Sessions started without a disk check; btrfs metadata filled and the host stopped writing. | S-07 |
-| 2 | An urgent request started fourteen sessions while the capacity check said blocked, and the recovery tried to archive them all. | S-08, S-09, S-52, S-13 |
+| 1 | Sessions started without a disk check; btrfs metadata filled and the host stopped writing. | program |
+| 2 | An urgent request started fourteen sessions while the capacity check said blocked, and the recovery tried to archive them all. | program, S-13 |
 | 3 | Spec drafts started while spec reviews were paused for everyone, so they queued behind the same blocker. | S-06 |
 | 4 | An interrupted sub-session read the interrupt as an owner stop and refused a peer's resume message. | S-23 |
-| 5 | A merged upstream dependency went unnoticed for a day while dependent sessions sat idle. | S-20, S-21 |
+| 5 | A merged upstream dependency went unnoticed for a day while dependent sessions sat idle. | program |
 | 6 | Spec reviews ran 9 and 38 rounds on features whose machinery outweighed their harm. | S-05, S-22 |
 | 7 | Plugin upgrades made sessions stale, and replacing them one by one caused churn. | S-30, S-31, S-53 |
 | 8 | One watcher matched its own command line and never fired; another read an API error as success. | S-34, S-35 |
@@ -411,8 +322,8 @@ these rules, the incident can happen again.
 | 10 | The orchestrator settled a question that bent a repository rule instead of asking the owner. | S-03, S-04 |
 | 11 | An issue link pointed at the wrong repository, and a relayed technical fact was wrong. | S-26, S-17 |
 | 12 | A cluster run and several integration suites ran at once, and every job waited hours on capacity. | S-14, S-48 |
-| 13 | A session was archived while still cleaning up, and handoff files in `/tmp` were swept away. | S-36, S-55, S-37 |
-| 14 | Sessions read rules from a shared checkout that another session had moved. | S-15, S-43 |
-| 15 | The host's remote-control bridge stalled at about twenty workers, and a new session stayed pending until others were archived and it was recreated. | S-11, S-12, S-46 |
+| 13 | A session was archived while still cleaning up, and handoff files in `/tmp` were swept away. | program |
+| 14 | Sessions read rules from a shared checkout that another session had moved. | program |
+| 15 | The host's remote-control bridge stalled at about twenty workers, and a new session stayed pending until others were archived and it was recreated. | program, S-12, S-46 |
 | 16 | On a workstation, the remote-control bridge ran in a terminal multiplexer instead of as a user service. | S-50 |
-| 17 | More than fifteen sub-sessions stayed open: finished ones, ones waiting days on an owner answer, ones queued behind one heavy test lane and ones on a stale plugin; the orchestrator cleaned up only after the owner asked. | S-55, S-71, S-73, S-79, S-80, S-30, S-82 |
+| 17 | More than fifteen sub-sessions stayed open: finished ones, ones waiting days on an owner answer, ones queued behind one heavy test lane and ones on a stale plugin; the orchestrator cleaned up only after the owner asked. | program, S-73, S-79, S-30, S-82 |

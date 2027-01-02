@@ -7,14 +7,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileCoverage } from "../docs-impact/matching";
+import { PIN_BRIDGES } from "./gate-paths";
 
 /** The accepted limits a spec review does not raise again: Scope's `Not handled:` paragraphs and items, and the Deferred body. */
 export type ReviewLimits = { scope: string[]; deferred: string };
 /** `reason` says why a pass is full, or names the covered and pin files that changed since the previous spec review. */
 export type ReviewScope = { previous: string; diff: string; full: boolean; reason: string; limits?: ReviewLimits };
-
-/** The files `vh-adlc knowledge` reads a docs pin from; a change to one moves the conventions a review applies. */
-export const PIN_BRIDGES = ["AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md"];
 
 function git(repo: string, ...args: string[]): { code: number; out: string } {
   const run = Bun.spawnSync(["git", "-C", repo, ...args], { stdout: "pipe", stderr: "pipe" });

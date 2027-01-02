@@ -1,6 +1,6 @@
-# What vh-adlc's own tests leave in /tmp when a run is killed. `vh-adlc clean`
+# What vh-adlc's own tests and its review command leave in /tmp when a run is killed. `vh-adlc clean`
 # reads this file from the default branch only. Each glob names a prefix the
-# tests pass to mkdtemp, and none matches the temp base, vh-adlc-<uid>.
+# tests or the command pass to mkdtemp, and none matches the temp base, vh-adlc-<uid>.
 schema_version: 1
 project: vh-adlc
 tmp:
@@ -22,6 +22,7 @@ tmp:
   - {glob: "vh-adlc-at-*", max_age: 6h}
   - {glob: "vh-adlc-s1*", max_age: 6h}
   - {glob: "vh-adlc-S*", max_age: 6h}
+  - {glob: "vh-adlc-review-records-*", max_age: 24h}
   - {glob: "triage-controller-*", max_age: 6h}
   - {glob: "triage-verification-denial-*", max_age: 6h}
   - {glob: "triage-strip-hash-*", max_age: 6h}

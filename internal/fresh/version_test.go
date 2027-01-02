@@ -30,6 +30,17 @@ const lock = `{
 }
 `
 
+// packages holds a member named like the version key below the top level.
+const packages = `{
+  "version": "1.0.0",
+  "packages": {
+    "dep": {
+      "version": "2.0.0"
+    }
+  }
+}
+`
+
 const fixtureDeclaration = `schema_version: 1
 version_only:
   - path: src/m.json
@@ -39,6 +50,8 @@ version_only:
   - path: src/lock.json
     version: version
     with: [name, asset_sha256]
+  - path: src/packages.json
+    version: version
 `
 
 const declarationPath = ".vh-adlc/fresh.yaml"
@@ -73,6 +86,7 @@ func versionFixture(t *testing.T, decl string) *fixture {
 	f := newFixture(t, true)
 	f.repo.Write("src/m.json", manifest)
 	f.repo.Write("src/lock.json", lock)
+	f.repo.Write("src/packages.json", packages)
 	if decl != "" {
 		f.repo.Write(declarationPath, decl)
 	}
@@ -145,6 +159,26 @@ func TestVersionOnlyImplementationReview(t *testing.T) {
     "darwin": {
       "name": "p_1.0.1.tgz",
       "asset_sha256": "ccc"
+    }
+  }
+}
+`, false},
+		// The version key is the one at the top level. A member of the same
+		// name further down is content like any other.
+		{"only the top-level version changed beside a nested one", "src/packages.json", `{
+  "version": "1.0.1",
+  "packages": {
+    "dep": {
+      "version": "2.0.0"
+    }
+  }
+}
+`, true},
+		{"a nested member named like the version key changed too", "src/packages.json", `{
+  "version": "1.0.1",
+  "packages": {
+    "dep": {
+      "version": "9.9.9"
     }
   }
 }
@@ -336,5 +370,20 @@ func TestVersionOnlyModeChangeCounts(t *testing.T) {
 	want(t, res.ImplementationReview, true, report.CodeCoveredChanged)
 	if !hasFinding(findings, report.CodeCoveredChanged, "src/m.json") {
 		t.Fatalf("findings = %+v", findings)
+	}
+}
+
+// The version key names one member: the declaration cannot also list it
+// under with, and a file that repeats it at the top level is not compared.
+func TestVersionKeyIsOneMember(t *testing.T) {
+	if _, err := parseDeclaration([]byte("schema_version: 1\nversion_only:\n  - path: src/m.json\n    version: version\n    with: [version]\n")); err == nil {
+		t.Error("a with entry equal to the version key was accepted")
+	}
+	e := entry{version: "version"}
+	if e.versionOnly([]byte(`{"version":"a","version":"1"}`), []byte(`{"version":"b","version":"2"}`)) {
+		t.Error("a file that repeats the version key at the top level counted as version-only")
+	}
+	if !e.versionOnly([]byte(`{"version":"1","n":{"version":"x"}}`), []byte(`{"version":"2","n":{"version":"x"}}`)) {
+		t.Error("a nested member of the same name stopped a version-only change")
 	}
 }

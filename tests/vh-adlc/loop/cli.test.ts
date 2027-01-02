@@ -1,15 +1,20 @@
 // The loop entry: route lookup and a command-route review run end to end through the CLI.
-import { afterAll, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { pagesStub } from "./pages-stub";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { pagesStub, pathWithYamlReader } from "./pages-stub";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
+import { markedProcesses, OWNER_MARKER_VARIABLE } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 
 const CLI = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts");
 const made: string[] = [];
 const STUB = pagesStub();
 made.push(STUB.dir);
 afterAll(() => { for (const dir of made) { Bun.spawnSync(["chmod", "-R", "u+w", dir]); rmSync(dir, { recursive: true, force: true }); } });
+
+let cliPath: string;
+beforeAll(() => { cliPath = pathWithYamlReader(); });
 
 function git(root: string, ...args: string[]) {
   const run = Bun.spawnSync(["git", ...args], { cwd: root, stdout: "pipe", stderr: "pipe",
@@ -23,13 +28,25 @@ function repo(files: Record<string, string>) {
   for (const [path, text] of Object.entries({ "docs/specs/f.md": "# F\n", ...files })) {
     mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text);
   }
-  git(root, "init", "-q", "-b", "main"); git(root, "config", "user.name", "t"); git(root, "config", "user.email", "t@example.invalid"); git(root, "add", "-A"); git(root, "commit", "-q", "-m", "f");
+  git(root, "init", "-q", "-b", "main"); git(root, "config", "user.name", "t"); git(root, "config", "user.email", "t@example.invalid"); git(root, "config", "maintenance.auto", "false"); git(root, "add", "-A"); git(root, "commit", "-q", "-m", "f");
   return { root, commit: git(root, "rev-parse", "HEAD") };
 }
 function cli(...args: string[]) { return cliWith({}, ...args); }
+function readStartedReviewer(path: string): { pid: number; marker: string; cwd: string; prompt: string } {
+  return JSON.parse(readFileSync(path, "utf8"));
+}
 function cliWith(env: Record<string, string>, ...args: string[]) {
-  const run = Bun.spawnSync([process.execPath, CLI, ...args], { stdout: "pipe", stderr: "pipe", env: { ...process.env, XDG_CONFIG_HOME: join(tmpdir(), "vh-loop-cli-no-override"), ...env }, timeout: 60_000 });
-  return { code: run.exitCode, json: JSON.parse(run.stdout.toString() || "{}") };
+  const run = Bun.spawnSync([process.execPath, CLI, ...args], {
+    stdout: "pipe", stderr: "pipe", timeout: 60_000,
+    env: { ...process.env, PATH: cliPath, XDG_CONFIG_HOME: join(tmpdir(), "vh-loop-cli-no-override"), ...env },
+  });
+  const stdout = run.stdout.toString(), stderr = run.stderr.toString();
+  let json;
+  try { json = JSON.parse(stdout || "{}"); } catch (error) {
+    throw Error(`The loop CLI returned invalid JSON (exit ${run.exitCode}).\nstdout: ${stdout}\nstderr: ${stderr}`, { cause: error });
+  }
+  if (json.records_file) made.push(dirname(json.records_file));
+  return { code: run.exitCode, json, stderr };
 }
 
 describe("route", () => {
@@ -52,9 +69,9 @@ describe("route", () => {
 describe("review", () => {
   test("a host route prints the route and runs nothing", () => {
     const { root, commit } = repo({});
-    const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
+    const { code, json, stderr } = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
-    expect(run).toEqual({ code: 0, json: { status: "host", role: "spec_reviewer", route: "host" } });
+    expect({ code, json }, stderr).toEqual({ code: 0, json: { status: "host", role: "spec_reviewer", route: "host" } });
   });
 
   test("a command route runs the reviewer with the dispatch identity and returns a ready outcome", () => {
@@ -66,8 +83,194 @@ describe("review", () => {
     const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n  spec_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n` });
     const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
-    expect(run.code).toBe(0);
-    expect(run.json).toMatchObject({ role: "spec_reviewer", status: "ready", model: "gpt-6.1-sol", target: commit, records: "NO FINDINGS\n" });
+    expect(run, run.stderr).toMatchObject({
+      code: 0, json: { role: "spec_reviewer", status: "ready", model: "gpt-6.1-sol", target: commit, records: "NO FINDINGS\n" },
+    });
+    // review check compares the document with this file, which the command wrote and not the agent that stores the review.
+    expect(readFileSync(run.json.records_file, "utf8")).toBe(run.json.records);
+    expect(run.json.records_sha256).toBe(createHash("sha256").update("NO FINDINGS\n").digest("hex"));
+    expect(statSync(run.json.records_file).mode & 0o777).toBe(0o400);
+  });
+
+  test.each([
+    ["SIGTERM", "initial snapshot"], ["SIGTERM", "final snapshot"],
+    ["SIGINT", "initial snapshot"], ["SIGINT", "final snapshot"], ["SIGINT", "private clone"],
+  ] as const)("%s during the %s discards the review", (signal, phase) => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-snapshot-")));
+    made.push(dir);
+    const reviewer = join(dir, "reviewer.sh"), scratch = join(dir, "tmp"), started = join(dir, "started"), preload = join(dir, "spawn.ts");
+    mkdirSync(scratch);
+    const kind = phase === "private clone" ? "implementation" : "spec";
+    const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1
+roles:
+  ${kind}_reviewer:
+    route: command
+    model: fixture
+    argv: [${JSON.stringify(reviewer)}, "{prompt_file}"]
+` });
+    writeFileSync(reviewer, `#!/bin/bash\nprintf 'MODEL: fixture\\nTARGET: ${commit}\\n\\nNO FINDINGS\\n'\n`, { mode: 0o700 });
+    // Record the launch even if the reviewer is stopped before it can run any script code.
+    writeFileSync(preload, `
+import { writeFileSync } from "node:fs";
+const spawn = Bun.spawn;
+Bun.spawn = (argv, options) => {
+  if (options?.detached && argv.includes(${JSON.stringify(reviewer)})) writeFileSync(${JSON.stringify(started)}, "");
+  return spawn(argv, options);
+};`);
+    const command = phase === "private clone" ? '"$1" == clone' : '"$PWD" == "$VH_TEST_REPO" && "${*: -4}" == "ls-files --stage -v -z"';
+    // SIGINT also stops Git, as when a terminal signals the foreground process group.
+    writeFileSync(join(dir, "git"), `#!/bin/bash
+set -euo pipefail
+if [[ ${command} ]]; then
+  if [[ ${phase === "final snapshot" ? "" : "! "}-f "$VH_TEST_SNAPSHOT" ]]; then
+    touch "$VH_TEST_SNAPSHOT.signalled"
+    kill -s ${signal} "$PPID"
+    ${signal === "SIGINT" ? 'kill -s INT "$$"\n    exit 130' : ":"}
+  fi
+  touch "$VH_TEST_SNAPSHOT"
+fi
+exec "$VH_TEST_GIT" "$@"
+`, { mode: 0o700 });
+    const realGit = Bun.which("git");
+    if (!realGit) throw Error("The test needs Git on PATH");
+    const snapshot = join(dir, "snapshot");
+    const { code, json, stderr } = cliWith({ ...STUB.env, TMPDIR: scratch, PATH: `${dir}:${cliPath}`, BUN_OPTIONS: `--preload=${preload}`,
+      VH_TEST_REPO: root, VH_TEST_SNAPSHOT: snapshot, VH_TEST_GIT: realGit },
+    "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", kind,
+    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
+    expect(existsSync(`${snapshot}.signalled`)).toBe(true);
+    expect({ started: existsSync(started), code, json, scratch: readdirSync(scratch) }, stderr).toEqual({
+      started: phase === "final snapshot", code: 3,
+      json: { role: `${kind}_reviewer`, status: "pending", reason: `the review was stopped by ${signal}` }, scratch: [],
+    });
+  });
+
+  for (const [signal, kind, withHelper] of [["SIGTERM", "implementation", false], ["SIGINT", "spec", true],
+    ["SIGHUP", "spec", false]] as const) {
+    test(`${signal} stops the reviewer${withHelper ? " and its same-group helper" : ""} and discards its ${kind} review`, async () => {
+      const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-stop-")));
+      made.push(dir);
+      const scratch = join(dir, "tmp"), ready = join(dir, "ready"), audit = join(dir, "signals");
+      const reviewer = join(dir, "reviewer.ts"), preload = join(dir, "audit.ts"), helper = join(dir, "helper.ts");
+      const command = kind === "spec" ? basename(reviewer) : reviewer;
+      const ownedReviewers = ({ pid, marker }: ReturnType<typeof readStartedReviewer>) => {
+        if (process.platform !== "darwin") return markedProcesses(marker);
+        const ps = Bun.spawnSync(["ps", "-ww", "-p", String(pid), "-o", "command="], { stderr: "ignore" });
+        return ps.exitCode === 0 && ps.stdout.toString().includes(reviewer) ? [pid] : [];
+      };
+      const runningHelper = () => {
+        const ps = Bun.spawnSync(["ps", "-axww", "-o", "pid=,pgid=,command="]);
+        if (ps.exitCode !== 0) throw Error(ps.stderr.toString());
+        const match = ps.stdout.toString().split("\n").find(line => line.endsWith(` ${helper}`));
+        if (!match) return;
+        const [pid, group] = match.trim().split(/\s+/, 2).map(Number);
+        return { pid, group };
+      };
+      mkdirSync(scratch);
+      // Record the group the controller created and every target it tries to signal.
+      writeFileSync(preload, `
+import { appendFileSync } from "node:fs";
+const kill = process.kill;
+process.kill = (pid, signal) => {
+  if (signal !== 0) appendFileSync(${JSON.stringify(audit)}, pid + "\\n");
+  return kill(pid, signal);
+};
+const spawn = Bun.spawn;
+Bun.spawn = (argv, options) => {
+  const child = spawn(argv, options);
+  if (options?.detached) {
+    appendFileSync(${JSON.stringify(audit)}, child.pid + "\\n");
+    const killChild = child.kill.bind(child);
+    child.kill = signal => {
+      appendFileSync(${JSON.stringify(audit)}, child.pid + "\\n");
+      return killChild(signal);
+    };
+  }
+  return child;
+};`);
+      const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1
+roles:
+  ${kind}_reviewer:
+    route: command
+    model: fixture
+    argv: [${JSON.stringify(command)}, "{prompt_file}"]
+` });
+      if (withHelper) writeFileSync(helper, "setTimeout(() => {}, 15_000);\n");
+      writeFileSync(reviewer, `#!${process.execPath}
+import { renameSync, writeFileSync, writeSync } from "node:fs";
+process.on("SIGTERM", () => {});
+${withHelper ? `Bun.spawn([process.execPath, ${JSON.stringify(helper)}], { env: {}, stdout: "ignore", stderr: "ignore" });` : ""}
+writeSync(1, ${JSON.stringify(`MODEL: fixture\nTARGET: ${commit}\n\nNO FINDINGS\n`)});
+const ready = ${JSON.stringify(ready)};
+writeFileSync(ready + ".tmp", JSON.stringify({ pid: process.pid, marker: process.env.${OWNER_MARKER_VARIABLE}, cwd: process.cwd(), prompt: process.argv[2] }));
+renameSync(ready + ".tmp", ready);
+setTimeout(() => process.exit(0), 15_000);
+`, { mode: 0o700 });
+      const controller = Bun.spawn([process.execPath, "--preload", preload, CLI, "review", "--repo", root, "--document", "docs/specs/f.md",
+        "--commit", commit, "--kind", kind, "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", "--timeout-ms", "12000"],
+        { env: { PATH: `${dir}:${cliPath}`, ...STUB.env, TMPDIR: scratch, XDG_CONFIG_HOME: dir },
+          stdout: "pipe", stderr: "pipe", timeout: 20_000, killSignal: "SIGKILL" });
+      const stdout = new Response(controller.stdout).text(), stderr = new Response(controller.stderr).text();
+      const other = Bun.spawn(["/bin/sleep", "15"], { env: { [OWNER_MARKER_VARIABLE]: crypto.randomUUID() } });
+      try {
+        while (!existsSync(ready) && controller.exitCode === null && controller.signalCode === null) await Bun.sleep(20);
+        if (!existsSync(ready)) throw Error(`The stub reviewer did not start.\n${await stdout}${await stderr}`);
+        const started = readStartedReviewer(ready);
+        expect(started.marker).toBeTruthy();
+        expect(started.cwd).toStartWith(`${realpathSync(scratch)}/`);
+        expect(started.prompt).toStartWith(`${realpathSync(scratch)}/`);
+        expect(existsSync(started.cwd)).toBe(true);
+        expect(existsSync(started.prompt)).toBe(true);
+        const owned = ownedReviewers(started);
+        expect(owned.length).toBeGreaterThan(0);
+        const group = Number(readFileSync(audit, "utf8").split("\n")[0]);
+        if (withHelper) expect(runningHelper()).toMatchObject({ group });
+        controller.kill(signal);
+        const code = await controller.exited;
+        const output = await stdout, errors = await stderr;
+        expect({
+          reviewer: ownedReviewers(started), scratch: readdirSync(scratch),
+          otherAlive: other.exitCode === null && other.signalCode === null,
+        }, errors).toEqual({ reviewer: [], scratch: [], otherAlive: true });
+        expect({ code, outcome: JSON.parse(output) }, errors).toEqual({
+          code: 3, outcome: { role: `${kind}_reviewer`, status: "pending", reason: expect.stringContaining(signal) },
+        });
+        if (withHelper) expect(runningHelper()).toBeUndefined();
+        const [, ...targets] = readFileSync(audit, "utf8").trim().split("\n").map(Number);
+        expect(targets).toContain(-group);
+        expect(targets.filter(pid => pid !== -group && (process.platform !== "linux" || !owned.includes(pid)))).toEqual([]);
+      } finally {
+        if (controller.exitCode === null && controller.signalCode === null) controller.kill("SIGKILL");
+        await controller.exited;
+        other.kill("SIGKILL");
+        await other.exited;
+        const leftoverHelper = withHelper ? runningHelper() : undefined;
+        if (leftoverHelper) {
+          try { process.kill(leftoverHelper.pid, "SIGKILL"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error; }
+        }
+        if (existsSync(ready)) {
+          for (const pid of ownedReviewers(readStartedReviewer(ready))) {
+            try { process.kill(pid, "SIGKILL"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error; }
+          }
+        }
+        await Promise.all([stdout, stderr]);
+      }
+    }, 25_000);
+  }
+
+  test("a failed write leaves no directory behind", async () => {
+    const { savedRecords } = await import("../../../plugins/vh-adlc/scripts/loop/cli");
+    let file = "";
+    expect(savedRecords("NO FINDINGS\n", path => { file = path; throw Error("no space left on device"); })).toEqual({ records_file_error: expect.stringContaining("no space left") });
+    expect([file !== "", existsSync(dirname(file))]).toEqual([true, false]);
+  });
+
+  test("records that cannot be saved to a file are reported without losing the review", async () => {
+    const { savedRecords } = await import("../../../plugins/vh-adlc/scripts/loop/cli");
+    const before = process.env.TMPDIR;
+    process.env.TMPDIR = join(tmpdir(), "vh-loop-cli-no-such-directory");
+    try { expect(savedRecords("NO FINDINGS\n")).toEqual({ records_file_error: expect.stringContaining("could not be saved") }); }
+    finally { if (before === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = before; }
   });
 });
 
@@ -76,8 +279,7 @@ test("a review of a repository whose HEAD is missing is pending for a retry, not
   rmSync(join(root, ".git/HEAD"));
   const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
     "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
-  expect([run.code, run.json.status]).toEqual([3, "pending"]);
-  expect(run.json.reason).toContain("Git metadata can't be read");
+  expect(run, run.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining("Git metadata can't be read") } });
 });
 
 describe("review pages", () => {
@@ -98,7 +300,7 @@ describe("review pages", () => {
     const { root, commit } = repo(routed(stub));
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
-    expect(run.json).toMatchObject({ status: "ready" });
+    expect(run, run.stderr).toMatchObject({ code: 0, json: { status: "ready" } });
     // AGENTS.md at the docs revision too: after a merge moves the pin, it is not cached yet, and it routes further pages.
     for (const page of ["AGENTS.md", "conventions/feature-documents.md", "conventions/frontend-testing.md", "guides/humanize-prose.md"])
       expect([page, existsSync(join(pages.cache, "vh-adlc", "docs", "abc", page))]).toEqual([page, true]);
@@ -113,13 +315,14 @@ describe("review pages", () => {
     const { root, commit } = repo({ ...routed(stub), "AGENTS.md": "Specs live in [docs/specs](docs/specs/f.md). Read conventions/testing.md.\n" });
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
+    expect(run, run.stderr).toMatchObject({ code: 0, json: { status: "ready" } });
+    expect(existsSync(join(pages.cache, "vh-adlc", "bin")), "binary cache in the review fixture").toBe(false);
     for (const page of ["AGENTS.md", "README.md", "conventions/feature-documents.md", "conventions/go.md", "conventions/testing.md", "examples/static/README.md"])
       expect([page, existsSync(join(pages.cache, "vh-adlc", "docs", "abc", page))]).toEqual([page, true]);
     // A link in the reviewed repository's own AGENTS.md names that repository's file, and a URL is not a docs page.
     const requested = readFileSync(pages.log, "utf8");
     expect(requested).not.toContain("docs/specs/f.md");
     expect(requested).not.toContain("example.com");
-    expect(run.json).toMatchObject({ status: "ready" });
     expect(existsSync(ran)).toBe(true);
   });
 
@@ -129,8 +332,7 @@ describe("review pages", () => {
     const { root, commit } = repo(routed(stub));
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
-    expect([run.code, run.json.status]).toEqual([3, "pending"]);
-    expect(run.json.reason).toContain("conventions/frontend-testing.md");
+    expect(run, run.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining("conventions/frontend-testing.md") } });
     expect(existsSync(ran)).toBe(false);
   });
 
@@ -141,8 +343,7 @@ describe("review pages", () => {
     const { root, commit } = repo(routed(stub));
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
-    expect([run.code, run.json.status]).toEqual([3, "pending"]);
-    expect(run.json.reason).toContain("could not be cached: conventions/feature-documents.md");
+    expect(run, run.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining("could not be cached: conventions/feature-documents.md") } });
     expect(existsSync(ran)).toBe(false);
   });
 
@@ -154,8 +355,7 @@ describe("review pages", () => {
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
     const path = join(pages.cache, "vh-adlc", "docs", "abc", "conventions/feature-documents.md");
-    expect([run.code, run.json.status]).toEqual([3, "pending"]);
-    expect(run.json.reason).toContain(`the route can read ${path}; claim rejected`);
+    expect(run, run.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining(`the route can read ${path}; claim rejected`) } });
     expect(readFileSync(seen, "utf8")).toContain(`Your first action is a command that reads \`${path}\`.`);
   });
 });
@@ -166,7 +366,7 @@ describe("claim", () => {
     made.push(remoteDir);
     const remote = join(remoteDir, "r.git");
     git(remoteDir, "init", "-q", "--bare", "-b", "main", remote);
-    const { root } = repo({ "docs/specs/f.md": "---\nstatus: planned\nstatus_description: \"Accepted.\"\nissue: null\ngoal: \"g\"\n---\n# F\n" });
+    const { root } = repo({ "docs/specs/f.md": `---\nstatus: planned\nstatus_description: "Accepted."\nissue: null\ngoal: "g"\ncovers: []\n---\n# F\n` });
     git(root, "remote", "add", "origin", remote); git(root, "push", "-q", "origin", "main");
     const host = join(realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-host-"))), "wt");
     made.push(dirname(host));
@@ -179,6 +379,88 @@ describe("claim", () => {
   });
 });
 
+describe("claiming an unusual frontmatter", () => {
+  const field = { goal: "goal: \"g\"\n", covers: "covers:\n  - src/\n" };
+  function attempt(front: string, branch = "feat/new", prepare: (root: string, remote: string) => void = () => {}) {
+    const remoteDir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-remote-")));
+    made.push(remoteDir);
+    const remote = join(remoteDir, "r.git"), text = `---\n${front}---\n# F\n`;
+    git(remoteDir, "init", "-q", "--bare", "-b", "main", remote);
+    const { root } = repo({ "docs/specs/f.md": text });
+    git(root, "remote", "add", "origin", remote); git(root, "push", "-q", "origin", "main");
+    prepare(root, remote);
+    const tip = git(remote, "rev-parse", "main");
+    const run = cli("claim", "--repo", root, "--document", "docs/specs/f.md", "--feature-branch", branch, "--default-branch", "main",
+      "--status-description", "Claimed: on feat/new.", "--message", "docs(specs): claim f");
+    const claimed = readFileSync(join(root, "docs/specs/f.md"), "utf8");
+    return { run, root, text, claimed, moved: git(remote, "rev-parse", "main") !== tip, status: git(root, "status", "--porcelain") };
+  }
+  const refusedUntouched = (result: ReturnType<typeof attempt>, reason: string) => {
+    expect([result.run.code, result.run.json.status]).toEqual([3, "refused"]);
+    expect(result.run.json.reason).toContain(reason);
+    expect([result.claimed, result.moved, result.status]).toEqual([result.text, false, ""]);
+  };
+  const rest = `${field.goal}${field.covers}`, said = 'status_description: "Claimed: on feat/new."\n';
+
+  // Each claimed frontmatter is given in full, so a lost or changed line anywhere shows.
+  const accepted: Record<string, [string, string]> = {
+    "an issue without a value": [`status: planned\nstatus_description: "x"\nissue:\n${rest}`, `status: in-progress\n${said}branch: feat/new\nissue:\n${rest}`],
+    "a quoted status": [`status: "planned"\nstatus_description: 'it''s x'\nissue: null\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "a # inside the description": [`status: planned\nstatus_description: "x # not a comment"\nissue: null\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "a plain description": [`status: planned\nstatus_description: Accepted at a:b, built next.\nissue: null\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "an issue followed by a blank line": [`status: planned\nstatus_description: (waiting)\nissue: a\n\n  b\n${rest}`, `status: in-progress\n${said}branch: feat/new\nissue: a\n\n  b\n${rest}`],
+    "an empty quoted branch": [`status: planned\nstatus_description: "x"\nissue: null\nbranch: ""\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "other quoted fields with quotes and comments": [`status: planned\nstatus_description: "x"\nissue: null\nnote: "say \\"hi\\"" # why\nother: 'it''s' \n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\nnote: "say \\"hi\\"" # why\nother: 'it''s' \n${rest}`],
+    "an empty branch field": [`status: planned\nstatus_description: "x"\nissue: null\nbranch:\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "the same branch already named": [`status: planned\nstatus_description: "x"\nissue: null\nbranch: feat/new\n${rest}`, `status: in-progress\n${said}issue: null\nbranch: feat/new\n${rest}`],
+    "comments and folded values in other fields": [`status: planned\n# keep\nstatus_description: "x"\nissue: >\n  a # b\n\n  c\n${rest}`, `status: in-progress\n# keep\n${said}branch: feat/new\nissue: >\n  a # b\n\n  c\n${rest}`],
+  };
+  for (const [name, [front, after]] of Object.entries(accepted)) test(`${name} is claimed and every other line stays`, () => {
+    const result = attempt(front);
+    expect(result.run.json).toMatchObject({ status: "claimed" });
+    expect(result.claimed).toBe(`---\n${after}---\n# F\n`);
+  });
+
+  const refused: Record<string, [string, string]> = {
+    "another branch already named": [`status: planned\nstatus_description: "x"\nissue: null\nbranch: feat/old\n${rest}`, "line 5"],
+    "a status that is not planned": [`status: draft\nstatus_description: "x"\nissue: null\n${rest}`, "not a planned feature document"],
+    "a quoted key": [`"status": planned\nstatus_description: "x"\nissue: null\n${rest}`, "line 2"],
+    "an escaped second branch key": [`status: planned\nstatus_description: "x"\nbranch: feat/new\n"br\\u0061nch": feat/new\n${rest}`, "line 5"],
+    "an anchored second branch key": [`status: planned\nstatus_description: "x"\nbranch: feat/new\n&a branch: feat/new\n${rest}`, "line 5"],
+    "a folded description": [`status: planned\nstatus_description: >\n  Accepted.\nissue: null\n${rest}`, "line 3"],
+    "a description quoted over two lines": [`status: planned\nstatus_description: "first\n  second" # note\nissue: null\n${rest}`, "line 3"],
+    "a plain description over two lines": [`status: planned\nstatus_description: first\n\n  second\nissue: null\n${rest}`, "line 3"],
+    "a comment on the status": [`status: planned # accepted\nstatus_description: "x"\nissue: null\n${rest}`, "line 2"],
+    "a comment under the description": [`status: planned\nstatus_description: "x"\n  # keep\nissue: null\n${rest}`, "line 3"],
+    "a description below a comment": [`status: planned\nstatus_description:\n# note\n  Accepted by owner.\nissue: null\n${rest}`, "line 3"],
+    "a branch below a comment": [`status: planned\nstatus_description: "x"\nbranch:\n# note\n  feat/old\n${rest}`, "line 4"],
+    "a branch named null": [`status: planned\nstatus_description: "x"\nbranch: "null"\n${rest}`, "line 4"],
+    "a quoted text that holds a field name at the start of a line": [`status: planned\nstatus_description: "x"\ngoal: "one\nbranch: feat/new\nend"\n${field.covers}`, "line 4"],
+    "a field given twice": [`status: planned\nstatus_description: "x"\nbranch: feat/new\nbranch : feat/new\n${rest}`, "branch stands twice"],
+    "a control character": [`status: planned\nstatus_description: "x"\nissue: null\ngoal: "a\x01b"\n${field.covers}`, "control character"],
+    "CRLF line ends": [`status: planned\r\nstatus_description: "x"\r\n${rest}`, "CRLF"],
+  };
+  for (const [name, [front, reason]] of Object.entries(refused)) test(`${name} is refused before anything is written`, () => refusedUntouched(attempt(front), reason));
+
+  const simple = `status: planned\nstatus_description: "x"\nissue: null\n${rest}`;
+  for (const branch of ["feat/..bad", "feat bad", "feat/x.lock", "@{-1}"]) test(`the branch ${branch} is refused and nothing is pushed`, () =>
+    refusedUntouched(attempt(simple, branch), "not a valid branch name"));
+  test("the default branch is refused as a feature branch", () => refusedUntouched(attempt(simple, "main"), "already exists"));
+  for (const [existing, wanted] of [["feat", "feat/x"], ["feat/x/y", "feat/x"], ["feat", "FEAT/x"], ["feat/x", "Feat/X"], ["feat/x", "feat/x"], ["foo/refs/heads/bar", "foo/refs/heads/bar"], ["foo/refs/heads/bar", "foo/refs/heads/bar/baz"]] as const) {
+    test(`${wanted} is refused beside the local branch ${existing}`, () =>
+      refusedUntouched(attempt(simple, wanted, root => { git(root, "branch", existing); }), existing));
+    test(`${wanted} is refused beside ${existing}, which only origin has`, () =>
+      refusedUntouched(attempt(simple, wanted, (root, remote) => { git(remote, "branch", existing); }), existing));
+  }
+  test("a branch named like the end of an existing one is claimed", () =>
+    expect(attempt(simple, "bar", root => { git(root, "branch", "foo/refs/heads/bar"); }).run.json).toMatchObject({ status: "claimed", branch: "bar" }));
+  for (const branch of ["true", "No", "null"]) test(`the branch ${branch} is written as text`, () => {
+    const result = attempt(simple, branch);
+    expect(result.run.json).toMatchObject({ status: "claimed", branch });
+    expect(result.claimed).toContain(`\nbranch: "${branch}"\n`);
+  });
+});
+
 describe("implementation dispatch", () => {
   test("the implementation reviewer's prompt names the private clone it runs in", () => {
     const stubDir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-impl-")));
@@ -188,13 +470,17 @@ describe("implementation dispatch", () => {
     chmodSync(stub, 0o700);
     const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n  implementation_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n` });
     const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "implementation", "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
-    expect(run.json).toMatchObject({ status: "ready" });
+    expect(run, run.stderr).toMatchObject({ code: 0, json: { status: "ready" } });
   });
 });
 
 // A second implementation review re-checks named criteria since the fix (docs/specs/criterion-verdict-review.md, AC-09).
 describe("implementation re-check", () => {
   const input = { repository: "r", document: "docs/specs/f.md", commit: "c", kind: "implementation", docsRevision: "x", binary: "b", pluginPin: "p" };
+  test("asks the reviewer to print the document or its diff", async () => {
+    const { reviewPrompt } = await import("../../../plugins/vh-adlc/scripts/loop/cli");
+    expect(reviewPrompt(input)).toContain("Read the document itself, or in a repeated review its diff, with a command that prints it.");
+  });
 
   test("reviewPrompt names the criteria and the commit the re-check starts from, and nothing without one", async () => {
     const { reviewPrompt } = await import("../../../plugins/vh-adlc/scripts/loop/cli");
@@ -203,16 +489,33 @@ describe("implementation re-check", () => {
     expect(reviewPrompt(input)).not.toContain("- Re-check:");
   });
 
-  test("the review command passes --recheck and --since to the reviewer", () => {
+  test("the reviewer can diff the re-check base after an amend", () => {
     const stubDir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-recheck-")));
     made.push(stubDir);
     const stub = join(stubDir, "reviewer.sh"), seen = join(stubDir, "prompt.txt");
-    writeFileSync(stub, `#!/bin/bash\nprintf '%s' "$2" > ${seen}\ncommit=$(grep -o 'Commit: [0-9a-f]*' <<<"$2" | cut -d' ' -f2)\nprintf 'MODEL: %s\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$1" "$commit"\n`);
+    writeFileSync(stub, `#!/bin/bash
+set -e
+commit=$(sed -n 's/^- Commit: //p' <<<"$2")
+since=$(sed -n 's/^- Re-check: AC-03, changed since //p' <<<"$2")
+test -n "$since"
+git diff "$since" "$commit" -- docs/specs/f.md > "${seen}"
+printf 'MODEL: %s\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$1" "$commit"
+`);
     chmodSync(stub, 0o700);
-    const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n  implementation_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n` });
-    const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "implementation", "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", "--recheck", "AC-03", "--since", commit);
-    expect(run.json).toMatchObject({ status: "ready" });
-    expect(readFileSync(seen, "utf8")).toContain(`- Re-check: AC-03, changed since ${commit}`);
+    const { root, commit: since } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n  implementation_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n` });
+    writeFileSync(join(root, "docs/specs/f.md"), "# Revised feature\n");
+    git(root, "commit", "-qam", "amended", "--amend");
+    const commit = git(root, "rev-parse", "HEAD");
+    const args = ["review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "implementation",
+      "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", "--recheck", "AC-03", "--since"];
+    const run = cliWith(STUB.env, ...args, since.slice(0, 12));
+    expect(run, run.stderr).toMatchObject({ code: 0, json: { status: "ready" } });
+    expect(readFileSync(seen, "utf8")).toContain("+# Revised feature");
+
+    rmSync(seen);
+    const missing = cliWith(STUB.env, ...args, "0".repeat(since.length));
+    expect(missing, missing.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining("re-check base") } });
+    expect(existsSync(seen)).toBe(false);
   });
 });
 

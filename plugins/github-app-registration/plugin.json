@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "github-app-registration",
+  "version": "0.2.1",
+  "description": "Register GitHub Apps through the manifest flow and keep their credentials out of chat and Git.",
+  "author": { "name": "Michiel VH" }
+}

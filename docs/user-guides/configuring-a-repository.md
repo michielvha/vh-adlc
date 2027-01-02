@@ -89,22 +89,95 @@ is not in `AGENTS.md`. vh-adlc reads it as is. One section has a fixed shape, `#
 ```markdown
 ## Orchestration
 
-- Ledger location: https://github.com/OWNER/REPO/issues/120
 - Tracking issues: https://github.com/OWNER/REPO/issues/121 (merge order)
 - Exclusive resources: the kind test cluster
 - Heavy jobs: `make test-e2e`, `make images`
-- Worktree provisioning: `scripts/new-worktree.sh <branch>`
-- Batch limit: 6
-- Live-session limit: 12
-- Status pass interval: 90 minutes
-- Running-session limit: 4
 - Suspend after: 3 status passes or 12 hours
 - Scratch directory: `.scratch/`
 ```
 
-Missing fields keep the defaults: batches of three, a status pass at least every two hours, three
-sub-sessions with runnable work at once, suspension after two idle passes or 24 hours, handoff files in
-`.tmp/` when Git ignores it, and a question to you for the ledger location.
+Missing fields keep the defaults: suspension after two idle passes or 24 hours, and handoff files in
+`.tmp/` when Git ignores it. `Suspend after` sets how long an idle sub-session waits. A sub-session that has
+finished its one operation does not wait: it is suspended at once when its next step needs nothing from you.
+
+### Hold a ceiling on session size
+
+Every model call sends the conversation again, so a session costs more the longer it runs. In
+[a measurement of 61 Claude Code sessions on one host](../internal/analysis/session-usage-2026-12-25.md),
+reading the cached conversation again was 97 percent of all tokens, half of the sessions peaked above 386,000
+tokens, and the sessions open for more than four hours took 88 percent of the weighted usage. To measure your
+own host, run `python3 -I docs/internal/evidence/session-usage/measure.py` in a vh-adlc checkout, which runs
+[this script](../internal/evidence/session-usage/measure.py).
+
+The loop's rules keep a session to one job, and one long job can still grow large. In Claude Code, set
+`autoCompactWindow` in `~/.claude/settings.json`, and the host compacts the conversation as it nears that size.
+Try 400,000 as a pilot value:
+
+```json
+{
+  "autoCompactWindow": 400000
+}
+```
+
+This was checked on Claude Code 2.1.358 with Opus 4.8. `/autocompact` with no argument reported
+`200k tokens (from settings)` with the key at 200,000 and `400k tokens (from settings)` at 400,000. No session
+was filled far enough to watch it compact. Without the key, do not count on a limit: on four hosts, with clients
+2.1.354 and 2.1.358, the window without it was 400,000 tokens in some cases and one million in others, and on
+one host it changed within a day. Run `/autocompact` with no argument on each host to see the window in use.
+
+The pilot value comes from the analysis, which modelled handing over to a fresh session, not compaction. In
+that model a 400,000 limit saved 36 percent of weighted usage with 57 handovers, and a 300,000 limit saved 40
+percent with 133.
+
+For any other host, no equivalent setting was verified.
+
+## Turn on work items
+
+A [work item](../concepts/orchestration.md#work-items) keeps the chats, test database, worktree and branch of one piece of work together, and
+ends them together. Commit `.vh-adlc/items.yaml` to the default branch to turn this on. The smallest file is one line:
+
+```yaml
+schema_version: 1
+```
+
+This one also sets the limit of running items, the folder for worktrees, what may be thrown away, and a test database for each item that asks for one:
+
+```yaml
+schema_version: 1
+max_running: 4
+worktrees: ../demo-wt
+disposable:
+  - .tmp/
+scripts:
+  - scripts/dev/
+resources:
+  database:
+    create: scripts/dev/database.sh create "$VH_ADLC_ITEM"
+    remove: scripts/dev/database.sh remove "$VH_ADLC_ITEM"
+```
+
+Both resource commands must be safe to run twice. Each item needs an instance of its own: name it after `VH_ADLC_ITEM`, as above. The plugin cannot see what
+a `remove` command deletes, so one that deletes something two items share takes it from both. The commands run from a copy of the default branch, so a feature branch cannot change them.
+
+A chat whose worktree your client made has no test database on record. Tell your agents to ask for one with `set <name> --resource database`, for example in
+`AGENTS.md`. A database made in another way stays behind when the worktree goes.
+
+A chat that you want to keep using after its branch is merged must end by a word: ask it to set its work item to end only when you say so. Otherwise its
+worktree can go after the merge, while the chat waits for you.
+The [work items reference](../../plugins/vh-adlc/references/items.md#settings) describes each field.
+
+If you work on more than one host, list the ssh names of the others in `~/.config/vh-adlc/hosts`, one per line. Each host needs Bun, and the
+repository at the same place under the home folder.
+
+Then sort the worktrees you have already. Ask:
+
+```text
+Use vh-adlc-orchestrate to list my present worktrees in groups, and ask me what to do with each group.
+```
+
+If some of them already have a test database, say which: the list cannot know, and a database that nobody names stays behind when its worktree ends.
+
+Nothing is removed by that. Work you say is needed gets a purpose and an ending; the rest stays listed until you decide.
 
 ## Declare verification rungs
 
@@ -207,9 +280,9 @@ contract_verified_merge:
       rungs: [unit, acceptance]
 ```
 
-Every rung a class names must be declared under `verification_rungs`. Paths under `.vh-adlc/`,
-`.github/workflows/`, every `AGENTS.md` and `CLAUDE.md`, the project procedure and instruction files
-always need you. [Authority](../concepts/authority.md#contract-verified-merge) explains the conditions.
+Every rung a class names must be declared under `verification_rungs`. Changes to the
+[gate paths](../../plugins/vh-adlc/references/loop-settings.md#contract-verified-merge), such as the loop
+settings, CI workflows and agent instructions, always need you. [Authority](../concepts/authority.md#contract-verified-merge) explains the conditions.
 
 ## Leave release version bumps out of freshness
 
@@ -232,9 +305,10 @@ and, optionally, the other keys the release writes with it (`with`). A change to
 review current only when:
 
 - the version is a string at both commits and changed;
-- the file is otherwise byte for byte the same once the string values of the `version` and `with`
-  keys are blanked, so a reformatted file, a removed version or a new digest under the same version
-  still counts;
+- the file is otherwise byte for byte the same once the top-level `version` string and the string
+  values of the `with` keys, wherever they stand in the file, are blanked. A reformatted file, a
+  removed version or a new digest under the same version still counts, and so does a key named like
+  the version key below the top level, such as a dependency's version in a lock file;
 - both the reviewed commit's `fresh.yaml` and the current one list the entry. Adding an entry later
   grants an older review nothing, and removing one withdraws it.
 

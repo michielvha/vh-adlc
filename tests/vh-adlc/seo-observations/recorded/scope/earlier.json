@@ -1,0 +1,22 @@
+{
+  "origins": ["https://tarnkeep.example", "https://old.tarnkeep.example"],
+  "observations": [
+    {
+      "kind": "citation", "date": "2026-11-27T09:00:00Z", "origin": "https://tarnkeep.example", "limits": "One answer from one assistant.",
+      "source_path": "seo/exports/prompt-sheet.md", "prompt": "What is Tarnkeep?", "branded": true, "provider_surface": "Fixture assistant",
+      "model_label": "Fixture model", "search_mode": "on", "language": "en", "locale": "en-BE", "brand_mentioned": false, "cited_urls": [], "completed": true
+    },
+    {
+      "kind": "citation", "date": "2026-11-27T09:01:00Z", "origin": "https://tarnkeep.example", "limits": "One answer from one assistant.",
+      "source_path": "seo/exports/withdrawn.md", "prompt": "What are the alternatives to Tarnkeep?", "branded": true, "provider_surface": "Fixture assistant",
+      "model_label": "Fixture model", "search_mode": "on", "language": "en", "locale": "en-BE", "brand_mentioned": true,
+      "cited_urls": ["https://withdrawn-sheet.example/answer"], "completed": true
+    },
+    {
+      "kind": "search", "date": "2026-11-27T09:02:00Z", "origin": "all", "limits": "One sample from one tool. It is not a Google or Bing ranking.",
+      "query": "how to back up and restore a config store", "query_origin": "category query", "tool": "WebSearch", "locale": "en-BE",
+      "results": [{ "url": "https://old.tarnkeep.example/restore", "host": "old.tarnkeep.example", "title": "Restore guide on the old site" }],
+      "site_position": 1, "answer_names_brand": false
+    }
+  ]
+}

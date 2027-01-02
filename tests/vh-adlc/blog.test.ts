@@ -18,6 +18,19 @@ describe("shared article and promotion contract", () => {
     expect(read("references/blog.md")).not.toMatch(/\/home\/|Michiel|Stackweaver|app\/projects\//);
   });
 
+  test("requires the packaged tell hunter for every writing mode and independent review", () => {
+    const hunter = "references/llm-tell-hunter.md";
+    expect(existsSync(join(pkg, hunter))).toBe(true);
+    expect(read("skills/vh-adlc-blog/SKILL.md")).toContain(`Run \`${hunter}\` on all copy`);
+    const workflow = read("references/blog.md");
+    expect(workflow).toMatch(/every draft, revision, review and promotion.*before dispatch and again on the final copy/);
+    expect(workflow).toContain(`Require the editor to read and run \`${hunter}\` independently`);
+    expect(workflow).toContain("Report who ran `llm-tell-hunter`");
+    const editor = read("agents/vh-adlc-blog-editor.agent.md");
+    expect(editor).toContain(`Read \`${hunter}\` from the installed package and run it independently`);
+    expect(editor).toContain("If the hunter is unavailable, return `Needs revision`");
+  });
+
   test("keeps facts, voice adapters and exact copy separate from publication", () => {
     const workflow = read("references/blog.md");
     for (const term of ["write-like-me", "humanizer", "canonical", "exact wording", "unpublished", "original", "source-position inventory", "independent", "launch draft"]) {
@@ -32,7 +45,7 @@ describe("shared article and promotion contract", () => {
 
   test("editor can accept unchanged prose and must return exceptions, not a replacement", () => {
     const editor = read("agents/vh-adlc-blog-editor.agent.md");
-    expect(editor).toContain("disallowedTools: Edit, Write");
+    expect(editor).toMatch(/disallowedTools: \[?Edit, Write\]?/);
     expect(editor).toMatch(/unchanged.*pass|pass.*unchanged/i);
     expect(editor).toContain("Copy repairs");
     expect(editor).toContain("Exceptions");

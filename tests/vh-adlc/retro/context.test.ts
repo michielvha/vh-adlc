@@ -35,6 +35,7 @@ test("retro's context reads the loop settings locally and leaves Git untouched e
   roots.push(root);
   const origin = join(root, "origin.git"), seed = join(root, "seed"), repo = join(root, "repo");
   git(root, "init", "-q", "--bare", "-b", "main", origin);
+  git(origin, "config", "maintenance.auto", "false");
   mkdirSync(join(seed, ".vh-adlc"), { recursive: true });
   git(seed, "init", "-q", "-b", "main");
   writeFileSync(join(seed, ".vh-adlc", "loop.yaml"), "schema_version: 1\nproject_procedure: PROC.md\ninstruction_files:\n  - AGENTS.md\n");
@@ -44,7 +45,7 @@ test("retro's context reads the loop settings locally and leaves Git untouched e
   git(seed, "commit", "-q", "-m", "start");
   git(seed, "remote", "add", "origin", origin);
   git(seed, "push", "-q", "origin", "main");
-  git(root, "clone", "-q", origin, repo);
+  git(root, "clone", "-q", "--no-local", origin, repo);
   // Origin moves on after the clone; a fetch would move refs/remotes/origin/main.
   writeFileSync(join(seed, "AGENTS.md"), "# Agents, changed\n");
   git(seed, "commit", "-q", "-am", "later");

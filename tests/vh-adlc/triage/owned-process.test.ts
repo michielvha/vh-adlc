@@ -1,7 +1,8 @@
 import{test,expect,spyOn}from"bun:test";
 import{existsSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync}from"node:fs";
+import * as filesystem from "node:fs";
 import{join}from"node:path";
-import{runOwnedClient}from"../../../plugins/vh-adlc/scripts/triage/owned-process";
+import{OWNER_MARKER_VARIABLE,runOwnedClient}from"../../../plugins/vh-adlc/scripts/triage/owned-process";
 
 test("a client ignoring termination is killed within the controller cap",async()=>{
  const root=mkdtempSync("/tmp/triage-owned-timeout-");
@@ -123,6 +124,40 @@ test.each(["gone", "briefly unknown", "unknown"] as const)("cleanup uses the fin
     if (process.platform !== "darwin" && state === "briefly unknown") expect(probes).toBe(1);
   } finally {
     kill.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test.skipIf(process.platform !== "linux")("Linux stops a detached helper whose marker is missing from the first scan", async () => {
+  const root = mkdtempSync("/tmp/triage-owned-rescan-"), marker = `rescan-${crypto.randomUUID()}`;
+  const helper = Bun.spawn([process.execPath, "-e", 'console.log("ready"); await Bun.sleep(20_000);'],
+    { detached: true, env: { [OWNER_MARKER_VARIABLE]: marker }, stdout: "pipe", stderr: "ignore" });
+  const environ = `/proc/${helper.pid}/environ`, read = filesystem.readFileSync;
+  let firstRead = true;
+  const reading = spyOn(filesystem, "readFileSync").mockImplementation(((...args: Parameters<typeof read>) => {
+    // Model an empty environment during exec without racing the kernel.
+    if (args[0] === environ && firstRead) { firstRead = false; return ""; }
+    return read(...args);
+  }) as typeof read);
+  const kill = spyOn(process, "kill");
+  try {
+    const reader = helper.stdout.getReader();
+    try { expect(Buffer.from((await reader.read()).value ?? []).toString()).toBe("ready\n"); }
+    finally { reader.releaseLock(); }
+    expect(read(environ, "latin1").split("\0")).toContain(`${OWNER_MARKER_VARIABLE}=${marker}`);
+    const result = await runOwnedClient(["/usr/bin/true"],
+      { cwd: root, env: {}, marker, stdout: join(root, "stdout"), stderr: join(root, "stderr") },
+      { timeout_ms: 2000, grace_ms: 50, reap_ms: 1000 });
+    expect(firstRead).toBe(false);
+    expect(result).toMatchObject({ exit_code: 0, group_absent: true, survivors: [], confirmed: true });
+    expect(kill).toHaveBeenCalledWith(helper.pid, "SIGTERM");
+    await helper.exited;
+    expect(helper.signalCode).not.toBeNull();
+  } finally {
+    reading.mockRestore();
+    kill.mockRestore();
+    helper.kill("SIGKILL");
+    await helper.exited;
     rmSync(root, { recursive: true, force: true });
   }
 });

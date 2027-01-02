@@ -116,8 +116,8 @@ export function syncFolder(folder: string): void {
 }
 
 // What an `ls -lde` of a folder says about others' access; a listing that failed is a problem, never a
-// pass (R-28 F-02).
-export function aclProblem(folder: string, listing: { exitCode: number; stdout: string }): string | undefined {
+// pass (R-28 F-02). A null exit code means a signal ended the listing, which also failed.
+export function aclProblem(folder: string, listing: { exitCode: number | null; stdout: string }): string | undefined {
   if (listing.exitCode !== 0) return `the report folder ${folder}: its access could not be checked`;
   return listing.stdout.split("\n").slice(1).some((line) => /^\s*\d+:/.test(line)) ? `the report folder ${folder} has access-control entries that may grant others access; run chmod -N on it` : undefined;
 }

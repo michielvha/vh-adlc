@@ -19,6 +19,10 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
+// sectionReviewLog is the schema-1 section that holds the review table and the
+// stored reviews. The name is fixed: a rules page cannot rename it.
+const sectionReviewLog = "Review Log"
+
 // sectionOpenQuestions is the schema-1 section the no_open_questions
 // condition reads.
 const sectionOpenQuestions = "Open Questions"
@@ -58,8 +62,11 @@ type Doc struct {
 	lines  []string
 	fenced []bool
 	record []bool // lines stored under a ### R-<n> heading
-	body   int
-	rules  *rules.Rules
+	// annotated marks the evidence and residual lines of a criterion, with
+	// the lines that continue them.
+	annotated []bool
+	body      int
+	rules     *rules.Rules
 }
 
 // Section is a level-two heading and the lines up to the next one.
@@ -306,10 +313,21 @@ func (d *Doc) isContinuation(i int) bool {
 	return d.open(i) && re.Continuation.MatchString(l) && !d.isAnnotation(i) && !re.CriterionLine.MatchString(l) && !re.TaskLine.MatchString(l)
 }
 
-// annotationEnd returns the index after the annotation starting at line i.
+// blockLine matches a line that opens a block of its own: a list item, a
+// heading, a table row or a quote.
+var blockLine = regexp.MustCompile(`^\s*(?:[-*+]\s|\d+[.)]\s|#|\||>)`)
+
+// indentOf returns the leading spaces and tabs of a line.
+func indentOf(l string) string { return l[:len(l)-len(strings.TrimLeft(l, " \t"))] }
+
+// annotationEnd returns the index after the annotation starting at line i:
+// that line and the plain wrapped lines below it, each of which starts with
+// the annotation's own indentation. A blank line, a fence, a block line or a
+// line indented otherwise ends the annotation and is text of its section.
 func (d *Doc) annotationEnd(i int) int {
+	indent := indentOf(d.lines[i])
 	j := i + 1
-	for j < len(d.lines) && d.isContinuation(j) {
+	for j < len(d.lines) && d.isContinuation(j) && strings.HasPrefix(d.lines[j], indent) && !blockLine.MatchString(d.lines[j]) {
 		j++
 	}
 	return j
@@ -319,6 +337,7 @@ func ticked(s string) bool { return strings.TrimSpace(s) != "" }
 
 func (d *Doc) parseCriteria() {
 	re := d.rules.Re
+	d.annotated = make([]bool, len(d.lines))
 	for i := d.body; i < len(d.lines); i++ {
 		if !d.open(i) || d.record[i] {
 			continue
@@ -341,7 +360,10 @@ func (d *Doc) parseCriteria() {
 			} else {
 				c.Residual = true
 			}
-			j = d.annotationEnd(j)
+			end := d.annotationEnd(j)
+			for ; j < end; j++ {
+				d.annotated[j] = true
+			}
 		}
 		c.Text = rules.Fold(strings.Join(parts, " "))
 		d.Criteria = append(d.Criteria, c)
@@ -415,7 +437,7 @@ func cells(line string) []string {
 }
 
 func (d *Doc) parseTables() {
-	r := d.rules
+	r, log := d.rules, d.reviewLogStart()
 	for i := d.body; i < len(d.lines); i++ {
 		if !d.open(i) || !strings.HasPrefix(d.lines[i], "|") {
 			continue
@@ -434,7 +456,7 @@ func (d *Doc) parseTables() {
 		if d.TestPlan == nil && !d.record[start] && slices.Equal(t.Header, r.TestPlan.Columns) {
 			d.TestPlan = t
 		}
-		if d.ReviewLog == nil && !d.record[start] && slices.Equal(t.Header, r.ReviewLogColumns) {
+		if d.ReviewLog == nil && start >= log && !d.record[start] && slices.Equal(t.Header, r.ReviewLogColumns) {
 			d.ReviewLog = t
 		}
 	}
@@ -493,12 +515,24 @@ func (d *Doc) reviewHeading(i int) string {
 	return ""
 }
 
-// parseSubsections finds the ### R-<n> subsections. One ends only at the next
-// one, at a level-two heading or at the end of the document, because a stored
-// record may hold any other line that starts with #.
+// reviewLogStart returns the line index of the Review Log heading, or the
+// number of lines when the document has none.
+func (d *Doc) reviewLogStart() int {
+	for i := d.body; i < len(d.lines); i++ {
+		if name, ok := strings.CutPrefix(d.lines[i], "## "); ok && d.open(i) && strings.TrimSpace(name) == sectionReviewLog {
+			return i
+		}
+	}
+	return len(d.lines)
+}
+
+// parseSubsections finds the ### R-<n> subsections below the Review Log
+// heading; above it, such a heading is ordinary text that hides nothing. One
+// ends only at the next one, at a level-two heading or at the end of the
+// document, because a stored record may hold any other line that starts with #.
 func (d *Doc) parseSubsections() {
 	d.record = make([]bool, len(d.lines))
-	for i := d.body; i < len(d.lines); i++ {
+	for i := d.reviewLogStart(); i < len(d.lines); i++ {
 		id := d.reviewHeading(i)
 		if id == "" {
 			continue

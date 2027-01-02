@@ -2,7 +2,7 @@
 // spaces, quotes or a leading status space is read exactly as Git stores it.
 function run(repo: string, args: string[]): string {
   const child = Bun.spawnSync(["git", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
-  if (child.exitCode !== 0) throw Error(`git ${args[0]} failed: ${child.stderr.toString().trim()}`);
+  if (child.exitCode !== 0) throw Error(`git ${args.find(arg => !arg.startsWith("-"))} failed: ${child.stderr.toString().trim()}`);
   return child.stdout.toString();
 }
 
@@ -30,10 +30,41 @@ export function diffPaths(repo: string, from: string, to: string): string[] {
   return nulRecords(repo, ["diff", "--no-renames", "--name-only", "-z", from, to]);
 }
 
+/** A diff that names every changed path from the root, whatever the user's or the repository's Git settings leave out. */
+const FULL_DIFF = ["--no-replace-objects", "diff", "--no-renames", "--ignore-submodules=none", "--no-relative", "-z"];
+
+/**
+ * Paths a merge of `head` into `base` can change, and those of them that are a symlink or a submodule before or after.
+ * Two branches that merged each other have several merge bases, and a change can show against only one of them.
+ */
+export function mergePaths(repo: string, base: string, head: string): { paths: string[]; links: string[] } {
+  const paths = new Set<string>(), links = new Set<string>();
+  for (const from of run(repo, ["--no-replace-objects", "merge-base", "--all", base, head]).split("\n").filter(Boolean)) {
+    const records = nulRecords(repo, [...FULL_DIFF, "--raw", from, head]);
+    for (let i = 0; i + 1 < records.length; i += 2) {
+      const modes = records[i]!.slice(1).split(" ", 2), path = records[i + 1]!;
+      paths.add(path);
+      if (modes.includes("120000") || modes.includes("160000")) links.add(path);
+    }
+  }
+  return { paths: [...paths], links: [...links] };
+}
+
 /** Every path any commit in `range` touched, merges and rename sources included, so a change reverted later in the range still counts. */
 export function rangePaths(repo: string, range: string): string[] {
   // One read per commit: `git log -z` separates commits with a newline that a filename may also start with.
   // A merge counts what it changed against its first parent, so a change made in the merge itself counts too.
   const commits = run(repo, ["rev-list", range]).split("\n").filter(Boolean);
   return [...new Set(commits.flatMap(commit => nulRecords(repo, ["diff-tree", "--root", "--diff-merges=first-parent", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z", commit])))];
+}
+
+/** NUL-delimited records as bytes, for paths that are not valid UTF-8. */
+export function byteRecords(bytes: Buffer): Buffer[] {
+  const records: Buffer[] = [];
+  for (let start = 0; start < bytes.length;) {
+    const end = bytes.indexOf(0, start);
+    if (end < 0) throw Error("Incomplete logical Git snapshot records");
+    records.push(bytes.subarray(start, end)); start = end + 1;
+  }
+  return records;
 }
