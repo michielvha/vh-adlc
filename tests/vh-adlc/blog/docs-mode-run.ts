@@ -4,8 +4,8 @@
 //   bun tests/vh-adlc/blog/run.ts <empty-output-directory> guide-editor,guide-article,guide-extend
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
-import { article, EXTEND, type Files, GUIDE, guide, gradeArticleReview, gradeExtension, gradeGuideReview, REVIEW_REQUEST, SHELF, SHOT } from "./docs-mode";
+import { type OwnedResult, runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
+import { article, EXTEND, type Files, GUIDE, guide, gradeArticleReview, gradeExtension, gradeGuideReview, REVIEW_REQUEST, sessionFaults, SHELF, SHOT } from "./docs-mode";
 import { cacheBase, renderPng } from "./fixture";
 import { hostLimits } from "../host-limits";
 import { tree } from "./workspace";
@@ -44,7 +44,7 @@ export async function runGuideCases(out: string, cases: string[]): Promise<boole
   command(["tar", "-xf", "plugin.tar"], out);
   const plugin = join(out, "plugins/vh-adlc"), prosePath = await proseGuide(plugin, out);
   const identity = { commit: command(["git", "rev-parse", "HEAD"]), host: command(["claude", "--version"]) };
-  const results: { id: string; faults: string[] }[] = [];
+  const results: { id: string; faults: string[]; outcome: OwnedResult }[] = [];
   for (const id of cases) {
     const project = join(out, id, "project"), work = join(out, id, "work");
     mkdirSync(work, { recursive: true });
@@ -83,13 +83,13 @@ export async function runGuideCases(out: string, cases: string[]): Promise<boole
     const dispatches = events.flatMap((event) => event.type === "assistant" && Array.isArray(event.message?.content) ? event.message.content : [])
       .filter((block) => block.type === "tool_use" && ["Agent", "Task", "Write"].includes(block.name)).map((block) => String(block.input?.prompt ?? block.input?.content ?? ""));
     const faults = [
-      ...(outcome.confirmed && outcome.exit_code === 0 && answer ? [] : ["the session did not complete"]),
+      ...sessionFaults(outcome, answer),
       ...(init?.apiKeySource === "none" ? [] : ["the session did not use the subscription"]),
       ...((init?.plugins ?? []).some((item: { path?: string }) => item.path === plugin) ? [] : ["the candidate plugin was not loaded"]),
       ...(extend ? gradeExtension({ before, after, dispatches })
         : [...(docs ? gradeGuideReview(answer) : gradeArticleReview(answer)), ...(JSON.stringify(before) === JSON.stringify(after) ? [] : ["the editor changed a file"])]),
     ];
-    results.push({ id, faults });
+    results.push({ id, faults, outcome });
     writeFileSync(join(out, "results.json"), `${JSON.stringify({ ...identity, results }, null, 2)}\n`);
     console.log(`${id}: ${faults.length ? `failed\n${faults.map((fault) => `- ${fault}`).join("\n")}` : "passed"}`);
   }

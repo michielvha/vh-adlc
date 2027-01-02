@@ -3,7 +3,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { article, ARTICLE_LABELS, type Files, GUIDE, gradeArticleReview, gradeExtension, gradeGuideReview, guide, REVIEW_REQUEST, sections, SHELF, SHOT } from "./docs-mode";
+import { article, ARTICLE_LABELS, type Files, GUIDE, gradeArticleReview, gradeExtension, gradeGuideReview, guide, REVIEW_REQUEST, sections, sessionFaults, SHELF, SHOT } from "./docs-mode";
 import { bodyWords, hasBodyTreatment } from "./visual";
 
 const made: string[] = [];
@@ -61,6 +61,16 @@ describe("editor answers", () => {
     expect(gradeGuideReview("All good.")).toEqual(["no verdict", "no `Presentation repairs:` line"]);
     expect(gradeGuideReview(answer("the page needs pictures"))).toHaveLength(1);
   });
+});
+
+test("a session that did not end cleanly says why", () => {
+  const clean = { exit_code: 0, timed_out: false, confirmed: true };
+  expect(sessionFaults(clean, "done")).toEqual([]);
+  expect(sessionFaults({ ...clean, exit_code: 1 }, "done")).toEqual(["the session ended with exit code 1"]);
+  expect(sessionFaults({ ...clean, exit_code: -1, timed_out: true, confirmed: false }, "")).toEqual(["the session ran out of time", "the session gave no answer"]);
+  expect(sessionFaults({ ...clean, confirmed: false, unattributed: [{ pid: 7, program: "/usr/libexec/helper", why: "detached during the run" }] }, "done")).toEqual(["a process of the session may still run: /usr/libexec/helper (detached during the run)"]);
+  expect(sessionFaults({ ...clean, confirmed: false, unattributed: "unavailable" }, "done")).toEqual(["a process of the session may still run: the process list could not be read"]);
+  expect(sessionFaults({ ...clean, confirmed: false }, "done")).toEqual(["a process of the session may still run: its process group did not end"]);
 });
 
 describe("a guide extended with a section and its screenshot", () => {

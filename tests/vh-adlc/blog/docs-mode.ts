@@ -1,5 +1,6 @@
 // The docs mode cases of docs/specs/feature-guides.md (AC-06): their fixtures, requests and checks, without a
 // model. docs-mode-run.ts runs them on Claude Code.
+import type { OwnedResult } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { paragraphs, prose } from "./fixture";
@@ -23,6 +24,15 @@ function labels(answer: string): { labels: string[]; faults: string[] } {
     labels: split.ok ? split.entries.map((entry) => entry.label) : [],
     faults: [...(/^Verdict: (Pass|Needs revision)/m.test(answer) ? [] : ["no verdict"]), ...(split.ok ? [] : [split.reason])],
   };
+}
+
+/** Whether a session ended by itself with an answer, and left nothing running. */
+export function sessionFaults(outcome: Pick<OwnedResult, "exit_code" | "timed_out" | "confirmed" | "unattributed">, answer: string): string[] {
+  const left = Array.isArray(outcome.unattributed) ? outcome.unattributed.map((item) => `${item.program} (${item.why})`).join(", ") : outcome.unattributed ? "the process list could not be read" : "its process group did not end";
+  return [
+    ...(outcome.timed_out ? ["the session ran out of time"] : outcome.exit_code !== 0 ? [`the session ended with exit code ${outcome.exit_code}`] : outcome.confirmed ? [] : [`a process of the session may still run: ${left}`]),
+    ...(answer ? [] : ["the session gave no answer"]),
+  ];
 }
 
 /** A sound guide without images gets none of the article labels when the editor works in docs mode. */
