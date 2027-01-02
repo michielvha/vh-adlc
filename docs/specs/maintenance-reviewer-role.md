@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted at 6beedb70 on 2027-01-02. T12 to T22 are built on a local branch. T23, the two real Codex runs, waits for Codex's allowance."
+status: in-progress
+status_description: "Accepted by the owner on 2027-01-02 at 6beedb70. T12 to T22 are built and wait for the implementation review. T23, the two real Codex runs for AC-06, waits until Codex can be used again on 2027-01-05."
 issue: https://github.com/michielvha/vh-adlc/issues/205
+branch: feat/maintenance-reviewer-role
 goal: "A repository can route the independent review of bounded maintenance to its configured reviewer CLI, and one that does not keeps today's behavior."
 covers:
   - plugins/vh-adlc/scripts/loop/settings.ts
@@ -189,17 +190,17 @@ run inside itself exited 0 on the owner's Fedora host on 2026-12-22.
 
 ## Tasks
 
-- [ ] T12 `tests/vh-adlc/loop/settings.test.ts` - `maintenance review` resolves to `maintenance_reviewer`, on `host` without a model unless the entry says otherwise; validation and the per-user executable apply; fails because the operation and role are unknown (AC-01, AC-02)
-- [ ] T13 `plugins/vh-adlc/scripts/loop/settings.ts` - the role joins both role lists and the operation maps to it; T12 and the existing settings tests pass (AC-01, AC-02)
-- [ ] T14 `tests/vh-adlc/loop/cli.test.ts` - `review --kind maintenance` prints a host route and starts nothing, a stub CLI's saved prompt holds the maintenance instructions and each dispatch value but not `# vh-adlc reviewer`, and a call without `--outcome` starts nothing; fails because the kind is refused (AC-01, AC-03)
-- [ ] T15 `plugins/vh-adlc/scripts/loop/cli.ts` - the kind, `--outcome` and the maintenance prompt; T14 passes (AC-01, AC-03)
-- [ ] T16 `tests/vh-adlc/loop/review-route.test.ts` - the maintenance replies the Test Plan lists for AC-04 and the private clone; the incomplete and mixed replies fail because they come back `ready` (AC-04)
-- [ ] T17 `plugins/vh-adlc/scripts/loop/review-route.ts` - a maintenance reply is `ready` only as complete finding records or `NO FINDINGS`; T16 passes (AC-04)
-- [ ] T18 `tests/vh-adlc/loop/cli.test.ts` - the tests that hold different settings on the default branch, at the reviewed commit and in the working tree also run for `review --kind maintenance`: only the CLI on the default branch starts; fails when the role is left out of `REVIEWER_ROLES` (AC-02)
-- [ ] T19 `plugins/vh-adlc/references/loop-settings.md`, `docs/reference/agents-and-roles.md`, `docs/user-guides/configuring-a-repository.md` - the role, its default, the minimum plugin version, the upgrade order and the network limit; `glossary.test.ts`, `discovery.test.ts` and `check.test.ts` pass (AC-05)
-- [ ] T20 `plugins/vh-adlc/references/lifecycle.md`, `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/references/maintenance-review.md` - bounded maintenance reads the route before it dispatches, with the two cases that stay pending; `discovery.test.ts` passes (AC-05)
-- [ ] T21 `tests/vh-adlc/evidence/maintenance-review-route/run.sh`, `tests/vh-adlc/loop/maintenance-review-script.test.ts` - one command builds the scratch repository, runs the review and checks the pass conditions; with a stub CLI it accepts a finding that names the extra file and rejects `NO FINDINGS` (AC-06)
-- [ ] T22 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `docs/reference/compatibility.md` - plugin 0.78.0, the minimum version the documentation names, with the upgrade note; `check-plugin-version.sh` passes (AC-05)
+- [x] T12 `tests/vh-adlc/loop/settings.test.ts` - `maintenance review` resolves to `maintenance_reviewer`, on `host` without a model unless the entry says otherwise; validation and the per-user executable apply; fails because the operation and role are unknown (AC-01, AC-02)
+- [x] T13 `plugins/vh-adlc/scripts/loop/settings.ts` - the role joins both role lists and the operation maps to it; T12 and the existing settings tests pass (AC-01, AC-02)
+- [x] T14 `tests/vh-adlc/loop/cli.test.ts` - `review --kind maintenance` prints a host route and starts nothing, a stub CLI's saved prompt holds the maintenance instructions and each dispatch value but not `# vh-adlc reviewer`, and a call without `--outcome` starts nothing; fails because the kind is refused (AC-01, AC-03)
+- [x] T15 `plugins/vh-adlc/scripts/loop/cli.ts` - the kind, `--outcome` and the maintenance prompt; T14 passes (AC-01, AC-03)
+- [x] T16 `tests/vh-adlc/loop/review-route.test.ts` - the maintenance replies the Test Plan lists for AC-04 and the private clone; the incomplete and mixed replies fail because they come back `ready` (AC-04)
+- [x] T17 `plugins/vh-adlc/scripts/loop/review-route.ts` - a maintenance reply is `ready` only as complete finding records or `NO FINDINGS`; T16 passes (AC-04)
+- [x] T18 `tests/vh-adlc/loop/cli.test.ts` - the tests that hold different settings on the default branch, at the reviewed commit and in the working tree also run for `review --kind maintenance`: only the CLI on the default branch starts; fails when the role is left out of `REVIEWER_ROLES` (AC-02)
+- [x] T19 `plugins/vh-adlc/references/loop-settings.md`, `docs/reference/agents-and-roles.md`, `docs/user-guides/configuring-a-repository.md` - the role, its default, the minimum plugin version, the upgrade order and the network limit; `glossary.test.ts`, `discovery.test.ts` and `check.test.ts` pass (AC-05)
+- [x] T20 `plugins/vh-adlc/references/lifecycle.md`, `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/references/maintenance-review.md` - bounded maintenance reads the route before it dispatches, with the two cases that stay pending; `discovery.test.ts` passes (AC-05)
+- [x] T21 `tests/vh-adlc/evidence/maintenance-review-route/run.sh`, `tests/vh-adlc/loop/maintenance-review-script.test.ts` - one command builds the scratch repository, runs the review and checks the pass conditions; with a stub CLI it accepts a finding that names the extra file and rejects `NO FINDINGS` (AC-06)
+- [x] T22 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `docs/reference/compatibility.md` - plugin 0.78.0, the minimum version the documentation names, with the upgrade note; `check-plugin-version.sh` passes (AC-05)
 - [ ] T23 `tests/vh-adlc/evidence/maintenance-review-route/` - the script's outcome from one real Codex review on macOS and one on Linux, at the same code commit (AC-06)
 
 ## Open Questions
