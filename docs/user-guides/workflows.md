@@ -250,6 +250,27 @@ no treatment and only reports presentation gaps; adding visuals to an existing a
 request. Private preview links stay in the owner handoff. When no independent editor can run, the
 handoff says the edit was a self-edit.
 
+The handoff says when an image was not viewed or has no caption. You can save your own edits to an
+article, social draft or image while the writer works: it keeps them, and the handoff names the changed
+files and the repairs left open. Two cases are not protected: an edit saved between the writer's last check
+and its save, and text you have not saved yet.
+
+A new diagram in a public guide or article is a draw.io diagram, with an icon for each component and an
+outline around each named platform. To keep Mermaid, say so in your request or in your project's own
+instructions, for example "Use Mermaid for diagrams in public documentation". READMEs and internal
+documents may use any format, and existing diagrams stay as they are until you ask to replace them. Mermaid
+that you ask for needs no draw.io.
+
+Without permission for images, or when draw.io cannot run, the handoff reports the missing diagram and nothing
+is drawn in its place. Permission comes from your request or from your project's own instructions. To get
+diagrams without asking each time, write for example "Add a diagram where it helps the reader." in those
+instructions; a line that only says where images are kept is not permission.
+
+Versions in a new or changed example are looked up on the day you get the work, in a README too. The handoff
+has one `Version:` line for each version, with its source, the date and whether the example ran. An older
+version comes with a reason. These two rules also apply to ordinary documentation edits and to features that
+write public documentation.
+
 To check that an article answers what its readers ask, request a discoverability review and give the
 reader questions, for example `vh-adlc-blog review the discoverability of <article> for "<question>"`.
 The writer and the editor report, per question, whether the article already answers it, the smallest
@@ -469,7 +490,8 @@ renders in the same request when the sources support a useful view. Proposed con
 unresolved ones stay in the brief.
 
 It needs a local draw.io Desktop executable and a graphical environment, Bun, `xmllint`, GNU `mv` with
-no-replace support, the local XML schema and provider shape assets with their expected SHA-256 digests.
+no-replace support, and the local XML schema with its expected SHA-256 digest. A diagram that shows a provider
+also needs that provider's shape assets, with their digests.
 The [diagram procedure](../../plugins/vh-adlc/references/diagram.md) details the inputs and the export
 command.
 

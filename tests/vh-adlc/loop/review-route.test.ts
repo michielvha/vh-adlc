@@ -650,6 +650,85 @@ describe("review policy comes from the reviewed commit", () => {
   });
 });
 
+describe("the owning repository's Git configuration and hooks", () => {
+  const SECRET = "configured-value-that-stays-out-of-the-output";
+  /** A repository with an included configuration file and a hook, and a worktree linked to it. `hooksPath` is where its hooks are. */
+  function linked(hooksPath?: string) {
+    const { root, commit } = repository(), outside = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-linked-")));
+    made.push(outside);
+    const included = join(outside, "included"), worktree = join(outside, "worktree");
+    writeFileSync(included, "[example]\n\tvalue = before\n\tflag\n");
+    git(root, "config", "include.path", included);
+    git(root, "worktree", "add", "-q", "--detach", worktree, commit);
+    if (hooksPath) git(root, "config", "core.hooksPath", hooksPath);
+    const hooks = hooksPath ? join(worktree, hooksPath) : join(root, ".git/hooks");
+    mkdirSync(hooks, { recursive: true }); writeFileSync(join(hooks, "kept"), "#!/bin/sh\n"); chmodSync(join(hooks, "kept"), 0o600);
+    // Hooks of a worktree are files in it: ignored here, so that only the new comparison can name them.
+    return { root, commit, included, worktree, hooks };
+  }
+  type Linked = ReturnType<typeof linked>;
+  /** Runs a review in the worktree and calls `meanwhile` outside its process boundary while the reviewer waits. */
+  async function during(at: Linked, meanwhile: () => void, kind: "spec" | "implementation", scratch: string[] = []) {
+    const signals = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-signals-")));
+    made.push(signals);
+    const running = review(at.worktree, at.commit, stub(`touch ${signals}/started; for _ in $(seq 400); do [ -e ${signals}/done ] && break; sleep 0.02; done`, ok(at.commit)), { kind, scratch });
+    while (!existsSync(join(signals, "started"))) await Bun.sleep(10);
+    try { meanwhile(); } finally { writeFileSync(join(signals, "done"), ""); }
+    return running;
+  }
+  const hookChanges: [string, (at: Linked) => void][] = [
+    ["a hook's content", at => writeFileSync(join(at.hooks, "kept"), "#!/bin/sh\nexit 0\n")],
+    ["a hook's mode", at => chmodSync(join(at.hooks, "kept"), 0o700)],
+    ["a new hook", at => writeFileSync(join(at.hooks, "pre-commit"), "#!/bin/sh\n")],
+    ["a removed hook", at => rmSync(join(at.hooks, "kept"))],
+  ];
+  const changes: [string, string, string | undefined, (at: Linked) => void][] = [
+    ["a configuration value", "configuration", undefined, at => git(at.root, "config", "example.other", SECRET)],
+    ["a value in an included file", "configuration", undefined, at => writeFileSync(at.included, `[example]\n\tvalue = ${SECRET}\n`)],
+    // Git reads a key without a value as true, and one with an empty value as false.
+    ["a key that gets an empty value", "configuration", undefined, at => writeFileSync(at.included, "[example]\n\tvalue = before\n\tflag =\n")],
+    ["a value for this worktree alone", "configuration", undefined, at => { git(at.root, "config", "extensions.worktreeConfig", "true"); git(at.worktree, "config", "--worktree", "example.other", SECRET); }],
+    ["core.hooksPath", "configuration", undefined, at => git(at.root, "config", "core.hooksPath", `/${SECRET}`)],
+    // After these Git refuses the worktree or can no longer read its configuration.
+    ["core.bare in the main worktree", "configuration", undefined, at => git(at.root, "config", "core.bare", "true")],
+    ["core.worktree in the main worktree", "configuration", undefined, at => git(at.root, "config", "core.worktree", `/${SECRET}`)],
+    ["core.bare for this worktree alone", "configuration", undefined, at => { git(at.root, "config", "extensions.worktreeConfig", "true"); git(at.worktree, "config", "--worktree", "core.bare", "true"); }],
+    ["a value Git refuses", "configuration", undefined, at => git(at.root, "config", "core.ignorecase", "maybe")],
+    ["an included file, which breaks it", "configuration", undefined, at => writeFileSync(at.included, `[broken ${SECRET}`)],
+    ["the repository's attributes file", "configuration", undefined, at => { mkdirSync(join(at.root, ".git/info"), { recursive: true }); writeFileSync(join(at.root, ".git/info/attributes"), `* merge=${SECRET}\n`); }],
+    ["the repository's exclude file", "configuration", undefined, at => { mkdirSync(join(at.root, ".git/info"), { recursive: true }); writeFileSync(join(at.root, ".git/info/exclude"), `${SECRET}\n`); }],
+    ...hookChanges.map(([name, change]): typeof changes[number] => [name, "hooks", undefined, change]),
+    ...hookChanges.map(([name, change]): typeof changes[number] => [`${name} under a relative core.hooksPath`, "hooks", "build/hooks", change]),
+    ["what a hook's symlink leads to", "hooks", undefined, at => writeFileSync(at.included + "-hook", "#!/bin/sh\nexit 0\n")],
+  ];
+  routed.each(changes)("a change to %s leaves the review pending and names %s", async (name, entry, hooksPath, change) => {
+    for (const kind of ["spec", "implementation"] as const) {
+      const at = linked(hooksPath);
+      if (name.includes("in the main worktree")) at.worktree = at.root;
+      if (name.includes("symlink")) { writeFileSync(`${at.included}-hook`, "#!/bin/sh\n"); symlinkSync(`${at.included}-hook`, join(at.hooks, "linked")); }
+      // `build` is scratch, so the worktree's own comparison leaves the hooks there out.
+      const outcome = await during(at, () => change(at), kind, ["build"]);
+      // Another hooks directory can hold other hooks, so that change may name both.
+      expect(outcome).toMatchObject({ status: "pending", reason: expect.stringMatching(new RegExp(`^the reviewer changed the owning worktree: ${entry}${name === "core.hooksPath" ? "(, hooks)?" : ""}$`)) });
+      expect(outcome).not.toHaveProperty("records");
+      expect(JSON.stringify(outcome)).not.toContain(SECRET);
+    }
+  });
+
+  routed.each(["spec", "implementation"] as const)("another session's branch, tag, push and comment during a %s review do not", async kind => {
+    const at = linked(), remote = join(dirname(at.worktree), "remote.git"), sibling = join(dirname(at.worktree), "sibling");
+    git(at.root, "init", "-q", "--bare", remote); git(at.root, "remote", "add", "origin", remote);
+    git(at.root, "worktree", "add", "-q", "--detach", sibling, at.commit);
+    const outcome = await during(at, () => {
+      git(sibling, "switch", "-q", "-c", "feat/other"); git(sibling, "tag", "t1"); git(sibling, "push", "-q", "-u", "origin", "feat/other");
+      git(sibling, "config", "branch.feat/other.description", "text");
+      writeFileSync(at.included, `# a comment\n${readFileSync(at.included, "utf8")}`);
+    }, kind);
+    expect(git(at.root, "config", "branch.feat/other.merge")).toBe("refs/heads/feat/other");
+    expect(outcome.status).toBe("ready");
+  });
+});
+
 describe("environment-clearing helpers", () => {
   routed("an implementation reviewer's detached helper that cleared its environment cannot write after the review", async () => {
     const { root, commit } = repository();
