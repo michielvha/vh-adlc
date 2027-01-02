@@ -447,6 +447,7 @@ None.
 | 2027-01-02 | R-2 | spec | `ae05e79c` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-2 | spec | `82ee3fe8` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-3 | implementation | `58c5d6c2` | gpt-6.2-sol | procedural | AC-07 not met, AC-01 to AC-06 not verified, 2 should-fix; same route as R-1, no live case ran. F-02 and the gaps in the criterion records fixed in T13. F-01 changes accepted text and waits for the owner. Stored with one change: the heading mark before `CHECKS RUN` is left out, because it would end this section, so `review check` reports a difference |
+| 2027-01-02 | R-2 | spec | `6bb3732f7e444d107622dfe31a0376e5faf223b1` | n/a | n/a | accepted by owner |
 
 ### R-1
 
