@@ -373,14 +373,17 @@ function regularFile(path: string): string {
   } finally { closeSync(file); }
 }
 
+/** A path with a slash also counts without its extension, as `node tools/review` names it. */
+const withoutExtension = (file: string) => file.includes("/") ? file.slice(0, file.length - extname(file).length) : file;
+
 /**
- * The first of `files` whose path an argument contains as text. The extension may be missing from a path with a slash. An
- * argument that is an absolute path is left to the lookup, so a program elsewhere may have a path that ends like one of these.
+ * The first of `files` whose path an argument contains as text. An argument that is one absolute path, not a command that
+ * starts with one, is left to the lookup, so a program elsewhere may have a path that ends like one of these.
  */
 export function mentionedFile(argv: string[], files: string[]): string | undefined {
-  const texts = argv.filter(part => !isAbsolute(part)).map(part => part.replace(PLACEHOLDER, ""));
+  const texts = argv.filter(part => !/^\/\S*$/.test(part)).map(part => part.replace(PLACEHOLDER, ""));
   return files.find(file => {
-    const inDirectory = file.includes("/"), name = inDirectory ? file.slice(0, file.length - extname(file).length) : file;
+    const inDirectory = file.includes("/"), name = withoutExtension(file);
     return texts.some(text => {
       for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1))
         if (!/[\w-]/.test(text[at + name.length] ?? "") && (inDirectory || !/[\w.-]/.test(text[at - 1] ?? ""))) return true;
@@ -398,18 +401,20 @@ function namedRepositoryFile(argv: string[], exportDir: string, commit: string, 
   const program = argv[0]!;
   if (program.includes("/") && !isAbsolute(program)) return program;
   const roots = [cwd, ...checkouts].map(root => realpathSync(root));
+  const files = nulRecords(checkouts[0]!, ["ls-tree", "-r", "-z", commit]).filter(row => / blob /.test(row)).map(row => row.slice(row.indexOf("\t") + 1));
+  const extensionless = new Set(files.filter(file => file.includes("/")).map(withoutExtension));
   const committed = (name: string) => {
     const literal = resolve(cwd, name);
     // Both the name itself and what it links to count: either can lie in the tree.
     for (const read of [() => join(realpathSync(dirname(literal)), basename(literal)), () => realpathSync(literal)]) try {
       const full = read();
-      if (roots.some(root => full.startsWith(root + sep) && statSync(join(cwd, relative(root, full))).isFile())) return true;
+      const inside = roots.filter(root => full.startsWith(root + sep)).map(root => relative(root, full));
+      if (inside.some(path => extensionless.has(path) || statSync(join(cwd, path)).isFile())) return true;
     } catch { /* No such file there. */ }
     return false;
   };
   const found = isAbsolute(program) ? program : Bun.which(program, { cwd, ...(path === undefined ? {} : { PATH: path }) });
   if (found && committed(found)) return program;
-  const files = nulRecords(checkouts[0]!, ["ls-tree", "-r", "-z", commit]).filter(row => / blob /.test(row)).map(row => row.slice(row.indexOf("\t") + 1));
   return substitute(argv.slice(1), { export_dir: exportDir }).find(part => part && committed(part)) ?? mentionedFile(argv, files);
 }
 

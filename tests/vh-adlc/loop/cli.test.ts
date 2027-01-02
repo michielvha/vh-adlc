@@ -579,7 +579,12 @@ ${name === attested ? "    model_attestation: codex-session\n" : ""}`).join("")}
       ["as an absolute argument in the checkout", root => ["bash", join(root, "tools/r.sh"), "{prompt}"], "/checkout/tools/r.sh"],
       ["with a space in its name inside a shell command", () => ["sh", "-c", 'exec "tools/my r.sh" "$1"', "sh", "{prompt}"], "tools/my r.sh"],
       ["attached to an option", () => ["make", "-s", "-ftools/r.sh", "{prompt}"], "tools/r.sh"],
-      ["without its extension", () => ["node", "tools/r", "{prompt}"], "tools/r.sh"],
+      ["without its extension", () => ["node", "tools/r", "{prompt}"], "tools/r"],
+      ["without its extension inside a shell command", () => ["sh", "-c", 'exec node tools/r "$1"', "sh", "{prompt}"], "tools/r.sh"],
+      ["after an interpreter's absolute path in a shell command", () => ["sh", "-c", '/bin/bash tools/r.sh "$1"', "sh", "{prompt}"], "tools/r.sh"],
+      ["after an interpreter's absolute path in one argument", () => ["env", "-S", "/bin/bash tools/r.sh", "{prompt}"], "tools/r.sh"],
+      ["as an absolute path without its extension", root => ["sh", "-c", 'exec "$1.sh" "$2"', "sh", join(root, "tools/r"), "{prompt}"], "/checkout/tools/r"],
+      ["in instruction text that starts with a slash", (_root, dir) => [join(dir, "outside.sh"), "{prompt}", "/review and read AGENTS.md first"], "AGENTS.md"],
       ["in instruction text", (_root, dir) => [join(dir, "outside.sh"), "{prompt}", "Read AGENTS.md first."], "AGENTS.md"],
       ["through a link outside it", (_root, dir) => ["bash", join(dir, "link.sh"), "{prompt}"], "/link.sh"],
     ])("a route that names a repository file %s is pending and starts nothing", (_name, argv, named) => {
