@@ -30,6 +30,10 @@ Make the shared blog writer compose each new long-form article as a page, with r
 
 ## Context
 
+The [public guide standards](public-guide-standards.md) decide how a diagram in a public guide or article is made.
+They supersede one sentence under Asset and quote integrity: "With permission it uses the host's image capability
+inside the authorized destination". The rest of this document stands.
+
 ### Owner summary
 
 The blog operation currently treats visuals as optional. It adds one only when prose cannot explain something, so founder stories and opinion pieces arrive as long walls of text. On 29 October the owner had to ask for visuals and pull quotes on Stackweaver articles by hand, then asked for the blog agents to be changed "so I don't have to remind you to do these things in the future". A Codex session made that change on `feat/blog-visual-reading`, now PR #75. It was never specified or spec-reviewed, and one independent review of it, run in a local session and not posted to PR #75, asked for changes. This document specifies the change and those fixes.

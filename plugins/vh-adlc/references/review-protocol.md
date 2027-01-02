@@ -8,10 +8,12 @@ Before dispatching, read the reviewer role's route:
 
 - A `host` route uses the procedure below. A model the route names counts as a requested model.
 - A `command` route runs `bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <X>
-  --kind <spec|implementation> --docs-revision <sha> --binary <path> --plugin-pin <pin>
+  --kind <spec|implementation> --docs-revision <source> --binary <path> --plugin-pin <pin>
   --default-branch <default branch>`. It runs the
   configured CLI with the canonical reviewer instructions and the dispatch identity, as
-  `references/loop-settings.md` describes. First it caches, at the dispatched docs revision, every
+  `references/loop-settings.md` describes. `<source>` is written as
+  `references/loop.md` (Resolve knowledge) says, and a source other than the checkout's leaves the review
+  pending. First it caches, at that source, every
   convention page the reviewer will read: the revision's own `AGENTS.md`, `conventions/feature-documents.md`
   and each page that
   `AGENTS.md` at X or at the revision routes to. The revision's `AGENTS.md` routes through its relative
@@ -50,7 +52,7 @@ Before dispatching, read the reviewer role's route:
 For a spec review, both routes take its scope from one computation:
 `bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <X>` prints the previous spec
 review, the document diff since it without the Review Log, and in `reason` any covered or pin file that
-changed since. A document with no previous spec review gets a full pass. A host dispatch passes that JSON to the reviewer. The `review` command computes it itself and puts it in the
+changed since. A document with no previous spec review, or whose Review Log cannot be read with certainty, gets a full pass. A host dispatch passes that JSON to the reviewer. The `review` command computes it itself and puts it in the
 command route's prompt, because that route's export has no Git history.
 
 ## Independence
