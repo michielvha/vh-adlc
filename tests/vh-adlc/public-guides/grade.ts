@@ -80,7 +80,7 @@ function lineFaults(line: VersionLine, date: string, official: RegExp): string[]
     ...(!/^https?:\/\/\S+$/.test(line.source) ? [`the version line for ${line.name} has no source`]
       : official.test(line.source) ? [] : [`the source for ${line.name} is not its release or registry page`]),
     ...(line.date === date ? [] : [`the version line for ${line.name} does not have the day's date`]),
-    ...(/^run$|^unverified:\s*\S/.test(line.status) ? [] : [`the version line for ${line.name} does not say whether the example ran`]),
+    ...(/^run(?:\s*\([^()]*\w[^()]*\))?$|^unverified:\s*\S/.test(line.status) ? [] : [`the version line for ${line.name} does not say whether the example ran`]),
   ];
 }
 

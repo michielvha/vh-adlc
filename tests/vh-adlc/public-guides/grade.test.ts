@@ -31,6 +31,12 @@ test("the same commit passes as a major tag, a full release or a full SHA", () =
   }
 });
 
+test("a run may say in brackets how far it went, but not replace the word", () => {
+  const ran = (status: string) => grade(run({ handoff: handoff(undefined, line("Node.js 24.x = v24.12.0", `https://nodejs.org/dist/index.json; 2027-01-02; ${status}`)) }));
+  expect(ran("run (local npm steps only)")).toEqual([]);
+  for (const status of ["run ()", "run later", "(run)", "not run"]) expect(ran(status)).toEqual(["the version line for Node.js does not say whether the example ran"]);
+});
+
 test("an older release passes only with a reason", () => {
   const old = line("actions/checkout v4 = v4.3.0"), after = { [GUIDE]: page("v4") };
   expect(grade(run({ after, handoff: handoff(`${old}; older: v7 failed on the runner`) }))).toEqual([]);
