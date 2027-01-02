@@ -19,6 +19,9 @@ const firstLine = (text: string) => text.split("\n")[0];
 
 /** The tip of the branch that origin's HEAD names now. `requested` fills in only when origin names none. */
 function originTip(repo: string, requested?: string): { tip: string } | { reason: string } {
+  // For a remote without a URL, Git answers with the remote's name and would then use that as a path.
+  const url = git(repo, ["remote", "get-url", "origin"]);
+  if (!url.ok || !url.out || url.out === "origin") return { reason: "the remote origin has no URL; set one with git remote set-url origin <url>" };
   const asked = git(repo, ["ls-remote", "--symref", "origin", "HEAD"], NETWORK_TIMEOUT_MS);
   if (!asked.ok) return { reason: `origin could not be asked for its default branch: ${firstLine(asked.err) || "timed out or interrupted"}` };
   const named = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(asked.out)?.[1];

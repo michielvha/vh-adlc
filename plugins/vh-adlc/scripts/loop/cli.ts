@@ -250,20 +250,18 @@ export async function main(argv: string[]): Promise<number> {
     const boundaryAvailable = policy.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;
     const route = routeFor(policy, kind === "spec" ? "spec review" : "review",
       boundaryAvailable === undefined ? {} : { boundaryAvailable });
+    // The target is settled before any answer, a host one included; its own settings have no say in the route.
+    const resolved = (name: string) => { try { return readGit(repo, "rev-parse", "--verify", "--end-of-options", `${name}^{commit}`).toString().trim(); } catch { return undefined; } };
+    const unresolved = (what: string) => { console.log(JSON.stringify({ role: route.role, status: "pending", reason: `Git could not resolve ${what} to a commit`, ...source })); return 3; };
+    const asked = need(options, "commit"), commit = resolved(asked);
+    if (!commit) return unresolved(asked);
     if (route.route !== "command" || !route.argv) { console.log(JSON.stringify({ status: "host", ...route, ...source })); return 0; }
-    const document = need(options, "document"), commit = need(options, "commit");
+    const document = need(options, "document");
     let recheck: { criteria: string[]; since: string } | undefined;
     if (kind === "implementation" && options.recheck) {
-      const since = need(options, "since");
-      try {
-        recheck = {
-          criteria: options.recheck.split(",").map(id => id.trim()).filter(Boolean),
-          since: readGit(repo, "rev-parse", "--verify", "--end-of-options", `${since}^{commit}`).toString().trim(),
-        };
-      } catch {
-        console.log(JSON.stringify({ role: route.role, status: "pending", reason: `Git could not resolve the re-check base ${since} to a commit`, ...source }));
-        return 3;
-      }
+      const base = need(options, "since"), since = resolved(base);
+      if (!since) return unresolved(`the re-check base ${base}`);
+      recheck = { criteria: options.recheck.split(",").map(id => id.trim()).filter(Boolean), since };
     }
     // The reviewer reads every routed page from the cache and may not be able to fetch one itself.
     const pages = cacheReviewPages({ repo, commit, revision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin") });

@@ -370,8 +370,11 @@ describe("the default branch decides who reviews", () => {
   type Holder = typeof HOLDERS[number];
   const KINDS = [["spec", "spec review", "spec_reviewer"], ["implementation", "review", "implementation_reviewer"]] as const;
 
-  /** One stub CLI for each holder. It saves what it was started with, then runs `act` and answers as `model`, when those files exist. */
-  function reviewers() {
+  /**
+   * One stub CLI for each holder. It saves what it was started with, then runs `act` and answers as `model`, when those files exist.
+   * Only `attested` asks for a Codex session: by default the reviewed commit, where a route that read it would stay pending.
+   */
+  function reviewers(attested: Holder = "commit") {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-policy-")));
     made.push(dir);
     for (const name of HOLDERS) {
@@ -383,9 +386,8 @@ printf 'MODEL: %s\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$model" "$(grep -o 'Commit:
 `);
       chmodSync(join(dir, name), 0o700);
     }
-    const argv = (name: Holder) => [join(dir, name), `${name}-argument`, "{model}", "{prompt}", ...(name === "commit" ? ["--json"] : [])];
+    const argv = (name: Holder) => [join(dir, name), `${name}-argument`, "{model}", "{prompt}", ...(name === attested ? ["--json"] : [])];
     return { dir, argv, started: () => HOLDERS.filter(name => existsSync(join(dir, `${name}.args`))),
-      // Only the reviewed commit asks for a Codex session, which no stub has: a route that read it there would stay pending.
       settings: (name: Holder) => `schema_version: 1
 project_procedure: docs/${name}-procedure.md
 instruction_files: [docs/${name}-rules.md]
@@ -399,7 +401,7 @@ ${KINDS.map(([, , role]) => `  ${role}:
     route: command
     model: gpt-${name}
     argv: ${JSON.stringify(argv(name))}
-${name === "commit" ? "    model_attestation: codex-session\n" : ""}`).join("")}` };
+${name === attested ? "    model_attestation: codex-session\n" : ""}`).join("")}` };
   }
   type Stubs = ReturnType<typeof reviewers>;
   const identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"];
@@ -415,9 +417,9 @@ ${name === "commit" ? "    model_attestation: codex-session\n" : ""}`).join("")}
    * A clone whose origin renamed its default branch from `main` to `trunk`, which then got the settings of `settled`.
    * The clone saw neither: its record of origin's HEAD still names `main`, and its `origin/trunk` is one commit behind.
    */
-  function cloned(options: { settled?: Holder; commit?: Holder; shallow?: boolean; unrelated?: boolean } = {}) {
+  function cloned(options: { settled?: Holder; commit?: Holder; attested?: Holder; shallow?: boolean; unrelated?: boolean } = {}) {
     const { settled, commit: own } = { settled: "settled" as Holder | undefined, commit: "commit" as Holder | undefined, ...options };
-    const stubs = reviewers(), origin = repo(Object.fromEntries(HOLDERS.flatMap(name => [[`docs/${name}-rules.md`, "r\n"], [`docs/${name}-procedure.md`, "p\n"]]))).root;
+    const stubs = reviewers(options.attested), origin = repo(Object.fromEntries(HOLDERS.flatMap(name => [[`docs/${name}-rules.md`, "r\n"], [`docs/${name}-procedure.md`, "p\n"]]))).root;
     settle(origin, stubs, "former"); git(origin, "switch", "-q", "-c", "trunk");
     const root = join(stubs.dir, "clone");
     git(stubs.dir, "clone", "-q", ...(options.shallow ? ["--depth", "1", "--no-single-branch"] : []), `file://${origin}`, root);
@@ -460,6 +462,24 @@ ${name === "commit" ? "    model_attestation: codex-session\n" : ""}`).join("")}
       expect(review(root, commit, kind)).toMatchObject({ code: 3, json: { status: "pending", reason: "the reviewer reported model gpt-commit, not the requested gpt-settled" } });
     });
 
+    test("a model check that only the default branch sets reaches the run", () => {
+      const { root, commit, stubs } = cloned({ attested: "settled" }), thread = crypto.randomUUID(), home = join(stubs.dir, "codex-home");
+      const run = () => review(root, commit, kind, [], { CODEX_HOME: home });
+      expect(route(root, operation)).toMatchObject({ code: 0, json: { model: "gpt-settled", model_attestation: "codex-session" } });
+      expect(run()).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining("the Codex stream named no thread id") } });
+      const item = (fields: object) => JSON.stringify({ type: "item.completed", item: fields });
+      const serve = (model: string) => {
+        writeFileSync(join(stubs.dir, "log"), JSON.stringify({ type: "turn_context", payload: { model } }));
+        writeFileSync(join(stubs.dir, "stream"), [JSON.stringify({ type: "thread.started", thread_id: thread }),
+          item({ type: "command_execution", command: "cat docs/specs/f.md", exit_code: 0, aggregated_output: git(root, "show", `${commit}:docs/specs/f.md`) }),
+          item({ type: "agent_message", text: `MODEL: unknown\nTARGET: ${commit}\n\nNO FINDINGS` })].join("\n") + "\n");
+        writeFileSync(join(stubs.dir, "act"), `mkdir -p "$CODEX_HOME/sessions"; cp log "$CODEX_HOME/sessions/rollout-x-${thread}.jsonl"; cat stream; exit 0\n`);
+        return run();
+      };
+      expect(serve("gpt-settled")).toMatchObject({ code: 0, json: { status: "ready", model: "gpt-settled", thread_id: thread } });
+      expect(serve("gpt-commit")).toMatchObject({ code: 3, json: { status: "pending", reason: "model attestation found gpt-commit, not the requested gpt-settled" } });
+    });
+
     test("the reviewer may write in the default branch's scratch directory and in no other", () => {
       const { root, commit, stubs } = cloned();
       for (const name of HOLDERS) mkdirSync(join(root, `${name}-scratch`));
@@ -484,6 +504,9 @@ ${name === "commit" ? "    model_attestation: codex-session\n" : ""}`).join("")}
     const lockOf = (root: string) => join(root, ".git/refs/remotes/origin/trunk.lock");
     test.each([
       ["origin can't be reached", (root: string) => git(root, "remote", "set-url", "origin", join(root, "missing")), [], "origin could not be asked"],
+      // Git would take the remote's own name as a path, where this repository waits with settings of its own.
+      ...[["no URL", ["--unset", "remote.origin.url"]], ["an empty URL", ["remote.origin.url", ""]], ["a blank URL", ["remote.origin.url", " "]]].map(([name, change]) =>
+        [`origin has ${name}`, (root: string, origin: string) => { git(root, "clone", "-q", `file://${origin}`, "origin"); git(root, "config", ...change as string[]); }, [], "the remote origin has no URL"] as [string, (root: string, origin: string) => unknown, string[], string]),
       ["origin names no branch", (_: string, origin: string) => git(origin, "checkout", "-q", "--detach"), [], "pass --default-branch"],
       ["the flag names another branch than origin", () => "", ["--default-branch", "main"], "origin's default branch is trunk, but --default-branch names main"],
       ["the flag is no branch name", (_: string, origin: string) => git(origin, "checkout", "-q", "--detach"), ["--default-branch", "*"], "is not a valid branch name"],
@@ -496,6 +519,13 @@ ${name === "commit" ? "    model_attestation: codex-session\n" : ""}`).join("")}
         expect([run.code, run.json]).toMatchObject([3, { status: "pending", role: expect.stringMatching(/_reviewer$/), reason: expect.stringContaining(reason) }]);
         expect(run.json.route).toBeUndefined();
       }
+      expect(stubs.started()).toEqual([]);
+    });
+
+    test("a review of something that is no commit here is pending and nothing starts", () => {
+      const { root, commit, stubs } = cloned({ settled });
+      for (const target of ["1".repeat(40), git(root, "rev-parse", `${commit}^{tree}`), "--all"]) for (const [name, , role] of KINDS)
+        expect(review(root, target, name)).toEqual({ code: 3, json: { status: "pending", role, reason: `Git could not resolve ${target} to a commit` } });
       expect(stubs.started()).toEqual([]);
     });
 

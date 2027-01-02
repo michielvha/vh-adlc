@@ -108,7 +108,8 @@ export function repositoryConfigurationDigest(root: string, skip?: RegExp): stri
     const pair = records[index + 1], separator = pair.indexOf(10);
     const name = separator < 0 ? pair : pair.subarray(0, separator), key = name.toString("hex");
     if (skip?.test(name.toString("latin1"))) continue;
-    const value = digest(separator < 0 ? Buffer.alloc(0) : pair.subarray(separator + 1));
+    // Git reads a key without a value as true and one with an empty value as false.
+    const value = separator < 0 ? "no value" : digest(pair.subarray(separator + 1));
     values.set(key, [...(values.get(key) ?? []), value]);
   }
   const exclude = logicalGit(root, ["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"]).toString().replace(/\n$/u, "");

@@ -657,7 +657,7 @@ describe("the owning repository's Git configuration and hooks", () => {
     const { root, commit } = repository(), outside = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-linked-")));
     made.push(outside);
     const included = join(outside, "included"), worktree = join(outside, "worktree");
-    writeFileSync(included, "[example]\n\tvalue = before\n");
+    writeFileSync(included, "[example]\n\tvalue = before\n\tflag\n");
     git(root, "config", "include.path", included);
     git(root, "worktree", "add", "-q", "--detach", worktree, commit);
     if (hooksPath) git(root, "config", "core.hooksPath", hooksPath);
@@ -685,6 +685,8 @@ describe("the owning repository's Git configuration and hooks", () => {
   const changes: [string, string, string | undefined, (at: Linked) => void][] = [
     ["a configuration value", "configuration", undefined, at => git(at.root, "config", "example.other", SECRET)],
     ["a value in an included file", "configuration", undefined, at => writeFileSync(at.included, `[example]\n\tvalue = ${SECRET}\n`)],
+    // Git reads a key without a value as true, and one with an empty value as false.
+    ["a key that gets an empty value", "configuration", undefined, at => writeFileSync(at.included, "[example]\n\tvalue = before\n\tflag =\n")],
     ["a value for this worktree alone", "configuration", undefined, at => { git(at.root, "config", "extensions.worktreeConfig", "true"); git(at.worktree, "config", "--worktree", "example.other", SECRET); }],
     ["core.hooksPath", "configuration", undefined, at => git(at.root, "config", "core.hooksPath", `/${SECRET}`)],
     ["the repository's exclude file", "configuration", undefined, at => { mkdirSync(join(at.root, ".git/info"), { recursive: true }); writeFileSync(join(at.root, ".git/info/exclude"), `${SECRET}\n`); }],
