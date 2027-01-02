@@ -1,8 +1,8 @@
 ---
 status: draft
-status_description: "Being specified; reviews R-1 and R-2 are applied, most of the cache part is new and unreviewed, and three questions wait for the owner."
+status_description: "Being specified; cut to its first part after review R-3, and three questions wait for the owner. The caches of other tools get their own document."
 issue: https://github.com/michielvha/vh-adlc/issues/531
-goal: "`vh-adlc clean` runs by itself on a Linux host: it frees old folders and the package and build caches of the common languages, and status says what went and what still holds room."
+goal: "`vh-adlc clean` runs by itself on a Linux host: it frees old folders and the Go build cache, and status says what went and what still holds room."
 covers:
   - cmd/vh-adlc/
   - internal/clean/
@@ -36,8 +36,8 @@ covers:
 
 # Plan: Automatic cleanup
 
-`vh-adlc clean` also cleans the caches of common languages, and the hooks that already end finished work now run it. `status` shows what went, what
-is left and which processes keep finished work in place.
+The hooks that already end finished work now also run `vh-adlc clean`. It learns to clean the Go build cache. `status` shows what went, what is left, how large
+the caches of the common languages are, and which processes keep finished work in place.
 
 ## Context
 
@@ -46,37 +46,39 @@ is left and which processes keep finished work in place.
 `vh-adlc clean` now runs by itself. It is the same command you have, not a second cleaner. The plugin's hooks start it in the background on Linux when a
 chat starts or ends a turn, and no chat waits for it.
 
-It also learns to clean the caches of the languages you use. Where a tool has its own safe cleanup command, vh-adlc runs that one.
+**Switch on work items first.** They free the most. On three hosts of one project, 231 of 576 worktrees held work that was already on the default
+branch. A repository with `.vh-adlc/items.yaml` removes such a worktree by itself once the work is merged, and `adopt` does it for the ones you have now. This
+document handles what is left after that.
 
 | | What |
 | --- | --- |
-| Goes by itself | Old, unused folders that a project lists. Unused entries of uv, pnpm and Bun, once a week. Entries of the Go build cache that nobody used for a day, every day |
-| Goes only when the disk is nearly full | The whole download cache of npm, pip and Yarn 1. They have no command for only the old part |
-| Cleans itself already | Rust (Cargo), Gradle, ccache, sccache, PHP (Composer) |
-| Stays, and `status` shows its size | Maven, NuGet, Poetry, newer Yarn, Go modules, Swift, Ruby, and folders that no rule names |
+| Goes by itself | Old, unused folders that a project lists, and entries of the Go build cache that nobody used for a day |
+| `status` shows its size | The caches of JavaScript, Python, Rust, Java, .NET, PHP, C and C++, Swift, Ruby and Go, and folders that no rule names |
 | Goes with its worktree, as today | `node_modules`, `target`, `.venv`, `build` and other build output |
 
-The cost is time: what went is downloaded or built again when a project needs it. In one project the Go cache grew by 30 to 84 GB per machine per
+The caches of the other languages come next, in a document of their own: uv, pnpm, Bun, npm, pip and Yarn 1. The sizes in `status` show which of them
+are worth it.
+
+The cost is time: Go builds again what went, when a project needs it. In one project the Go cache grew by 30 to 84 GB per machine per
 day, so a day's worth stays on disk. The guide gets a Go setting that slows this growth.
 
-You need no settings file. `~/.config/vh-adlc/caches.yaml` on a machine can switch a cache off.
+You need no settings file. `~/.config/vh-adlc/caches.yaml` on a machine can switch the Go cleanup off.
 
 Two things stay as they are. Docker images, and folders beside a repository, go only when you ask or not at all. Programs that finished work
 left running are now named in `status` with their age and memory, but not stopped: one that waits for something looks the same as a forgotten one.
 
-The main risk is something old that is still wanted, and nobody looks first. For caches that means a new download. For a folder it means the
+The main risk is something old that is still wanted, and nobody looks first. For the Go cache that means a longer build. For a folder it means the
 content is lost, as it can be today.
 
-Three decisions are yours, under Open Questions. This needs [host limits](https://github.com/michielvha/vh-adlc/pull/536) first. Nothing is built. Two reviews are applied, but
-no reviewer has read the cache part.
+Three decisions are yours, under Open Questions. Nothing is built. Three reviews are applied; nobody has reviewed this version.
 
 ### Background
 
 **Harm.** A full disk stops every session on a host until somebody notices and cleans up. [Host cleanup](host-cleanup.md) records one
 such stop, and the room fills again every day.
 
-**The simplest alternative** is a daily `cron` line on each host with `vh-adlc clean` and the commands of each tool. It needs no code. Somebody has to write and
-keep it on every host, it does not know when a tool is busy or a disk nearly full, and its result is not in `status`. The hooks are already on each host that
+**The simplest alternative** is a daily `cron` line on each host with `vh-adlc clean` and `go clean -cache`. It needs no code. Somebody has to write and
+keep it on every host, `go clean -cache` can break a build that runs, and the result is not in `status`. The hooks are already on each host that
 runs chats, and already start background work.
 
 **What fills a disk**, in one project that measured it on 2027-01-02:
@@ -84,7 +86,7 @@ runs chats, and already start background work.
 | What | How much |
 | --- | --- |
 | Go build cache | 30 to 84 GB per host per day |
-| Worktrees with their own `node_modules` | About 1 GB each, more than 130 per host |
+| Worktrees with their own `node_modules` | About 1 GB each. On three hosts 576 worktrees, 231 of them with work that was already on the default branch |
 | Unused Docker images | Third |
 | Temporary folders | 1,466 folders, 27.7 GB, mostly in a few large ones |
 
@@ -104,13 +106,16 @@ test folders, and agents had made up the names of the others. So the present rul
 
 In:
 
-- the caches in the table under Design, through `vh-adlc clean --caches`;
+- the Go build cache, through `vh-adlc clean --caches`;
 - `clean` and `clean --caches` from the existing hooks;
 - their results in `status`, with the size of every cache found and of what no rule matched;
 - names, age and memory of the processes that hold finished work.
 
 Out:
 
+- Cleaning the caches of uv, pnpm, Bun, npm, pip and Yarn 1. Each needs its own command, and some can harm an install that runs. They get their own
+  document, which trials decide, `tool-caches.md`.
+- Cleaning any other cache in the table of sizes.
 - `--compose`, `--kind`, `--siblings` and `--older-than` in the automatic run, and any rule for Docker images.
 - A rule for `tmp.*` or other folders that no project can name. A temporary folder for each session, set by the
   hook at its start, is the better answer. It needs its own issue, because it is not known whether sub-agents get it, and
@@ -122,85 +127,42 @@ Out:
 
 ## Design
 
-Host limits lands first, because the script uses its `capacity.sh --no-load`.
-
-### The caches
-
-Read from each tool's own documentation or source on 2027-01-02. Places are the defaults on Linux.
-
-**Cleaned by `vh-adlc clean --caches`**
-
-| Cache | Where | How | When | What makes it safe | Cost |
-| --- | --- | --- | --- | --- | --- |
-| uv | `~/.cache/uv` | `uv cache prune` | Weekly, or disk low | uv takes a lock and waits for other uv commands. Its page calls this "safe to run periodically" | Environments that uv keeps centrally are made again |
-| pnpm | `~/.local/share/pnpm/store` | `pnpm store prune` | Weekly, or disk low. Where pnpm does not link, only when the disk is low | Its page says it has "no side effects on your projects". It can remove files that a running install just stored, so no pnpm may run | What no project uses is downloaded again |
-| Bun | `~/.bun/install/cache` | `bun pm cache prune --max-age 30` | Weekly, or disk low | The age counts from the last install that used the package, where the file system keeps access times, and else from the download. Folders that a project names are ignored. No Bun install may run | Downloaded again |
-| Go build cache | `~/.cache/go-build` | Our own rule, below | Daily | The rule follows what Go's source promises | Built again |
-| npm | `~/.npm/_cacache` | `npm cache clean --force` | Only when the disk is low | It removes only that folder. `node_modules` holds copies. No npm may run | Everything is downloaded again |
-| pip | `~/.cache/pip` | `pip cache purge` | Only when the disk is low | Installed packages are copies. No pip may run | Everything is downloaded again, and packages without a ready build are built again |
-| Yarn 1 | `yarn cache dir` | `yarn cache clean` | Only when the disk is low | `node_modules` holds copies. No Yarn may run | Everything is downloaded again |
-
-A trial on macOS with npm 11.20, Yarn 1.22 and pip 26.2 installed one package, cleared the cache, used the package and installed it again. All of that worked, and no
-installed file was a link into the cache.
-
-**Left alone, because the tool cleans up by itself**
-
-| Cache | Its own rule |
-| --- | --- |
-| Cargo, from 1.88 | Once a day while it builds: after 1 month for what it can make again, 3 months for downloads |
-| Gradle | Every 24 hours: after 7 days for what it made, 30 days for downloads |
-| ccache | A limit of 5 GiB; the least recently used goes first |
-| sccache | A limit of 10 GB |
-| Composer | At about one in 50 installs: after 6 months, and above 300 MiB |
-
-**No rule in this version**
-
-| Cache | Why |
-| --- | --- |
-| Maven | Its command works for one project, and the folder also holds what `mvn install` made on this host, which cannot be downloaded again |
-| NuGet | Only everything at once, and restored projects read straight from the folder |
-| Poetry | No command by age, and its virtual environments are in the same folder by default |
-| Yarn 2 and newer | Only everything at once, and a Plug'n'Play project can run from the folder |
-| Go modules | Only everything at once, and builds read straight from it |
-| Swift packages | Only everything at once |
-| Ruby gems | `gem cleanup` uninstalls gems. Bundler's own page could not be read |
-
-Build output inside a worktree belongs to no table: `node_modules`, `target`, `.venv`, `build` and their like go with the worktree, in every language.
-
-### How a cache is cleaned
-
-`vh-adlc clean --caches` works for the user and host, and reads no repository. It looks for each tool of the first table on the `PATH`, asks it for the place of its cache, and cleans what is due.
-
-- It starts each tool in the home folder, so no project's settings choose the cache. It skips a `PATH` entry that is relative, in a `node_modules` folder or
-  in a checkout with a work item.
-- It lets no tool download another version of itself (`COREPACK_ENABLE_NETWORK=0`), and waits at most 10 seconds for uv's lock.
-- "Disk low" means that the file system of that cache has less room than the minimum of host limits. The binary measures this itself. So
-  neither an agent nor a full `/tmp` elsewhere can cause a full clear.
-- A weekly cache is cleaned at most once a week, or once a day while the disk is low. The times are kept in the state folder of the binary.
-- "No pnpm may run" means: no process of this user has the tool's name among the first words of its command line. `npm run`, `start` and `test`, and the same words
-  for pnpm and Yarn, do not count, because they install nothing. For Bun only its install commands count, since the hooks run on Bun themselves. A tool that runs gives the
-  reason `busy`, and its cache stays until the next time.
-- pnpm links when at least one file in the first 16 folders of its store has a second link. Where it copies or clones, its prune takes every stored file, so that
-  store is only cleaned when the disk is low.
-- A tool gets ten minutes. A failure, or an answer that is not understood, leaves that cache and goes on with the next.
-- `--dry-run` lists every cache found, with its place, size, rule and whether it is due. It starts no cleanup.
-
-A tool that does not run through the hooks' `PATH` is not found. Its cache is then listed by its default place, with the reason `no-tool`.
-
 ### The Go build cache
 
 Go has no command that removes by age. Its own trim takes entries that were not used for five days, and looks once a day.
 
 Go's source says how far a trim may go: it must not remove an output that another process used recently, and "as a rule of thumb, don't trim things used in the last day"
 (`src/cmd/go/internal/cache/cache.go`, comment on `Close`, Go 1.27.5). Go renews the time of an entry at most once an hour. It does not renew an existing output that a build stores
-again. So:
+again. So `vh-adlc clean --caches` follows these rules:
 
-- The age is 24 hours by default and never less. One hour is added to it, as Go does.
-- The place is what `go env GOCACHE` names. It must belong to the user, be no link, and hold Go's `trim.txt`.
-- Everything goes through `os.OpenRoot`. A subfolder or entry that is a link, a mount or another user's stays.
-- Only names that Go makes count: 64 hexadecimal digits with `-a` or `-d`, in the subfolder named after the first two.
-- An output (`-d`) stays while an index entry (`-a`) that stays names it.
-- `trim.txt`, the fuzz cache and anything else stay.
+**Place.** The value of `GOCACHE` in `~/.config/go/env`, where `go env -w` puts it, or else `~/.cache/go-build`. No tool is started and no variable of the
+chat is read, so no repository can choose the folder. A cache elsewhere is not found.
+
+**The folder.** An absolute path to a folder of this user that is no link, is not the home folder or `/`, lies in no Git worktree, and holds Go's `trim.txt`. Anything else gives `cache-refused`,
+and nothing goes.
+
+**What counts as an entry.** A name of 64 characters `0-9a-f` with `-a` or `-d`, in the subfolder named after its first two characters.
+
+| Entry | Form | Its age |
+| --- | --- | --- |
+| `-a`, which names an output | A regular file | Its own time |
+| `-d`, an output | A regular file, or a folder that holds one regular file, which is how Go keeps a program | For a folder, the newest time of the folder and the file in it |
+
+A subfolder, entry or inner file that is a link, on another file system or another user's stays. So does an entry in any other form, `trim.txt`, the fuzz cache and everything else.
+
+**What goes.** Entries older than the age plus one hour. The age is 24 hours by default and never less. Go adds the same hour.
+
+**The order**, all through `os.OpenRoot`:
+
+1. Read every `-a` file that stays. It is one line of 175 bytes: `v1`, its own name, the name of the output, the size and the time. When one cannot be read or has another form, no output goes in this run.
+2. Remove each old `-d` that no such file names. Look at its time once more just before.
+3. Remove each old `-a`, in the same way.
+
+With the outputs first, a build that finds an `-a` whose output is gone counts that as not in the cache, and builds it again. The other way around, a build could store an output that is there
+already, which does not renew its time, just before it goes.
+
+One gap is left. In the moment between step 1 and step 2, a build can store an output again that is old. That build can fail, and works when it is started again. Go's own trim
+has the same gap, and a wider one, since it does not look at the `-a` files at all.
 
 Two simpler ways were compared. `go clean -cache` removes folder by folder, so a build that starts meanwhile can fail, and a host with many sessions may never have a
 moment without Go. Waiting for Go's own five days keeps up to five times as much.
@@ -209,16 +171,57 @@ The guide also names `go env -w GOFLAGS=-trimpath`. Without it, the folder of a 
 (`work/exec.go`, `buildActionID`). In a toy module, a second worktree added 7 files (436 KB) without it and 2 files (16 KB) with it. It changes the paths in stack traces, and can break a test that finds files
 through `runtime.Caller`, so it stays advice.
 
+### The size of every cache
+
+`vh-adlc clean --caches` also measures these folders. It starts no tool for that, and follows no link. A file with two names in a folder counts once. The places are the defaults on Linux.
+
+| Cache | Places |
+| --- | --- |
+| `go` | As above |
+| `go-modules` | `~/go/pkg/mod` |
+| `npm` | `~/.npm/_cacache` |
+| `pnpm` | `~/.local/share/pnpm/store` |
+| `yarn1` | `~/.cache/yarn/v6` |
+| `yarn` (2 and newer) | `~/.yarn/berry/cache` |
+| `bun` | `~/.bun/install/cache` |
+| `uv` | `~/.cache/uv` |
+| `pip` | `~/.cache/pip` |
+| `poetry` | `~/.cache/pypoetry` |
+| `cargo` | `~/.cargo/registry` and `~/.cargo/git` |
+| `gradle` | `~/.gradle/caches` |
+| `maven` | `~/.m2/repository` |
+| `nuget` | `~/.nuget/packages` |
+| `composer` | `~/.cache/composer` and `~/.composer/cache` |
+| `ccache` | `~/.cache/ccache` and `~/.ccache` |
+| `sccache` | `~/.cache/sccache` |
+| `swift` | `~/.cache/org.swift.swiftpm` |
+| `ruby` | `~/.local/share/gem` and `~/.gem` |
+
+A folder that is not there is left out. One that cannot be read in full gets `unreadable` beside the size found. That is no failure.
+
+### The command
+
+`vh-adlc clean --caches` works for the user and host and reads no repository. It takes `--dry-run` and no other option. It keeps no state and knows no waiting time: whoever runs it, it cleans at once what the age
+allows, and measures.
+
+| Result | When |
+| --- | --- |
+| `answered` | The Go cache was cleaned, switched off or is not there |
+| `fail` with `cache-refused` | The folder breaks a rule above |
+| `fail` with `caches-invalid` | The settings file is wrong |
+| `fail` with `removal-failed` | An entry could not be removed; the others went |
+
+`cache-refused` and `caches-invalid` are new codes, in `internal/report/codes.go` and the schema. The sizes are in the report also when it fails.
+
 ### Settings for a host
 
 `~/.config/vh-adlc/caches.yaml` is needed only to change something:
 
 ```yaml
 go: 48h
-uv: off
 ```
 
-Each name of the first table takes `off`. `go` also takes an age from 24 hours. Anything else gives `caches-invalid`, and no cache is cleaned.
+`go` takes an age from 24 hours, or `off`. Anything else gives `caches-invalid`, and no cache is cleaned. Without the file, the age is 24 hours.
 
 The file is on the host and not in the repository, because a cache belongs to the user and not to one project. It is not in `host.yaml`, because an older binary refuses a field it does not know.
 
@@ -234,19 +237,24 @@ The script looks for checkouts that count:
   since those are the ones that the hook records by itself.
 - The checkout is still there, and its default branch, as last fetched, has `.vh-adlc/items.yaml`.
 
-So opening a chat in a repository somebody else wrote starts nothing.
+So opening a chat in a repository somebody else wrote starts nothing. When at least one checkout counts, the script runs what is due:
 
-When at least one checkout counts, it runs `clean --caches`. For each one that also has `.vh-adlc/cleanup.yaml` on the default branch, it runs the plain `clean` when the last run was
-a day ago, or an hour ago while `capacity.sh --no-load` reports too little room for `/tmp` or the checkout.
+| Part | For | Due |
+| --- | --- | --- |
+| `clean --caches` | The host | 24 hours after its last run |
+| The plain `clean` | Each checkout that counts and has `.vh-adlc/cleanup.yaml` on its default branch | 6 hours after its last run there |
+
+These times do not depend on the disk or the load. A part whose last run failed is due again at the next look.
 
 ### What a run does
 
 1. It gets the binary from `scripts/ensure-vh-adlc.sh --offline`, which accepts only one that matches the plugin's lock file. It downloads nothing.
-2. For a checkout it runs `clean --dry-run`, and goes on only after exit code 0 and a valid report with the result `answered`. Then it runs `clean`.
-3. It writes the time, the count, the room freed, the sizes of the caches and the unmatched count and size to the state folder. Names of folders are not kept.
+2. For each part that is due it runs the command with `--dry-run`, and goes on only after exit code 0 and a valid report with the result `answered`. Then it runs the command itself.
+3. It writes the result of each part to one file per host in the state folder of the work items: the time, the count, the room freed, the unmatched count and size or the sizes of the caches,
+   and the code of a failure. A part's new result replaces its old one. The room freed is also added up per day, for 30 days. Names of folders are not kept.
 
-A failure is written down with one code: the finding that made the run fail or, without one, `no-binary`, `timeout`, `unreadable` or `exit-<number>`. Notes such as `engine-absent` are never that
-code. Nothing of this reaches the chat.
+Each command gets ten minutes. A failure has one code: the first finding in the report that makes a run fail or, without one, `no-binary`, `timeout`, `unreadable` or `exit-<number>`. Notes such as `engine-absent` are never
+that code. One part that fails does not stop the others. Nothing of this reaches the chat.
 
 ### What becomes automatic
 
@@ -258,21 +266,29 @@ code. Nothing of this reaches the chat.
 | `--compose`, `--kind` | As today: you asked for that option |
 | Stopping a process, removing anything by hand | As today: never under this rule |
 
-The `clean` row of the authority table gets the first two lines. Until now `clean` removed only what a project's file or its built-in Go rules name. The caches are a new promise, which Q1 asks for.
+The `clean` row of the authority table gets the first two lines. Until now `clean` removed only what a project's file or its built-in Go rules name. The Go cache is a new promise, which Q1 asks for.
 
-To switch it off: `off` for a cache on that host, no `.vh-adlc/cleanup.yaml` for the folders of a repository, or no hooks for everything.
+To switch it off: `go: off` on that host, no `.vh-adlc/cleanup.yaml` for the folders of a repository, or no hooks for everything.
 
 ### What status shows
 
 ```text
 Cleaned (2)
   build-1  today 14:10: 31.2 GiB; in 30 days 412 GiB. No rule matched 64 things in /tmp, 2.1 GiB
-           caches: go 38 GiB, npm 6.1 GiB (busy), maven 4.0 GiB (no rule)
+           caches: go 38 GiB, npm 6.1 GiB, maven 4.0 GiB
   build-2  failed yesterday 09:02: no-binary -> bash <plugin directory>/scripts/ensure-vh-adlc.sh
 ```
 
-A failed last run makes the result `left`, because somebody has to look, and names the next command. `busy`, `no-tool` and a successful run change nothing in the
-result. Sizes are measured at most once a day. macOS hosts say `cleanup runs on Linux only`.
+Each host has one result. It is failed when the last run of any part failed, and then shows one code: that of the caches first, and else of the first checkout that failed. A failed host makes the result of `status` `left`, because somebody has to look. A
+successful run and the sizes change nothing in it.
+
+| Code | The next command it shows |
+| --- | --- |
+| `no-binary` | `bash <plugin directory>/scripts/ensure-vh-adlc.sh` |
+| Any other, for the caches | `vh-adlc clean --caches --dry-run` |
+| Any other, for a checkout | `vh-adlc clean --dry-run --repo <checkout>` |
+
+The dry run prints the reason in full. macOS hosts say `cleanup runs on Linux only`.
 
 ### Processes that hold finished work
 
@@ -304,9 +320,9 @@ all seven. On macOS it is also not known whether condition 4 can be read. So thi
 
 ## Acceptance Criteria
 
-- [ ] AC-01: On Linux, a chat's start or end of turn in any repository starts the cleanup for every checkout that counts and was not cleaned
-  for a day, and for the caches that are due. A matching, old, unused folder is gone afterwards without any request.
-- [ ] AC-02: Folders are cleaned at most once a day, or once an hour while the disk check is blocked. A busy processor does not count as blocked.
+- [ ] AC-01: On Linux, a chat's start or end of turn in any repository starts the cleanup of every checkout that counts and of the Go cache, when they are due. A matching, old, unused folder is gone afterwards
+  without any request.
+- [ ] AC-02: Each part runs again only after its own time in the table, whatever the disk and load are. After a failure it runs at the next look.
 - [ ] AC-03: A checkout counts after `start` or `adopt`, also when the item has ended, and when an item from before this version names it. An item that the hook recorded by itself does
   not make it count. Nothing runs without one that counts, and nothing on macOS.
 - [ ] AC-04: The automatic run never passes `--compose`, `--kind`, `--siblings` or `--older-than`. Entries that need an option, are too young or are in use stay.
@@ -314,43 +330,40 @@ all seven. On macOS it is also not known whether condition 4 can be read. So thi
   that `status` shows is that of the failure and not of a note.
 - [ ] AC-06: The hook does not wait for the cleanup and prints nothing about it, also when the binary is missing, hangs or fails. Two
   chats that start together give one run.
-- [ ] AC-07: `status --hosts` shows for each host the last run, the room freed in the last 30 days, what no rule matched, and the size of every cache found with the reason why it was not cleaned.
-  A failure shows its code and next command and gives `left`. Everything else leaves the result as it was.
+- [ ] AC-07: `status --hosts` shows one result for each host: the last run, the room freed in the last 30 days, what no rule matched and the sizes of the caches. When a part failed it shows one code with its next command and
+  gives `left`, until that part succeeds. Everything else leaves the result as it was.
 - [ ] AC-08: `finish` and `status` name each process that holds a finished item by program, number, age, memory and CPU time, on Linux and macOS, and never
   show its arguments. No process is stopped.
 - [ ] AC-09: Only a binary that matches the plugin's lock file runs, and nothing is downloaded. Without one, `status` shows `no-binary`.
-- [ ] AC-10: Each cache of the first table is cleaned with the command, at the times and under the conditions in its row. While its tool runs, it stays. No command runs for a cache
-  of the other two tables.
-- [ ] AC-11: npm, pip, Yarn 1 and a pnpm store without links are cleaned only when their own file system is low on room, whoever runs the command.
-- [ ] AC-12: No repository decides which tool runs or which folder is cleaned.
-- [ ] AC-13: From the Go build cache go only entries older than the age plus one hour that meet every rule under Design. A build that runs meanwhile, and the next one, pass.
-- [ ] AC-14: `caches.yaml` switches a cache off and raises the age for Go. A wrong file cleans no cache and says why. Without the file the defaults hold.
+- [ ] AC-12: No repository decides which folder is cleaned or measured, and no other tool is started.
+- [ ] AC-13: From the Go build cache go only entries older than the age plus one hour that meet every rule under Design, outputs before the files that name them. A build that runs meanwhile, and the next one, pass.
+- [ ] AC-14: `caches.yaml` switches the Go cleanup off or raises its age. A wrong file cleans no cache and says why. Without the file the age is 24 hours.
 - [ ] AC-15: The authority table and its page for readers, the clean and items references, the clean skill, and the installation, command, operations and workflow
-  pages say what is automatic and what needs a request. The guide has the table of caches, `caches.yaml` and `-trimpath` with its cost. The compatibility page says what an update turns on,
+  pages say what is automatic and what needs a request. The guide says to switch on work items first and what that frees, and has `caches.yaml` and `-trimpath` with its cost. The compatibility page says what an update turns on,
   how to switch it off, and that Codex asks to trust the hooks again.
+- [ ] AC-16: The size of each cache in the table under Design is reported when its folder is there, in a dry run and in a failed run too. Nothing in those folders changes, apart from the Go build cache.
 
 ## Test Plan
 
 Tests of the script use a state folder, repositories with a local remote, a platform that the test passes in, and a stand-in for the binary that records its arguments. Tests of the
-binary use stand-ins for the tools that record their command, folder and environment, and a file system size that the test passes in. Times are set in the saved files, so no test waits.
+binary pass in the home folder, the user and the file system of a path. Times are set on the files, so no test waits.
 
 | Criterion | Proof |
 | --- | --- |
 | AC-01 | `tests/vh-adlc/items/auto-clean.test.ts`, for both hooks, from a chat in an unrelated repository without items, with two checkouts that are both cleaned. By hand on one Linux host: a real folder that matches a rule goes after a chat starts; the transcript and the `status` output are kept |
-| AC-02 | The same file: 23 and 25 hours after a run; 59 and 61 minutes after one with a blocked disk; a high load with enough room gives no run |
+| AC-02 | The same file: 23 and 25 hours after a run of the caches, 5 and 7 hours after one of a checkout, each alone; after a failure, 59 and 61 minutes; a low disk and a high load give the same calls |
 | AC-03 | The same file: an item that started and finished before the first look; an older record that ends by a merge; a client's own worktree of a repository with both files gives no call; one case for each missing condition |
 | AC-04 | The same file: the exact arguments of every call. The binary's own tests already cover young, used and flagged entries |
-| AC-05 | The same file: dry runs that answer `fail` behind an `engine-absent` note, `error`, `answered` with exit code 1 and no finding, broken JSON and nothing in time. Each is the only call for that checkout, and each code is saved |
+| AC-05 | The same file, for both parts: dry runs that answer `fail` behind an `engine-absent` note, `error`, `answered` with exit code 1 and no finding, broken JSON and nothing in time. Each is the only call for that part, the other part still runs, and each code is saved |
 | AC-06 | `tests/vh-adlc/items/hooks.test.ts`, with Linux passed in: the hook ends with empty output while the stand-in still waits, when it is missing and when it fails; two hooks at once give one call |
-| AC-07 | `tests/vh-adlc/items/status.test.ts`: the totals leave out a run of 31 days ago; the unmatched count and size; a `busy` cache and one without a rule; a successful run keeps `clean`; a failed one gives `left` with its command; a macOS host |
+| AC-07 | `tests/vh-adlc/items/status.test.ts`: the totals leave out a run of 31 days ago; the unmatched count and size; the sizes; a successful run keeps `clean`; a failed checkout beside a good one, and failed caches beside both, give `left` with one code and each command of the table; a later success of another part keeps the failure, and of the same part ends it; a macOS host |
 | AC-08 | `tests/vh-adlc/items/finish.test.ts`, on Linux and macOS: a real process started in the worktree with a secret-looking argument. The text has all five fields and not the argument or the program's folder, and the process still runs |
 | AC-09 | `auto-clean.test.ts`: another `vh-adlc` first on `PATH` and an empty cache. It is not started, no download is tried, and the code is saved |
-| AC-10 | `internal/clean`: for each row the exact command; six and eight days after a run; a low disk a day and an hour after a run; a real process with the tool's name, `npm run dev`, and the hook's own Bun; a tool that fails, one that hangs, and a cache of each other table. By hand on one Linux host with the real uv, pnpm, Bun, npm, pip and Yarn 1: install, clean, use the installed project, install again |
-| AC-11 | `internal/clean`: each of the four with enough room and too little, through the command line. A `/tmp` that is full elsewhere changes nothing. The minimum is the same as that of `capacity.sh` for the sizes in its table |
-| AC-12 | `internal/clean`, run from a repository with an `.npmrc`, `pnpm-workspace.yaml`, `bunfig.toml`, `uv.toml` and `package.json` that name another cache or version, and with its `node_modules/.bin` and root first on `PATH`: every tool starts in the home folder, and the repository's own stand-ins never start |
-| AC-13 | `internal/clean`, with a made-up cache: entries just under and over 25 hours; a new index entry that names an old output; an output that is a folder; a link as subfolder and as entry; wrong names with `-a` and `-d`; the fuzz folder; a cache without `trim.txt`. By hand on one Linux host: a build that runs during the cleanup, and the next build, with the time of both noted |
-| AC-14 | `internal/clean`: no file, `off` for each name, `go: 48h`, `go: 23h`, an unknown name, an age for uv, broken YAML |
+| AC-12 | `internal/clean`, run from a repository with its own folders, with `GOCACHE`, `GOENV`, `XDG_CACHE_HOME` and `NPM_CONFIG_CACHE` set to folders in it and a stand-in for `go` first on `PATH`: those folders are neither cleaned nor measured, and the stand-in never starts |
+| AC-13 | `internal/clean`, with a made-up cache. Ages just under and over 25 hours; a new `-a` that names an old output; a program folder that is old, one whose inner file is new, and one with two files or a link in it; an `-a` that is a folder; an `-a` of another length or form, after which no output goes; a link, another file system and another user for a subfolder, an entry and an inner file; capital letters and a wrong subfolder; the fuzz folder. An entry renewed between the reading and the removal stays, and the recorded order has each `-d` before each `-a`. A cache without `trim.txt`, as a link, as the home folder and in a worktree gives `cache-refused`. By hand on one Linux host: builds that run again and again during the cleanup, and the next build, with the time of both noted |
+| AC-14 | `internal/clean`: no file, `go: off`, `go: 48h`, `go: 23h`, an unknown name, broken YAML |
 | AC-15 | The implementation reviewer reads the pages against the criterion |
+| AC-16 | `internal/clean`: a home folder with every place in the table, each with files of a known size, a file with two names and a link to a large folder outside; then none of them, and one that cannot be read. A list of all files and their times is the same before and after |
 
 ## Tasks
 
@@ -358,14 +371,14 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: May this be on without a setting, for the caches too?
+### Q1: May this be on without a setting?
 
-**Recommendation:** A. You asked for a cleanup nobody has to ask for. Until now `clean` promised to remove only what a project's file or its Go rules name, and the caches of a host are named nowhere.
+**Recommendation:** A. You asked for a cleanup nobody has to ask for. Until now `clean` promised to remove only what a project's file or its Go rules name, and the Go build cache of a host is named nowhere.
 
 | Option | You get | It costs |
 | --- | --- | --- |
-| **A. On for every Linux host with work items, folders and caches** | It works after the update, and `caches.yaml` can switch a cache off | vh-adlc cleans things that no project listed, also for other users of the plugin. Some downloads and builds happen again |
-| **B. Folders on, caches only after a line in `caches.yaml`** | No surprise in a cache | You write that file on every host |
+| **A. On for every Linux host with work items, folders and the Go cache** | It works after the update, and `go: off` switches the cache part off | vh-adlc cleans something that no project listed, also for other users of the plugin. Some builds take longer |
+| **B. Folders on, the Go cache only after a line in `caches.yaml`** | No surprise in the cache | You write that file on every host |
 | **C. Everything off until a setting turns it on** | Each host and project chooses | You add settings everywhere |
 
 **Why this is yours:** it lets the plugin delete things without a request, and widens what it may delete, for everybody who uses it.
@@ -398,6 +411,7 @@ None yet; written once the document is planned.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2027-01-02 | R-1 | spec | `d0182968d5714f75485ee93ebb64545a07d846af` | gemini-4-neon-high | procedural | Seven should-fix findings and one nit. One reply covered this document and its sibling; only this document's findings are here, with the shared list of checks. The reply names no model; the dispatching session took the ID from the event log. One private temporary path is shortened to `/var/folders/<user>/` |
 | 2027-01-02 | R-2 | spec | `c341d2ada814a98caa6d480d31774398a687ffc4` | gemini-4-neon-high | procedural | Five should-fix findings. One reply covered this document and its sibling; only this document's findings are here, with the shared list of checks. One home directory path is written as `~` |
+| 2027-01-02 | R-3 | spec | `cffd6f9253a51c346a564d046297f0e8a0088b2f` | gemini-4-neon-high | procedural | Seven should-fix findings. F-01 to F-04 are about the tools that now go to their own document; F-05 to F-07 are applied here. Go 1.27.5 gives an index file 175 bytes and not the 173 that F-05 names |
 
 ### R-1
 
@@ -519,6 +533,76 @@ CHECKS RUN
 - `git status --short`: exited 0 with no changed files; confirmed the checkout remained untouched.
 - Read directly: `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, cached `conventions/feature-documents.md` and `guides/humanize-prose.md` at `bccc0899925ba4e1a1d1ea801b500160d6a982e1`, both spec documents, `plugins/vh-adlc/scripts/host/capacity.sh`, `plugins/vh-adlc/scripts/items/{settings,start,remote,cli,host,hook,adopt,finish,status,item}.ts`, `plugins/vh-adlc/scripts/ensure-vh-adlc.sh`, `internal/clean/{clean,manifest,files,host,env}.go`, `internal/report/codes.go`, `cmd/vh-adlc/main.go`, `schema/vh-adlc.schema.json`, `plugins/vh-adlc/references/{clean,authority,items,orchestrate,loop}.md`, `plugins/vh-adlc/skills/{vh-adlc-clean,vh-adlc-orchestrate}/SKILL.md`, `docs/{reference/compatibility,reference/cli,concepts/authority,concepts/orchestration,get-started/installation,user-guides/configuring-a-repository,user-guides/orchestrating-sessions}.md`, `tests/vh-adlc/host-capacity.test.ts`, `tests/vh-adlc/items/{start,cli,fixture,hooks,status}.test.ts`, and Go 1.27.5 `src/cmd/go/internal/{cache/cache.go,cache/default.go,cache/prog.go,cache/hash.go,work/buildid.go,work/exec.go,work/action.go,clean/clean.go}`.
 - Could not check: running `ps -o pid=,etime=,rss=,time=,comm=` (blocked by sandbox with `operation not permitted`), Linux-only runtime behavior of `vh-adlc clean`, `ps` and `ssh`, and the test suites (not run per dispatch instruction).
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (How a cache is cleaned), Acceptance Criteria (AC-12), Test Plan (AC-12)
+EVIDENCE: Design (lines 174-175) states: "It skips a `PATH` entry that is relative, in a `node_modules` folder or in a checkout with a work item." First, a correct implementation of that rule fails Test Plan AC-12 (line 350), which runs `internal/clean` from a repository whose root is first on `PATH` and has no work item, expecting its stand-ins never to start. Second, Design (line 172) says `vh-adlc clean --caches` "reads no repository", and `internal/clean/` does not read the plugin's work-item records in `~/.local/state/vh-adlc/items/`; meanwhile, skipping only checkouts with a work item still executes tools from any cloned third-party repository on `PATH` (for example via `direnv` or `.venv/bin`), even though `internal/clean/host.go:97-129` already has `workTreeRoot(dir)` to detect any Git work tree. Third, starting tools in `$HOME` with `COREPACK_ENABLE_NETWORK=0` (lines 174-176) does not prevent inherited project environment variables (`UV_PROJECT`, `UV_WORKING_DIR`, `UV_CONFIG_FILE`, `UV_CACHE_DIR`, `NPM_CONFIG_CACHE`, `npm_config_cache`, `npm_config_store_dir`, `PIP_CACHE_DIR`, `PIP_CONFIG_FILE`, `BUN_INSTALL_CACHE_DIR`, `YARN_CACHE_FOLDER`, `GOCACHE`, `GOENV`) from redirecting a tool to a repository folder, nor does it set `GOTOOLCHAIN=local` or `UV_OFFLINE=1`/`UV_PYTHON_DOWNLOADS=never` to stop toolchain downloads. Unlike Go (line 199), Design performs no path safety check (user-owned, non-symlink, not `$HOME` or `/`, outside any Git work tree) on the cache directory reported by `uv`, `pnpm`, `bun`, `npm`, `pip` or `yarn` before running destructive commands (`npm/lib/commands/cache.js:143` runs `fs.rm(cachePath, { recursive: true, force: true })`, and `pnpm store path` run in this checkout returned `<checkout>/.pnpm-store/v10`).
+PROPOSAL: Skip any `PATH` entry that is relative, inside `node_modules`, inside any Git work tree (using `workTreeRoot` in `internal/clean/host.go:116`), or writable by group or others. Set `GOTOOLCHAIN=local`, `UV_OFFLINE=1` and `UV_PYTHON_DOWNLOADS=never` alongside `COREPACK_ENABLE_NETWORK=0`, strip project-redirecting cache/config variables or validate every reported cache directory is user-owned, non-symlink, not `$HOME` or `/` and outside any Git work tree before cleaning, and test a repo-set environment variable in Test Plan AC-12.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The caches, How a cache is cleaned), Acceptance Criteria (AC-10, AC-11), Test Plan (AC-10)
+EVIDENCE: Design Table 1 (line 141) cleans `Yarn 1` with `yarn cache clean` when the disk is low, while Table 3 (line 163) excludes `Yarn 2 and newer` because "a Plug'n'Play project can run from the folder." Both Yarn 1 and Yarn 2+ support `yarn cache clean` (Sources line 529 cites `https://v4.yarnpkg.com/cli/cache/clean`), yet Design never states how `clean --caches` checks that `yarn` on `PATH` is Yarn 1 before running `yarn cache clean`, and Test Plan AC-10 (line 348) includes no Yarn 2+ stand-in. A build that omits a major-version check runs `yarn cache clean` on Yarn 2+ (such as global Berry or Corepack default Yarn 4), deleting the shared cache Plug'n'Play projects execute from, and still passes every test. In addition, Table 1 (line 141) puts the command `yarn cache dir` in the `Where` column instead of a default Linux path, contradicting Design line 188 ("Its cache is then listed by its default place, with the reason `no-tool`"); without naming Yarn 1's Linux path (`~/.cache/yarn/v6`), an implementer scanning `~/.cache/yarn` mixes Yarn 1 with Yarn 2+'s `berry` folder.
+PROPOSAL: Require `clean --caches` to verify `yarn --version` starts with `1.` before cleaning (reporting Yarn 2+ as `no rule` and running no cleanup), state Yarn 1's default Linux path (`~/.cache/yarn/v6`) in Table 1, and add a Yarn 2+ stand-in test to Test Plan AC-10.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The caches, How a cache is cleaned), Acceptance Criteria (AC-10), Test Plan (AC-10)
+EVIDENCE: Design (lines 180-182) defines busy detection as "no process of this user has the tool's name among the first words of its command line", exempting `run`, `start` and `test` for npm/pnpm/Yarn and counting "only its install commands" for Bun, while `uv` (line 135) has no busy check. Against the installed tools on this host, that rule fails in both directions. First, in `npm` 11.20.0 (`/opt/homebrew/lib/node_modules/npm/lib/npm.js:148-153`), `npm` overwrites `process.title` with `['npm'].concat(replaceInfo(remain)).join(' ').trim()`, which on Linux writes a single space-separated string (`"npm install"`) into `/proc/<pid>/cmdline`; splitting `/proc/<pid>/cmdline` on `\0` (as `plugins/vh-adlc/scripts/items/host.ts:24` does) misses a running `npm install` or `npm ci`, and `npx` (`/opt/homebrew/lib/node_modules/npm/bin/npx-cli.js`) initially runs as `node .../npx-cli.js` without `npm` in its command line. Second, `pnpm` 10.33.0 (`/opt/homebrew/bin/pnpm` resolves to `.../pnpm/bin/pnpm.cjs`) and Yarn 1 are Node scripts whose Linux `/proc/<pid>/cmdline` holds `node` followed by `.../pnpm.cjs` or `.../yarn.js`, not a word equal to `pnpm` or `yarn`. Third, on hosts where only `pip3` is installed (including this host, where `pip` is absent and only `pip3` is on `PATH`), Design line 172 looking only for `pip` reports `no-tool`, and running `pip` processes appear as `/usr/bin/python3 /usr/bin/pip3 install ...` or `python3 -u -m pip install ...`. Fourth, Design line 181 never lists Bun's install commands, leaving out `bunx` (a separate binary name), `bun x`, `bun i`, `bun add`/`a`, `bun remove`/`rm`, `bun update`, `bun ci`, `bun pm` and `bun create`, which all use `~/.bun/install/cache`. Fifth, `uv help cache prune` (uv 0.13.10) prunes "dangling cache entries and cached environments" (`environments-v2`) and waits only while another `uv` process holds the cache lock, not while a Python process launched by `uvx` or `uv run --with` runs from `~/.cache/uv/environments-v2`. Finally, matching "among the first words" without specifying executable basenames and interpreter wrappers also risks false positives on unrelated commands such as `git commit -m pnpm`, and Test Plan AC-10 (line 348) only tests "a real process with the tool's name, `npm run dev`, and the hook's own Bun", so a build that fails on all of these cases passes.
+PROPOSAL: Define exact `/proc/<pid>/cmdline` matching per tool: split `\0` fields and split a space-separated single-field `argv[0]` for `npm`'s `process.title`; recognize interpreter wrappers (`node`, `env`, `python*`, `corepack`) with script basenames (`pnpm`, `pnpm.cjs`, `yarn`, `yarn.js`, `npm`, `npx`, `npx-cli.js`, `pip`, `pip3`, `python* ... -m pip`); list the exact Bun subcommands plus `bunx`; fall back to `pip3` when `pip` is absent; check `/proc` usage inside `~/.cache/uv` before `uv cache prune` (reusing `scanUsage` in `internal/clean/files.go:360`) or state the `uvx` limit; and add those process-line cases to Test Plan AC-10.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The caches, How a cache is cleaned), Acceptance Criteria (AC-10, AC-11), Test Plan (AC-10, AC-11)
+EVIDENCE: Design (line 183) states: "pnpm links when at least one file in the first 16 folders of its store has a second link. Where it copies or clones, its prune takes every stored file, so that store is only cleaned when the disk is low." In pnpm 10.33.0 (`/opt/homebrew/lib/node_modules/pnpm/dist/pnpm.cjs`, `prune` and `storePathRelativeToHome`), `pnpm store path` returns the versioned store directory (such as `~/.local/share/pnpm/store/v10`), whose direct subdirectories are `files/`, `index/`, `links/` and `tmp/`. Only `<storeDir>/files/` holds the 256 two-hex-digit buckets (`00`..`ff`) of content-addressed files that pnpm hardlinks into `node_modules` (`<storeDir>/index/` holds `.json` package index files that are never hardlinked, and `<storeDir>` has no regular files directly in its top-level directories). Following Design line 183 literally reads `<storeDir>`'s top-level subdirectories or `<storeDir>/index/`, sees no file with `nlink >= 2`, and misclassifies a hardlinking pnpm store as non-linking so weekly pruning never runs.
+PROPOSAL: State in Design line 183 that the link check inspects the first 16 hex subdirectories under `<storeDir>/files/` (not top-level `<storeDir>` or `index/`), and construct Test Plan AC-10 and AC-11 fixtures with pnpm's actual `<storeDir>/files/<xx>/` and `<storeDir>/index/` layout.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The Go build cache), Acceptance Criteria (AC-13), Test Plan (AC-13)
+EVIDENCE: Checking Design (lines 194-204) against Go 1.27.5 (`src/cmd/go/internal/cache/cache.go`) exposes three gaps. First, `PutExecutable` (`cache.go:319-333, 460-463, 598-624, 705`) stores `<out>-d` as a directory holding one executable file (`<out>-d/<executableName>`) and `copyFile` (`cache.go:705`) calls `os.Chtimes` on the inner file rather than the `-d` directory (while `markUsed` at `cache.go:321` updates the directory). Design never states that `-d` may be a directory while `-a` is always a regular file, nor that a `-d` directory's age must use the newest mtime of the directory and its inner file with child symlink/mount/owner checks before `RemoveAll`; Test Plan AC-13 (line 351) tests "an output that is a folder" without a corresponding Design rule and omits a `-d` directory with a fresh inner file or a `-a` directory. Second, Design line 202 ("An output (`-d`) stays while an index entry (`-a`) that stays names it") specifies neither the 173-byte `v1 <action> <output> ...` format (`cache.go:138-142`), handling of unreadable/malformed `-a` files, nor deletion order. If an implementer deletes old `-a` files in Pass 1 before deleting old unreferenced `-d` files in Pass 2, removing `<action>-a` triggers a cache miss in a concurrent `go build`, which rebuilds identical bytes and calls `Put` -> `copyFile`; `copyFile` (`cache.go:625-638`, and similarly lines 647-652 and 656-661) finds `<out>-d` already on disk with matching hash and returns `nil` without updating `<out>-d`'s mtime, so Pass 2 then deletes `<out>-d` while that build is still running and about to read `OutputFile(out)` (`cache.go:53-54`), failing AC-13. Third, `cache.go:118` uses lowercase hex (`[0-9a-f]{64}`), and Design line 200 requires skipping a subfolder or entry that is "a link, a mount or another user's", yet Test Plan AC-13 (line 351) tests only links and omits mount-point and other-owner cases, so a build that drops those two checks passes.
+PROPOSAL: Specify in Design: match lowercase `[0-9a-f]{64}` for `-a` (regular file only) and `-d` (regular file or executable directory using newest mtime across directory and inner file, verifying inner entries before `RemoveAll`); parse the 173-byte `v1` `-a` record and delete unreferenced old `-d` entries (re-checking mtime before unlink) before deleting old `-a` entries so Pass 1 does not trigger `copyFile`'s no-chtimes reuse race (noting any residual concurrent-`Put` deduplication window); and add mount-point, other-owner, `-a`-as-directory and fresh-inner-file `-d` directory tests to Test Plan AC-13.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The caches, How a cache is cleaned, Settings for a host), Acceptance Criteria (AC-07, AC-10, AC-14), Test Plan (AC-10, AC-14)
+EVIDENCE: Four cache-cleaner inputs are missing or ambiguous in ways that cause two careful implementers to build visibly different behavior. First, Owner summary (line 56), Design (lines 186, 270) and AC-07 (line 317) require `clean --caches` and `status` to measure and display every cache found across all three tables (such as `maven 4.0 GiB (no rule)`), while AC-10 (lines 322-323) forbids running any command for Tables 2 and 3; yet Design gives no Linux paths for any of the 12 caches in Tables 2 and 3 (Cargo, Gradle, ccache, sccache, Composer, Maven, NuGet, Poetry, Yarn 2+, Go modules, Swift, Ruby), several of which have multiple Linux conventions (`~/.cache/yarn/berry` vs `~/.yarn/berry/cache`, `~/.local/share/gem` vs `~/.gem`, `~/.cache/org.swift.swiftpm`, `~/go/pkg/mod` vs `$GOPATH/pkg/mod`). Similarly, `npm config get cache` returns `~/.npm` on npm 11.20.0 while `npm cache clean --force` removes only `~/.npm/_cacache` (`@npmcli/config/lib/definitions/definitions.js:430`), so Design must state that `_cacache` is appended when measuring npm's cache. Second, Design line 221 says "Each name of the first table takes `off`", while line 217 uses `go: 48h` rather than Table 1's `Go build cache`; the exact `caches.yaml` keys for `Bun`, `Go build cache` and `Yarn 1` (`bun`, `go`, `yarn` vs `yarn1`) are undefined. Third, Design line 176 says the binary "waits at most 10 seconds for uv's lock" without naming `UV_LOCK_TIMEOUT` (present in uv 0.13.10 at `crates/uv-fs/src/lib.rs:887`; `uv cache prune --help` has no lock-timeout flag); an implementer who instead sets a 10-second command timeout kills legitimate large `uv cache prune` runs. Fourth, Test Plan AC-10 (line 348) checks neither `COREPACK_ENABLE_NETWORK=0` nor the 10-second uv lock timeout, so a wrong build that omits both passes every test.
+PROPOSAL: Add the exact Linux default paths for Tables 2 and 3 (and `_cacache` for npm), list the exact seven `caches.yaml` keys (`uv`, `pnpm`, `bun`, `go`, `npm`, `pip`, `yarn`), specify `UV_LOCK_TIMEOUT=10` for `uv cache prune`, and verify `COREPACK_ENABLE_NETWORK=0` and `UV_LOCK_TIMEOUT=10` in Test Plan AC-10.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (How a cache is cleaned, What a run does, What status shows), Acceptance Criteria (AC-05, AC-07, AC-10), Test Plan (AC-07, AC-10)
+EVIDENCE: Unattended scheduling, failure handling and reporting leave five operational contracts undefined. First, Design line 179 specifies a cooldown only for "A weekly cache" ("at most once a week, or once a day while the disk is low"), leaving undefined the cooldown for Go (daily) and for low-disk-only caches (`npm`, `pip`, `Yarn 1`, non-linking `pnpm`); while a host remains below the disk minimum (for example due to Docker images), hourly `auto-clean.ts` runs would wipe `npm`, `pip` and `Yarn 1` every hour unless a 1-day cooldown applies (as Test Plan AC-10 line 348 implies with "a low disk a day and an hour after a run"). Second, Design does not state whether a manual or agent-invoked `vh-adlc clean --caches` (line 256) obeys the state-folder schedule (refusing to clean a cache pruned earlier that week or day) or cleans immediately, nor where "the state folder of the binary" (line 179) lives (`internal/clean/` currently has no state folder). Third, Design line 185 says a failing or timed-out tool "leaves that cache and goes on with the next", while Design line 274 and AC-07 say "A failed last run makes the result `left` ... and names the next command"; Design does not say whether a single tool failure makes `clean --caches` return `fail` (turning `status` to `left`) or `pass` with a per-cache note, nor which new finding code(s) beyond `caches-invalid` are added to `internal/report/codes.go` and `schema/vh-adlc.schema.json`. Fourth, Design line 248-249 and line 271 define one failure line per host (`build-2`) and a next command only for `no-binary`, leaving undefined how `auto-clean.ts` aggregates one host's `clean --caches` result with multiple checkouts' `clean` results (including later hourly runs when a failed checkout is not yet due) and what next command `status` prints for other failure codes (`caches-invalid`, `manifest-invalid`, `pid-namespace`, `timeout`, `unreadable`, `exit-<number>`). Fifth, Design line 275 says "Sizes are measured at most once a day" without specifying whether `clean --caches` or `auto-clean.ts` caches sizes across hourly runs so hourly runs do not overwrite cached sizes with zeros or walk tens of gigabytes every hour.
+PROPOSAL: Specify in Design: the exact cooldown for daily and low-disk-only caches (at most once a day while disk is low), whether direct user/agent `vh-adlc clean --caches` obeys or bypasses the schedule and the binary's state-folder path, the `clean --caches` exit/result semantics and finding codes added to `internal/report/codes.go` and `schema/vh-adlc.schema.json`, how `auto-clean.ts` retains and aggregates per-checkout and cache failures plus the `status` next command for each failure code, and how daily cache-size measurements are reused across hourly runs.
+
+CHECKS RUN
+- `git rev-parse HEAD && git status --short && which go; go version; go env GOROOT`: exited 0; confirmed HEAD `cffd6f9253a51c346a564d046297f0e8a0088b2f`, clean tree, `/opt/homebrew/bin/go`, `go1.27.5 darwin/arm64`, `GOROOT=/opt/homebrew/Cellar/go/1.27.5/libexec` (stderr showed macOS sandbox `xcrun_db` Operation not permitted warnings on `/var/folders/<user>/`).
+- `export TMPDIR=/tmp; git rev-parse HEAD && git status --short && which go && go version && go env GOROOT && ls -la internal/clean/ plugins/vh-adlc/scripts/items/ plugins/vh-adlc/scripts/host/`: exited 0; confirmed repository layout and clean working tree.
+- `for cmd in uv pnpm bun npm pip pip3 yarn go cargo gradle ccache sccache composer mvn nuget poetry swift gem bundle; do ...`: exited 0; found `uv`, `pnpm`, `bun`, `npm`, `pip3`, `go`, `swift`, `gem`, `bundle` (no `pip`, `yarn`, `cargo`, `gradle`, `ccache`, `sccache`, `composer`, `mvn`, `nuget`, `poetry`).
+- `uv --version && uv cache prune --help && pnpm --version && pnpm store prune --help && bun --version && bun pm cache --help && npm --version && npm cache --help && pip3 --version && pip3 cache --help`: exited 0; observed `uv 0.13.10`, `pnpm 10.33.0`, `bun 1.4.5`, `npm 11.20.0`, `pip 26.2.2`, and their cache subcommands and flags.
+- `bun pm cache prune --help; uv cache dir --help; npm config get cache; pip3 cache dir; pnpm store path; bun pm cache`: exited 0; observed `npm config get cache` -> `~/.../.npm` (not `_cacache`), `pnpm store path` -> `<checkout>/.pnpm-store/v10`, `bun pm cache` -> `~/.bun/install/cache`, `pip3 cache dir` -> `~/Library/Caches/pip`.
+- `ls -la .pnpm-store; env | grep -E '^(HOME|XDG_|PNPM|NPM|UV|BUN|PIP|GO)'`: exited 0; confirmed `pnpm store path` created no `.pnpm-store` folder in the checkout.
+- `realpath /opt/homebrew/bin/pnpm /opt/homebrew/bin/npm /opt/homebrew/bin/pip3 /opt/homebrew/bin/uv /opt/homebrew/bin/bun`: exited 0; located `/opt/homebrew/lib/node_modules/pnpm/bin/pnpm.cjs`, `/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js`, `pip3`, `uv`, `bun`.
+- `python3 -c 'import inspect, pip._internal.commands.cache as c; ...'`: exited 0; verified `CacheCommand` (`ignore_require_venv = True`, removes `wheels`, `http`, `http-v2`, inherits from `Command` without `pip_self_version_check`).
+- `node -e` inspecting `/opt/homebrew/lib/node_modules/pnpm/dist/pnpm.cjs`: exited 0; verified `prune` uses `storeDir/files`, `storeDir/index`, `storeDir/tmp`, `cacheDir/metadata*` and `pruneGlobalVirtualStore`, `createAutoImporter` tries `clone` before `hardlink` on non-Windows, and `storePathRelativeToHome` probes hardlinking via temp files.
+- `grep -rn "_cacache\|npxCache\|flatOptions" /opt/homebrew/lib/node_modules/npm/...` and `node -e` on `npm/lib/npm.js`, `bin/npx-cli.js`, `lib/commands/exec.js`: exited 0; verified `flatOptions.cache = join(obj.cache, '_cacache')` (`@npmcli/config/lib/definitions/definitions.js:430`), `fs.rm(cachePath, { recursive: true, force: true })` (`npm/lib/commands/cache.js:143`), `process.title = ['npm'].concat(replaceInfo(remain)).join(' ').trim()` (`npm/lib/npm.js:148-153`), and `npx-cli.js` rewriting argv to `npm exec`.
+- `uv help cache && uv help cache prune`, `uv help run`, `uv help tool`, and `python3` binary string inspection of `/opt/homebrew/Cellar/uv/0.13.10/bin/uv`: exited 0; verified `uv cache prune` prunes dangling entries and cached environments (`environments-v2`), blocks on the cache lock without a CLI timeout flag, and supports `UV_LOCK_TIMEOUT` (`crates/uv-fs/src/lib.rs:887`).
+- `strings /opt/homebrew/Cellar/bun/1.4.5/bin/bun | grep -iE 'cache prune|max-age|BUN_INSTALL_CACHE'`: exited 0; verified `bun pm cache prune --max-age <days>` and `BUN_INSTALL_CACHE_DIR`.
+- `ls -la plugins/vh-adlc/hooks/ tests/vh-adlc/items/ && cat plugins/vh-adlc/hooks/hooks.json`: exited 0; verified hook commands and timeouts.
+- `grep -rn "XDG_STATE_HOME\|UserConfigDir\|UserCacheDir\|state" internal/ cmd/` and `grep -rn "vh-adlc clean" plugins/ docs/ --exclude-dir=specs --exclude-dir=internal`: exited 0; verified `internal/clean` has no state folder and located all `vh-adlc clean` references.
+- `grep -n "setTitle\|process\.title" /opt/homebrew/lib/node_modules/npm/lib/npm.js && grep -niE "yarn|caches\.yaml|lock|state folder|trim\.txt|first 16" docs/specs/automatic-cleanup.md && git status --short`: exited 0; verified exact line numbers and confirmed the checkout remained clean.
+- Read directly: `plugins/vh-adlc/references/{review-protocol,authority,clean,items}.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, cached `conventions/feature-documents.md` and `guides/humanize-prose.md` at `bccc0899925ba4e1a1d1ea801b500160d6a982e1`, `docs/specs/{automatic-cleanup,host-limits}.md`, `internal/clean/{clean,files,host}.go`, `internal/report/codes.go`, `cmd/vh-adlc/main.go`, `schema/vh-adlc.schema.json`, `plugins/vh-adlc/scripts/{ensure-vh-adlc.sh,host/capacity.sh}`, `plugins/vh-adlc/scripts/items/{hook,finish,status,host,start,adopt,cli,item}.ts`, `tests/vh-adlc/items/{status,hooks,finish}.test.ts`, `docs/{reference/compatibility,reference/cli,reference/operations,concepts/authority,get-started/installation,user-guides/configuring-a-repository,user-guides/workflows}.md`, `/opt/homebrew/lib/node_modules/npm/lib/commands/cache.js`, and Go 1.27.5 `src/cmd/go/internal/{cache/cache.go,cache/default.go,cache/hash.go,clean/clean.go,work/exec.go}`.
+- Could not check: Yarn 1 / Yarn 2+ binaries (not installed on this host), Linux-only runtime behavior of `/proc/<pid>/cmdline`, `ps`, `os.OpenRoot` and `vh-adlc clean`, external web documentation pages cited in Sources (offline sandbox), and test suites (not run per dispatch instruction).
 
 ## Sources
 
