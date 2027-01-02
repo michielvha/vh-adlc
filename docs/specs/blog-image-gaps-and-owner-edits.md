@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Built and reviewed, at plugin version 0.71.0; ready to complete."
+status_description: "Built and reviewed, at plugin version 0.71.1; ready to complete."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
@@ -233,7 +233,7 @@ plugin manifests move to the next unused version when this ships, and carry a pl
       R-4: not verified; the reviewer could not run the live trial.
       Evidence: R-5 ran `run.ts edits --host antigravity` at `206f3b87` on Antigravity CLI 1.5.17 with gemini-4-neon-high and returned `met`. The comparison before the handoff is covered by the contract test only, and the current rule was not tried on Codex.
 - [x] AC-03: The user guide states both behaviors and the two cases in which an edit is not protected, and both plugin manifests carry the same new version.
-      Evidence: R-4 returned `met`. Since then all three manifests, the Antigravity one included, moved to 0.71.0, and `bun test tests/vh-adlc/check.test.ts` compares them.
+      Evidence: R-5 returned `met` at `206f3b87` with 0.71.0 in all three manifests, the Antigravity one included. They then moved to 0.71.1, because main went to 0.70.1 after the review and `vh-adlc fresh` exempts a version change only when the number differs from the reviewed one. `bun test tests/vh-adlc/check.test.ts` compares them.
 
 ## Test Plan
 
