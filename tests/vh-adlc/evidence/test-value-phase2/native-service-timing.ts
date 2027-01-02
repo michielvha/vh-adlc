@@ -13,8 +13,9 @@ const git = (...args: string[]) => {
 };
 const work = mkdtempSync(join(tmpdir(), "native-service-timing-")), repo = join(work, "repo"), origin = join(work, "origin.git");
 git("init", "-q", "-b", "main", repo);
+git("-C", repo, "config", "maintenance.auto", "false");
 git("-C", repo, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", "x");
-git("clone", "-q", "--bare", repo, origin);
+git("clone", "-q", "--bare", "--no-local", repo, origin);
 const head = git("-C", repo, "rev-parse", "HEAD");
 const services = await Promise.all(checkouts.map(async (checkout, index) => {
   const { installOwnedNativeService } = await import(join(checkout, "tests/vh-adlc/docs-drift/original-publication-fixture.ts"));

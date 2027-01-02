@@ -19,6 +19,7 @@ describe("proportionality gate", () => {
     expect(loop).toContain("## Weigh the harm before building machinery");
     expect(loop).toContain("who is affected, how often, how bad it is, and whether it heals on its own");
     expect(loop).toContain("a process rule, a manual step, documentation, or waiting for a later milestone");
+    expect(loop).toContain("Say what that alternative would leave unsolved.");
     expect(loop).toContain("Recommend machinery only when it clearly beats that alternative");
   });
 

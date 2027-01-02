@@ -5,7 +5,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { reviewPrompt } from "../../../plugins/vh-adlc/scripts/loop/cli";
-import { pagesStub } from "./pages-stub";
+import { pagesStub, pathWithYamlReader } from "./pages-stub";
 
 const CLI = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts");
 const DOC = "docs/specs/f.md";
@@ -141,11 +141,12 @@ describe("the command route's prompt carries the scope", () => {
     const settings = `schema_version: 1\nroles:\n  spec_reviewer:\n    route: command\n    model: gpt-test\n    argv: [${stub}, "{model}", "{prompt}"]\n`;
     const x = commit(root, { ".vh-adlc/loop.yaml": settings, [DOC]: doc("The command prints hello and waves.", [row("R-1", first)], RECORD) }, "revise");
     const pages = pagesStub("abc");
+    made.push(pages.dir);
     const run = Bun.spawnSync([process.execPath, CLI, "review", "--repo", root, "--document", DOC, "--commit", x, "--kind", "spec", "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def"],
-      { stdout: "pipe", stderr: "pipe", env: { ...process.env, XDG_CONFIG_HOME: join(tmpdir(), "vh-loop-scope-no-override"), ...pages.env }, timeout: 60_000 });
-    const outcome = JSON.parse(run.stdout.toString());
+      { stdout: "pipe", stderr: "pipe", env: { ...process.env, XDG_CONFIG_HOME: join(tmpdir(), "vh-loop-scope-no-override"), ...pages.env, PATH: pathWithYamlReader() }, timeout: 60_000 });
+    const outcome = JSON.parse(run.stdout.toString() || "{}");
     if (outcome.records_file) made.push(dirname(outcome.records_file));
-    expect(outcome).toMatchObject({ status: "ready" });
+    expect({ code: run.exitCode, outcome }, run.stderr.toString()).toMatchObject({ code: 0, outcome: { status: "ready" } });
     const prompt = readFileSync(seen, "utf8");
     expect(prompt).toContain(`Scope: scoped re-review since the previous spec review at ${first}`);
     expect(prompt).toContain("+The command prints hello and waves.");

@@ -59,9 +59,11 @@ jobs:
           cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.5
-      - name: Prepare the locked YAML reader
-        run: bash plugins/vh-adlc/scripts/ensure-vh-adlc.sh
+          bun-version: 1.5.0
+      - name: Prepare pinned checker inputs
+        id: checker-inputs
+        timeout-minutes: 10
+        run: bun tests/vh-adlc/fixtures/checker-inputs.ts "$RUNNER_TEMP/checker-inputs"
       - name: Typecheck documentation impact
         run: |
           bun run --cwd plugins/vh-adlc/scripts/docs-impact typecheck
@@ -87,6 +89,7 @@ jobs:
       - name: Check the vh-adlc package
         env:
           VH_ADLC_REQUIRE_OWNED_PROCESS_TESTS: '1'
+          VH_ADLC_TEST_INPUTS: ${{ steps.checker-inputs.outputs.directory }}
         run: bun test tests/vh-adlc --parallel --timeout 60000
 
   checker-macos:
@@ -103,11 +106,13 @@ jobs:
           cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       # Managed verification and effect recovery require Linux/Bubblewrap/flock.
       # Ubuntu runs every test; macOS checks the portable feature and report inputs.
-      - name: Prepare the locked YAML reader
-        run: bash plugins/vh-adlc/scripts/ensure-vh-adlc.sh
+      - name: Prepare pinned checker inputs
+        id: checker-inputs
+        timeout-minutes: 10
+        run: bun tests/vh-adlc/fixtures/checker-inputs.ts "$RUNNER_TEMP/checker-inputs"
       - name: Typecheck portable documentation impact
         run: |
           bun run --cwd plugins/vh-adlc/scripts/docs-impact typecheck
@@ -116,6 +121,8 @@ jobs:
           bun run --cwd plugins/vh-adlc/scripts/docs-drift typecheck
           bun plugins/vh-adlc/scripts/docs-drift/build-zip.ts --check
       - name: Check portable vh-adlc behavior
+        env:
+          VH_ADLC_TEST_INPUTS: ${{ steps.checker-inputs.outputs.directory }}
         run: >-
           bun test --parallel tests/vh-adlc/*.test.ts
           tests/vh-adlc/triage/collection.test.ts
@@ -127,6 +134,8 @@ jobs:
           tests/vh-adlc/maintenance/*.test.ts
           tests/vh-adlc/audit/*.test.ts
           tests/vh-adlc/docs-impact/*.test.ts
+          tests/vh-adlc/scout/*.test.ts
+          tests/vh-adlc/items/*.test.ts
           --timeout 60000
 
   remote-gui:
@@ -143,7 +152,7 @@ jobs:
           cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - name: Check the remote-gui module
         working-directory: plugins/remote-gui
         run: |
@@ -208,7 +217,7 @@ jobs:
           cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - name: Check the paseo-hosts module
         working-directory: plugins/paseo-hosts
         run: |

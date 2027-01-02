@@ -598,3 +598,27 @@ func TestReviewTableAboveTheLogIsNotRead(t *testing.T) {
 		})
 	}
 }
+
+// An evidence or residual line counts as an annotation only under a
+// criterion. In the rest of a normative section it is text of the accepted
+// baseline, with the lines that continue it.
+func TestAnnotationOutsideACriterionIsBaselineText(t *testing.T) {
+	changed := []string{"spec_review_fresh", "accepted", "impl_review_fresh"}
+	cases := map[string][2]string{
+		"Scope":     {"In scope: the fixture.\n", "In scope: the fixture.\n  Evidence: a note\n  that widens the scope.\n"},
+		"Design":    {"The design. A fenced example is not a criterion:\n", "The design. A fenced example is not a criterion:\n  Evidence: a note\n  that changes the design.\n"},
+		"Test Plan": {"| AC-02 | A written manual procedure |\n", "| AC-02 | A written manual procedure |\n  Residual: #12\n  with a changed proof below it.\n"},
+	}
+	for section, edit := range cases {
+		t.Run(section, func(t *testing.T) {
+			f := complete(t)
+			f.Edit(edit[0], edit[1])
+			expect(t, f, "complete", changed...)
+		})
+	}
+	t.Run("a criterion's own evidence", func(t *testing.T) {
+		f := complete(t)
+		f.Edit("      Evidence: manual, abc1234, passed, none\n", "      Evidence: manual, abc1234, passed, none\n      and a second line of the same evidence\n")
+		expect(t, f, "complete")
+	})
+}

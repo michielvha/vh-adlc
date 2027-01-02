@@ -62,8 +62,11 @@ type Doc struct {
 	lines  []string
 	fenced []bool
 	record []bool // lines stored under a ### R-<n> heading
-	body   int
-	rules  *rules.Rules
+	// annotated marks the evidence and residual lines of a criterion, with
+	// the lines that continue them.
+	annotated []bool
+	body      int
+	rules     *rules.Rules
 }
 
 // Section is a level-two heading and the lines up to the next one.
@@ -310,10 +313,21 @@ func (d *Doc) isContinuation(i int) bool {
 	return d.open(i) && re.Continuation.MatchString(l) && !d.isAnnotation(i) && !re.CriterionLine.MatchString(l) && !re.TaskLine.MatchString(l)
 }
 
-// annotationEnd returns the index after the annotation starting at line i.
+// blockLine matches a line that opens a block of its own: a list item, a
+// heading, a table row or a quote.
+var blockLine = regexp.MustCompile(`^\s*(?:[-*+]\s|\d+[.)]\s|#|\||>)`)
+
+// indentOf returns the leading spaces and tabs of a line.
+func indentOf(l string) string { return l[:len(l)-len(strings.TrimLeft(l, " \t"))] }
+
+// annotationEnd returns the index after the annotation starting at line i:
+// that line and the plain wrapped lines below it, each of which starts with
+// the annotation's own indentation. A blank line, a fence, a block line or a
+// line indented otherwise ends the annotation and is text of its section.
 func (d *Doc) annotationEnd(i int) int {
+	indent := indentOf(d.lines[i])
 	j := i + 1
-	for j < len(d.lines) && d.isContinuation(j) {
+	for j < len(d.lines) && d.isContinuation(j) && strings.HasPrefix(d.lines[j], indent) && !blockLine.MatchString(d.lines[j]) {
 		j++
 	}
 	return j
@@ -323,6 +337,7 @@ func ticked(s string) bool { return strings.TrimSpace(s) != "" }
 
 func (d *Doc) parseCriteria() {
 	re := d.rules.Re
+	d.annotated = make([]bool, len(d.lines))
 	for i := d.body; i < len(d.lines); i++ {
 		if !d.open(i) || d.record[i] {
 			continue
@@ -345,7 +360,10 @@ func (d *Doc) parseCriteria() {
 			} else {
 				c.Residual = true
 			}
-			j = d.annotationEnd(j)
+			end := d.annotationEnd(j)
+			for ; j < end; j++ {
+				d.annotated[j] = true
+			}
 		}
 		c.Text = rules.Fold(strings.Join(parts, " "))
 		d.Criteria = append(d.Criteria, c)

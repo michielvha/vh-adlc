@@ -1,0 +1,49 @@
+[
+  {
+    "name": "search with equal query, tool, origins and locale",
+    "comparable": true,
+    "earlier": { "kind": "search", "query": "config store", "tool": "WebSearch", "origin": "https://tarnkeep.example", "locale": "en-BE" },
+    "current": { "kind": "search", "query": "config store", "tool": "WebSearch", "origin": "https://tarnkeep.example", "locale": "en-BE" }
+  },
+  {
+    "name": "search with a reworded query",
+    "comparable": false,
+    "reason": "query",
+    "earlier": { "kind": "search", "query": "config store", "tool": "WebSearch", "origin": "https://tarnkeep.example", "locale": "en-BE" },
+    "current": { "kind": "search", "query": "a config store", "tool": "WebSearch", "origin": "https://tarnkeep.example", "locale": "en-BE" }
+  },
+  {
+    "name": "search with a different tool",
+    "comparable": false,
+    "reason": "tool",
+    "earlier": { "kind": "search", "query": "config store", "tool": "WebSearch", "origin": "https://tarnkeep.example", "locale": "en-BE" },
+    "current": { "kind": "search", "query": "config store", "tool": "web_search", "origin": "https://tarnkeep.example", "locale": "en-BE" }
+  },
+  {
+    "name": "search with different origins",
+    "comparable": false,
+    "reason": "origins",
+    "earlier": { "kind": "search", "query": "config store", "tool": "WebSearch", "origin": "https://tarnkeep.example", "locale": "en-BE" },
+    "current": { "kind": "search", "query": "config store", "tool": "WebSearch", "origin": "https://docs.tarnkeep.example", "locale": "en-BE" }
+  },
+  {
+    "name": "search with no stated locale on either side",
+    "comparable": false,
+    "reason": "locale",
+    "earlier": { "kind": "search", "query": "config store", "tool": "WebSearch", "origin": "https://tarnkeep.example", "locale": null },
+    "current": { "kind": "search", "query": "config store", "tool": "WebSearch", "origin": "https://tarnkeep.example", "locale": null }
+  },
+  {
+    "name": "citation equal in the five fields from another file",
+    "comparable": true,
+    "earlier": { "kind": "citation", "prompt": "What is Tarnkeep?", "provider_surface": "Fixture assistant", "language": "en", "locale": "en-BE", "search_mode": "on", "source_path": "seo/exports/november.md", "origin": "https://tarnkeep.example" },
+    "current": { "kind": "citation", "prompt": "What is Tarnkeep?", "provider_surface": "Fixture assistant", "language": "en", "locale": "en-BE", "search_mode": "on", "source_path": "seo/exports/december.md", "origin": "https://tarnkeep.example" }
+  },
+  {
+    "name": "citation with a different search mode",
+    "comparable": false,
+    "reason": "search mode",
+    "earlier": { "kind": "citation", "prompt": "What is Tarnkeep?", "provider_surface": "Fixture assistant", "language": "en", "locale": "en-BE", "search_mode": "on", "source_path": "seo/exports/november.md", "origin": "https://tarnkeep.example" },
+    "current": { "kind": "citation", "prompt": "What is Tarnkeep?", "provider_surface": "Fixture assistant", "language": "en", "locale": "en-BE", "search_mode": "off", "source_path": "seo/exports/november.md", "origin": "https://tarnkeep.example" }
+  }
+]

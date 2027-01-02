@@ -37,8 +37,9 @@ function fixture(files: Record<string, string>) {
   const seed = scratch("vh-fresh-seed-"), origin = scratch("vh-fresh-origin-"), parent = scratch("vh-fresh-clone-");
   git(seed, "init", "-q", "-b", "main"); commit(seed, files, "first");
   git(origin, "init", "-q", "--bare", "-b", "main");
+  git(origin, "config", "maintenance.auto", "false");
   git(seed, "remote", "add", "origin", origin); git(seed, "push", "-q", "origin", "main");
-  git(parent, "clone", "-q", origin, "clone");
+  git(parent, "clone", "-q", "--no-local", origin, "clone");
   const clone = join(parent, "clone");
   git(clone, "config", "user.name", "t"); git(clone, "config", "user.email", "t@example.invalid");
   const advance = (change: Record<string, string | null>) => { const sha = commit(seed, change, "advance"); git(seed, "push", "-q", "origin", "main"); return sha; };

@@ -11,7 +11,8 @@ export type Run = (argv: string[]) => Result;
 /** Fixed argv only: branch names, PR text and settings never reach a shell. */
 export const spawn: Run = argv => {
   const result = Bun.spawnSync(argv, { stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 120000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GH_PROMPT_DISABLED: "1" } });
-  return { code: result.exitCode ?? 1, stdout: result.stdout.toString(), stderr: result.stderr.toString(), timedOut: result.exitedDueToTimeout === true };
+  // Killed or timed out is a failure, and not the 1 with which Git says no.
+  return { code: result.exitCode ?? 128, stdout: result.stdout.toString(), stderr: result.stderr.toString(), timedOut: result.exitedDueToTimeout === true };
 };
 
 export type Operation =
@@ -38,7 +39,7 @@ const same = (a: Operation, b: Operation) => JSON.stringify(a) === JSON.stringif
 
 type Pull = { number: number; head: string; sha: string; repository: string; base: string; merged: boolean };
 /** `lock` is the reason given to `git worktree lock`; `admin` is set only when exactly one admin directory names `<path>/.git`; `pointed` is where a present entry's `.git` leads; `state` names a rebase or bisect in progress. */
-type Worktree = { path: string; head?: string; branch?: string; locked: boolean; lock?: string; prunable: boolean; state: string[]; pointed?: string; admin?: string; problems: string[] };
+export type Worktree = { path: string; head?: string; branch?: string; locked: boolean; lock?: string; prunable: boolean; state: string[]; pointed?: string; admin?: string; problems: string[] };
 
 function object(value: unknown, what: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`unexpected ${what} shape`);
@@ -85,13 +86,19 @@ export class Checkout {
   call(args: string[]): Result { return this.exec(["git", "-C", this.root, ...args]); }
   api(path: string): unknown {
     const result = this.exec(["gh", "api", "--hostname", this.hostname, path]);
-    if (result.code !== 0) throw new Error(`GitHub request ${path.split("?")[0]} failed; verify access, network and rate limits`);
-    return JSON.parse(result.stdout);
+    return this.answer(path, result);
+  }
+  /** Whole or an error: JSON that was cut off does not parse, and an answer that came with a message may lack something. */
+  private answer(path: string, result: Result): unknown {
+    if (result.code !== 0 || result.timedOut) throw new Error(`GitHub request ${path.split("?")[0]} failed; verify access, network and rate limits`);
+    if (result.stderr.trim()) throw new Error(`GitHub request ${path.split("?")[0]} wrote to stderr: ${redact(result.stderr)}`);
+    try { return JSON.parse(result.stdout); } catch { throw new Error(`GitHub request ${path.split("?")[0]} gave an incomplete answer`); }
   }
   list(path: string): unknown[] {
-    const result = this.exec(["gh", "api", "--hostname", this.hostname, "--paginate", "--jq", ".[]", path]);
-    if (result.code !== 0) throw new Error(`GitHub request ${path.split("?")[0]} failed; verify access, network and rate limits`);
-    return result.stdout.split("\n").filter(line => line.trim()).map(line => JSON.parse(line));
+    // One array around all pages, with at least one page also when there is nothing to list.
+    const pages = this.answer(path, this.exec(["gh", "api", "--hostname", this.hostname, "--paginate", "--slurp", path]));
+    if (!Array.isArray(pages) || !pages.length || !pages.every(Array.isArray)) throw new Error(`GitHub request ${path.split("?")[0]} gave an incomplete answer`);
+    return pages.flat();
   }
   merged(branch: string): Pull[] {
     const owner = this.repository.split("/")[0]!, key = this.repository.toLowerCase();
@@ -118,20 +125,33 @@ interface Observation {
 const few = (items: string[]) => items.slice(0, 3).join(", ") + (items.length > 3 ? ` and ${items.length - 3} more` : "");
 const present = (path: string) => { try { lstatSync(path); return true; } catch { return false; } };
 
-function worktrees(checkout: Checkout): Worktree[] {
+/** One block for each worktree. Git keeps a folder for every linked one, so a list that is shorter or longer than that is not whole. */
+function listing(checkout: Checkout, admins: string): string[] {
+  for (let attempt = 0; ; attempt++) {
+    const out = checkout.git(["worktree", "list", "--porcelain", "-z"]), blocks = out.split("\0\0").filter(Boolean);
+    let kept = 0;
+    try { kept = readdirSync(admins).filter(name => { try { return readFileSync(join(admins, name, "gitdir"), "utf8").trim() !== ""; } catch { return false; } }).length; } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    if (out.endsWith("\0\0") && blocks.length === kept + 1) return blocks;
+    // Another command can add or remove one between the two looks.
+    if (attempt === 2) throw new Error(`the list of worktrees is incomplete: Git named ${Math.max(blocks.length - 1, 0)} of ${kept}`);
+  }
+}
+
+export function worktrees(checkout: Checkout): Worktree[] {
   const entries: Worktree[] = [];
   const common = resolve(checkout.root, checkout.git(["rev-parse", "--git-common-dir"]).trim());
   // A relative gitdir, as worktree.useRelativePaths writes, is relative to the admin directory.
   const names = (admin: string) => { try { return resolve(admin, readFileSync(join(admin, "gitdir"), "utf8").trim()); } catch { return undefined; } };
   let admins: string[] | undefined;
-  for (const block of checkout.git(["worktree", "list", "--porcelain"]).split("\n\n")) {
-    const lines = block.split("\n").filter(Boolean), path = lines.find(l => l.startsWith("worktree "))?.slice(9);
+  for (const block of listing(checkout, join(common, "worktrees"))) {
+    const lines = block.split("\0").filter(Boolean), path = lines.find(l => l.startsWith("worktree "))?.slice(9);
     if (!path) continue;
     const flag = (name: string) => lines.some(l => l === name || l.startsWith(`${name} `));
     let branch = lines.find(l => l.startsWith("branch refs/heads/"))?.slice(18), pointed: string | undefined, admin: string | undefined;
     const head = lines.find(l => l.startsWith("HEAD "))?.slice(5), state: string[] = [];
     const prunable = flag("prunable"), problems: string[] = [], want = resolve(path, ".git");
-    if (!prunable) {
+    // Of the main checkout it only tells which branch a rebase holds, and that is known when one is checked out.
+    if (!prunable && (entries.length > 0 || !branch)) {
       const found = checkout.call(["-C", path, "rev-parse", "--absolute-git-dir"]);
       pointed = found.code === 0 && found.stdout.trim() ? found.stdout.trim() : undefined;
     }
@@ -192,11 +212,11 @@ function walk(base: string, start: string, skip = new Set<string>(), w: Walk = {
 }
 
 /** Design item 1: every rule that keeps a worktree, and the ignored paths its removal would delete. */
-function inspect(checkout: Checkout, tree: Worktree, trees: Worktree[]): { reasons: string[]; ignored: Ignored[] } {
+export function inspect(checkout: Checkout, tree: Worktree, trees: Worktree[]): { reasons: string[]; ignored: Ignored[] } {
   const reasons = [...tree.problems], ignored: Ignored[] = [];
   if (tree.admin) {
     const refs = checkout.call([`--git-dir=${tree.admin}`, "for-each-ref", "refs/worktree/"]);
-    if (refs.code !== 0 || refs.timedOut) reasons.push("per-worktree ref check failed");
+    if (refs.code !== 0 || refs.timedOut || refs.stderr.trim()) reasons.push("per-worktree ref check failed");
     else if (refs.stdout.trim()) reasons.push("has per-worktree refs under refs/worktree/");
   }
   if (tree.prunable) {
@@ -207,7 +227,7 @@ function inspect(checkout: Checkout, tree: Worktree, trees: Worktree[]): { reaso
       const index = checkout.call([`--git-dir=${tree.admin}`, "diff-index", "--cached", "--quiet", "HEAD"]);
       if (index.timedOut) reasons.push("index check timed out");
       else if (index.code === 1) reasons.push("staged changes in its index");
-      else if (index.code !== 0) reasons.push(`index check failed (exit ${index.code})`);
+      else if (index.code !== 0 || index.stderr.trim()) reasons.push(`index check failed (exit ${index.code})`);
     }
     return { reasons, ignored };
   }

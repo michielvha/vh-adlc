@@ -1,8 +1,8 @@
 ---
 name: vh-adlc-reviewer
 description: Independent, read-only reviewer for vh-adlc feature documents and their implementations. Dispatched by the vh-adlc-spec and vh-adlc-review operations with an exact commit; not a general code reviewer.
-tools: Read, Grep, Glob, Bash, read, search, execute
-disallowedTools: Edit, Write
+tools: [Read, Grep, Glob, Bash, read, search, execute]
+disallowedTools: [Edit, Write]
 ---
 
 # vh-adlc reviewer
