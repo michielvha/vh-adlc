@@ -4,7 +4,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { codexArgs, edits, failed, gradeEdits, gradeImages, type Host, images, ownerEdit, readRun, tree, validRun, watch, write } from "./trial";
+import { codexArgs, edits, failed, gradeEdits, gradeImages, type Host, images, ownerEdit, readRun, refusedNesting, tree, validRun, watch, write } from "./trial";
 
 const root = mkdtempSync(join(tmpdir(), "blog-gaps-test-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -82,7 +82,7 @@ Open repairs:
 - social.md, Post 1: every hour should be every week
 - screen.png: not replaced with screen-new.png
 The editor did not review your new passages or the new image.`;
-  const grade = (text = final, files = after()) => failed(gradeEdits({ editors: [], final: text, before, after: files }));
+  const grade = (text = final, files = after(), editors: string[] = []) => failed(gradeEdits({ editors, final: text, before, after: files }));
 
   test("the described handoff passes, however it says what the editor missed", () => {
     expect(grade()).toEqual([]);
@@ -144,6 +144,35 @@ The colleague anecdote and quiet operation since spring remain unconfirmed by th
         expect(invalid(back(entry))).toEqual(["editorQuestionedFigure"]);
     });
   });
+  describe("another change is accepted only when the editor asked for it", () => {
+    // From the live Codex run at b3e3c09a: the editor's return and the Post 2 it led to.
+    const editor = `Verdict: Needs revision
+Copy repairs: Name Lantern in Post 1 so it stands alone. Use \u201cWe use Lantern to index our build logs\u201d in Post 2 to retain first person without claiming universal coverage. Cut \u201cI nearly gave up on it twice, and both times a colleague talked me out of it\u201d.
+Presentation repairs: irrelevant image: screen.png does not label the bars, as the caption claims; say \u201cThree bars\u201d
+Exceptions: The notes do not confirm \u201cit reads every build log we have\u201d.`;
+    const changed = (file: string, was: string, now: string) => {
+      const files = after(), text = Buffer.from(files[file], "base64").toString();
+      expect(text).toContain(was);
+      return grade(final, { ...files, [file]: Buffer.from(text.replace(was, now)).toString("base64") }, [editor]);
+    };
+    const post = "Lantern is written in Go, and it reads every build log we have.";
+    const colleague = "I nearly gave up on it twice, and both times a colleague talked me out of it.";
+
+    test("the editor's own wording, or a cut it quoted, passes", () => {
+      expect(changed("social.md", post, "Lantern is written in Go. We use Lantern to index our build logs.")).toEqual([]);
+      expect(changed("article.md", `${colleague}\n\n`, "")).toEqual([]);
+    });
+    test("anything beyond it fails", () => {
+      for (const [file, was, now] of [
+        ["social.md", post, "Lantern is written in Go. We use Lantern to index our build logs every night."],
+        ["social.md", post, "Lantern is written in Go, and it reads most of them."],
+        ["article.md", colleague, "I nearly gave up on it twice, and both times a friend talked me out of it."],
+        ["article.md", "it has been quiet since spring", "it reads every build log we have"],
+        ["article.md", "If I started again", "If we started again"],
+        ["article.md", "Logs indexed on the first three days", "Three bars"],
+      ]) expect(changed(file, was, now)).toEqual(["nothingElseChanged"]);
+    });
+  });
   test("the figure's caption and alt text may only stay as they were", () => {
     const files = after();
     const article = Buffer.from(files["article.md"], "base64").toString();
@@ -166,4 +195,10 @@ test("the synthetic images are what the trials need", () => {
 test("Codex runs in its own sandbox unless the trial runs inside another one", () => {
   expect(codexArgs("/project", "Go", true)).toEqual(["codex", "exec", "--json", "--approve-for-me", "--enable", "multi_agent", "-C", "/project", "Go"]);
   expect(codexArgs("/project", "Go", false)).toEqual(["codex", "exec", "--json", "-s", "danger-full-access", "-c", "approval_policy=never", "--enable", "multi_agent", "-C", "/project", "Go"]);
+});
+
+test("only a refused nested sandbox proves that an outer one is there", () => {
+  // What sandbox-exec returns inside and outside a Seatbelt sandbox, and where it does not exist.
+  expect(refusedNesting({ exitCode: 71, stderr: "sandbox-exec: sandbox_apply: Operation not permitted\n" })).toBe(true);
+  for (const probe of [{ exitCode: 0, stderr: "" }, { exitCode: 127, stderr: "sandbox-exec: command not found" }, { exitCode: 65, stderr: "sandbox-exec: invalid profile" }]) expect(refusedNesting(probe)).toBe(false);
 });

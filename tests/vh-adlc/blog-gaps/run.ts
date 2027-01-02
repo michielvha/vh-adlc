@@ -14,7 +14,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 import { parseTranscript } from "../content-discoverability/grade";
-import { codexArgs, DOCS_PIN, edits, failed, gradeEdits, gradeImages, type Host, images, readRun, tree, validRun, watch, write } from "./trial";
+import { codexArgs, DOCS_PIN, edits, failed, gradeEdits, gradeImages, type Host, images, readRun, refusedNesting, tree, validRun, watch, write } from "./trial";
 
 const args = process.argv.slice(2);
 const option = (name: string) => { const at = args.indexOf(name); return at < 0 ? undefined : args.splice(at, 2)[1]; };
@@ -22,6 +22,11 @@ const flag = (name: string) => { const at = args.indexOf(name); if (at >= 0) arg
 const host = (option("--host") ?? "claude") as Host, dryRun = flag("--dry-run"), ownSandbox = !flag("--no-client-sandbox"), [trial] = args;
 if (args.length !== 1 || !["images", "edits"].includes(trial) || !["claude", "codex"].includes(host)) throw Error("usage: run.ts <images|edits> [--host claude|codex [--no-client-sandbox]] [--dry-run]");
 if (!ownSandbox && host !== "codex") throw Error("--no-client-sandbox applies to Codex only");
+if (!ownSandbox) {
+  const probe = Bun.spawnSync(["/bin/sh", "-c", 'exec /usr/bin/sandbox-exec -p "$1" /usr/bin/true', "probe",
+    `(version 1)(allow default)(deny file-write* (subpath "/vh-blog-gaps-probe-${crypto.randomUUID()}"))`], { stdout: "ignore", stderr: "pipe" });
+  if (!refusedNesting({ exitCode: probe.exitCode, stderr: probe.stderr.toString() })) throw Error("--no-client-sandbox needs an outer sandbox, such as the review route's boundary on macOS, and none was found");
+}
 // A Codex editor has a shell and could convert the TIFF, so the image trial would not test an unviewable image there.
 if (trial === "images" && host === "codex") throw Error("the image trial runs on Claude Code only");
 

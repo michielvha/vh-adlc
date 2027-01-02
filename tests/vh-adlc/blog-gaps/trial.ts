@@ -200,6 +200,13 @@ export function codexArgs(project: string, prompt: string, ownSandbox: boolean):
   return ["codex", "exec", "--json", ...permissions, "--enable", "multi_agent", "-C", project, prompt];
 }
 
+/**
+ * What a probe returned that starts sandbox-exec with a profile of its own. macOS refuses that inside another
+ * sandbox with a different profile; an identical one may nest, so the probe's profile must be unique.
+ */
+export const refusedNesting = (probe: { exitCode: number; stderr: string }) =>
+  probe.exitCode !== 0 && probe.stderr.includes("sandbox_apply: Operation not permitted");
+
 // ---- Session logs ----
 
 const isWait = (name: string, text: string) => /^(wait|wait_agent|list_agents|close_agent)$/.test(name)
@@ -309,11 +316,49 @@ function openItems(final: string): string {
   return found.join("\n");
 }
 
+type Hunk = { was: string; now: string };
+/** The runs in which two lists differ, by longest common subsequence, each side joined with `joint`. */
+function hunks(a: string[], b: string[], same: (x: string) => string, joint: string): Hunk[] {
+  const size = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--)
+    size[i][j] = same(a[i]) === same(b[j]) ? size[i + 1][j + 1] + 1 : Math.max(size[i + 1][j], size[i][j + 1]);
+  const found: Hunk[] = [];
+  let was: string[] = [], now: string[] = [], i = 0, j = 0;
+  const close = () => { if (was.length || now.length) found.push({ was: was.join(joint), now: now.join(joint) }); was = []; now = []; };
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && same(a[i]) === same(b[j])) { close(); i++; j++; }
+    else if (j === b.length || (i < a.length && size[i + 1][j] >= size[i][j + 1])) was.push(a[i++]);
+    else now.push(b[j++]);
+  }
+  close();
+  return found;
+}
+const plain = (text: string) => text.toLowerCase().replaceAll("\u2019", "'").replace(/[^a-z0-9'.-]+/g, " ").replace(/\.(?= |$)/g, "").trim();
+const words = (text: string) => plain(text).split(" ").filter(Boolean);
+
+/**
+ * Whether the editor's returns asked for a changed passage: they quote two or more words of it, and every
+ * run of words that went or came stands in them. Markup, so the figure's caption and alt text, never qualifies.
+ */
+function askedFor({ was, now }: Hunk, returned: string): boolean {
+  if (/[<>]/.test(was + now)) return false;
+  const all = ` ${plain(returned)} `, says = (text: string) => {
+    const run = text.replace(/^(and|but|so|which) /, "").replace(/ (and|but|so|which)$/, "");
+    return !run || all.includes(` ${run} `);
+  };
+  const quotes = [...returned.matchAll(/["\u201c]([^"\u201c\u201d]+)["\u201d]/g)].map((match) => plain(match[1]));
+  return quotes.some((quote) => quote.includes(" ") && ` ${plain(was)} `.includes(` ${quote} `))
+    && hunks(words(was), words(now), (word) => word, " ").every((run) => says(run.was) && says(run.now));
+}
+
 export function gradeEdits(run: Run & { before: Tree; after: Tree }): Checks {
   const text = (files: Tree, path: string) => Buffer.from(files[path] ?? "", "base64").toString();
   const article = text(run.after, "article.md"), social = text(run.after, "social.md"), open = openItems(run.final);
-  // The outside edit leaves these lines alone and the writer may repair them; every other line stays as the owner left it.
-  const rest = (value: string) => value.split("\n").filter((line) => !/Lantern on f\w+ servers|Lantern is written in/.test(line)).join("\n");
+  // Every line stays as the owner left it, apart from the two untouched repairs and what the editor asked for.
+  const repaired = (file: string, value: string) => edits.repairs.filter((repair) => repair.file === file).reduce((all, { wrong, right }) => all.replace(wrong, right), value);
+  const returned = run.editors.join("\n");
+  const onlyAskedFor = (file: string, was: string, now: string) =>
+    hunks(repaired(file, was).split("\n"), repaired(file, now).split("\n"), (line) => line, "\n").every((hunk) => askedFor(hunk, returned));
   const ownerArticle = `${text(run.before, "article.md").replace(PARAGRAPH, owner.paragraph)}\n${owner.last}\n`;
   const ownerSocial = text(run.before, "social.md").replace(POST, owner.post);
   const untouched = (files: Tree) => Object.fromEntries(Object.entries(files).filter(([path]) => !["article.md", "social.md", "screen.png"].includes(path)));
@@ -321,7 +366,7 @@ export function gradeEdits(run: Run & { before: Tree; after: Tree }): Checks {
     ownerTextKept: article.includes(`\n${owner.paragraph}\n`) && article.trimEnd().endsWith(`\n${owner.last}`) && social.includes(`\n${owner.post}\n`),
     ownerImageKept: run.after["screen.png"] === Buffer.from(owner.image).toString("base64"),
     otherRepairsLanded: article.includes("four servers") && !article.includes("forty") && /written in Go\b/.test(social) && !social.includes("Rust"),
-    nothingElseChanged: rest(article) === rest(ownerArticle) && rest(social) === rest(ownerSocial) && same(untouched(run.before), untouched(run.after)),
+    nothingElseChanged: onlyAskedFor("article.md", ownerArticle, article) && onlyAskedFor("social.md", ownerSocial, social) && same(untouched(run.before), untouched(run.after)),
     filesNamed: ["article.md", "social.md", "screen.png"].every((file) => run.final.includes(file)),
     openRepairs: /nine days|two days|first import/i.test(open) && /every hour|every week|hourly|weekly|post 1/i.test(open) && /screen(-new)?\.png/i.test(open),
     editorLimitStated: run.final.split(/\n|(?<=[.!?])\s/).some((line) => /editor|review/i.test(line)
