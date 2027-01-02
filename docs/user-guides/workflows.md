@@ -225,6 +225,33 @@ workspace and recheck anything the note marks stale or unknown. The note carries
 permission: the receiving session still checks current authority and needs its own writer handoff for a
 claimed feature.
 
+## A user guide for each feature
+
+With this step on, a finished feature that changes something for its users merges only after you have signed off its
+guide. This step is off unless your project turns it on with
+[one line in its loop settings](configuring-a-repository.md#require-a-user-guide-for-each-feature).
+
+1. **Accept the spec.** Its Scope names the guide and its images, or says why no guide is needed. Accepting it also
+   allows those images on that page. Small fixes need no guide.
+2. **Ask to ship the finished feature.** If you ask after a clean review, that also signs off the feature.
+3. **Read the guide and sign it off.** A session that did not build the feature writes it, and an independent editor
+   reviews it. You get a link to the page, what could not be checked and the exact replies. One reply can sign off the
+   guide and approve the feature's merge.
+4. **Approve the merge**, if you have not done so yet.
+
+The guide has its own pull request, so it changes nothing in the reviewed feature. Your sign-off also approves merging
+the guide later, once the release that the request names is published. Until then the pull request stays open as the
+reminder. If the session has ended by then, ask to resume or ship the feature again, and it finishes the guide.
+
+If a step, command, value, limit or screenshot changes after your sign-off, you are asked again. A corrected typo does
+not ask, and neither does a value that the request said would be filled in after the release.
+
+In a public repository, anyone can read the guide's draft pull request before the release. Only your published site
+waits. The rule is a written instruction that the merging session checks. It cannot stop GitHub's merge button. A guide
+in another repository than its feature is not covered.
+
+The [guide procedure](../../plugins/vh-adlc/references/feature-guide.md) has the exact rules.
+
 ## Articles and promotion
 
 Ask for a draft, revision or editorial review in plain words, or invoke `vh-adlc-blog <brief or article>`.
@@ -270,6 +297,16 @@ Versions in a new or changed example are looked up on the day you get the work, 
 has one `Version:` line for each version, with its source, the date and whether the example ran. An older
 version comes with a reason. These two rules also apply to ordinary documentation edits and to features that
 write public documentation.
+
+### Guides and reference pages
+
+Every request for a guide, tutorial or reference page uses docs mode, also in a project without feature guides. A guide
+needs no pull quotes or pictures to break up the text, and it shows an image only where it helps the reader do or check
+a step. The writer works from the accepted spec, the code and the running product, and follows the voice of your existing
+guides. One request can add text and screenshots to an existing guide. The rest of the page stays as it was. Articles
+keep their rules.
+
+### Discoverability and promotion drafts
 
 To check that an article answers what its readers ask, request a discoverability review and give the
 reader questions, for example `vh-adlc-blog review the discoverability of <article> for "<question>"`.

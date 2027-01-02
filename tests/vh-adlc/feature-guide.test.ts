@@ -189,6 +189,37 @@ describe("what may merge (AC-04, AC-05)", () => {
   });
 });
 
+describe("the user guides explain the step (AC-07)", () => {
+  const docs = (page: string, heading: string) => section(`../../docs/${page}`, heading);
+  const version = JSON.parse(read("plugin.json")).version as string;
+
+  test("what the owner does, and what the sign-off covers", () => {
+    states(docs("user-guides/workflows.md", "## A user guide for each feature"),
+      "This step is off unless your project turns it on",
+      "Small fixes need no guide.",
+      "Read the guide and sign it off.",
+      "Your sign-off also approves merging the guide later, once the release that the request names is published.",
+      "If a step, command, value, limit or screenshot changes after your sign-off, you are asked again. A corrected typo does not ask",
+      "In a public repository, anyone can read the guide's draft pull request before the release.",
+      "It cannot stop GitHub's merge button.",
+      "A guide in another repository than its feature is not covered.");
+  });
+
+  test("docs mode, also for a project that leaves the step off", () => {
+    states(docs("user-guides/workflows.md", "### Guides and reference pages"),
+      "Every request for a guide, tutorial or reference page uses docs mode, also in a project without feature guides.",
+      "no pull quotes or pictures to break up the text",
+      "One request can add text and screenshots to an existing guide.",
+      "Articles keep their rules.");
+  });
+
+  test("the setting, its first version and the hosts to update first", () => {
+    const text = docs("user-guides/configuring-a-repository.md", "## Require a user guide for each feature");
+    states(text, "feature_guide: required", "Update the plugin on every host before you commit this line.", `plugin ${version} or later`, "anyone can read the guide's draft pull request before the release", "`none`, the default");
+    states(docs("reference/compatibility.md", "## Feature guides"), `From plugin ${version}`, "stops with `invalid loop settings`");
+  });
+});
+
 // The stand-in must hold a merge back as GitHub does, or S-guide proves nothing.
 describe("the gh stand-in keeps drafts, heads and merges (AC-03, AC-04, AC-05)", () => {
   const made: string[] = [];

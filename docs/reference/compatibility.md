@@ -18,6 +18,12 @@ prints. When the next step is your decision, your acceptance or `ship`, resume s
 gives no command. Under an orchestrator you start nothing: the sub-session sends the same report to its
 orchestrator.
 
+## Feature guides
+
+From plugin 0.999.0, a project can set `feature_guide: required` in `.vh-adlc/loop.yaml`. An older plugin refuses the field
+and stops with `invalid loop settings`, so update every host first. Docs mode for guides comes with the same version and
+needs no setting. See [the step from your side](../user-guides/workflows.md#a-user-guide-for-each-feature).
+
 ## Session Cockpit
 
 The optional cockpit has an in-client Observe view for ChatGPT desktop `26.1123.92249` with Codex `0.173.0-alpha.4.1`, and Claude desktop `19.9903.1` with its Code engine `2.1.345`. Both desktop trials verified child activity, exact chat binding, chat switching and reconnect. The Codex viewer can receive live project hooks after owner review. Its context, cache and plan readings display as unavailable on the tested connection. Claude Code reports its own context and usage, including estimated cache expiry where available.
