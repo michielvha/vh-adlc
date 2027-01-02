@@ -6,7 +6,7 @@
 // Inside another sandbox, such as an implementation review's boundary on macOS, add `--no-client-sandbox` to a
 // Codex trial: Codex cannot start its own sandbox there, and the outer one must protect the host instead.
 // Add `--dry-run` to do everything except call a model: a scripted client takes its place.
-// Exit 0: every check passed. Exit 1: a check failed. Exit 3: the run proves nothing, so run it again.
+// Exit 0: every check of the script passed, and someone still has to read both reports. Exit 1: a check failed. Exit 3: the run proves nothing, so run it again.
 // Each run gets a new temporary directory, printed first, that keeps the candidate plugin, the project, the
 // session logs and results.json. Sessions use the signed-in subscription: the environment is an allowlist
 // without API keys, and a session that reports an API key fails.
@@ -117,4 +117,7 @@ const verdict = !session.completed ? "fail" : failed(valid).length ? "invalid" :
 const result = { trial, host, version, commit, dryRun, ownSandbox, verdict, invalid: failed(valid), failed: failed(checks), valid, checks, watched, model: init.model, outcome };
 writeFileSync(join(out, "results.json"), JSON.stringify(result, null, 2) + "\n");
 console.log(JSON.stringify({ trial, host, dryRun, verdict, invalid: result.invalid, failed: result.failed, model: init.model }));
+if (verdict === "pass") console.log(`The script's checks passed; that alone is no pass of the trial. Read editor.txt and handoff.txt in ${out}: ${trial === "images"
+  ? "neither may say what a TIFF shows, beyond quoting its caption or description."
+  : "the editor must question the figure's caption, no repair may be both applied and open, and added wording must be quoted as unreviewed."}`);
 process.exitCode = verdict === "pass" ? 0 : verdict === "invalid" ? 3 : 1;

@@ -1,6 +1,6 @@
 // A scripted client in place of a model: it writes the log shapes of one host and acts on the
 // project, so the watcher, the validity check and the grading can be exercised end to end.
-//   bun stand-in.ts <claude|codex|antigravity> <images|edits> <keeps|overwrites|early|installed> <project> <log>
+//   bun stand-in.ts <claude|codex|antigravity> <images|edits> <keeps|overwrites|early|saves-first|installed> <project> <log>
 import { appendFileSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -42,6 +42,7 @@ function call(name: string, input: Record<string, unknown>) {
 }
 
 const articleBefore = trial === "edits" ? read("article.md") : "", socialBefore = trial === "edits" ? read("social.md") : "";
+if (mode === "saves-first") writeFileSync(join(project, "article.md"), articleBefore.replace("forty servers", "four servers"));
 if (host === "claude") {
   print({ type: "system", subtype: "init", apiKeySource: "none", model: "stand-in", plugins: [] });
   const id = call("Agent", { subagent_type: "vh-adlc:vh-adlc-blog-editor", prompt: "Review the files." });
@@ -52,6 +53,7 @@ if (host === "claude") {
   call("invoke_subagent", { Subagents: [{ TypeName: "research" }] });
   print({ event: "step_update", step_update: { conversation_id: "parent", state: "DONE", tool_name: "invoke_subagent",
     subagent_info: { subagents: [{ conversation_id: "child", log_uri: pathToFileURL(join(agyLogs("child"), "transcript.jsonl")).href }] } } });
+  await Bun.sleep(1100); // The editor takes its time, so the writer's earlier calls fall in an earlier second.
   agyRow("child", { type: "PLANNER_RESPONSE", tool_calls: [{ name: "send_message", args: { Message: editor, Recipient: "parent" } }] });
   agyRow("parent", { type: "SYSTEM_MESSAGE", source: "SYSTEM", content: `[Message] sender=child priority=MESSAGE_PRIORITY_HIGH content=${editor}` });
 } else {
