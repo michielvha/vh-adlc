@@ -408,7 +408,8 @@ In T1 to T9 the tests are written first and seen failing, and go into the same c
       Evidence: `bun test tests/vh-adlc/check.test.ts` passed 134 of 135; the other one asked for the new plugin version, which T12 sets. The numbers and names in the new report table were read from `internal/clean/caches.go` and `cachesize.go`.
 - [x] T11 `docs/concepts/authority.md`, `docs/get-started/installation.md`, `docs/reference/cli.md`, `docs/reference/operations.md`, `docs/user-guides/workflows.md`, `docs/user-guides/configuring-a-repository.md` - the pages for readers say the same, and the guide has work items first, `caches.yaml` and `-trimpath` with its cost; `bun test tests/vh-adlc/check.test.ts` passes (AC-15)
       Evidence: `bun test tests/vh-adlc/check.test.ts` passed for the links and pages; the version case is T12.
-- [ ] T12 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `docs/reference/compatibility.md` - the three manifests have the same new version, and the compatibility entry says what an update turns on, how to switch it off and that Codex asks to trust the hooks again (AC-15)
+- [x] T12 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `docs/reference/compatibility.md` - the three manifests have the same new version, and the compatibility entry says what an update turns on, how to switch it off and that Codex asks to trust the hooks again (AC-15)
+      Evidence: `bun test tests/vh-adlc/check.test.ts` passed with 135 tests.
 - [ ] T13 `docs/internal/evidence/automatic-cleanup/README.md` - on one Linux host a real folder goes after a chat starts, and builds run again and again while the Go cache is cleaned; the transcript, the `status` output and the times are kept (AC-01, AC-13)
 
 ## Open Questions

@@ -339,6 +339,17 @@ A command-route review now also stays pending when the repository's local Git co
 ran. An older plugin reads the reviewer from its former source again; nothing has to be converted. See the
 [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#roles).
 
+Plugin 0.77.0 turns on an [automatic cleanup](../get-started/installation.md#host-cleanup) on Linux hosts, without a setting. Once you have started or
+adopted a work item on a host, old entries of its Go build cache go once a day. In each checkout with such an item and `.vh-adlc/cleanup.yaml` on its
+default branch, the folders which that file names go every 6 hours. Nobody looks first. It counts items from an older version too, so it can start right after the update.
+
+- To switch it off, write `go: off` in `~/.config/vh-adlc/caches.yaml` on the host for the Go build cache. For folders, remove
+  `.vh-adlc/cleanup.yaml` from the repository. [Switching the hooks off](../get-started/installation.md#hooks) stops everything.
+- In Codex, trust the hooks again with `/hooks`, as after every update. Until then Codex skips them, and a host with only Codex is not cleaned.
+- `status` can show a failed cleanup with the code `usage` until the binary that belongs to this version is installed, because an older one does not know `clean --caches`.
+
+On macOS nothing is cleaned. An older plugin ignores `caches.yaml` and the saved results, so you can go back to one without a further step.
+
 Plugin 0.46.0 pins `vhco-pro/docs@5e8e154`, where a spec review is one advisory pass and the gates no longer
 need a fresh spec review once you have accepted the current text. Under that convention the spec and review
 skills follow the [criterion-verdict reviews](../specs/criterion-verdict-review.md) rules. A repository that
