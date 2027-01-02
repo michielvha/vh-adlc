@@ -2,6 +2,7 @@ import { closeSync, existsSync, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Checkout, inspect, worktrees, type Result as Ran, type Worktree } from "../branches/branches";
 import { same as lives } from "./chats";
+import { describe } from "./host";
 import { alone, items, lockReason, ownLock, readItem, removeItem, Unread, withScripts, writeItem, type Context, type Item } from "./item";
 import { branchKey, ownsBranch, ownsTree } from "./mark";
 import { save } from "./saved";
@@ -214,7 +215,7 @@ export function holding(c: Context, checkout: Checkout, item: Item): string[] {
   reasons.push(...tree.state);
   const lock = tree.locked ? locked(c, item, tree.lock) : undefined;
   if (lock) reasons.push(lock);
-  if (pids.length) reasons.push(`in use by process ${pids.join(", ")}`);
+  if (pids.length) reasons.push(`in use by ${describe(c.run, pids).join(", ")}`);
   return [...running, ...reasons.map(reason => `${tree.path}: ${reason}`)];
 }
 
