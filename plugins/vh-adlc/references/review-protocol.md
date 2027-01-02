@@ -4,7 +4,8 @@
 
 Before dispatching, read the reviewer role's route:
 `bun scripts/loop/cli.ts route --repo <dir> --operation "spec review"` for a spec review, or
-`--operation review` for an implementation review. Its JSON names the role, the route and any model. The default
+`--operation review` for an implementation review. A maintenance review follows step 5 of bounded maintenance in
+`references/lifecycle.md` instead, and only the meaning of each `status` below applies to it. Its JSON names the role, the route and any model. The default
 branch decides them, not X or the working tree ([loop-settings.md](loop-settings.md#roles)). Pass `--default-branch <branch>`,
 to `route` and to `review` alike, when a `reason` asks for it.
 
@@ -92,7 +93,8 @@ not create one.
 When the host has no independent route for a maintenance or audit review, leave `review pending` with a
 self-contained handoff. It names the requested model, source/record repositories, exact targets, record
 path/Definition, task base, scope, checks, engineering revision and the reviewer's instructions,
-`maintenance-review.md` or `audit-review.md`. Do not self-review or launch another CLI automatically. A
+`maintenance-review.md` or `audit-review.md`. Do not self-review or launch another CLI automatically.
+The one exception is a `command` route that the repository's settings name for that role. A
 separate operator can return a real independent artifact; resume by checking its identity/targets and storing its raw records before any permitted publication.
 
 ## Models

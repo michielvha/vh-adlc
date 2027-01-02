@@ -189,12 +189,33 @@ Apply the existing handoff rule to another session's claimed work.
 4. Run required verification and commit only the task's paths and record.
    Preserve unrelated index entries as well as working files. A missing required
    check leaves the task incomplete.
-5. Dispatch an independent context with `references/maintenance-review.md`,
-   the exact commit, record path, engineering-docs revision and requested scope.
-   Reuse `references/review-protocol.md` for model identity and isolation; omit
-   an override for an unrequested model. Never substitute self-review.
-6. Store its returned records verbatim in the task record. A missing reviewer
-   leaves `review pending`. Fix in-scope findings and obtain a new review of the
+5. Get an independent review of the exact commit. Never substitute self-review.
+   - When the owner named a reviewer model, or the task is paired, first run
+     `bun scripts/loop/cli.ts route --repo <dir> --operation "maintenance review"`.
+     If it answers `command`, a paired task stays `review pending`, because that
+     route reviews one commit. So does a task whose owner named another model
+     than the route's.
+   - Otherwise, and on a `host` answer, run `bun scripts/loop/cli.ts review
+     --repo <dir> --document <record path> --commit <commit> --kind maintenance
+     --outcome "<authorized outcome>" --docs-revision <source> --binary <path>
+     --plugin-pin <pin>`. It reads the `maintenance_reviewer` role from the
+     default branch, and `references/review-protocol.md` (Routes) explains
+     `--default-branch` and the values.
+   - `status: host`: dispatch an independent context with
+     `references/maintenance-review.md`, the exact commit, record path,
+     engineering-docs revision and requested scope. Reuse
+     `references/review-protocol.md` for model identity and isolation. The
+     requested model is the one the owner named, otherwise the one in the answer;
+     with neither, pass no override.
+   - `status: ready`: the configured CLI reviewed the commit. Go on with step 6.
+   - `status: pending` or `error`: start no other reviewer. Report
+     `review pending` with the `reason`.
+
+   Every pending case uses the handoff in `references/review-protocol.md`
+   (Independence).
+6. Store the returned records verbatim in the task record, after a command route
+   with the outcome's `target`, `model` and isolation `procedural`. A missing
+   reviewer leaves `review pending`. Fix in-scope findings and obtain a new review of the
    resulting commit; take scope-expanding findings to the owner.
 7. Complete locally only after required checks were observed and a current
    independent review has no open findings. Compare affected source paths and
