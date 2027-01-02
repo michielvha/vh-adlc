@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "In revision: the owner wants the AC-02 trial on another harness than Codex. Only the harness of that trial changes; waits for renewed acceptance."
+status: planned
+status_description: "Accepted by the owner on 2 January 2027; ready to build T13."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
