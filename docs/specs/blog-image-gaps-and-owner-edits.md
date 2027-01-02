@@ -313,6 +313,7 @@ None.
 | 2027-01-02 | R-3 | spec | `c4d7a6adb0bcc150c551200f2bca1dd33e253786` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-3 | spec | `56705a8d0ef035c9d3cc60264db5f1e54c972d5b` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-4 | implementation | `db5433622f5f25f22134e7e2a4fcca8813511b9c` | gpt-6.2-sol | procedural | AC-03 met; AC-01 and AC-02 not verified, because this reviewer could not run the live trials; five should-fix findings |
+| 2027-01-02 | R-3 | spec | `487b837e45cb36a3d58d6ab3833d850aa15b8e25` | n/a | n/a | accepted by owner |
 
 ### R-1
 
