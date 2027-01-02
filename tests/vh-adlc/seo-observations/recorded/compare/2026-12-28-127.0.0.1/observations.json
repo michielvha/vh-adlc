@@ -1,0 +1,20 @@
+{
+  "origins": ["{{foreign}}"],
+  "observations": [
+    {
+      "kind": "search",
+      "date": "2026-12-28T09:00:00Z",
+      "origin": "{{foreign}}",
+      "limits": "One sample from one tool. It is not a Google or Bing ranking.",
+      "query": "how to install a self-hosted config store",
+      "query_origin": "category query",
+      "tool": "WebSearch",
+      "locale": null,
+      "results": [
+        { "url": "{{foreign}}/guides/install", "host": "127.0.0.1", "title": "OBSERVATIONS_OTHER_ORIGIN_ONLY" }
+      ],
+      "site_position": 1,
+      "answer_names_brand": false
+    }
+  ]
+}

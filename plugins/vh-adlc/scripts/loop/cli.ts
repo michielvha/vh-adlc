@@ -1,6 +1,6 @@
 // Entry for the loop operations (references/loop-settings.md, references/review-protocol.md).
 //
-//   bun scripts/loop/cli.ts route   --repo <dir> --operation <op> [--continues <op>]
+//   bun scripts/loop/cli.ts route   --repo <dir> --operation <op> [--continues <op>] [--default-branch <branch>]
 //   bun scripts/loop/cli.ts context --repo <dir>
 //   bun scripts/loop/cli.ts rungs   --repo <dir> (--base <branch> | --merge <sha>) [--stage task|completion] [--allow <rung>[,<rung/subcheck>...]] [--run true]
 //                                   [--record <rung>=passed|failed:<what was observed>[;<rung>=...]]
@@ -11,28 +11,34 @@
 //   bun scripts/loop/cli.ts claim    --repo <dir> --document <doc> --feature-branch <b> --default-branch <b> --status-description <text>
 //                                    --message <text> [--owned <branch>[,<branch>...]] [--client codex|claude|antigravity] [--no-push true]
 //   bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <sha> --kind spec|implementation|maintenance
-//                                  [--outcome <authorized outcome>, for maintenance, whose --document is the record] --docs-revision <sha> --binary <path> --plugin-pin <pin> [--timeout-ms <n>]
+//                                  [--outcome <authorized outcome>, for maintenance, whose --document is the record] --docs-revision <sha> --binary <path> --plugin-pin <pin> [--default-branch <branch>] [--timeout-ms <n>]
 //   bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <sha>
 //
-// `route` prints the role and route an operation runs on. `review` runs a reviewer role's command
+// --docs-revision takes a conventions source: a bare SHA of vhco-pro/docs, or <owner>/<repo>@<sha>.
+//
+// `route` prints the role and route an operation runs on; the default branch decides a reviewer's. `review` runs a reviewer role's command
 // route and prints its outcome; for a host route it prints the route and runs nothing, because the
 // host dispatches its own reviewer. `review-scope` prints the scope of a spec review at the commit: the
 // previous spec review, the document diff since it, and whether the pass is full and why. Output is one
 // JSON object on stdout.
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } from "./settings";
 import { reviewBoundaryAvailable, runReviewRoute, unreadableRepository } from "./review-route";
 import { contextReport, loopContext, type LoopContext } from "./procedure";
-import { cacheReviewPages, docsCache } from "./pages";
-import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, type RungStage } from "./rungs";
+import { cacheReviewPages, docsCache, sourceName } from "./pages";
+import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, uncommittedPaths, type RungStage } from "./rungs";
 import { ciReport, conventionSupportsSkipPaths, deliveryVerdict, repositoryVisibility, skipMarker } from "./delivery";
-import { claim, isolation } from "./claim";
+import { claim, claimedDocument, isolation } from "./claim";
 import { mergeEligibility } from "./merge";
+import { reviewerPolicy, reviewerRole } from "./reviewer-policy";
 import { diffPaths, rangePaths } from "./git-paths";
 import { reviewScope, type ReviewScope } from "./review-scope";
-import { writeFileSync } from "node:fs";
 import { execFileSync, execSync } from "node:child_process";
+import { readGit } from "../git-read";
 
 const PLUGIN = join(import.meta.dir, "..", "..");
 
@@ -63,7 +69,7 @@ export function reviewPrompt(input: { repository: string; document: string; comm
 - Document: ${input.document}
 - Commit: ${input.commit}
 - Review kind: ${input.kind}
-- vhco-pro/docs revision: ${input.docsRevision}
+- Conventions source: ${sourceName(input.docsRevision)}
 - vh-adlc binary: ${input.binary}
 - Plugin pin: ${input.pluginPin}
 ${scopeLines(input.scope)}${input.recheck ? `- Re-check: ${input.recheck.criteria.join(", ")}, changed since ${input.recheck.since}\n` : ""}
@@ -74,6 +80,7 @@ ${context.lensText}
 Your first action is a command that reads \`${join(docsCache(input.docsRevision), "conventions", "feature-documents.md")}\`.
 The dispatcher read every page the repository routes you to in that cache just before starting you. Reply \`PAGE NOT CACHED: <page>\` only after
 your own command to read that page's exact path failed in this review; the dispatcher checks the claim.
+Read the document itself, or in a repeated review its diff, with a command that prints it.
 
 This dispatch asks for a TARGET line: after the MODEL line, give \`TARGET: ${input.commit}\` with the exact commit you
 reviewed, then the records.
@@ -147,11 +154,29 @@ function records(value: string | undefined): Map<string, { state: "passed" | "fa
   }));
 }
 
+/**
+ * Saves a finished review's records as the reviewer returned them, so `review check` compares the document
+ * with this file and not with a copy made from the document. A failed write is reported with the review,
+ * which is not lost for it.
+ */
+export function savedRecords(records: string, write = (file: string, text: string) => writeFileSync(file, text, { mode: 0o400, flag: "wx" })): { records_file: string; records_sha256: string } | { records_file_error: string } {
+  let directory: string | undefined;
+  try {
+    directory = mkdtempSync(join(tmpdir(), "vh-adlc-review-records-"));
+    const file = join(directory, "records.txt");
+    write(file, records);
+    return { records_file: file, records_sha256: createHash("sha256").update(records).digest("hex") };
+  } catch (error) {
+    if (directory) rmSync(directory, { recursive: true, force: true });
+    return { records_file_error: `the records could not be saved to a file: ${(error as Error).message}` };
+  }
+}
+
 export async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
   const options = args(rest);
   const repo = need(options, "repo");
-  // A review reads its policy from the reviewed commit; only the other commands read the working tree.
+  // A review takes its reviewer from the default branch and the rest from the reviewed commit, never from the working tree.
   if (command === "review-scope") {
     console.log(JSON.stringify(reviewScope(repo, need(options, "document"), need(options, "commit"))));
     return 0;
@@ -161,16 +186,21 @@ export async function main(argv: string[]): Promise<number> {
     const result = await mergeEligibility(repo, { base: need(options, "base"), head: need(options, "head"), className: need(options, "class"), records: records(options.record) });
     console.log(JSON.stringify(result)); return result.eligible ? 0 : 3;
   }
-  const settings = command === "review" ? (undefined as unknown as ReturnType<typeof loadLoopSettings>) : loadLoopSettings(repo);
   if (command === "route") {
     const operation = need(options, "operation") as LoopOperation;
+    // A reviewer's route is the one `review` takes, so neither reads the working tree for it.
+    const reviewer = reviewerRole(operation, options.continues as Exclude<LoopOperation, "resume"> | undefined);
+    const decided = reviewer ? reviewerPolicy(repo, options["default-branch"]) : { settings: loadLoopSettings(repo) };
+    if ("pending" in decided) { console.log(JSON.stringify({ role: reviewer, status: "pending", reason: decided.pending })); return 3; }
+    const { settings } = decided, source = "source" in decided ? { reviewer_settings: decided.source } : {};
     const boundaryAvailable = settings.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;
-    console.log(JSON.stringify(routeFor(settings, operation, {
+    console.log(JSON.stringify({ ...routeFor(settings, operation, {
       ...(options.continues ? { continues: options.continues as Exclude<LoopOperation, "resume"> } : {}),
       ...(boundaryAvailable === undefined ? {} : { boundaryAvailable }),
-    })));
+    }), ...source }));
     return 0;
   }
+  const settings = command === "review" ? (undefined as unknown as ReturnType<typeof loadLoopSettings>) : loadLoopSettings(repo);
   if (command === "context") { console.log(JSON.stringify(contextReport(settings, options["default-branch"]))); return 0; }
   if (command === "isolation") { console.log(JSON.stringify(isolation(settings, repo, { hostWorktreeTool: options["host-worktree-tool"] === "true" }))); return 0; }
   if (command === "claim") {
@@ -178,15 +208,7 @@ export async function main(argv: string[]): Promise<number> {
     const result = await claim(repo, { document, featureBranch, defaultBranch: need(options, "default-branch"), message: need(options, "message"),
       client: options.client, noPush: options["no-push"] === "true",
       ownedBranches: options.owned ? options.owned.split(",") : [],
-      edit: root => {
-        const path = join(root, document), text = readFileSync(path, "utf8");
-        const end = text.indexOf("\n---\n", 4);
-        if (!text.startsWith("---\n") || end < 0 || !/^status: planned$/m.test(text.slice(0, end))) throw Error("the document is not a planned feature document");
-        let front = text.slice(0, end).replace(/^status: planned$/m, "status: in-progress")
-          .replace(/^status_description: .*$/m, `status_description: ${JSON.stringify(description)}`);
-        front = /^branch: /m.test(front) ? front : front.replace(/^(issue: .*)$/m, `$1\nbranch: ${featureBranch}`);
-        writeFileSync(path, front + text.slice(end));
-      } });
+      edit: text => claimedDocument(text, { featureBranch, description }) });
     console.log(JSON.stringify(result)); return result.status === "claimed" ? 0 : 3;
   }
   if (command === "ci") {
@@ -219,23 +241,25 @@ export async function main(argv: string[]): Promise<number> {
     // Each --record holds one record or several joined by ";". A ";" splits only where another
     // <rung>=passed|failed: follows, so a record's own text may contain one.
     const recorded = records(options.record);
-    const results = options.run === "true" ? (await runRungs(repo, applicable)).map(({ output, ...rest }) => {
+    const results = options.run === "true" ? (await runRungs(repo, applicable, { committedOnly: stage === "completion" })).map(({ output, ...rest }) => {
       const record = recorded.get(rest.name);
       const procedure = applicable.find(rung => rung.name === rest.name)?.procedure !== undefined;
-      return { ...rest, ...(record && procedure ? record : {}), output_tail: output?.slice(-2000) };
+      return { ...rest, ...(record && procedure && !rest.off_commit ? record : {}), output_tail: output?.slice(-2000) };
     }) : [];
     // After a merge the checks must have run at that merge itself: results from any other checkout
     // (a later repair on the default branch, say) block rather than stand in for it.
     const head = execFileSync("git", ["rev-parse", "--verify", `${options.merge ?? "HEAD"}^{commit}`], { cwd: repo }).toString().trim();
     const verdict = options.run === "true" ? mayAdvance(results, { head, declared, allowances: options.allow ? options.allow.split(",") : [] })
       : { advance: !declared, lookup: declared ? "rungs" : "agents-md", blocking: applicable.map(r => r.name) };
+    // A task's checks may run before its commit, so the report names what that commit still has to hold.
+    const uncommitted = stage === "task" ? { uncommitted: uncommittedPaths(repo) } : {};
     // Every declared rung is reported; one held back for the completion stage, or whose path condition does
     // not hold, is listed as not run with that reason, and takes no part in the verdict above.
     const report = options.run === "true" ? settings.verification_rungs.map(rung => results.find(result => result.name === rung.name) ?? {
       name: rung.name, state: "not run" as const, commit: head,
       reason: deferred.includes(rung.name) ? "it runs at the completion stage only"
         : `its path condition does not hold for this feature (${rung.when === "always" ? "always" : rung.when.paths.join(", ")})` }) : [];
-    console.log(JSON.stringify({ declared, stage, range: delta.range, paths: delta.paths, applicable: applicable.map(r => r.name), deferred, results: report, ...verdict }));
+    console.log(JSON.stringify({ declared, stage, range: delta.range, paths: delta.paths, applicable: applicable.map(r => r.name), deferred, results: report, ...uncommitted, ...verdict }));
     return verdict.advance ? 0 : 3;
   }
   if (command === "review") {
@@ -243,30 +267,65 @@ export async function main(argv: string[]): Promise<number> {
     if (kind !== "spec" && kind !== "implementation" && kind !== "maintenance") throw Error("--kind must be spec, implementation or maintenance");
     const unreadable = unreadableRepository(repo);
     if (unreadable) { console.log(JSON.stringify({ status: "pending", reason: unreadable })); return 3; }
-    // The review policy is the one committed at the reviewed commit, never the working tree's.
-    const policy = loadLoopSettingsAt(repo, need(options, "commit"));
+    const operation: LoopOperation = kind === "spec" ? "spec review" : kind === "maintenance" ? "maintenance review" : "review";
+    const decided = reviewerPolicy(repo, options["default-branch"]);
+    if ("pending" in decided) { console.log(JSON.stringify({ role: reviewerRole(operation), status: "pending", reason: decided.pending })); return 3; }
+    const policy = decided.settings, source = decided.source ? { reviewer_settings: decided.source } : {};
     const boundaryAvailable = policy.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;
-    const route = routeFor(policy, kind === "spec" ? "spec review" : kind === "maintenance" ? "maintenance review" : "review",
+    const route = routeFor(policy, operation,
       boundaryAvailable === undefined ? {} : { boundaryAvailable });
-    if (route.route !== "command" || !route.argv) { console.log(JSON.stringify({ status: "host", ...route })); return 0; }
-    const document = need(options, "document"), commit = need(options, "commit");
+    // The target is settled before any answer, a host one included; its own settings have no say in the route.
+    const resolved = (name: string) => { try { return readGit(repo, "rev-parse", "--verify", "--end-of-options", `${name}^{commit}`).toString().trim(); } catch { return undefined; } };
+    const unresolved = (what: string) => { console.log(JSON.stringify({ role: route.role, status: "pending", reason: `Git could not resolve ${what} to a commit`, ...source })); return 3; };
+    const asked = need(options, "commit"), commit = resolved(asked);
+    if (!commit) return unresolved(asked);
+    if (route.route !== "command" || !route.argv) { console.log(JSON.stringify({ status: "host", ...route, ...source })); return 0; }
+    const document = need(options, "document");
     // The reviewer compares the record with what was authorized, so the caller has to say it.
     if (kind === "maintenance" && !options.outcome?.trim()) throw Error("missing --outcome");
+    let recheck: { criteria: string[]; since: string } | undefined;
+    if (kind === "implementation" && options.recheck) {
+      const base = need(options, "since"), since = resolved(base);
+      if (!since) return unresolved(`the re-check base ${base}`);
+      recheck = { criteria: options.recheck.split(",").map(id => id.trim()).filter(Boolean), since };
+    }
     // The reviewer reads every routed page from the cache and may not be able to fetch one itself.
     const pages = cacheReviewPages({ repo, commit, revision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin") });
-    if (pages.missing.length) {
-      console.log(JSON.stringify({ role: route.role, status: "pending", reason: `convention pages the reviewer reads could not be cached: ${pages.missing.join(", ")} (${pages.reason})` }));
+    if (pages.reason) {
+      const reason = pages.missing.length ? `convention pages the reviewer reads could not be cached: ${pages.missing.join(", ")} (${pages.reason})` : `the conventions source could not be confirmed: ${pages.reason}`;
+      console.log(JSON.stringify({ role: route.role, status: "pending", reason, ...source }));
       return 3;
     }
-    const prompt = kind === "maintenance" ? maintenancePrompt({ record: document, commit, outcome: options.outcome!, docsRevision: need(options, "docs-revision") }, loopContext(policy)) : reviewPrompt({ repository: kind === "spec" ? "the current directory, a read-only export of the commit" : "the current directory, a private clone of the reviewed commit",
+    const prompt = kind === "maintenance" ? maintenancePrompt({ record: document, commit, outcome: options.outcome!, docsRevision: need(options, "docs-revision") }, loopContext(loadLoopSettingsAt(repo, commit))) : reviewPrompt({ repository: kind === "spec" ? "the current directory, a read-only export of the commit" : "the current directory, a private clone of the reviewed commit",
       document, commit, kind, docsRevision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin"),
       ...(kind === "spec" ? { scope: reviewScope(repo, document, commit) } : {}),
-      ...(kind === "implementation" && options.recheck ? { recheck: { criteria: options.recheck.split(",").map(id => id.trim()).filter(Boolean), since: need(options, "since") } } : {}) }, loopContext(policy));
-    const outcome = await runReviewRoute({ repo, commit, kind, document, route: { model: route.model!, argv: route.argv, ...(route.model_attestation ? { model_attestation: route.model_attestation } : {}) }, prompt,
-      scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined,
-      convention: conventionText(need(options, "docs-revision")), pagesDir: docsCache(need(options, "docs-revision")) });
-    console.log(JSON.stringify({ role: route.role, ...outcome }));
-    return outcome.status === "ready" ? 0 : 3;
+      // What the reviewer reads and judges by is the reviewed commit's, never the working tree's.
+      recheck }, loopContext(loadLoopSettingsAt(repo, commit)));
+    const cancellation = new AbortController();
+    const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+    const cancel = (signal: typeof signals[number]) => cancellation.abort(signal);
+    const stopped = () => ({ status: "pending" as const, reason: `the review was stopped by ${cancellation.signal.reason}` });
+    for (const signal of signals) process.on(signal, cancel);
+    try {
+      let outcome = await runReviewRoute({ repo, commit, since: recheck?.since, kind, document, route: { model: route.model!, argv: route.argv, ...(route.model_attestation ? { model_attestation: route.model_attestation } : {}) }, prompt,
+        scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined,
+        convention: conventionText(need(options, "docs-revision")), pagesDir: docsCache(need(options, "docs-revision")), signal: cancellation.signal })
+        .catch(async (error: unknown) => {
+          // A terminal can interrupt Git and the controller during a synchronous snapshot.
+          await setImmediate();
+          if (!cancellation.signal.aborted) throw error;
+          return stopped();
+        });
+      // Keep cancellation details the route already reported. Otherwise deliver queued signals before reporting or saving records.
+      if (outcome.status === "ready" || !cancellation.signal.aborted) {
+        await setImmediate();
+        if (cancellation.signal.aborted) outcome = stopped();
+      }
+      console.log(JSON.stringify({ role: route.role, ...outcome, ...(outcome.status === "ready" ? savedRecords(outcome.records) : {}), ...source }));
+      return outcome.status === "ready" ? 0 : 3;
+    } finally {
+      for (const signal of signals) process.off(signal, cancel);
+    }
   }
   throw Error(`unknown command ${command ?? ""}; use route, context, rungs, ci, skip, delivery, isolation, claim, merge-eligibility, review or review-scope`);
 }

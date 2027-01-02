@@ -1,8 +1,11 @@
 package fresh
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -350,4 +353,71 @@ func TestDoubleStarCovers(t *testing.T) {
 			t.Fatalf("feature tree = %+v, want dirty with src/\\nfile.go", res.FeatureTree)
 		}
 	})
+}
+
+// TestResolveCommitNamesTheProblem covers cells that name no reviewed commit:
+// each gets its own explanation, and a Git failure is an error.
+func TestResolveCommitNamesTheProblem(t *testing.T) {
+	r := testrepo.New(t)
+	// One import of many commits: among a thousand, two share four digits.
+	var stream strings.Builder
+	for i := range 1000 {
+		fmt.Fprintf(&stream, "commit refs/heads/main\ncommitter T <t@example.com> %d +0000\ndata 0\n\n", 1767225600+i)
+	}
+	cmd := exec.Command("git", "fast-import", "--quiet")
+	cmd.Dir, cmd.Env, cmd.Stdin = r.Dir, testrepo.Env(r.Home), strings.NewReader(stream.String())
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	seen := map[string]bool{}
+	short, sha := "", ""
+	for _, c := range strings.Fields(r.Git("rev-list", "main")) {
+		if seen[c[:4]] {
+			short = c[:4]
+		}
+		seen[c[:4]], sha = true, c
+	}
+	if short == "" {
+		t.Fatal("no two commits share four digits")
+	}
+	r.Git("symbolic-ref", "HEAD", "refs/heads/files")
+	r.Write("a.txt", "a file\n")
+	r.Commit("a file")
+	r.Git("tag", "-a", "-m", "a tag", "v1")
+	tag := r.Git("rev-parse", "v1")
+	blob, tree := r.Git("rev-parse", "HEAD:a.txt"), r.Git("rev-parse", "HEAD^{tree}")
+	r.Git("symbolic-ref", "HEAD", "refs/heads/main")
+	g := gitcmd.Git{Dir: r.Dir, Env: testrepo.Env(r.Home)}
+	for id, want := range map[string]string{
+		tag: "is not a commit but a tag", tag[:12]: "is not a commit but a tag",
+		blob: "is not a commit but a blob", blob[:12]: "is not a commit but a blob", tree: "is not a commit but a tree",
+		sha: "", sha[:12]: "", "HEAD": "is not a commit ID", "": "is not a commit ID",
+		short: "is short for more than one object", "0000000": "does not exist",
+	} {
+		got, why, err := ResolveCommit(t.Context(), g, id)
+		if err != nil || want == "" && (why != "" || got != sha) || want != "" && !strings.Contains(why, want) {
+			t.Errorf("%q: sha %q, why %q, err %v; want %q", id, got, why, err, want)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, why, err := ResolveCommit(ctx, g, sha); err == nil {
+		t.Errorf("a cancelled lookup answered %q, want an error", why)
+	}
+}
+
+// TestUnreadableReviewIDIsStale covers a last row without a readable number.
+// The gate refuses it, so fresh does not call it current either.
+func TestUnreadableReviewIDIsStale(t *testing.T) {
+	f := newFixture(t, true)
+	x := f.reviewed()
+	f.review("R-bad", rules.KindSpec, x[:7])
+	f.review("R-bad", rules.KindImplementation, x[:7])
+	f.repo.Commit("record an unreadable ID")
+	res, findings := f.compute()
+	want(t, res.SpecReview, true, report.CodeReviewRowMalformed)
+	want(t, res.ImplementationReview, true, report.CodeReviewRowMalformed)
+	if len(findings) != 2 || !strings.Contains(findings[0].Message, `"R-bad"`) {
+		t.Fatalf("findings = %+v", findings)
+	}
 }

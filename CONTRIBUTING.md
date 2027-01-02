@@ -83,6 +83,11 @@ host claims in [compatibility](docs/reference/compatibility.md), and the README 
 Host support needs a recorded scenario run; passing unit tests alone does not
 establish it.
 
+CI runs on pull requests, not on branch pushes. To have a branch checked before it is ready,
+open a draft PR. CI checks the exact head commit of the PR, and does not start while the
+PR conflicts with `main`. Marking the draft ready starts no new run: the checks on its head
+commit count.
+
 Describe the change and the checks you ran in your PR. Maintainers can find the
 release process in [publishing releases](docs/internal/releasing.md).
 

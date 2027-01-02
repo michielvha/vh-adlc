@@ -5,6 +5,11 @@ The optional `.vh-adlc/loop.yaml` is data, schema_version 1, written as block YA
 `triage-settings.md`: a settings file under another suffix fails and names `.vh-adlc/loop.yaml`. With
 no settings file, every loop role keeps the host default and no binary is needed.
 
+Settings read at a commit, for a review or a merge check, come from that commit's own files. Their paths must then match
+the commit's exact letter case on every host, the settings file's own path included. A path the commit has only in
+another letter case is refused, with both spellings in the reason. This comes before the check on the suffix, so a
+leftover such as `.vh-adlc/loop.YML` is refused for its letter case.
+
 ## Terms
 
 | Term | Meaning |
@@ -32,6 +37,32 @@ no settings file, every loop role keeps the host default and no binary is needed
 
 Resume takes the route of the operation it continues.
 
+**The default branch decides who reviews.** For every reviewer role, a resumed review included, `route` and `review` read the
+route, model, `argv`, `model_attestation` and `review_scratch` from `.vh-adlc/loop.yaml` at the tip of the default branch.
+The reviewed commit and the working tree have no say, so a commit that changes these settings is reviewed by the reviewer the
+default branch already has. Without a settings file there, the host reviews. In a command-route review the instruction files,
+project procedure and lenses come from the reviewed commit. The other roles read the working tree.
+
+| The repository | Which branch decides | What it costs |
+| --- | --- | --- |
+| Has a remote named `origin` | The one origin's `HEAD` names, asked and fetched each time. `--default-branch <branch>` fills in only when origin names none; if it contradicts origin, the review stays pending. | No review without access to origin, by the host either. |
+| Has no remote of that name | The local branch `--default-branch` names, or else `main` or `master` when only one of them exists. `reviewer_settings` in the output names it. | Whoever can commit to that branch can change the reviewer. |
+| Has a reviewer only on an unmerged branch | The default branch, as always. | New reviewer settings run for the first time after their merge. |
+
+When the branch can't be determined or fetched, both commands print `status: pending` with a `reason` and exit with 3, and no
+reviewer starts. If another fetch holds the lock on the ref, they try once more after a second. Run the command again later.
+An `origin` without a URL is refused the same way. Git's own rewriting of URLs (`url.<base>.insteadOf`) applies and counts as
+trusted local configuration.
+
+**The reviewer's program, and everything it loads, must lie outside the repository.** The CLI starts in the files of the
+reviewed commit, so a script from the repository would be that commit's own version. Whoever writes the route on the default
+branch has to see to this. What `vh-adlc` guarantees is that the branch under review can't change the route.
+
+`review` catches common mistakes: it stays pending and starts nothing when `argv[0]` is a relative path with a slash, when the
+program or a whole argument leads to a file the reviewed commit holds, or when an argument contains the path of such a file as
+text. In a path with a slash the extension may be missing. So instruction text in `argv` may not name a repository file either.
+This check proves nothing: a command can reach a file in many ways that its arguments don't show.
+
 `maintenance_reviewer` is optional and takes nothing from the other roles: without an entry, maintenance reviews run on
 the host with no requested model, even when `implementation_reviewer` has a command route. On a command route the
 reviewer gets `maintenance-review.md`, the maintenance record, the commit and the authorized outcome, and runs in a
@@ -49,7 +80,7 @@ Before going back to an older plugin, remove the entry.
 | `roles.<role>.model` | Optional for `host`, passed to the host as a requested model under `review-protocol.md`. Required for `command`. |
 | `roles.<role>.argv` | `command` only: the executable, then its arguments. It must contain `{prompt}` or `{prompt_file}`, and may use `{model}` and `{export_dir}`. No other placeholder is accepted. `{prompt}` passes the whole prompt as one argument, which Linux limits to 128 KiB, and a scoped spec re-review's prompt carries the document diff, so a large revision can pass that limit. Prefer `{prompt_file}`, for example `sh -c 'f=$1; shift; exec "$@" - < "$f"' sh {prompt_file} codex exec ...` for a CLI that reads `-` from standard input. |
 | `roles.<role>.model_attestation` | Optional, `command` only: `codex-session` reads the served model from Codex's session log for the run's thread id instead of the reviewer's self-report; the `argv` must include `--json`. A missing log, no turn that names a model, several recorded models, or a mismatch leaves the review pending. The one name left out is `codex-auto-review` in the record Codex writes when its own approval helper answers. |
-| `review_scratch` | Optional list of directories inside the checkout left out of the before-and-after check: build output a shell-enabled implementation reviewer may write to, and ignored directories other sessions or tools write while a review runs, such as other worktrees, temp roots and `node_modules`. Changes there do not leave the review pending. The settings check an entry by its path alone, so it may be a symlink, such as a worktree's shared `node_modules`; under the macOS boundary the route also resolves it and leaves the review pending when it points onto a protected path. Never `.`, an absolute path, `..` or `.git`. |
+| `review_scratch` | Optional list of directories inside the checkout left out of the [before-and-after check](#what-the-check-after-a-review-covers): build output a shell-enabled implementation reviewer may write to, and ignored directories other sessions or tools write while a review runs, such as other worktrees, temp roots and `node_modules`. Changes there do not leave the review pending. The settings check an entry by its path alone, so it may be a symlink, such as a worktree's shared `node_modules`; under the macOS boundary the route also resolves it and leaves the review pending when it points onto a protected path. Never `.`, an absolute path, `..` or `.git`. |
 | `project_procedure` | Optional contained file of local rules. Every SDD operation reads it before acting. |
 | `instruction_files` | Optional contained files, such as `AGENTS.md` and `CLAUDE.md`. Every SDD operation reads them, and every spec review checks the document against them. |
 | `lenses` | Optional list of `{name, check, severity}`: a named check every spec review applies, with severity `blocking`, `should-fix` or `nit`. |
@@ -68,7 +99,13 @@ Before going back to an older plugin, remove the entry.
 
 Before merge the feature delta is the branch against its merge base with the default branch, plus every
 uncommitted change; after merge it is the merge commit against its first parent. Every applicable rung
-must pass at the commit being pushed or delivered; a result recorded at another commit does not count. The
+must pass at the commit being pushed or delivered; a result recorded at another commit does not count. At
+the completion stage, a staged, unstaged or untracked file that Git does not ignore leaves every rung not run,
+recorded procedures included, and no allowance applies. A command that leaves such a file behind or moves
+`HEAD` blocks too, and the rungs after it do not run. Commit or undo only what the feature or its checks changed;
+when any of it is other work, leave it alone and run the stage in a clean worktree at the same commit. Send a
+report that a check generates outside the checkout or to an ignored path, or every run is stopped by it. The task stage still runs
+and lists such files under `uncommitted`; the task's commit must hold them. The
 one exemption is ship's completion commit: ship runs the completion stage just before its Gate step, and
 pushes the completion commit that follows without a second run when that commit changes only the feature
 document and the push happens in the same ship run. A retried or resumed push runs the completion stage
@@ -121,8 +158,29 @@ every merge keeps needing separate owner approval.
 | `contract_verified_merge.classes[].rungs` | At least one declared verification rung. Each must pass at the exact PR head, whatever its path condition says; no allowance applies. |
 | `contract_verified_merge.owner_gated_paths` | Optional globs that always need the owner, even inside a class: security-sensitive code, a CI system outside `.github/workflows/`, release configuration. |
 
-Gate paths need the owner whatever the settings say: `.vh-adlc/**`, `.github/workflows/**`, every
-`AGENTS.md` and `CLAUDE.md`, the project procedure and every instruction file.
+Gate paths need the owner whatever the settings say:
+
+- `.vh-adlc/**`, the project procedure and every declared instruction file;
+- agent instructions: every `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md` and `GEMINI.md`, and
+  `.github/copilot-instructions.md`;
+- `workflows`, `instructions`, `agents`, `prompts`, `skills` and `hooks` under `.github`;
+- agent configuration in any directory: `.claude`, `.codex`, `.cursor`, `.gemini` and `.agents`, and `.mcp.json`;
+- Git hooks in any `.githooks` or `.husky` directory, every `.gitattributes`, and `.gitmodules`;
+- `CODEOWNERS` in the root, `.github` or `docs`.
+
+These and `owner_gated_paths` match in any letter case. In `owner_gated_paths` a leading `./` or `/` is ignored, and a
+trailing `/` covers everything below; without it, `deploy` names only that path.
+
+Every symlink and submodule the PR adds, changes, moves or removes needs the owner, wherever it is and whatever takes its
+place, because it decides which files answer to the paths below it. So a submodule update waits for the owner, a bot's
+included, and so does a harmless link. The links and submodules a PR leaves alone cost nothing.
+
+One change is not seen: a PR that adds or changes files where an existing link points, or below it. Such a file counts
+under its own path only, so add that path to `owner_gated_paths` when the link leads there from a protected one.
+
+The check needs the full history: a shallow clone, or one with grafts, is refused.
+
+`scripts/loop/gate-paths.ts` holds the list. Declare anything else that needs the owner in `owner_gated_paths`.
 
 ```yaml
 contract_verified_merge:
@@ -165,7 +223,13 @@ it), or reject.
 `bun scripts/loop/cli.ts claim` claims a planned feature from any worktree at the freshly fetched
 default-branch tip with no tracked change, whether `HEAD` is detached, on the default branch or on a
 branch this session created or was handed (`--owned`). It refuses an unrelated branch, a stale tip or a
-stray change before writing anything; the fetch may move only remote-tracking refs. It pushes the claim
+stray change before writing anything; the fetch may move only remote-tracking refs. Before
+it reserves or writes anything, it refuses a branch name that is invalid or that exists on `origin` or locally,
+also as a parent or child of another branch and in other letter case. It refuses a document that is not `planned`
+or names another branch. It sets `status`, `status_description` and `branch`, and only where each stands at most
+once, on one line, as a plain or quoted value without a comment; for any other form it names the line. It does not
+judge the rest of the document: run `vh-adlc gate in-progress <doc>` first. A document that changes during the
+claim is left alone and the claim is refused. It pushes the claim
 with `git push origin HEAD:<default branch>` and then creates the feature branch in that worktree. A
 rejected push keeps the local claim commit, creates no feature branch and reports the claim pending.
 `bun scripts/loop/cli.ts isolation --host-worktree-tool true|false` says whether to continue, to ask the
@@ -215,8 +279,8 @@ developer_instructions="Inspect the repository with shell commands before you an
 ```
 
 In the `argv` it also covers a prompt written by hand and run with the same arguments. With
-`model_attestation: codex-session`, the route leaves a review pending when no command the reviewer ran
-returned output.
+`model_attestation: codex-session`, the route leaves a review pending unless one of the reviewer's successful commands returned
+text of the document (`references/review-protocol.md`, Routes).
 
 The route's boundary limits different things on each host, and the network on neither, whichever of the three reviewer
 roles it runs. Network limits come from the CLI's own arguments. The sandbox Codex needs therefore differs per host:
@@ -280,6 +344,21 @@ Feature reservations use the adopted remote's committed `.vh-adlc/work-ownership
 independent of local loop overrides or a stale feature checkout. See
 [reservation adoption](authority.md#reservation-adoption) before enabling them.
 
+## What the check after a review covers
+
+A command route compares the owning worktree before and after the review. A difference leaves the review pending, stores
+nothing and is named in the `reason`. The check reports a change; it does not prevent or undo one, and it can't tell who made it.
+
+| Entry | Compared | Left out |
+| --- | --- | --- |
+| `head`, `head_ref`, `refs`, `index`, `status`, `ignored`, `contents` | The worktree's files, index, `HEAD` and branch | `review_scratch`; other branches, tags, stashes and worktrees |
+| `configuration` | The values of the local and worktree Git configuration, included files counted, `info/exclude` and `info/attributes` | `branch.*`, which another session's push or new branch writes; comments; the user's and the system's configuration |
+| `hooks` | Names, modes and contents in the hooks directory in effect for the worktree, which `core.hooksPath` can name | Other hooks directories; files a hook calls elsewhere |
+
+`configuration` and `hooks` need plugin 0.73.0. They are compared first, and a difference there is reported alone. A
+configuration that Git can no longer read counts as changed. No configured value is printed. A review on the host has no such check. The
+private clone of an implementation review is compared too, with all its refs but without these two entries, because it is thrown away.
+
 ## Instruction freshness
 
 A checkout behind the default branch holds old copies of the repository's rules, and nothing in the
@@ -339,7 +418,7 @@ roles:
 
 The file serves every repository on the machine, so an entry for a role that this repository routes
 to the host is ignored. One naming a model or arguments is refused.
-The model, the arguments and the role mapping always come from the committed file. When
+The model, the arguments and the role mapping of a reviewer always come from the default branch ([Roles](#roles)). When
 `fallback_to_host_without_boundary` is `true` and the host has neither a Linux PID namespace with its own `/proc` nor a
 macOS `sandbox-exec` write boundary, `cli.ts route` and `cli.ts review` return `route: host` with
 `fallback: no-process-boundary` instead of leaving the command-route review pending; on hosts that

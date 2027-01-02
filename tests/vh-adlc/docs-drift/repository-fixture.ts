@@ -7,8 +7,9 @@ export function put(repo: string, path: string, content: string): void {
   writeFileSync(join(repo, path), content);
 }
 
+/** Runs Git without its automatic maintenance and file system monitor, which work under .git after the command returned. */
 export function git(repo: string, ...args: string[]): string {
-  const run = Bun.spawnSync(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe" });
+  const run = Bun.spawnSync(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "maintenance.auto=false", "-c", "core.fsmonitor=false", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe" });
   if (run.exitCode !== 0) throw new Error(run.stderr.toString());
   return run.stdout.toString().trim();
 }

@@ -6,7 +6,11 @@ import (
 	"flag"
 	"io"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/michielvha/vh-adlc/internal/report"
+	"github.com/michielvha/vh-adlc/internal/testrepo"
 )
 
 func TestVersion(t *testing.T) {
@@ -17,6 +21,21 @@ func TestVersion(t *testing.T) {
 	}
 	if got, want := out.String(), "vh-adlc dev\n"; got != want {
 		t.Fatalf("output = %q, want %q", got, want)
+	}
+}
+
+func TestCockpitHelpInCoreBinary(t *testing.T) {
+	var out bytes.Buffer
+	if code := run(t.Context(), []string{"cockpit", "--help"}, &out); code != 0 {
+		t.Fatalf("cockpit --help exited %d: %s", code, out.String())
+	}
+	for _, line := range []string{
+		"Session Cockpit", "codex://threads/", "read-only", "--events-dir",
+		"Observe", "Keep warm", "Compact when idle", "/compact",
+	} {
+		if !bytes.Contains(out.Bytes(), []byte(line)) {
+			t.Errorf("cockpit help is missing %q", line)
+		}
 	}
 }
 
@@ -98,4 +117,57 @@ func newTestFlagSet() (fs *flag.FlagSet, review, returned *string) {
 	fs = flag.NewFlagSet("test", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	return fs, fs.String("review", "", ""), fs.String("returned", "", "")
+}
+
+// TestRefusedLines runs the built binary on one refused line in each section
+// that the gates read. With the page that names lines_known, lint and gate each
+// give exactly one finding for it; with the older page the gate passes.
+func TestRefusedLines(t *testing.T) {
+	docs, revisions := testrepo.DocsRepo(t,
+		map[string]string{"conventions/feature-documents.md": testrepo.StandardStrict()},
+		map[string]string{"conventions/feature-documents.md": testrepo.Standard()},
+	)
+	const criterion, task = "- [ ] AC-02: The second end state.\n", "      AC-02)\n"
+	for line, tt := range map[string]struct {
+		anchor  string
+		oldLint report.Result
+	}{
+		"- [ ] AC-3: One digit.": {criterion, report.Pass},
+		"- [ ] T3: A colon.":     {task, report.Pass},
+		"### Q1 - Which?":        {"## Open Questions\n\nNone.\n\n", report.Pass},
+		"| 2026-01-01 | R-2 | Spec | `0123abc` | fable | procedural | A misspelled kind. |": {"| n/a | n/a | accepted by owner |\n", report.Fail},
+		"| 2026-01-01 | R-1 | spec | `0123abc` | fable | procedural | A row cut off. |":     {"| n/a | n/a | accepted by owner |\n\n", report.Fail},
+	} {
+		t.Run(line, func(t *testing.T) {
+			// A line outside the Review Log is there before the acceptance.
+			text := testrepo.File("docs/conforming.md")
+			f := testrepo.Planned(t, strings.Replace(text, tt.anchor, tt.anchor+line+"\n", 1))
+			if !strings.Contains(text, tt.anchor) {
+				f.Edit(tt.anchor, tt.anchor+line+"\n")
+			}
+			f.Text = strings.TrimSuffix(f.Text, "\n")
+			at := slices.Index(strings.Split(f.Text, "\n"), line) + 1
+			run := func(revision string, want report.Result, command ...string) []report.Finding {
+				t.Helper()
+				out := runBinary(t, t.TempDir(), cmdline([]string{"--repo", f.Dir, "--plugin-pin", revision, "--docs-source", docs}, append(command, testrepo.FeaturePath)...)...)
+				var got struct {
+					Result   report.Result    `json:"result"`
+					Findings []report.Finding `json:"findings"`
+				}
+				if err := json.Unmarshal(out.stdout, &got); err != nil {
+					t.Fatalf("%v: %s", err, out.stdout)
+				}
+				if got.Result != want || out.exit != documentedExit[want] {
+					t.Fatalf("%v at %s: %s, exit %d; want %s: %s", command, revision[:7], got.Result, out.exit, want, out.stdout)
+				}
+				return got.Findings
+			}
+			for _, command := range [][]string{{"lint"}, {"gate", "planned"}} {
+				if got := run(revisions[0], report.Fail, command...); len(got) != 1 || got[0].Code != "lines_known" || got[0].Line != at {
+					t.Errorf("%v: findings = %+v, want one for line %d", command, got, at)
+				}
+			}
+			run(revisions[1], tt.oldLint, "lint")
+		})
+	}
 }

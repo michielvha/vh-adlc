@@ -4,9 +4,10 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { codexSession, runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
+import { pathToFileURL } from "node:url";
+import { codexSession, prepareReviewClone, runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
 import { pidNamespaceAvailable, seatbeltAvailable } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
-import { pagesStub } from "./pages-stub";
+import { pagesStub, pathWithYamlReader } from "./pages-stub";
 
 const made: string[] = [];
 
@@ -48,6 +49,7 @@ function repository(extra: (root: string) => void = () => {}) {
   };
   for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text); }
   git(root, "init", "-q", "-b", "main"); git(root, "config", "user.name", "t"); git(root, "config", "user.email", "t@example.invalid");
+  git(root, "config", "maintenance.auto", "false");
   extra(root);
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "fixture");
@@ -78,6 +80,47 @@ test("ignored-content exclusion is opt-in and preserves the lifecycle snapshot d
   writeFileSync(join(root, "build/cache.txt"), "Generated cache\n");
   expect(snapshot(root, [], "owning")).not.toEqual(ordinary);
   expect(snapshot(root, [], "owning", { ignored: "exclude" })).toEqual(excluded);
+});
+
+test.each(["sha1", "sha256"])("the private %s clone checks out the requested commit without copying the maintenance lock", objectFormat => {
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-clone-")));
+  made.push(parent);
+  const root = join(parent, "source"), clone = join(parent, "clone");
+  git(parent, "init", "-q", "-b", "main", `--object-format=${objectFormat}`, root);
+  git(root, "config", "maintenance.auto", "false");
+  git(root, "commit", "-qm", "base", "--allow-empty");
+  const base = git(root, "rev-parse", "HEAD");
+  git(root, "checkout", "-q", "--detach", base);
+  git(root, "commit", "-qm", "detached review target", "--allow-empty");
+  const target = git(root, "rev-parse", "HEAD");
+  git(root, "checkout", "-q", "main");
+  const lock = join(".git", "objects", "maintenance.lock");
+  writeFileSync(join(root, lock), "");
+
+  expect(prepareReviewClone(root, clone, target)).toBeUndefined();
+  expect(git(clone, "rev-parse", "HEAD")).toBe(target);
+  expect(git(clone, "rev-parse", "origin/main")).toBe(base);
+  expect(existsSync(join(clone, lock))).toBe(false);
+});
+
+test("the private clone can check out a partial clone with a missing historical blob", () => {
+  const { root: upstream } = repository();
+  const path = "src/app.txt";
+  const oldBlob = git(upstream, "rev-parse", `HEAD:${path}`);
+  git(upstream, "config", "uploadpack.allowFilter", "true");
+  writeFileSync(join(upstream, path), "new contents\n");
+  git(upstream, "commit", "-qam", "replace the old blob");
+  const parent = dirname(upstream);
+  const source = `${upstream}-partial`, clone = `${upstream}-private`;
+  made.push(source, clone);
+  git(parent, "clone", "-q", "--filter=blob:none", pathToFileURL(upstream).href, source);
+  expect(git(source, "rev-list", "--objects", "--missing=print", "HEAD")).toContain(`?${oldBlob}`);
+  const commit = git(source, "rev-parse", "HEAD");
+
+  expect(prepareReviewClone(source, clone, commit)).toBeUndefined();
+  expect(git(clone, "rev-parse", "HEAD")).toBe(commit);
+  expect(readFileSync(join(clone, path), "utf8")).toBe("new contents\n");
+  expect(git(source, "rev-list", "--objects", "--missing=print", "HEAD")).toContain(`?${oldBlob}`);
 });
 
 async function review(root: string, commit: string, script: string, options: { kind?: "spec" | "implementation" | "maintenance"; scratch?: string[]; timeoutMs?: number; model?: string; pagesDir?: string } = {}): Promise<ReviewOutcome> {
@@ -259,6 +302,22 @@ describe("reviewer processes", () => {
       cleanup: async () => ({ confirmed: false, survivors: [4242] }) });
     pending(outcome, "cleanup");
   });
+
+  routed("cancellation during cleanup discards a successful reply and names surviving reviewers", async () => {
+    const { root, commit } = repository();
+    const cancellation = new AbortController();
+    const request = { repo: root, commit, kind: "implementation" as const, document: "docs/specs/feature.md",
+      route: { model: "gpt-6.1-sol", argv: [stub("", ok(commit)), "{prompt_file}"] }, prompt: "p", timeoutMs: 5_000,
+      signal: cancellation.signal,
+      cleanup: async () => {
+        cancellation.abort("SIGTERM");
+        return { confirmed: false, survivors: [4242] };
+      } };
+    const outcome = await runReviewRoute(request);
+    pending(outcome, "SIGTERM");
+    pending(outcome, "4242");
+    expect(outcome).not.toHaveProperty("reply");
+  });
 });
 
 describe("file-only spec reviews read the committed export", () => {
@@ -286,9 +345,9 @@ describe("file-only spec reviews read the committed export", () => {
 });
 
 describe("model attestation through the Codex session log", () => {
-  const command = (type: "item.started" | "item.completed", output: string) => JSON.stringify({ type, item: { id: "c", type: "command_execution",
-    command: "cat AGENTS.md", aggregated_output: output, exit_code: type === "item.started" ? null : 0, status: type === "item.started" ? "in_progress" : "completed" } });
-  const READ = [command("item.started", ""), command("item.completed", "committed instructions")];
+  const command = (type: "item.started" | "item.completed", output: string, text = "sed -n 1,200p docs/specs/feature.md", exit = 0) => JSON.stringify({ type, item: { id: "c", type: "command_execution",
+    command: text, aggregated_output: output, exit_code: type === "item.started" ? null : exit, status: type === "item.started" ? "in_progress" : "completed" } });
+  const READ = [command("item.started", ""), command("item.completed", "# Feature\n")];
   /**
    * A Codex-style stub: prints a JSON stream with a thread id, the reviewer's commands and the reply as the final
    * agent message, and writes a session log.
@@ -335,10 +394,36 @@ printf '%s\\n' '{"type":"turn.completed"}'
     expect(result.error).toContain("no single Codex session log");
   });
 
-  test("only text a completed command returned counts as reading", () => {
-    const read = (output: unknown) => codexSession(JSON.stringify({ type: "item.completed", item: { type: "command_execution", aggregated_output: output } }), homeDir()).read;
-    for (const output of [undefined, null, "", 1, true, {}, ["text"]]) expect([output, read(output)]).toEqual([output, false]);
-    expect(read("text")).toBe(true);
+  // Reading shows in what the commands returned: one line of the document as committed, 40 characters or longer.
+  const LINE = "| AC-01 | A row of the reviewed document's own table |", LONG = ["# Feature", "", LINE, "short", "  An indented line of exactly 40 characters"].join("\n") + "\n";
+  const reads = (outputs: { output?: unknown; exit?: unknown; command?: unknown }[], text: string | undefined = LONG) => codexSession(outputs.map(({ output, exit = 0, command: run = "cat docs/specs/feature.md" }) =>
+    JSON.stringify({ type: "item.completed", item: { type: "command_execution", command: run, exit_code: exit, aggregated_output: output } })).join("\n"), homeDir(), undefined, text).read;
+
+  test("only text a successful command returned counts as reading", () => {
+    for (const output of [undefined, null, "", 1, true, {}, ["text"], [LINE], "text"]) expect([output, reads([{ output }])]).toEqual([output, false]);
+    for (const exit of [1, null, "0"]) expect([exit, reads([{ output: LONG, exit }])]).toEqual([exit, false]);
+    expect(reads([{ output: LONG }])).toBe(true);
+  });
+
+  test("any way of printing text of the document counts, a diff or a part included", () => {
+    const numbered = LONG.split("\n").map((text, i) => `${String(i + 1).padStart(6)}\t${text}`).join("\n");
+    for (const [command, output] of [["cd docs && cat feat*.md", LONG], ["sh reader.sh", LONG], ["nl -ba 'docs/owner'\\''s feature.md'", numbered], [undefined, LONG],
+      ["cat docs/specs/feature.md", LONG.replaceAll("\n", "\r\n")], ["git diff HEAD~1 -- docs/specs/feature.md", `@@ -3 +3 @@\n-| AC-01 | old |\n+${LINE}\n`], ["git diff HEAD~1", `@@ -1,3 +1,4 @@\n ${LINE}\n+short\n`],
+      ["sed -n 3p docs/specs/feature.md", LINE], ["head -c 90 docs/specs/feature.md", `${LINE}\n... 900 tokens truncated ...`], ["tail -1 docs/specs/feature.md", "  An indented line of exactly 40 characters"]])
+      expect([command, reads([{ command, output }])]).toEqual([command, true]);
+  });
+
+  test("a failed command, a listing, a short or cut line and another document do not count", () => {
+    for (const [command, output] of [["cat examples/feature.md", "# Feature\n\nAnother document with a long line of its own text.\nshort\n"], ["pwd", "/work/docs/specs/feature.md"], ["ls docs/specs", "feature.md\n"],
+      ["head -1 docs/specs/feature.md", "# Feature\n"], ["head -c 40 docs/specs/feature.md", LINE.slice(0, 39)], ["git diff HEAD~1", `-${LINE.replace("A row", "The old row")}\n`]])
+      expect([command, reads([{ command, output }])]).toEqual([command, false]);
+    expect(reads([{ command: "cat /nope/feature-documents.md", output: "No such file or directory", exit: 1 }])).toBe(false);
+  });
+
+  test("a document without a line of 40 characters counts by any line that is not blank", () => {
+    expect(reads([{ output: "short\n" }], "# Small\n\nshort\n")).toBe(true);
+    expect(reads([{ output: "\n\n" }], "# Small\n\nshort\n")).toBe(false);
+    expect(reads([{ output: "text" }], "")).toBe(false);
   });
 
   // A FIFO would block a plain read for good, so this test also ends only when the log is never waited on.
@@ -357,7 +442,7 @@ printf '%s\\n' '{"type":"turn.completed"}'
   // Each reply below also fails every later check, so losing or reordering a check changes the reason.
   for (const [name, model, commands, body, expected] of [
     ["the served model, before anything else", "gpt-5.3-codex", [], "PAGE NOT CACHED: README.md", "model attestation found gpt-5.3-codex"],
-    ["whether the reviewer read anything, before its reply", "gpt-6.1-sol", [], "PAGE NOT CACHED: README.md", "read nothing"],
+    ["whether the reviewer read anything, before its reply", "gpt-6.1-sol", [], "PAGE NOT CACHED: README.md", "could not verify that the reviewer read"],
     ["the reply, once the model and the reading are settled", "gpt-6.1-sol", READ, "PAGE NOT CACHED: README.md", "page not cached: README.md"],
   ] as const)
     routed(`the route checks ${name}`, async () => {
@@ -483,11 +568,26 @@ printf '%s\\n' '{"type":"turn.completed"}'
     ["ran no command", []],
     ["started a command that never completed", [command("item.started", "")]],
     ["got no output from any command", [command("item.started", ""), command("item.completed", "")]],
+    ["only failed to open a page", [command("item.completed", "No such file or directory", "cat /nope/feature-documents.md", 1)]],
+    ["read another file of the same name", [command("item.completed", "# Another feature", "cat examples/feature.md")]],
+    ["never opened the document", [command("item.completed", "committed instructions", "cat AGENTS.md")]],
   ] as const) for (const body of ["NO FINDINGS", "PAGE NOT CACHED: conventions/feature-documents.md"])
     routed(`a Codex reviewer that ${name} leaves "${body}" pending`, async () => {
       const { root, commit } = repository(), home = homeDir();
       const script = codex(`MODEL: unknown\nTARGET: ${commit}\n\n${body}`, "gpt-6.1-sol", home, true, [...commands]);
-      pending(await attested(root, commit, script, home), "read nothing");
+      pending(await attested(root, commit, script, home), "could not verify that the reviewer read docs/specs/feature.md");
+    });
+
+  for (const [document, why] of [["docs/specs/absent.md", "does not exist at"], ["docs/specs/empty.md", "holds no text at"]] as const)
+    routed(`${document} leaves the review pending before the reviewer starts, because it ${why} the commit`, async () => {
+      const { root, commit } = repository(dir => writeFileSync(join(dir, "docs/specs/empty.md"), " \n\n")), home = homeDir(), started = join(home, "started");
+      const script = join(home, "codex.sh");
+      writeFileSync(script, `#!/bin/bash\ntouch ${started}\n`);
+      chmodSync(script, 0o700);
+      pending(await runReviewRoute({ repo: root, commit, kind: "implementation", document,
+        route: { model: "gpt-6.1-sol", argv: [script, "--json", "{prompt}"], model_attestation: "codex-session" },
+        prompt: "p", scratch: [], timeoutMs: 10_000, env: { HOME: home } }), `${document} ${why} ${commit}`);
+      expect(existsSync(started)).toBe(false);
     });
 });
 
@@ -540,11 +640,92 @@ describe("review policy comes from the reviewed commit", () => {
     const { root, commit } = repository(dir => { mkdirSync(join(dir, ".vh-adlc")); writeFileSync(join(dir, ".vh-adlc/loop.yaml"), committed); });
     writeFileSync(join(root, ".vh-adlc/loop.yaml"), `schema_version: 1\nroles:\n  spec_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stubScript}, "{model}", "{prompt}"]\n`);
     const cli = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts"), pages = pagesStub();
+    made.push(pages.dir);
     const run = Bun.spawnSync([process.execPath, cli, "review", "--repo", root, "--document", "docs/specs/feature.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def"], { stdout: "pipe", stderr: "pipe", timeout: 60_000,
-      env: { ...process.env, XDG_CONFIG_HOME: join(stubDir, "no-override"), ...pages.env } });
+      env: { ...process.env, XDG_CONFIG_HOME: join(stubDir, "no-override"), ...pages.env, PATH: pathWithYamlReader() } });
     const outcome = JSON.parse(run.stdout.toString() || "{}");
-    expect(outcome).toMatchObject({ status: "ready", records: "NO FINDINGS\n" });
+    if (outcome.records_file) made.push(dirname(outcome.records_file));
+    expect({ code: run.exitCode, outcome }, run.stderr.toString()).toMatchObject({ code: 0, outcome: { status: "ready", records: "NO FINDINGS\n" } });
+  });
+});
+
+describe("the owning repository's Git configuration and hooks", () => {
+  const SECRET = "configured-value-that-stays-out-of-the-output";
+  /** A repository with an included configuration file and a hook, and a worktree linked to it. `hooksPath` is where its hooks are. */
+  function linked(hooksPath?: string) {
+    const { root, commit } = repository(), outside = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-linked-")));
+    made.push(outside);
+    const included = join(outside, "included"), worktree = join(outside, "worktree");
+    writeFileSync(included, "[example]\n\tvalue = before\n\tflag\n");
+    git(root, "config", "include.path", included);
+    git(root, "worktree", "add", "-q", "--detach", worktree, commit);
+    if (hooksPath) git(root, "config", "core.hooksPath", hooksPath);
+    const hooks = hooksPath ? join(worktree, hooksPath) : join(root, ".git/hooks");
+    mkdirSync(hooks, { recursive: true }); writeFileSync(join(hooks, "kept"), "#!/bin/sh\n"); chmodSync(join(hooks, "kept"), 0o600);
+    // Hooks of a worktree are files in it: ignored here, so that only the new comparison can name them.
+    return { root, commit, included, worktree, hooks };
+  }
+  type Linked = ReturnType<typeof linked>;
+  /** Runs a review in the worktree and calls `meanwhile` outside its process boundary while the reviewer waits. */
+  async function during(at: Linked, meanwhile: () => void, kind: "spec" | "implementation", scratch: string[] = []) {
+    const signals = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-signals-")));
+    made.push(signals);
+    const running = review(at.worktree, at.commit, stub(`touch ${signals}/started; for _ in $(seq 400); do [ -e ${signals}/done ] && break; sleep 0.02; done`, ok(at.commit)), { kind, scratch });
+    while (!existsSync(join(signals, "started"))) await Bun.sleep(10);
+    try { meanwhile(); } finally { writeFileSync(join(signals, "done"), ""); }
+    return running;
+  }
+  const hookChanges: [string, (at: Linked) => void][] = [
+    ["a hook's content", at => writeFileSync(join(at.hooks, "kept"), "#!/bin/sh\nexit 0\n")],
+    ["a hook's mode", at => chmodSync(join(at.hooks, "kept"), 0o700)],
+    ["a new hook", at => writeFileSync(join(at.hooks, "pre-commit"), "#!/bin/sh\n")],
+    ["a removed hook", at => rmSync(join(at.hooks, "kept"))],
+  ];
+  const changes: [string, string, string | undefined, (at: Linked) => void][] = [
+    ["a configuration value", "configuration", undefined, at => git(at.root, "config", "example.other", SECRET)],
+    ["a value in an included file", "configuration", undefined, at => writeFileSync(at.included, `[example]\n\tvalue = ${SECRET}\n`)],
+    // Git reads a key without a value as true, and one with an empty value as false.
+    ["a key that gets an empty value", "configuration", undefined, at => writeFileSync(at.included, "[example]\n\tvalue = before\n\tflag =\n")],
+    ["a value for this worktree alone", "configuration", undefined, at => { git(at.root, "config", "extensions.worktreeConfig", "true"); git(at.worktree, "config", "--worktree", "example.other", SECRET); }],
+    ["core.hooksPath", "configuration", undefined, at => git(at.root, "config", "core.hooksPath", `/${SECRET}`)],
+    // After these Git refuses the worktree or can no longer read its configuration.
+    ["core.bare in the main worktree", "configuration", undefined, at => git(at.root, "config", "core.bare", "true")],
+    ["core.worktree in the main worktree", "configuration", undefined, at => git(at.root, "config", "core.worktree", `/${SECRET}`)],
+    ["core.bare for this worktree alone", "configuration", undefined, at => { git(at.root, "config", "extensions.worktreeConfig", "true"); git(at.worktree, "config", "--worktree", "core.bare", "true"); }],
+    ["a value Git refuses", "configuration", undefined, at => git(at.root, "config", "core.ignorecase", "maybe")],
+    ["an included file, which breaks it", "configuration", undefined, at => writeFileSync(at.included, `[broken ${SECRET}`)],
+    ["the repository's attributes file", "configuration", undefined, at => { mkdirSync(join(at.root, ".git/info"), { recursive: true }); writeFileSync(join(at.root, ".git/info/attributes"), `* merge=${SECRET}\n`); }],
+    ["the repository's exclude file", "configuration", undefined, at => { mkdirSync(join(at.root, ".git/info"), { recursive: true }); writeFileSync(join(at.root, ".git/info/exclude"), `${SECRET}\n`); }],
+    ...hookChanges.map(([name, change]): typeof changes[number] => [name, "hooks", undefined, change]),
+    ...hookChanges.map(([name, change]): typeof changes[number] => [`${name} under a relative core.hooksPath`, "hooks", "build/hooks", change]),
+    ["what a hook's symlink leads to", "hooks", undefined, at => writeFileSync(at.included + "-hook", "#!/bin/sh\nexit 0\n")],
+  ];
+  routed.each(changes)("a change to %s leaves the review pending and names %s", async (name, entry, hooksPath, change) => {
+    for (const kind of ["spec", "implementation"] as const) {
+      const at = linked(hooksPath);
+      if (name.includes("in the main worktree")) at.worktree = at.root;
+      if (name.includes("symlink")) { writeFileSync(`${at.included}-hook`, "#!/bin/sh\n"); symlinkSync(`${at.included}-hook`, join(at.hooks, "linked")); }
+      // `build` is scratch, so the worktree's own comparison leaves the hooks there out.
+      const outcome = await during(at, () => change(at), kind, ["build"]);
+      // Another hooks directory can hold other hooks, so that change may name both.
+      expect(outcome).toMatchObject({ status: "pending", reason: expect.stringMatching(new RegExp(`^the reviewer changed the owning worktree: ${entry}${name === "core.hooksPath" ? "(, hooks)?" : ""}$`)) });
+      expect(outcome).not.toHaveProperty("records");
+      expect(JSON.stringify(outcome)).not.toContain(SECRET);
+    }
+  });
+
+  routed.each(["spec", "implementation"] as const)("another session's branch, tag, push and comment during a %s review do not", async kind => {
+    const at = linked(), remote = join(dirname(at.worktree), "remote.git"), sibling = join(dirname(at.worktree), "sibling");
+    git(at.root, "init", "-q", "--bare", remote); git(at.root, "remote", "add", "origin", remote);
+    git(at.root, "worktree", "add", "-q", "--detach", sibling, at.commit);
+    const outcome = await during(at, () => {
+      git(sibling, "switch", "-q", "-c", "feat/other"); git(sibling, "tag", "t1"); git(sibling, "push", "-q", "-u", "origin", "feat/other");
+      git(sibling, "config", "branch.feat/other.description", "text");
+      writeFileSync(at.included, `# a comment\n${readFileSync(at.included, "utf8")}`);
+    }, kind);
+    expect(git(at.root, "config", "branch.feat/other.merge")).toBe("refs/heads/feat/other");
+    expect(outcome.status).toBe("ready");
   });
 });
 

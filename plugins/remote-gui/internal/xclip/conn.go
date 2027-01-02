@@ -298,6 +298,10 @@ func (c *conn) send(req []byte) error {
 }
 
 func (c *conn) await(ctx context.Context, seq uint16, waiter chan packet) (packet, error) {
+	if ctx.Err() != nil {
+		c.forget(seq)
+		return nil, ErrTimeout
+	}
 	select {
 	case p := <-waiter:
 		if p[0] == 0 {

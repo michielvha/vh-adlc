@@ -24,6 +24,15 @@ func standardRules(t *testing.T) *rules.Rules {
 	return r
 }
 
+func strictRules(t *testing.T) *rules.Rules {
+	t.Helper()
+	r, err := rules.Parse([]byte(testrepo.StandardStrict()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
 func conforming() string { return testrepo.File("docs/conforming.md") }
 
 func edit(t *testing.T, s, from, to string) string {
@@ -91,6 +100,9 @@ func TestShape(t *testing.T) {
 		{"unknown status", edit(t, c, "status: draft", "status: dreaming"), report.CodeStatusUnknown},
 		{"missing section", edit(t, c, "## Open Questions\n\nNone.\n", ""), report.CodeSectionMissing},
 		{"section order", edit(t, edit(t, c, "## Context\n\nWhy the fixture exists.\n\n", ""), "## Design\n", "## Design\n\n## Context\n\nWhy.\n"), report.CodeSectionOrder},
+		{"repeated section", edit(t, c, "## Tasks\n", "## Scope\n\nAlso billing.\n\n## Tasks\n"), report.CodeSectionOrder},
+		{"repeated section in another case", edit(t, c, "## Tasks\n", "## scope ##\n\nAlso billing.\n\n## Tasks\n"), report.CodeSectionOrder},
+		{"level-one heading after a section", edit(t, c, "## Tasks\n", "# Addendum\n\nAlso billing.\n\n## Tasks\n"), report.CodeSectionOrder},
 		{"no test plan header", edit(t, c, "| Criterion | Proof |", "| Criterion | Evidence |"), report.CodeTestPlanHeader},
 		{"no review log header", edit(t, c, "| Date | Review |", "| When | Review |"), report.CodeReviewLogHeader},
 	}
@@ -124,6 +136,7 @@ func TestLintCodes(t *testing.T) {
 		{"acceptance of unknown review", withReviews(t, c, specRow+strings.Replace(accept, "R-1", "R-2", 1), clean), report.CodeAcceptanceReviewUnknown},
 		{"subsection missing", withReviews(t, c, specRow, ""), report.CodeReviewSubsectionMissing},
 		{"records malformed", withReviews(t, c, specRow, "### R-1\n\nLooks fine to me.\n"), report.CodeReviewRecordsMalformed},
+		{"records below a quoted heading", withReviews(t, c, specRow, "### R-1\n\nFINDING: F-01\nSEVERITY: nit\n## Notes\nFINDING: F-02\nSEVERITY: blocking\n"), report.CodeReviewRecordsMalformed},
 		{"records mixed", withReviews(t, c, specRow, "### R-1\n\nFINDING: F-01\nSEVERITY: nit\n\nNO FINDINGS\n"), report.CodeReviewRecordsMixed},
 		{"duplicate review", withReviews(t, c, specRow+specRow, clean), report.CodeIDDuplicate},
 		{"implementation records malformed", withReviews(t, c, "| 2026-01-02 | R-2 | implementation | `0123abc` | fable | procedural | Review. |\n", "### R-2\n\nCRITERION: AC-01 The first end state, wrapped onto a second line.\nEVIDENCE: no verdict\n"), report.CodeReviewRecordsMalformed},
@@ -244,6 +257,22 @@ func TestBaseline(t *testing.T) {
 		"covers":           edit(t, c, "  - config.yml\n", "  - other.yml\n"),
 		"design":           edit(t, c, "The design.", "Another design."),
 		"wrapped criteria": edit(t, c, "      wrapped onto a second line.", "      wrapped onto another line."),
+		// An annotation belongs to a criterion. Anywhere else in a normative
+		// section, a line of that form and the lines below it are text.
+		"evidence line in Scope":     edit(t, c, "In scope: the fixture.\n", "In scope: the fixture.\n  Evidence: a note\n  that widens the scope.\n"),
+		"evidence line in Design":    edit(t, c, "The design. A fenced example is not a criterion:\n", "The design. A fenced example is not a criterion:\n  Evidence: a note\n  that changes the design.\n"),
+		"residual line in Design":    edit(t, c, "The design. A fenced example is not a criterion:\n", "The design. A fenced example is not a criterion:\n  Residual: #12\n  with more design below it.\n"),
+		"evidence line in Test Plan": edit(t, c, "| AC-02 | A written manual procedure |\n", "| AC-02 | A written manual procedure |\n  Evidence: a note\n  that changes the proof.\n"),
+		// An annotation is its own line and the plain wrapped lines below it.
+		// A list item, heading, table row or quote, or a line indented less
+		// than the annotation, ends it and is text.
+		"list item under evidence":            edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      - Also in scope now: everything else.\n"),
+		"heading under evidence":              edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      ### A new requirement\n"),
+		"table row under evidence":            edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      | AC-09 | another proof |\n"),
+		"quote under evidence":                edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      > the criterion no longer applies\n"),
+		"numbered item under evidence":        edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n      1. a further requirement\n"),
+		"shallower line under evidence":       edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n      Evidence: ran it, abc1234, passed, none\n  The second end state no longer applies.\n"),
+		"space under a tab-indented evidence": edit(t, c, "- [ ] AC-02: The second end state.\n", "- [x] AC-02: The second end state.\n\tEvidence: ran it, abc1234, passed, none\n The second end state no longer applies.\n"),
 	}
 	for name, s := range differ {
 		if bytes.Equal(Baseline([]byte(s), r), base) {
@@ -348,5 +377,67 @@ func TestMatchCoversDoubleStar(t *testing.T) {
 		if got := MatchCovers([]string{c.Pattern}, c.Path); got != c.Match {
 			t.Errorf("MatchCovers(%q, %q) = %v, want %v", c.Pattern, c.Path, got, c.Match)
 		}
+	}
+}
+
+// TestRepeatedUnnamedSection keeps a repeated section that the rules do not
+// name, and a test plan quoted in a stored record, out of the shape checks.
+func TestRepeatedUnnamedSection(t *testing.T) {
+	r := standardRules(t)
+	c := edit(t, conforming(), "## Tasks\n", "## Notes\n\nOne.\n\n## Notes\n\nTwo.\n\n## Tasks\n")
+	if d := Parse("docs/f.md", []byte(c), r); len(d.Shape) != 0 {
+		t.Fatalf("shape = %+v", d.Shape)
+	}
+	c = edit(t, conforming(), "| Criterion | Proof |", "| Criterion | Evidence |") + "\n### R-1\n\n| Criterion | Proof |\n| --- | --- |\n| AC-01, AC-02 | quoted |\n"
+	if d := Parse("docs/f.md", []byte(c), r); !slices.Contains(codes(d.Shape), report.CodeTestPlanHeader) {
+		t.Fatalf("a Test Plan quoted in a record was read: %+v", d.Shape)
+	}
+}
+
+// TestReviewLogQuotedInARecord covers a document without a Review Log table
+// whose stored record quotes one: the quoted rows are not the log.
+func TestReviewLogQuotedInARecord(t *testing.T) {
+	r := standardRules(t)
+	c := conforming()
+	c = c[:strings.LastIndex(c, logHeader)] + "### R-1\n\n" + logHeader + "| 2026-01-01 | R-1 | spec | `0123abc` | fable | procedural | Review. |\n"
+	if d := Parse("docs/f.md", []byte(c), r); !slices.Contains(codes(d.Shape), report.CodeReviewLogHeader) {
+		t.Fatalf("shape = %+v, want %s", d.Shape, report.CodeReviewLogHeader)
+	}
+}
+
+// TestLatestReviewHasTheHighestNumber covers review rows in any order: the
+// number decides, whatever its length. A last row without a readable number
+// stays the latest one, so it fails the gate instead of being skipped.
+func TestLatestReviewHasTheHighestNumber(t *testing.T) {
+	big := "R-1" + strings.Repeat("0", 30)
+	for name, tt := range map[string]struct {
+		ids  []string
+		want string
+	}{
+		"newest last":          {[]string{"R-1", "R-2", "R-10"}, "R-10"},
+		"newest first":         {[]string{"R-10", "R-9", "R-1"}, "R-10"},
+		"beyond 64 bits":       {[]string{big, "R-9", "R-99999999999999999999"}, big},
+		"one number twice":     {[]string{"R-2", "R-02", "R-1"}, "R-02"},
+		"unreadable last":      {[]string{"R-2", "R3"}, "R3"},
+		"empty last":           {[]string{"R-2", ""}, ""},
+		"unreadable not last":  {[]string{"R-x", "R-2", "R-1"}, "R-2"},
+		"another kind highest": {[]string{"R-1", "R-3", "implementation R-4"}, "R-3"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var rows strings.Builder
+			for _, id := range tt.ids {
+				kind := "spec"
+				if rest, ok := strings.CutPrefix(id, "implementation "); ok {
+					kind, id = "implementation", rest
+				}
+				rows.WriteString("| 2026-01-01 | " + id + " | " + kind + " | `0123abc` | fable | procedural | Review. |\n")
+			}
+			for page, r := range map[string]*rules.Rules{"current": standardRules(t), "strict": strictRules(t)} {
+				d := Parse("docs/f.md", []byte(withReviews(t, conforming(), rows.String(), "")), r)
+				if got := d.LatestReview("spec"); got == nil || got.ID != tt.want {
+					t.Fatalf("%s page: latest = %+v, want %q", page, got, tt.want)
+				}
+			}
+		})
 	}
 }

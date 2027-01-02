@@ -7,9 +7,28 @@ on:
 permissions: {}
 
 jobs:
+  cockpit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify the optional cockpit in the release binary
+        run: |
+          go test ./plugins/vh-adlc-cockpit/...
+          go build -o "$RUNNER_TEMP/vh-adlc" ./cmd/vh-adlc
+          "$RUNNER_TEMP/vh-adlc" cockpit --help | grep -F 'Session Cockpit'
+
   release:
+    needs: cockpit
     permissions:
       contents: write
-    uses: vhco-pro/go-release-workflow/.github/workflows/go-release.yml@df2cef5d37491ee59f254d55125acf3e4ef330cb # v0.1.5
+    uses: vhco-pro/go-release-workflow/.github/workflows/go-release.yml@1f0dc8487cabf2c336d4ef1fdbd20f55ba256184 # v0.1.6
     secrets:
       pgp-private-key: ${{ secrets.PGP_PRIVATE_KEY }}

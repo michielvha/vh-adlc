@@ -1173,7 +1173,7 @@ numbers within a phase are in dependency order; a partial checker run never mark
 
 - [x] T9 History audit on every ref at the commit going public, SHA and result recorded under
       [One repository](#one-repository) (AC-28)
-      Evidence: audit of the single-commit history at `25529ab` on 2026-10-17 (refs: `main` only; one commit): no credentials, the only key-shaped strings are the fake `github-app-registration` test fixtures (`secret-key`, `client-secret-value`); one identity, `michielvha <michielvh@outlook.com>`; no employer, work-account or earlier private-tool identifiers.
+      Evidence: audit of the single-commit history at `25529ab` on 2026-10-17 (refs: `main` only; one commit): no credentials, the only key-shaped strings are the fake `github-app-registration` test fixtures (`secret-key`, `client-secret-value`); one identity, `michielvha <owner@example.invalid>`; no employer, work-account or earlier private-tool identifiers.
 - [x] T10 Owner confirms the audit; owner renames `michielvha/claude-plugins` to `michielvha/vh-adlc` and
       makes it public (AC-28)
       Evidence: owner confirmed on 2026-10-17 and chose a full history reset over keeping the old history. The repository was renamed to `michielvha/vh-adlc`, reset to the single commit, then deleted and recreated as public so no earlier commit stays reachable by SHA; every earlier SHA tested returns 422 and the old `claude-plugins` URL returns 404.

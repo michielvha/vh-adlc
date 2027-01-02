@@ -1,13 +1,17 @@
 # The vh-adlc loop
 
 Every operation follows the same frame. The steps below are the plugin's procedure; the rules they
-apply live in `vhco-pro/docs` at the resolved revision, and an operation cites the page it took each
+apply live in the resolved conventions source, `vhco-pro/docs` unless the repository's `AGENTS.md` declares
+another with a `Conventions source:` line, and an operation cites the page it took each
 rule from.
 
 `skills/vh-adlc-clean/SKILL.md` skips steps 1 and 2 altogether; audit's offline bootstrap below still
 uses the verified binary and knowledge. Clean calls `vh-adlc` from `PATH` without the installer, so that
 its allow rule matches, and it skips `knowledge`, because `clean` and `env` read no conventions. The
 binary it runs is therefore not checked against the lock.
+
+`skills/vh-adlc-jobs/SKILL.md` also skips them for the list of jobs, which is labels on GitHub. When the user asks for
+the service on this host, it uses the binary from step 1 and still no `knowledge`.
 
 ## Link the work you refer to
 
@@ -30,7 +34,7 @@ signalling between systems. Before you recommend, file or specify it, write the 
 
 - The harm: who is affected, how often, how bad it is, and whether it heals on its own.
 - The simplest alternative without machinery: a process rule, a manual step, documentation, or
-  waiting for a later milestone.
+  waiting for a later milestone. Say what that alternative would leave unsolved.
 
 When the machinery would give an agent harness a capability, such as scheduling or messaging between
 sessions, first check whether each harness the repository supports already provides it. Use the native
@@ -62,12 +66,31 @@ temp directory and read its last line:
 bash "<plugin directory>/scripts/host/capacity.sh" "<checkout>" "${TMPDIR:-/tmp}"
 ```
 
-On `capacity: blocked`, start nothing new. Report each blocked line to the owner and wait for them to
-free space or load. Do not delete shared host data to make room, and do not retry on another path of
-the same filesystem. Run the check again before every later wave of fan-out, and as soon as a command
-stalls or fails with no space left on device. Count what you are about to add: several sessions that
-each check out the repository and build images need far more room than one. A btrfs host can report
-free space while its metadata is full, which the check catches and `df` alone does not.
+On `capacity: blocked`, start nothing new. Report each blocked line to the owner. Work goes on once they
+have freed space or load; a long wait follows [Keep a session to one job](#keep-a-session-to-one-job). Do
+not delete shared host data to make room, and do not retry on another path of the same filesystem. Run the
+check again before every later wave of fan-out, and as soon as a command stalls or fails with no space left
+on device. Count what you are about to add: several sessions that each check out the repository and build
+images need far more room than one. A btrfs host can report free space while its metadata is full, which the
+check catches and `df` alone does not.
+
+## Keep a session to one job
+
+Every model call sends the whole conversation again. So each call costs more the longer a session has run.
+
+1. Do one bounded job in a session: one operation on one work item, or one investigation, review or batch.
+   When the job is reported, the session's work is over; the next job starts in a fresh session that reads
+   the feature document, the ledger or the handoff note.
+2. Before a wait you know will last more than an hour, for an owner's answer, a merge, a release or a long
+   job, do not keep the session open for it: a standalone session reports where the work stands and ends,
+   and an orchestrated sub-session reports the wait to its orchestrator, which suspends it under its own
+   rules.
+3. While a job runs, wait for it in one call that returns when it finishes or when your next required check
+   is due, and ask commands for the part you need, the failing lines, a count or a summary, instead of
+   their whole output.
+
+None of this is a new authority: a fresh session passes the feature writer entry and the handoff rule like
+any other, and a job that is not finished is not handed over because of its size.
 
 ## 1. Get the binary
 
@@ -77,6 +100,8 @@ validated settings metadata, then cache-only knowledge for its normalized `knowl
 prerequisites stop audit work with an explicit setup handoff. Never invoke the online installer first.
 The metadata read is the narrow exception to knowledge-first order. Explicit setup may obtain the
 binary and complete pinned pages separately; other operations keep the ordinary procedure below.
+An SEO assessment starts offline too, in the order its skill gives: until that skill is read, run no
+installer, `knowledge` or `curl` command, not even for a page the repository's instructions link.
 
 The plugin directory is the one that holds `skills/`: two levels above the skill's own directory, which
 the host names when it loads the skill. Resolve a symlinked skill directory to its real location first.
@@ -112,13 +137,18 @@ including a report that stops at a gate or waits for the owner. Every call below
 the command, each path, each flag and each value. A quoted variable that holds several of them arrives as
 one unknown command or flag.
 
-The binary caches each page it resolved. Read them from that cache rather than from memory:
-`${XDG_CACHE_HOME:-$HOME/.cache}/vh-adlc/docs/<sha>/<page>` on Linux and
-`$HOME/Library/Caches/vh-adlc/docs/<sha>/<page>` on macOS.
+`knowledge.conventions_repository` names the source's repository. Wherever an operation passes or states the
+conventions revision, in a report, a reviewer dispatch or `--docs-revision`, write `<owner>/<repo>@<sha>` when
+that repository is not `vhco-pro/docs`. A bare SHA always means `vhco-pro/docs`.
 
-Stop and report when the result is `invalid-pin`, `missing-page` (recommend the pin bump it names) or
-`unreachable`. Each finding already names the page or pin at fault, so do not re-run `knowledge` with
-fewer pages to see which ones resolve, and do not read any page from that revision.
+The binary caches each page it resolved. Read them from that cache rather than from memory, below
+`${XDG_CACHE_HOME:-$HOME/.cache}/vh-adlc/` on Linux and `$HOME/Library/Caches/vh-adlc/` on macOS:
+`docs/<sha>/<page>` for `vhco-pro/docs`, and `sources/<owner>/<repo>/<sha>/<page>` for any other repository.
+
+Stop and report when the result is `invalid-pin`, `missing-page` (recommend the pin bump it names),
+`unreachable` or `malformed`. Each finding already names the page or pin at fault, so do not re-run
+`knowledge` with fewer pages to see which ones resolve, and do not read any page from that revision or from
+another source.
 
 When `source` is `plugin`, the repository has no pin yet. `vh-adlc-investigate`, `vh-adlc-resume` and
 `vh-adlc-review`, `vh-adlc-docs-impact`, `vh-adlc-docs-drift`, `vh-adlc-retro` and `vh-adlc-seo` add none: they work with the plugin pin and report the missing pin, and onboarding waits

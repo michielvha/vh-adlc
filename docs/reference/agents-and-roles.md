@@ -27,7 +27,7 @@ Each runs in a separate context. None names a model; the host or the loop settin
 | --- | --- | --- | --- |
 | `vh-adlc-reviewer` | `vh-adlc-spec review`, `vh-adlc-review` | Read, search and shell; no edit or write | Reviews one feature document or its implementation at one exact commit and returns records in a fixed format. Starts its reply with `MODEL: <id>`. |
 | `vh-adlc-blog-editor` | `vh-adlc-blog` | Read and search only | Compares a draft with its sources and the author's voice, proposes the smallest repairs and separates factual or meaning problems. Never rewrites or publishes. |
-| `vh-adlc-seo` | `vh-adlc-seo` | Read, search, shell, web fetch, write to the run directory | Assesses a website from free sources and listed exports. Never calls a paid API or publishes. |
+| `vh-adlc-seo` | `vh-adlc-seo` | Read, search, shell, web search, web fetch, write to the run directory | Assesses a website from free sources and listed exports. Never calls a paid API or publishes. |
 
 Hosts that do not register a packaged agent can still run it: the operation dispatches a generic
 subagent that reads the same definition file. When neither works, the review stays pending.
@@ -48,6 +48,11 @@ A repository can route each of the feature loop's four roles, and the reviewer o
 Resume takes the route of the operation it continues. A role without an entry runs on the host. `maintenance_reviewer`
 does not follow `implementation_reviewer`, so maintenance reviews go to a CLI only when it has an entry of its own. It
 needs plugin 0.61.0; an older plugin refuses settings that name it.
+
+The default branch decides both reviewer roles, whatever the reviewed commit or your working tree says. So a change to the
+reviewer counts from its merge, for every branch. The
+[loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#roles) says which branch that is and what happens
+when it can't be read.
 
 - **`host`** runs the role in the current client, Claude Code or Codex, with an optional requested model.
 - **`command`** runs the reviewer through an external CLI, such as the Codex CLI. Only the three reviewer
@@ -82,7 +87,8 @@ A command-route review runs against a copy, never your working tree:
 - an implementation or maintenance review runs in a private clone, where it may run tests;
 - the CLI gets only an allowlisted environment, not the session's credentials;
 - on Linux it runs in its own PID namespace, and on macOS under a `sandbox-exec` write profile;
-- afterwards the worktree and the clone must be unchanged, apart from declared scratch paths.
+- afterwards the worktree and the clone must be unchanged, apart from declared scratch paths, and so must the repository's
+  [local Git configuration and hooks](../../plugins/vh-adlc/references/loop-settings.md#what-the-check-after-a-review-covers).
 
 If any of that fails, or the reply's model does not match the one requested, the review stays pending.
 [Configuring a repository](../user-guides/configuring-a-repository.md#route-a-reviewer-to-another-cli)

@@ -4,13 +4,21 @@
 
 Before dispatching, read the reviewer role's route:
 `bun scripts/loop/cli.ts route --repo <dir> --operation "spec review"` for a spec review, or
-`--operation review` for an implementation review. Its JSON names the role, the route and any model.
+`--operation review` for an implementation review. Its JSON names the role, the route and any model. The default
+branch decides them, not X or the working tree ([loop-settings.md](loop-settings.md#roles)). Pass `--default-branch <branch>`,
+to `route` and to `review` alike, when a `reason` asks for it.
 
+- `status: pending` instead of a route starts no reviewer, on the host either. Store nothing and report `review pending`
+  with the `reason`.
+- `status: error`, from `route` or `review`, means that the settings are invalid or the command could not do its work. Start no
+  other reviewer as a fallback, store nothing, and report `review pending` with the error in its `reason`.
 - A `host` route uses the procedure below. A model the route names counts as a requested model.
 - A `command` route runs `bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <X>
-  --kind <spec|implementation> --docs-revision <sha> --binary <path> --plugin-pin <pin>`. It runs the
+  --kind <spec|implementation> --docs-revision <source> --binary <path> --plugin-pin <pin>`. It runs the
   configured CLI with the canonical reviewer instructions and the dispatch identity, as
-  `references/loop-settings.md` describes. First it caches, at the dispatched docs revision, every
+  `references/loop-settings.md` describes. `<source>` is written as
+  `references/loop.md` (Resolve knowledge) says, and a source other than the checkout's leaves the review
+  pending. First it caches, at that source, every
   convention page the reviewer will read: the revision's own `AGENTS.md`, `conventions/feature-documents.md`
   and each page that
   `AGENTS.md` at X or at the revision routes to. The revision's `AGENTS.md` routes through its relative
@@ -18,16 +26,22 @@ Before dispatching, read the reviewer role's route:
   that page links, one level deep; a broken link there leaves every review at that revision pending.
   A page that cannot be cached and read leaves the review pending
   before the CLI starts, because a command-route reviewer often cannot fetch one itself. Then: a spec review reads a read-only export of X and is launched
-  from it; an implementation review runs in a private clone of X. Afterwards the clone, and the owning
-  worktree's files, index, HEAD and branch, must be unchanged outside `review_scratch`. The CLI runs
+  from it. The export holds every path of X's tree and nothing else, each file with its committed bytes whatever
+  Git attributes say, and a submodule as an empty directory; a difference leaves the review
+  pending and names the path. An implementation review runs in a private clone of X. Afterwards the clone, and the owning
+  worktree's files, index, HEAD and branch, must be unchanged outside `review_scratch`, and so must the repository's local Git
+  configuration and hooks ([what it covers](loop-settings.md#what-the-check-after-a-review-covers)). The CLI runs
   inside the process boundary [loop-settings.md](loop-settings.md) describes: a PID namespace on Linux, a
   `sandbox-exec` write profile on macOS; without one the review stays pending. A route with `model_attestation: codex-session` takes the served model from
   Codex's own session log, so a `MODEL: unknown` self-report is accepted only when that attested model
-  matches the request; a `ready` outcome then names that session as `thread_id`. On that route a reply from a
-  reviewer none of whose commands returned output is `pending` whatever it says, `NO FINDINGS` included, because
-  the reviewer read nothing. Its JSON `status` is `ready` or `pending`. On `ready`, store its `records`
-  under `### R-<n>` with a Review Log row naming its `model` and isolation `procedural`, then run
-  `review check` against the same text. On `pending`, store nothing and report a line that starts with
+  matches the request; a `ready` outcome then names that session as `thread_id`. On that route a reply is
+  `pending`, whatever it says, `NO FINDINGS` included, unless the reviewer's commands returned text of the
+  document: one that ended with exit 0 printed at least one line of it as committed, of 40 characters or more, or any
+  line that is not blank when it has none that long. A diff or a part of the document counts. This does not prove that
+  the whole was read, or from which file the text came. It is checked before a `PAGE NOT CACHED` claim. A document that
+  is empty or missing at X leaves the review pending before the reviewer starts. Its JSON `status` is `ready` or `pending`. On `ready`, store its `records`
+  under `### R-<n>` with a Review Log row naming its `model` and isolation `procedural`, then check them as
+  [Records](#records) describes. On `pending`, store nothing and report a line that starts with
   `review pending`, followed by its `reason`, with the raw `reply` in the handoff. A reviewer that cannot
   read a page from the cache, after its own `knowledge` call for that revision where it can make one,
   replies `PAGE NOT CACHED: <page>` instead of records and never reads it from a local clone. The
@@ -41,10 +55,13 @@ Before dispatching, read the reviewer role's route:
   nor the single line `NO FINDINGS`. A host dispatch also stores
   nothing and reports `review pending` with that page.
 
+  `status: host` from `review` means that the default branch changed after you ran `route`. Run `route` once more and
+  follow its answer. If `review` then answers `host` again although `route` named a command, the review is pending.
+
 For a spec review, both routes take its scope from one computation:
 `bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <X>` prints the previous spec
 review, the document diff since it without the Review Log, and in `reason` any covered or pin file that
-changed since. A document with no previous spec review gets a full pass. A host dispatch passes that JSON to the reviewer. The `review` command computes it itself and puts it in the
+changed since. A document with no previous spec review, or whose Review Log cannot be read with certainty, gets a full pass. A host dispatch passes that JSON to the reviewer. The `review` command computes it itself and puts it in the
 command route's prompt, because that route's export has no Git history.
 
 ## Independence
@@ -147,7 +164,20 @@ The reviewer returns records in the formats the feature-document standard define
 section, at the resolved revision, after its `MODEL:` line: complete finding records or the single
 `NO FINDINGS` for a spec review, and one criterion record per current criterion for an implementation
 review. Store what it returned after that line, byte for byte, under `### R-<n>` before acting on any of
-it, then confirm with `review check` against the same text. Review IDs continue from the highest one in
+it. Then check that they were stored unchanged with
+`vh-adlc review check <doc> --review R-<n> --returned <file>`:
+
+- After a `command` route, `<file>` is the outcome's `records_file`, which the command wrote from the reviewer's
+  reply. Never write to it. Remove its directory when the check has passed.
+- After a `host` route, or when the outcome has `records_file_error` instead, save the returned text to a scratch
+  file outside the repository before you store it, and use that file.
+
+The check finds a slip in storing, and nothing in it stops someone who replaces the file: the file is only
+write-protected, and `review check` does not compare it with the outcome's `records_sha256`. A run that dies leaves
+the `vh-adlc-review-records-*` directory in the temporary directory; `vh-adlc clean` removes it only where the
+repository's `.vh-adlc/cleanup.yaml` declares that glob.
+
+Review IDs continue from the highest one in
 the document.
 
 After a spec review, follow the [spec skill's review mode](../skills/vh-adlc-spec/SKILL.md#review-mode)

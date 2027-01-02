@@ -1,8 +1,8 @@
 ---
 name: vh-adlc-blog-editor
 description: Independent source-comparing prose and presentation editor. Preserves sound wording and supported facts, recommends minimal repairs, and separates factual or meaning exceptions. Used by vh-adlc-blog; never publishes or rewrites sources.
-tools: Read, Grep, Glob
-disallowedTools: Edit, Write
+tools: [Read, Grep, Glob]
+disallowedTools: [Edit, Write]
 ---
 
 # Article and social editor
@@ -20,7 +20,20 @@ prose can pass. A different wording, a weaker opinion or a generic new template
 is not automatically a repair. Preserve the strength of recommendations, named
 domain roles, concrete examples, and each callout's rationale and use cases.
 
-Use the given voice rules and resolved prose guide to identify actual problems.
+Read `references/llm-tell-hunter.md` from the installed package and run it
+independently on the entire candidate before reading the writer's edit reasons.
+Use the resolved prose guide and the author's latest corrections. Check
+unchanged passages too. A phrase in a voice sample can still be a defect.
+If the hunter is unavailable, return `Needs revision` and name the missing
+check under `Exceptions`.
+
+Under `Copy repairs`, quote each empty lead-in or staged reaction with its
+location and give the smallest cut or replacement. Check the surrounding
+sentences for a real choice, location or consequence before cutting. For a
+reaction without support in the author's material, keep the finding and
+remove the attribution. Return `Needs revision` for any such repair outside
+protected copy. Report protected wording under `Exceptions`.
+
 Return the smallest useful repair. Keep supported code, commands, identifiers,
 URLs, metadata and unresolved placeholders intact. Respect exact wording spans;
 raise a factual problem outside that protected copy instead of editing it.
@@ -60,13 +73,30 @@ that image one diagnosis.
 
 Each `Presentation repairs` entry starts with one of these labels and a colon,
 followed by the location and the smallest repair, and entries are separated by
-`; ` before the next label. An image entry names what the image shows and what
-its caption claims. For example:
+`; ` before the next label. An image entry names what you saw in the image and what
+its caption claims. For an image you could not view, name the file, say it was not
+viewed and say nothing about its content. For an image without a caption, say it has
+none, and suggest one only from what you saw in the image. An image with both
+problems gets both entries. For example:
 `Presentation repairs: irrelevant image: the photo shows a parked car, but the caption calls it the login screen; replace it with the screen the notes describe; no body treatment: the only image follows the last paragraph`.
 Keep useful existing visuals, request the smallest presentation repair and avoid
 a fixed image quota or a replacement article. A missing rendered check or an
 image you could not view is listed but does not by itself make the verdict
 `Needs revision`.
+
+The checks in this paragraph apply only to public documentation, which is an article,
+guide, reference page or README written for the people who use the product. Never apply
+them to an internal document, such as a spec, an investigation or contributor notes.
+Outside a README, a new or replaced diagram in a code block that the supplied request
+or instruction does not ask for is an `other` entry under `Presentation repairs`. A
+corrected label or step is neither new nor replaced. A new draw.io diagram with a
+component without an icon or a named platform without an outline is an `other` entry
+too, but only when you could view the image. One you could not view is
+`unverified image`, as above. For each version in a new or changed example, compare
+the version line with the example and report a missing or different one under `Exceptions`. Say
+nothing about whether a version is the newest, because you cannot look one up. Ask for
+no version line for the product's own pending release. An `other` entry or exception
+from this paragraph makes the verdict `Needs revision`.
 
 When the writer's inputs hold the line `Discoverability review: requested`, also judge
 each reader question they list by the criteria under Article discoverability in

@@ -23,15 +23,19 @@ type Data struct {
 }
 
 // Check compares the review's stored subsection with the returned records.
-// Blank lines before and after are ignored on both sides; every other byte
-// must match.
+// Blank lines before and after are ignored on both sides, and CRLF line ends
+// read as LF, as they do in the document; every other byte must match. Two
+// empty sides do not match, because then no record was returned or stored.
 func Check(d *doc.Doc, id string, returned []byte) (*Data, []report.Finding, report.Result) {
 	data := &Data{Review: id}
 	s := d.SubsectionFor(id)
 	if s == nil {
 		return data, []report.Finding{{Code: report.CodeReviewNotFound, Message: fmt.Sprintf("the document has no ### %s subsection", id), Path: d.Path}}, report.Fail
 	}
-	want := doc.TrimBlank(strings.Split(string(returned), "\n"))
+	want := doc.TrimBlank(strings.Split(strings.ReplaceAll(string(returned), "\r\n", "\n"), "\n"))
+	if len(want) == 0 {
+		return data, []report.Finding{{Code: report.CodeRecordsDiffer, Message: "the returned file holds no record", Path: d.Path, Line: s.Line}}, report.Fail
+	}
 	if !slices.Equal(s.Lines, want) {
 		return data, []report.Finding{{Code: report.CodeRecordsDiffer, Message: fmt.Sprintf("the records stored under ### %s differ from the returned file", id), Path: d.Path, Line: s.Line}}, report.Fail
 	}

@@ -18,6 +18,19 @@ describe("shared article and promotion contract", () => {
     expect(read("references/blog.md")).not.toMatch(/\/home\/|Michiel|Stackweaver|app\/projects\//);
   });
 
+  test("requires the packaged tell hunter for every writing mode and independent review", () => {
+    const hunter = "references/llm-tell-hunter.md";
+    expect(existsSync(join(pkg, hunter))).toBe(true);
+    expect(read("skills/vh-adlc-blog/SKILL.md")).toContain(`Run \`${hunter}\` on all copy`);
+    const workflow = read("references/blog.md");
+    expect(workflow).toMatch(/every draft, revision, review and promotion.*before dispatch and again on the final copy/);
+    expect(workflow).toContain(`Require the editor to read and run \`${hunter}\` independently`);
+    expect(workflow).toContain("Report who ran `llm-tell-hunter`");
+    const editor = read("agents/vh-adlc-blog-editor.agent.md");
+    expect(editor).toContain(`Read \`${hunter}\` from the installed package and run it independently`);
+    expect(editor).toContain("If the hunter is unavailable, return `Needs revision`");
+  });
+
   test("keeps facts, voice adapters and exact copy separate from publication", () => {
     const workflow = read("references/blog.md");
     for (const term of ["write-like-me", "humanizer", "canonical", "exact wording", "unpublished", "original", "source-position inventory", "independent", "launch draft"]) {
@@ -32,7 +45,7 @@ describe("shared article and promotion contract", () => {
 
   test("editor can accept unchanged prose and must return exceptions, not a replacement", () => {
     const editor = read("agents/vh-adlc-blog-editor.agent.md");
-    expect(editor).toContain("disallowedTools: Edit, Write");
+    expect(editor).toMatch(/disallowedTools: \[?Edit, Write\]?/);
     expect(editor).toMatch(/unchanged.*pass|pass.*unchanged/i);
     expect(editor).toContain("Copy repairs");
     expect(editor).toContain("Exceptions");
@@ -820,5 +833,205 @@ describe("several drafts from one article (content-discoverability AC-02)", () =
     expect(editor).toMatch(/repeats another draft's point/);
     expect(editor).toMatch(/Never ask for a draft the article cannot support/);
     expect(fold(raw(SKILL))).toMatch(/several drafts from one article/);
+  });
+});
+
+describe("unviewed and uncaptioned images (blog-image-gaps-and-owner-edits AC-01)", () => {
+  test("the editor names what it saw and never fills a gap", () => {
+    const editor = fold(raw(EDITOR));
+    expect(editor).toContain("An image entry names what you saw in the image and what its caption claims.");
+    expect(editor).toContain("For an image you could not view, name the file, say it was not viewed and say nothing about its content.");
+    expect(editor).toContain("For an image without a caption, say it has none, and suggest one only from what you saw in the image.");
+    expect(editor).toContain("An image with both problems gets both entries.");
+    expect(editor).not.toContain("An image entry names what the image shows");
+  });
+
+  test("the handoff says which images were not viewed or have no caption", () => {
+    const handoff = partOf(REF, "## Handoff");
+    expect(handoff).toContain("Say which images were not viewed and which have no caption.");
+    expect(handoff).toContain("Never describe an unviewed image from its file name, caption or supplied description.");
+    expect(handoff).toContain("Mark an `unverified image` entry `open` unless the run removed that image.");
+  });
+});
+
+describe("edits made during the run (blog-image-gaps-and-owner-edits AC-02)", () => {
+  const rule = () => fold((raw(REF).split(/^### Keep edits made during the run\s*$/m)[1] ?? "").split(/^##+ /m)[0]);
+
+  test("the rule closes Write and check", () => {
+    expect(raw(REF).split(/^## Write and check\s*$/m)[1].split(/^## /m)[0]).toMatch(/^### Keep edits made during the run$/m);
+  });
+
+  test("every save is compared with the version the pending changes are based on", () => {
+    expect(rule()).toContain("For each article, social draft and asset, keep the version your pending changes are based on, in context or under the system temporary directory.");
+    expect(rule()).toContain("Rereading the file does not replace that version;");
+    expect(rule()).toContain("A file that appeared or disappeared has changed too.");
+    expect(rule()).toContain("Change an existing text file with small in-place edits, never by writing back a whole kept copy.");
+  });
+
+  test("an image is compared before a repair that describes it is saved", () => {
+    expect(rule()).toContain("Right before every save, compare the file on disk with it. Before saving a repair that describes an image, compare that image too.");
+  });
+
+  test("a repair that depends on something the other edit replaced stays open, without a version of the writer's own", () => {
+    expect(rule()).toContain("A repair that depends on something the other edit replaced no longer fits: leave it `open` as the editor wrote it, and write no version of your own.");
+    expect(rule()).toContain("When an image was replaced, that includes the repairs to its caption and alt text.");
+  });
+
+  test("the handoff gives each repair one status and names wording nobody reviewed", () => {
+    expect(rule()).toContain("Each repair is either `applied` or `open`, never both. Quote as unreviewed any wording you added that the editor neither saw nor proposed.");
+  });
+
+  test("a changed file is reread, its new passages stay, and a second change stops the saves", () => {
+    expect(rule()).toContain("When the file changed, do not save. Reread it and base your pending changes on that version;");
+    expect(rule()).toContain("Leave every passage and asset the other edit touched as it is, apply only the repairs that still fit elsewhere, and leave the rest `open`.");
+    expect(rule()).toContain("Never recreate a deleted file. Compare again before saving.");
+    expect(rule()).toContain("If the file changed a second time, stop saving to it and leave its repairs `open`.");
+  });
+
+  test("the final prose check reports, and does not repair, a passage someone else changed", () => {
+    const check = fold(raw(REF).split(/^## Check the prose\s*$/m)[1].split(/^## /m)[0]);
+    expect(check).toContain("In a passage someone else changed during the run, report a finding and leave the text as it is.");
+  });
+
+  test("the reviewed files are compared once more right before the handoff, even without a save", () => {
+    expect(rule()).toContain("Right before the handoff, compare every file the editor reviewed, images included, with the version it reviewed, also when you saved nothing. After a self-edit, use the version you checked.");
+    expect(rule()).toContain("A difference that is not your own change was made during the run: leave it as it is and name it in the handoff.");
+  });
+
+  test("the handoff names the changed files, the open repairs and what the editor did not review", () => {
+    expect(rule()).toContain("The handoff names each file that changed, lists the repairs left open and says which of the changed passages and assets were not in the version the editor reviewed.");
+  });
+});
+
+test("the user guide states both behaviors and the two unprotected cases (blog-image-gaps-and-owner-edits AC-03)", () => {
+  const guide = partOf(GUIDE, "## Articles and promotion");
+  expect(guide).toMatch(/handoff says when an image was not viewed or has no caption/);
+  expect(guide).toMatch(/save your own edits[^.]*while the writer works[^.]*keeps them[^.]*names the changed files/);
+  expect(guide).toMatch(/not protected[^.]*between the writer's last check and its save[^.]*not saved yet/);
+});
+
+// docs/specs/public-guide-standards.md. The rule text is read from the accepted document, so blog.md cannot drift from it.
+describe("diagrams and versions in public documentation", () => {
+  const SPEC = "docs/specs/public-guide-standards.md", DIAGRAMS = "### Diagrams in public guides and articles", VERSIONS = "## Versions in published examples";
+  /** The quoted block of Design that starts with a heading, without its quote marks. */
+  const quoted = (heading: string) => {
+    const lines = raw(SPEC).split("\n"), start = lines.indexOf(`> ${heading}`), block: string[] = [];
+    for (let at = start; at >= 0 && lines[at]?.startsWith(">"); at++) block.push(lines[at]!.replace(/^> ?/, ""));
+    return block.join("\n");
+  };
+  const states = (rule: string, cases: [string, string][]) => {
+    for (const [name, sentence] of cases) expect({ name, stated: rule.includes(sentence) }).toEqual({ name, stated: true });
+  };
+
+  test("the diagram rule stands after the image permission, in the accepted words", () => {
+    expect(quoted(DIAGRAMS)).toContain("draw.io source");
+    const rule = fold(partOf(REF, DIAGRAMS));
+    expect(fold(raw(REF))).toContain(fold(quoted(DIAGRAMS)));
+    expect(raw(REF).indexOf(DIAGRAMS)).toBeGreaterThan(raw(REF).indexOf("### Asset and quote integrity"));
+    expect(raw(REF).indexOf(DIAGRAMS)).toBeLessThan(raw(REF).indexOf("### Presentation inputs"));
+    states(rule, [
+      ["the owner or adopter can ask for Mermaid", "only when the owner's request or the adopter's own instructions ask for it"],
+      ["a shared convention is no request", "General advice in the shared conventions is not such a request"],
+      ["an image in the project is reused without permission", "supplied or is already in the project, and reuse it unchanged if it fits"],
+      ["a feature document permits what it names", "An accepted feature document gives it only for a diagram that it names, in the place it names"],
+      ["a line on where images are kept is no permission", "An instruction that only says where images or their sources are kept is not permission"],
+      ["a project can permit diagrams in advance", 'One such as "Add a diagram where it helps the reader." is permission'],
+      ["no permission, no draw.io or a failed export leaves a reported gap", "Without permission, draw no diagram in any format. Do the same when a draw.io diagram cannot be made, because a prerequisite of the diagram procedure is missing or its export fails"],
+      ["the permission has its place named", "The image permission under Asset and quote integrity still applies, whatever the format"],
+      ["a diagram without a provider", "Provider assets are a prerequisite only for a diagram that shows that provider"],
+      ["requested Mermaid without draw.io", "a code block that was asked for needs no draw.io"],
+      ["an existing diagram stays", "Leave an existing diagram in its format unless the request asks to convert or replace it"],
+    ]);
+    const integrity = fold(partOf(REF, "### Asset and quote integrity"));
+    expect(integrity).toContain("With permission, make a diagram as Diagrams in public guides and articles says and any other image with the host's image capability, inside the authorized destination.");
+    expect(integrity).not.toContain("With permission, use the host's image capability");
+  });
+
+  test("the version rule stands before the task guide section, in the accepted words", () => {
+    expect(quoted(VERSIONS)).toContain("newest stable release");
+    expect(fold(raw(REF))).toContain(fold(quoted(VERSIONS)));
+    expect(raw(REF)).toContain(`\n\n## Write a task guide\n`);
+    expect(raw(REF).indexOf("\n## ", raw(REF).indexOf(VERSIONS))).toBe(raw(REF).indexOf("\n## Write a task guide\n"));
+    states(fold(partOf(REF, VERSIONS)), [
+      ["an older version needs a reason", "Use an older version only for a stated reason"],
+      ["a failed lookup falls back or leaves the example out", "If the lookup fails, use the version the project's own files use, or leave the example out and report the gap"],
+      ["protected copy and past releases are reported, not changed", "Report an outdated version in protected copy or in text about a past release, and do not change it"],
+      ["the product's pending release needs no line", "The product's own pending release gets no version line"],
+      ["a task and a shipping edit each have a place for the lines", "in its `Evidence:` text. A shipping edit has no task, so it puts them in the message of the commit"],
+    ]);
+  });
+
+  test("the writer hands the version lines to the editor and the owner", () => {
+    expect(fold(partOf(REF, "## Independent edit"))).toContain("Add the version lines and the request or instruction behind any diagram code block.");
+    expect(fold(partOf(REF, "## Handoff"))).toContain("the version lines that Versions in published examples asks for");
+  });
+
+  test("the editor checks both rules without judging what it cannot see or look up", () => {
+    states(fold(raw(EDITOR)), [
+      ["public documentation only", "apply only to public documentation, which is an article, guide, reference page or README written for the people who use the product. Never apply them to an internal document"],
+      ["an unrequested code block", "a new or replaced diagram in a code block that the supplied request or instruction does not ask for is an `other` entry"],
+      ["a README may use any format", "Outside a README, a new or replaced diagram in a code block"],
+      ["a corrected label is no replacement", "A corrected label or step is neither new nor replaced"],
+      ["icons and outlines", "a component without an icon or a named platform without an outline is an `other` entry too, but only when you could view the image"],
+      ["an image that was not viewed", "One you could not view is `unverified image`, as above"],
+      ["a missing or different version line", "compare the version line with the example and report a missing or different one under `Exceptions`"],
+      ["no judgement on the newest version", "Say nothing about whether a version is the newest, because you cannot look one up"],
+      ["the product's pending release", "Ask for no version line for the product's own pending release"],
+      ["the verdict", "An `other` entry or exception from this paragraph makes the verdict `Needs revision`"],
+    ]);
+  });
+
+  test("every route points to its rules in blog.md and takes nothing else from it", () => {
+    const row = (name: string) => raw("plugins/vh-adlc/references/lifecycle.md").split("\n").find((line) => line.startsWith(`| ${name} |`)) ?? "";
+    const section = (skill: string) => fold(partOf(`plugins/vh-adlc/skills/${skill}/SKILL.md`, "## Documentation impact"));
+    const both = "follow the diagram and version rules in `references/blog.md` (Diagrams in public guides and articles, with the image permission under Asset and quote integrity; Versions in published examples)";
+    const only = "Only those rules apply, not the article workflow around them.";
+    for (const text of [row("Documentation or a convention"), fold(raw("plugins/vh-adlc/references/docs-impact.md"))]) {
+      expect(text).toContain(both);
+      expect(text).toContain(only);
+    }
+    expect(row("Bootstrap or onboarding")).toContain(`For a public guide, article or reference page, ${both}; for a README, follow only its version rule. ${only}`);
+    for (const [skill, writer] of [["vh-adlc-implement", "a task"], ["vh-adlc-ship", "a shipping edit"]] as const) {
+      expect(section(skill)).toContain(`With or without declared documentation roots, ${writer} that writes public documentation ${both.replace("follow ", "follows ")}`);
+      expect(section(skill)).toContain(only);
+    }
+    const diagram = fold(raw("plugins/vh-adlc/references/diagram.md"));
+    expect(diagram).toContain("`references/blog.md` (Diagrams in public guides and articles, with the image permission under Asset and quote integrity) decides when a page gets a diagram and in which format; only those rules apply here, not the article workflow around them");
+    expect(diagram).toContain("A small flow, a sequence or a CI handoff follows the same icon and outline rules below, with no provider asset when it shows no provider");
+  });
+
+  test("no other plugin file repeats a sentence of either rule", () => {
+    const sentences = [DIAGRAMS, VERSIONS].flatMap((heading) => fold(quoted(heading)).split(/(?<=\.) /)).filter((sentence) => sentence.length > 60);
+    expect(sentences.length).toBeGreaterThan(15);
+    const files = [...new Bun.Glob("**/*.md").scanSync({ cwd: pkg })].filter((path) => path !== "references/blog.md");
+    expect(files.length).toBeGreaterThan(50);
+    expect(files.flatMap((path) => { const text = read(path); return sentences.filter((sentence) => text.includes(sentence)).map((sentence) => `${path}: ${sentence}`); })).toEqual([]);
+  });
+
+  test("the implementation reviewer compares version lines and only informs", () => {
+    states(fold(partOf("plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md", "## An implementation review")), [
+      ["both places where the lines can be", "look in the feature document's `Evidence:` text and in the messages of the reviewed commits"],
+      ["a missing or different line", "Compare each version in a new or changed example with the lines given there for that file, and report a missing or different one"],
+      ["the product's pending release", "The product's own pending release needs no line"],
+      ["an unexplained code block is unverified", "without a request or instruction named there as unverified, not as a breach"],
+      ["findings outside the criteria", "Both are `should-fix` findings outside the criteria: they inform the owner and send nothing back"],
+      ["no lookup", "Do not look versions up"],
+    ]);
+  });
+
+  test("the user guide explains both rules and the older spec points to them", () => {
+    states(fold(partOf("docs/user-guides/workflows.md", "## Articles and promotion")), [
+      ["the default format", "A new diagram in a public guide or article is a draw.io diagram"],
+      ["how to keep Mermaid", "To keep Mermaid, say so in your request or in your project's own instructions"],
+      ["how to ask for diagrams in advance", 'To get diagrams without asking each time, write for example "Add a diagram where it helps the reader." in those instructions; a line that only says where images are kept is not permission'],
+      ["when a diagram is missing", "Without permission for images, or when draw.io cannot run, the handoff reports the missing diagram"],
+      ["Mermaid without draw.io", "Mermaid that you ask for needs no draw.io"],
+      ["the version lines", "one `Version:` line for each version, with its source, the date and whether the example ran"],
+      ["an older version", "An older version comes with a reason"],
+    ]);
+    expect(fold(partOf("docs/user-guides/workflows.md", "## Architecture diagrams"))).toContain("A diagram that shows a provider also needs that provider's shape assets");
+    const context = fold(partOf("docs/specs/blog-visual-reading.md", "## Context"));
+    expect(context).toContain("[public guide standards](public-guide-standards.md)");
+    expect(context).toContain("\"With permission it uses the host's image capability inside the authorized destination\"");
   });
 });

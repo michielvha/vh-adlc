@@ -18,7 +18,11 @@ func TestCheck(t *testing.T) {
 	}
 	f := testrepo.Planned(t, testrepo.File("docs/conforming.md"))
 	f.Row("R-2", "spec", f.X, "fable", "procedural", "Review.", testrepo.Blocking)
-	d := doc.Parse(testrepo.FeaturePath, []byte(f.Text), r)
+	hashed := "FINDING: F-01\nSEVERITY: nit\nEVIDENCE: the script reads\n# TODO remove this\n### Notes"
+	cut, _, _ := strings.Cut(hashed, "\n#")
+	f.Row("R-3", "spec", f.X, "fable", "procedural", "Review.", hashed)
+	f.Row("R-4", "spec", f.X, "fable", "procedural", "Review.", "NO FINDINGS")
+	d := doc.Parse(testrepo.FeaturePath, []byte(f.Text+"\n### R-5\n"), r)
 	tests := []struct {
 		name     string
 		id       string
@@ -31,6 +35,11 @@ func TestCheck(t *testing.T) {
 		{"one byte differs", "R-2", testrepo.Blocking[:len(testrepo.Blocking)-1] + "Y", report.Fail, report.CodeRecordsDiffer},
 		{"inner whitespace differs", "R-2", "FINDING:  F-01" + testrepo.Blocking[len("FINDING: F-01"):], report.Fail, report.CodeRecordsDiffer},
 		{"other review", "R-1", "NO FINDINGS\n", report.Pass, ""},
+		{"record lines that start with #", "R-3", hashed, report.Pass, ""},
+		{"a record cut at a # line", "R-3", cut, report.Fail, report.CodeRecordsDiffer},
+		{"CRLF line ends", "R-2", strings.ReplaceAll(testrepo.Blocking, "\n", "\r\n") + "\r\n", report.Pass, ""},
+		{"nothing returned, nothing stored", "R-5", "\n", report.Fail, report.CodeRecordsDiffer},
+		{"nothing returned", "R-2", "", report.Fail, report.CodeRecordsDiffer},
 		{"no such review", "R-9", "NO FINDINGS\n", report.Fail, report.CodeReviewNotFound},
 	}
 	for _, tt := range tests {
