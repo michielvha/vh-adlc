@@ -66,6 +66,36 @@ describe("route", () => {
   });
 });
 
+// docs/specs/feature-guides.md: the setting that turns the feature guide step on.
+describe("the feature guide setting", () => {
+  const yaml = (value?: string) => `schema_version: 1\n${value ? `feature_guide: ${value}\n` : ""}`;
+  /** A clone of an origin whose default branch takes `tip` after the clone was made. */
+  function cloned(files: Record<string, string>, tip?: Record<string, string>) {
+    const seed = repo(files), parent = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-guide-")));
+    made.push(parent);
+    const origin = join(parent, "origin.git"), clone = join(parent, "clone");
+    git(parent, "clone", "-q", "--bare", "--no-local", seed.root, origin); git(origin, "config", "maintenance.auto", "false");
+    git(parent, "clone", "-q", "--no-local", origin, clone);
+    if (tip) {
+      for (const [path, text] of Object.entries(tip)) { mkdirSync(dirname(join(seed.root, path)), { recursive: true }); writeFileSync(join(seed.root, path), text); }
+      git(seed.root, "add", "-A"); git(seed.root, "commit", "-q", "-m", "tip"); git(seed.root, "push", "-q", origin, "main");
+    }
+    return { root: clone, origin, commit: git(clone, "rev-parse", "HEAD") };
+  }
+
+  test("context prints none without the field and the declared value with it (AC-01)", () => {
+    for (const [files, value] of [[{}, "none"], [{ ".vh-adlc/loop.yaml": yaml() }, "none"], [{ ".vh-adlc/loop.yaml": yaml("required") }, "required"]] as const) {
+      const run = cli("context", "--repo", cloned(files).root, "--default-branch", "main");
+      expect({ code: run.code, value: run.json.feature_guide }, run.stderr).toEqual({ code: 0, value });
+    }
+  });
+
+  test("context prints the value of the default branch's tip when only the tip has the field (AC-01)", () => {
+    const { root } = cloned({ ".vh-adlc/loop.yaml": yaml() }, { ".vh-adlc/loop.yaml": yaml("required") });
+    expect(cli("context", "--repo", root, "--default-branch", "main").json.feature_guide).toBe("required");
+  });
+});
+
 describe("review", () => {
   test("a host route prints the route and runs nothing", () => {
     const { root, commit } = repo({});

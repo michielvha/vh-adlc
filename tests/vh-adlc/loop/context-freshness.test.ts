@@ -52,7 +52,7 @@ function context(repo: string, ...extra: string[]) {
   const run = Bun.spawnSync([process.execPath, CLI, "context", "--repo", repo, ...extra], { stdout: "pipe", stderr: "pipe",
     env: { ...process.env, XDG_CONFIG_HOME: join(tmpdir(), "vh-fresh-no-override"), GIT_TERMINAL_PROMPT: "0" }, timeout: 90_000 });
   const out = run.stdout.toString();
-  return { code: run.exitCode, stderr: run.stderr.toString(), json: JSON.parse(out || "{}") as { read: string[]; lenses: unknown[]; lensText: string; plugin: unknown; freshness: Freshness } };
+  return { code: run.exitCode, stderr: run.stderr.toString(), json: JSON.parse(out || "{}") as { read: string[]; lenses: unknown[]; lensText: string; feature_guide: string; plugin: unknown; freshness: Freshness } };
 }
 const byPath = (freshness: Freshness) => Object.fromEntries(freshness.files.map(entry => [entry.path, entry]));
 
@@ -598,7 +598,7 @@ describe("without a usable origin or tip", () => {
     expect(json.freshness.files.length).toBeGreaterThan(0);
     for (const entry of json.freshness.files) expect(entry).toEqual({ path: entry.path, state: "unverified", read: entry.path });
     expect(json.freshness.settings.state).toBe("unverified");
-    expect({ read: json.read, lenses: json.lenses, lensText: json.lensText }).toEqual(local(clone));
+    expect({ read: json.read, lenses: json.lenses, lensText: json.lensText, feature_guide: json.feature_guide }).toEqual(local(clone));
   }
 
   test("a clone with no remote (AC-05)", () => {
