@@ -343,7 +343,7 @@ nothing and is named in the `reason`. The check reports a change; it does not pr
 | `configuration` | The values of the local and worktree Git configuration, included files counted, `info/exclude` and `info/attributes` | `branch.*`, which another session's push or new branch writes; comments; the user's and the system's configuration |
 | `hooks` | Names, modes and contents in the hooks directory in effect for the worktree, which `core.hooksPath` can name | Other hooks directories; files a hook calls elsewhere |
 
-`configuration` and `hooks` need plugin 0.999.0. They are compared first, and a difference there is reported alone. A
+`configuration` and `hooks` need plugin 0.73.0. They are compared first, and a difference there is reported alone. A
 configuration that Git can no longer read counts as changed. No configured value is printed. A review on the host has no such check. The
 private clone of an implementation review is compared too, with all its refs but without these two entries, because it is thrown away.
 

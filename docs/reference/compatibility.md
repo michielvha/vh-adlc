@@ -325,7 +325,7 @@ it. See the [loop settings reference](../../plugins/vh-adlc/references/loop-sett
 From 0.70.0 the gate paths also cover agent configuration, Git hooks and attributes, `CODEOWNERS`, symlinks and
 submodules, so a contract-verified PR that touches one needs the owner. That includes a bot's submodule update.
 
-Plugin 0.999.0 takes the reviewer roles and `review_scratch` from the default branch instead of the reviewed commit or the working
+Plugin 0.73.0 takes the reviewer roles and `review_scratch` from the default branch instead of the reviewed commit or the working
 tree. No settings field changes. Three things break, and each needs an action from you:
 
 - A reviewer that exists only on an unmerged branch is no longer used. Merge the reviewer settings first.
