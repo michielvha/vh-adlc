@@ -131,6 +131,20 @@ test("adopt registers above the limit of running items, and start --here does no
   expect(await adopt(c, [{ ...entry, ends: "merge", purpose: "p" }])).toEqual({ registered: ["old"], refused: [] });
 });
 
+test("adopt asks for free disk before it makes a missing resource, also after a run that was cut off, and not for one on record", async () => {
+  f = fixture(); const path = join(f.dir, "old"); git(f.work, "worktree", "add", "-q", "-b", "old", path, "main");
+  const entry = (await unregistered(f.context, "here")).find(e => e.name === "old")!, full = { ...f.context, full: () => "blocked /: 4 GiB free" };
+  const go = (c: Context) => adopt(c, [{ ...entry, ends: "merge", purpose: "p", resources: ["database"] }]);
+  const refused = { registered: [], refused: ["old: this host has no room for a new resource: blocked /: 4 GiB free"] };
+  expect(await go(full)).toEqual(refused); expect(readItem(f.context, "old")).toBeUndefined();
+  // Cut off right before the resource is made, so the record names it as pending.
+  f.refuse(argv => argv.some(part => part.includes("touch"))); expect((await go(f.context)).refused).toHaveLength(1); f.refuse();
+  expect(readItem(f.context, "old")).toMatchObject({ resources: [], pending: ["database"] });
+  expect(await go(full)).toEqual(refused); expect(f.databases()).toEqual([]);
+  expect(await go(f.context)).toEqual({ registered: ["old"], refused: [] }); expect(f.databases()).toEqual(["old"]);
+  expect(await go(full)).toEqual({ registered: ["old"], refused: [] });
+});
+
 test("the list names a worktree after its branch and says what is cheap to know about it", async () => {
   f = fixture();
   tree("fix/712-login", join(f.dir, "a/work")); const detached = join(f.dir, "b7/work"); git(f.work, "worktree", "add", "-q", "--detach", detached, "main");

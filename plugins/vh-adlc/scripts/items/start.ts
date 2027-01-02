@@ -20,7 +20,13 @@ export function start(c: Context, o: StartOptions): Item {
   }
   return alone(c, o.name, () => {
     const checkout = new Checkout({ repo: c.repo, repository: c.repository, run: c.run });
-    const item = readItem(c, o.name) ?? create(c, checkout, o);
+    const there = readItem(c, o.name);
+    // Of an adoption only a resource that is still to be made can fill the disk. A busy or full host is the one that needs its old worktrees registered.
+    if (o.adopted && [...(there?.pending ?? []), ...(o.resources ?? [])].some(name => !there?.resources.includes(name))) {
+      const full = c.full();
+      if (full !== undefined) throw new Error(`this host has no room for a new resource: ${full}`);
+    }
+    const item = there ?? create(c, checkout, o);
     if (o.here !== undefined && item.worktree !== rootOf(c, o.here)) throw new Error(`item "${o.name}" exists already, for another worktree: ${item.worktree}`);
     if (o.ends !== undefined && item.ends !== o.ends) throw new Error(`item "${o.name}" exists already, and ends by a ${item.ends}`);
     if (item.purpose !== o.purpose.trim()) throw new Error(`item "${o.name}" exists already, for: ${item.purpose}`);
@@ -92,11 +98,6 @@ function room(c: Context): void {
 
 function create(c: Context, checkout: Checkout, o: StartOptions): Item {
   if (!o.adopted) room(c);
-  else if (o.resources?.length) {
-    // Only making a resource can fill the disk. A busy or full host is the one that needs its old worktrees registered and cleaned up.
-    const full = c.full();
-    if (full !== undefined) throw new Error(`this host has no room for a new resource: ${full}`);
-  }
   const replaces = o.replaces === undefined ? undefined : readItem(c, o.replaces);
   if (o.replaces !== undefined && !replaces) throw new Error(`there is no item "${o.replaces}" to replace`);
   const own = { id: randomBytes(4).toString("hex"), name: o.name, purpose: o.purpose.trim(), ends: o.ends ?? "merge", owner: c.chat, repo: worktrees(checkout)[0]!.path, repository: c.repository, resources: [], chats: o.chats ?? [], ...(replaces ? { replaces: { name: replaces.name, id: replaces.id } } : {}), ...(o.waits ? { waits: o.waits } : {}) } satisfies Partial<Item>;
