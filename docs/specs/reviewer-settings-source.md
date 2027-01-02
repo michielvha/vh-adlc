@@ -244,7 +244,7 @@ Going back to an older plugin restores the former source; nothing has to be conv
 - [x] T8 `tests/vh-adlc/loop/cli.test.ts` - with the model check set only on the default branch, a stub without a session stays pending, one with a session of the right model is `ready` and one of another model is `pending`; fails when `review` does not hand the setting to the run (AC-01)
 - [x] T9 `tests/vh-adlc/loop/review-route.test.ts`, `plugins/vh-adlc/scripts/loop/review-route.ts` - a key without a value and one with an empty value give different digests; the new case fails before the change (AC-04)
 - [x] T10 `tests/vh-adlc/loop/cli.test.ts`, `plugins/vh-adlc/scripts/loop/cli.ts`, `plugins/vh-adlc/scripts/loop/reviewer-policy.ts` - `review` is pending for a target that is no commit, on a host route too (R-2 F-01), and both commands refuse an origin without a URL (R-2 F-03); the new cases fail before the change (AC-01, AC-02)
-- [ ] T11 `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/references/loop-settings.md` - what `status: error` means for the caller (R-2 F-02), and Git's URL rewriting as trusted local configuration (R-2 F-03); `check.test.ts` passes (AC-02, AC-05)
+- [x] T11 `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/references/loop-settings.md` - what `status: error` means for the caller (R-2 F-02), and Git's URL rewriting as trusted local configuration (R-2 F-03); `check.test.ts` passes (AC-02, AC-05)
 - [ ] T12 `docs/specs/maintenance-reviewer-role.md` - the passages Design names take the default branch's settings, as a draft that waits for the owner's acceptance; `vh-adlc lint` passes (AC-05)
 
 ## Open Questions

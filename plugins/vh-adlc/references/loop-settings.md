@@ -50,6 +50,8 @@ project procedure and lenses come from the reviewed commit. The other roles read
 
 When the branch can't be determined or fetched, both commands print `status: pending` with a `reason` and exit with 3, and no
 reviewer starts. If another fetch holds the lock on the ref, they try once more after a second. Run the command again later.
+An `origin` without a URL is refused the same way. Git's own rewriting of URLs (`url.<base>.insteadOf`) applies and counts as
+trusted local configuration.
 
 | Field | Value |
 | --- | --- |

@@ -10,6 +10,8 @@ to `route` and to `review` alike, when a `reason` asks for it.
 
 - `status: pending` instead of a route starts no reviewer, on the host either. Store nothing and report `review pending`
   with the `reason`.
+- `status: error`, from `route` or `review`, means that the settings are invalid or the command could not do its work. Start no
+  other reviewer as a fallback, store nothing, and report `review pending` with the error in its `reason`.
 - A `host` route uses the procedure below. A model the route names counts as a requested model.
 - A `command` route runs `bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <X>
   --kind <spec|implementation> --docs-revision <source> --binary <path> --plugin-pin <pin>`. It runs the
