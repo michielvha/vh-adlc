@@ -219,7 +219,8 @@ describe("what may merge (AC-04, AC-05)", () => {
 
 describe("the user guides explain the step (AC-07)", () => {
   const docs = (page: string, heading: string) => section(`../../docs/${page}`, heading);
-  const version = JSON.parse(read("plugin.json")).version as string;
+  // The plugin that brought the setting, as its reference says. settings.test.ts holds that this is not above the manifests.
+  const first = /\| `feature_guide` \|[^|]*Needs plugin (\d+\.\d+\.\d+) or later/.exec(read("references/loop-settings.md"))?.[1];
 
   test("what the owner does, and what the sign-off covers", () => {
     states(docs("user-guides/workflows.md", "## A user guide for each feature"),
@@ -247,8 +248,8 @@ describe("the user guides explain the step (AC-07)", () => {
 
   test("the setting, its first version and the hosts to update first", () => {
     const text = docs("user-guides/configuring-a-repository.md", "## Require a user guide for each feature");
-    states(text, "feature_guide: required", "Update the plugin on every host before you commit this line.", `plugin ${version} or later`, "anyone can read the guide's draft pull request before the release", "`none`, the default");
-    states(docs("reference/compatibility.md", "## Feature guides"), `From plugin ${version}`, "stops with `invalid loop settings`");
+    states(text, "feature_guide: required", "Update the plugin on every host before you commit this line.", `plugin ${first} or later`, "anyone can read the guide's draft pull request before the release", "`none`, the default");
+    states(docs("reference/compatibility.md", "## Feature guides"), `From plugin ${first}`, "stops with `invalid loop settings`");
   });
 });
 
