@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Built on top of issue 518, which is in its last review; the live runs (T11) are left."
+status_description: "Built on top of issue 518; the live runs (T11), the final version number and the implementation review are left."
 issue: https://github.com/michielvha/vh-adlc/issues/519
 branch: feat/feature-guides
 goal: "In a project that turns it on, every feature that changes what a user can do gets a guide that the owner signs off before the feature merges and that reaches the project's published site only after the release."
@@ -11,8 +11,6 @@ covers:
   - plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md
   - plugins/vh-adlc/references/authority.md
   - plugins/vh-adlc/references/review-protocol.md
-  - plugins/vh-adlc/references/spec-reference.md
-  - plugins/vh-adlc/references/feature-guide.md
   - plugins/vh-adlc/references/blog.md
   - plugins/vh-adlc/references/loop-settings.md
   - plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md
