@@ -444,8 +444,8 @@ None.
 
 ## Deferred
 
-- D-01: Proof of the owner's sign-off beyond the quoted reply. From: R-1 F-01, stated limit. Verdict: pending.
-- D-02: A preview that keeps an unreleased guide out of public view. From: R-1 F-05, stated limit. Verdict: pending.
+- D-01: Proof of the owner's sign-off beyond the quoted reply. From: R-1 F-01, stated limit. Verdict: drop, the accepted text states that the quoted reply is the proof.
+- D-02: A preview that keeps an unreleased guide out of public view. From: R-1 F-05, stated limit. Verdict: drop, the accepted text states that a public draft can be read before the release.
 
 ## Review Log
 
