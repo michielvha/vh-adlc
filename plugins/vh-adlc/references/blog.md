@@ -58,7 +58,9 @@ the author has since rejected.
 Read and run `references/llm-tell-hunter.md` from the installed package on
 every draft, revision, review and promotion. Run it before dispatch and again
 on the final copy after repairs. Include unchanged prose, captions and every
-draft in a set. Review-only runs report repairs without changing the text.
+draft in a set. Review-only runs report repairs without changing the text. In a
+passage someone else changed during the run, report a finding and leave the text as
+it is.
 
 ## Write and check
 

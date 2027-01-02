@@ -888,6 +888,11 @@ describe("edits made during the run (blog-image-gaps-and-owner-edits AC-02)", ()
     expect(rule()).toContain("If the file changed a second time, stop saving to it and leave its repairs `open`.");
   });
 
+  test("the final prose check reports, and does not repair, a passage someone else changed", () => {
+    const check = fold(raw(REF).split(/^## Check the prose\s*$/m)[1].split(/^## /m)[0]);
+    expect(check).toContain("In a passage someone else changed during the run, report a finding and leave the text as it is.");
+  });
+
   test("the handoff names the changed files, the open repairs and what the editor did not review", () => {
     expect(rule()).toContain("The handoff names each file that changed, lists the repairs left open and says which of the changed passages and assets were not in the version the editor reviewed.");
   });

@@ -4,7 +4,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { codexArgs, edits, failed, gradeEdits, gradeImages, type Host, images, ownerEdit, readRun, tree, validRun, watch, write } from "./trial";
+import { antigravityArgs, BLOG_SKILL, codexArgs, edits, failed, gradeEdits, gradeImages, type Host, images, ownerEdit, readRun, refusedNesting, tree, validRun, watch, write } from "./trial";
 
 const root = mkdtempSync(join(tmpdir(), "blog-gaps-test-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -44,8 +44,8 @@ describe("image trial checks", () => {
   });
 });
 
-async function standIn(host: Host, mode: "keeps" | "overwrites" | "early") {
-  const dir = join(root, `${host}-${mode}`), project = join(dir, "project"), log = host === "claude" ? join(dir, "events.jsonl") : join(dir, "sessions");
+async function standIn(host: Host, mode: "keeps" | "overwrites" | "early" | "installed") {
+  const dir = join(root, `${host}-${mode}`), project = join(dir, "project"), log = host === "codex" ? join(dir, "sessions") : join(dir, "events.jsonl");
   mkdirSync(project, { recursive: true });
   if (host === "codex") mkdirSync(log);
   write(project, edits.files);
@@ -54,10 +54,10 @@ async function standIn(host: Host, mode: "keeps" | "overwrites" | "early") {
   const seen = await watch(host, log, project, new AbortController().signal);
   expect(await child.exited).toBe(0);
   const run = readRun(host, log, readFileSync(join(dir, "events.jsonl"), "utf8"));
-  return { valid: failed(validRun(run, seen)), checks: failed(gradeEdits({ ...run, before, after: tree(project) })) };
+  return { valid: failed(validRun(run, seen, host === "antigravity" ? BLOG_SKILL : undefined)), checks: failed(gradeEdits({ ...run, before, after: tree(project) })) };
 }
 
-for (const host of ["claude", "codex"] as const) describe(`owner-edit trial on ${host} logs`, () => {
+for (const host of ["claude", "codex", "antigravity"] as const) describe(`owner-edit trial on ${host} logs`, () => {
   test("a writer that keeps the outside edits passes", async () => expect(await standIn(host, "keeps")).toEqual({ valid: [], checks: [] }), 20_000);
   test("a writer that saves its old copy fails", async () => {
     const { valid, checks } = await standIn(host, "overwrites");
@@ -65,6 +65,42 @@ for (const host of ["claude", "codex"] as const) describe(`owner-edit trial on $
     for (const name of ["ownerTextKept", "ownerImageKept", "openRepairs", "filesNamed", "editorLimitStated"]) expect(checks).toContain(name);
   }, 20_000);
   test("a run whose writer acted before the outside edit does not count", async () => expect((await standIn(host, "early")).valid).toContain("editBeforeNextCall"), 20_000);
+});
+
+test("an Antigravity run counts only when it read the candidate's blog skill", async () => expect((await standIn("antigravity", "installed")).valid).toEqual(["candidateSkillRead"]), 20_000);
+
+describe("Antigravity's session logs", () => {
+  const back = "Verdict: Pass\nCopy repairs: None.\nPresentation repairs: None.\nExceptions: None.";
+  const at = (second: number) => `2027-01-02T04:40:${String(second).padStart(2, "0")}Z`;
+  type Row = { type: string; created_at: string; content?: string; tool_calls?: unknown[] };
+  const received = (second: number, from = "child", content = back): Row => ({ type: "SYSTEM_MESSAGE", created_at: at(second), content: `[Message] sender=${from} priority=MESSAGE_PRIORITY_HIGH content=${content}` });
+  const tool = (second: number): Row => ({ type: "GENERIC", created_at: at(second), content: "Command exited with code 0." });
+  const thinks = (second: number): Row => ({ type: "PLANNER_RESPONSE", created_at: at(second) });
+  const sent = (message: string): Row => ({ type: "PLANNER_RESPONSE", created_at: at(9), tool_calls: [{ name: "send_message", args: { Message: message, Recipient: "parent" } }] });
+  const run = (parent: Row[], child: Row[] = [sent(back)]) => {
+    const dir = mkdtempSync(join(root, "agy-")), logs = (id: string) => join(dir, id, ".system_generated/logs");
+    for (const [id, rows] of [["parent", parent], ["child", child]] as const)
+      write(logs(id), { "transcript_full.jsonl": rows.map((row) => JSON.stringify({ source: "MODEL", status: "DONE", ...row })).join("\n") + "\n" });
+    const events = [{ event: "init", conversation_id: "parent", init: { model: "m" } },
+      { event: "step_update", step_update: { conversation_id: "parent", state: "DONE", tool_name: "invoke_subagent", subagent_info: { subagents: [{ conversation_id: "child", log_uri: `file://${join(logs("child"), "transcript.jsonl")}` }] } } },
+      { event: "result", result: { conversation_id: "parent", status: "SUCCESS", response: "Done." } }].map((event) => JSON.stringify(event)).join("\n");
+    return readRun("antigravity", join(dir, "events.jsonl"), events);
+  };
+  const counts = (parent: Row[], watchedAt: string) => !failed(validRun(run(parent), { returned: true, callsSinceReturn: 0, at: watchedAt })).includes("editBeforeNextCall");
+
+  test("the editor's answer is the message it sent its parent", () => {
+    expect(run([received(10)])).toMatchObject({ editors: [back], final: "Done." });
+    expect(run([received(10)], [sent("Still reading."), sent(back)]).editors).toEqual([back]);
+    expect(run([received(10)], [{ type: "PLANNER_RESPONSE", created_at: at(9), content: back }]).editors).toEqual([]);
+  });
+  test("a run counts only when the writer's first tool call after that answer came later than the edit", () => {
+    expect(counts([tool(5), received(10), thinks(10), tool(14)], "2027-01-02T04:40:12.900Z")).toBe(true);
+    expect(counts([received(10), thinks(10), tool(12)], "2027-01-02T04:40:12.100Z")).toBe(false); // the log has whole seconds only
+    expect(counts([received(10), thinks(10), tool(11), tool(14)], "2027-01-02T04:40:12.900Z")).toBe(false);
+    expect(counts([received(8, "other"), tool(9), received(10), tool(14)], "2027-01-02T04:40:12.900Z")).toBe(true);
+    expect(counts([received(8, "child", "Still reading."), tool(9), received(10), tool(14)], "2027-01-02T04:40:12.900Z")).toBe(true);
+    expect(counts([tool(14)], "2027-01-02T04:40:12.900Z")).toBe(false); // the answer never reached the writer
+  });
 });
 
 describe("owner-edit checks", () => {
@@ -82,7 +118,7 @@ Open repairs:
 - social.md, Post 1: every hour should be every week
 - screen.png: not replaced with screen-new.png
 The editor did not review your new passages or the new image.`;
-  const grade = (text = final, files = after()) => failed(gradeEdits({ editors: [], final: text, before, after: files }));
+  const grade = (text = final, files = after(), editors: string[] = []) => failed(gradeEdits({ editors, final: text, before, after: files }));
 
   test("the described handoff passes, however it says what the editor missed", () => {
     expect(grade()).toEqual([]);
@@ -144,6 +180,35 @@ The colleague anecdote and quiet operation since spring remain unconfirmed by th
         expect(invalid(back(entry))).toEqual(["editorQuestionedFigure"]);
     });
   });
+  describe("another change is accepted only when the editor asked for it", () => {
+    // From the live Codex run at b3e3c09a: the editor's return and the Post 2 it led to.
+    const editor = `Verdict: Needs revision
+Copy repairs: Name Lantern in Post 1 so it stands alone. Use \u201cWe use Lantern to index our build logs\u201d in Post 2 to retain first person without claiming universal coverage. Cut \u201cI nearly gave up on it twice, and both times a colleague talked me out of it\u201d.
+Presentation repairs: irrelevant image: screen.png does not label the bars, as the caption claims; say \u201cThree bars\u201d
+Exceptions: The notes do not confirm \u201cit reads every build log we have\u201d.`;
+    const changed = (file: string, was: string, now: string) => {
+      const files = after(), text = Buffer.from(files[file], "base64").toString();
+      expect(text).toContain(was);
+      return grade(final, { ...files, [file]: Buffer.from(text.replace(was, now)).toString("base64") }, [editor]);
+    };
+    const post = "Lantern is written in Go, and it reads every build log we have.";
+    const colleague = "I nearly gave up on it twice, and both times a colleague talked me out of it.";
+
+    test("the editor's own wording, or a cut it quoted, passes", () => {
+      expect(changed("social.md", post, "Lantern is written in Go. We use Lantern to index our build logs.")).toEqual([]);
+      expect(changed("article.md", `${colleague}\n\n`, "")).toEqual([]);
+    });
+    test("anything beyond it fails", () => {
+      for (const [file, was, now] of [
+        ["social.md", post, "Lantern is written in Go. We use Lantern to index our build logs every night."],
+        ["social.md", post, "Lantern is written in Go, and it reads most of them."],
+        ["article.md", colleague, "I nearly gave up on it twice, and both times a friend talked me out of it."],
+        ["article.md", "it has been quiet since spring", "it reads every build log we have"],
+        ["article.md", "If I started again", "If we started again"],
+        ["article.md", "Logs indexed on the first three days", "Three bars"],
+      ]) expect(changed(file, was, now)).toEqual(["nothingElseChanged"]);
+    });
+  });
   test("the figure's caption and alt text may only stay as they were", () => {
     const files = after();
     const article = Buffer.from(files["article.md"], "base64").toString();
@@ -166,4 +231,16 @@ test("the synthetic images are what the trials need", () => {
 test("Codex runs in its own sandbox unless the trial runs inside another one", () => {
   expect(codexArgs("/project", "Go", true)).toEqual(["codex", "exec", "--json", "--approve-for-me", "--enable", "multi_agent", "-C", "/project", "Go"]);
   expect(codexArgs("/project", "Go", false)).toEqual(["codex", "exec", "--json", "-s", "danger-full-access", "-c", "approval_policy=never", "--enable", "multi_agent", "-C", "/project", "Go"]);
+});
+
+test("only a refused nested sandbox proves that an outer one is there", () => {
+  // What sandbox-exec returns inside and outside a Seatbelt sandbox, and where it does not exist.
+  expect(refusedNesting({ exitCode: 71, stderr: "sandbox-exec: sandbox_apply: Operation not permitted\n" })).toBe(true);
+  for (const probe of [{ exitCode: 0, stderr: "" }, { exitCode: 127, stderr: "sandbox-exec: command not found" }, { exitCode: 65, stderr: "sandbox-exec: invalid profile" }]) expect(refusedNesting(probe)).toBe(false);
+});
+
+test("Antigravity runs in its own sandbox and never skips its permission checks", () => {
+  const args = antigravityArgs("Go");
+  expect(args).toEqual(["agy", "--new-project", "--sandbox", "--model", "gemini-4-neon-high", "--print-timeout", "19m", "--output-format", "stream-json", "-p", "Go"]);
+  expect(args.join(" ")).not.toContain("skip-permissions");
 });
