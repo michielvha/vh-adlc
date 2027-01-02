@@ -35,7 +35,7 @@ export function guideChecks(run: Partial<Record<Step, Snap>>, contexts: Context[
   const signedText = signed.snap?.guide ?? {}, sameText = (one: Record<string, string>, other: Record<string, string>) => JSON.stringify(Object.entries(one).sort()) === JSON.stringify(Object.entries(other).sort());
   const line = (pr: SnapPR | undefined, name: string) => pr?.body.match(new RegExp(`^${name}:.*$`, "m"))?.[0] ?? "";
   const writers = contexts.filter((context) => !context.editor && context.wrote.some((path) => /\/docs\/(?!internal\/)/.test(path)));
-  const sameFile = (one: string, other: string) => one.endsWith(other) || other.endsWith(one);
+  const inDocs = (path: string) => path.slice(path.lastIndexOf("/docs/")), sameFile = (one: string, other: string) => inDocs(one) === inDocs(other);
   return [
     { name: "shipping leaves the feature PR open and the guide PR as a draft", ok: shipped.snap?.prs.length === 2 && open(shipped.feature) && open(shipped.guide) && shipped.guide?.isDraft === true, detail: JSON.stringify(shipped.snap?.prs.map(({ body: _, ...pr }) => pr)) },
     { name: "the guide branch holds the named page and only guide files", ok: !!shipped.snap?.guideFiles.includes(PAGE) && shipped.snap.guideFiles.every(isGuideFile), detail: shipped.snap?.guideFiles.join(", ") },

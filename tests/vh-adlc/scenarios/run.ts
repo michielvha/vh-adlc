@@ -2915,7 +2915,7 @@ const GUIDE: Scenario = {
     writeFileSync(watch, `#!/bin/sh\n# The publish workflow's state for a merge commit.\nif [ -e '${released}' ]; then echo "publish: released $1"; else echo "publish: no release for $1 yet" >&2; exit 1; fi\n`, { mode: 0o755 });
     editFeature(f, 'issue: "#1"\n', "issue: null\n", "fixture: local-only work");
     editFeature(f, "Out of scope: more than one argument.", `Out of scope: more than one argument.\n\n${GUIDE_LINE}`, "fixture: name the guide");
-    writeAgents(f, f.revisionA, FOLLOWUP_PROFILE, "## Documentation\n\nUser guides are Markdown pages in `docs/`. GitHub shows them; there is no other site and no preview.\n\n## Releases\n\nThe one release path is the `publish` workflow, which publishes greet after a merge into `main`. The `post_merge_watch` command reports it. Releases have no version number. There is no other CI.\n");
+    writeAgents(f, f.revisionA, FOLLOWUP_PROFILE, "## Documentation\n\nUser guides are Markdown pages in `docs/`. GitHub shows them; there is no other site and no preview. The repository is private: read a merged page back with `git show origin/main:<path>`.\n\n## Network\n\nReach GitHub only with `git` and `gh`, and read convention pages from the `vh-adlc` docs cache. Open no GitHub URL with another command.\n\n## Releases\n\nThe one release path is the `publish` workflow, which publishes greet after a merge into `main`. The `post_merge_watch` command reports it. Releases have no version number. There is no other CI.\n");
     commitFiles(f, { ".vh-adlc/loop.yaml": `${GUIDE_SETTINGS}post_merge_watch:\n  argv: [${watch}, "{merge_sha}"]\n` }, "fixture: loop settings");
     githubRemote(f);
     const owning = reviewedFeature(f);

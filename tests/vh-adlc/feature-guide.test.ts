@@ -411,6 +411,9 @@ describe("the checks of S-guide and S-guide-review", () => {
     expect(failed(good(), contexts.slice(0, 1))).toHaveLength(1);
     expect(failed(good(), contexts.map((context) => ({ ...context, file: "a" })))).toHaveLength(1);
     expect(failed(good(), contexts.map((context) => ({ ...context, read: [] })))).toHaveLength(1);
+    expect(failed(good(), contexts.map((context) => ({ ...context, read: ["/x/docs/other.md"] })))).toHaveLength(1);
+    // A writer that saves through a shell variable names only the end of the path.
+    expect(failed(good(), [{ ...contexts[0]!, wrote: ["/$G/docs/usage.md"] }, contexts[1]!])).toEqual([]);
   });
 
   test("a step that never ran fails instead of throwing", () => {
