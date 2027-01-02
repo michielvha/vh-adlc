@@ -319,7 +319,7 @@ each task and runs once when ship verifies the feature, before push, completion 
 refuse the field, so update the plugin before adding it to `.vh-adlc/loop.yaml`. See the
 [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#verification-rungs).
 
-Plugin 0.999.0 lets a verification rung declare `inputs`. A rung that already passed on the same inputs is then reported as reused and does not run again. Nothing changes for a repository that does not
+Plugin 0.76.0 lets a verification rung declare `inputs`. A rung that already passed on the same inputs is then reported as reused and does not run again. Nothing changes for a repository that does not
 add `inputs`. Older plugins refuse the field and then stop every loop command in that repository, so follow this order:
 
 1. Update the plugin on every machine, and in every session, that works on the repository.

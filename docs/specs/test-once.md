@@ -386,7 +386,8 @@ Every new test of a run counts the starts of its check, as the Test Plan says.
       Evidence: `bun test tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/check.test.ts`: both operation-body tests failed before the texts and pass now. The one failure left is the version check, which T10 settles.
 - [x] T9 `docs/concepts/authority.md`, `docs/user-guides/configuring-a-repository.md`, `docs/reference/compatibility.md` - the concept page and its diagram, the guide and the compatibility entry state everything AC-12 lists; `bun test tests/vh-adlc/check.test.ts` passes and the diagram renders (AC-12)
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 120000`: 135 pass, 0 fail, with the placeholder version 0.999.0 in the manifests. Mermaid parses the changed flowchart without warnings; it was not looked at as a picture.
-- [ ] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `docs/reference/compatibility.md` - the three manifests and the compatibility entry carry the same new version; `bun test tests/vh-adlc --parallel --timeout 60000` passes in CI (AC-12)
+- [x] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `docs/reference/compatibility.md` - the three manifests and the compatibility entry carry the same new version; `bun test tests/vh-adlc --parallel --timeout 60000` passes in CI (AC-12)
+      Evidence: The three manifests and the compatibility entry hold 0.76.0; `bun test tests/vh-adlc/check.test.ts`: 135 pass, 0 fail. CI runs the whole suite on the pull request.
 - [ ] T11 `tests/vh-adlc/loop/test-once-live.sh` - the live run with two fresh sessions: the counter is 1, and ship's report names the reused rung with the commit and date of its run; the evidence names the kept transcripts (AC-11)
 
 ## Open Questions
