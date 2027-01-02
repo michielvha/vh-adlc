@@ -376,6 +376,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2027-01-02 | R-1 | spec | `6e4e7eb5efb32dc328a76a1fc35794e258f4d27a` | gemini-4-neon-high | procedural | Eight should-fix findings and one nit. The reply names no model; the dispatching session took the ID from the event log. One home directory path in the list of checks is written as `~` |
 | 2027-01-02 | R-2 | spec | `07819effa7efaeef0c769a1746bd6a6dad1168fd` | gemini-4-neon-high | procedural | Four should-fix findings, all about parts the previous revision added. The reply names no model; the dispatching session took the ID from the event log. One home directory path is written as `~` |
+| 2027-01-02 | R-2 | spec | `0ff377ae83791d9d256caca29192b7d880e5a94c` | n/a | n/a | accepted by owner |
 
 ### R-1
 
