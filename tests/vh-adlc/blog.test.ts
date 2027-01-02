@@ -1035,3 +1035,45 @@ describe("diagrams and versions in public documentation", () => {
     expect(context).toContain("\"With permission it uses the host's image capability inside the authorized destination\"");
   });
 });
+
+// docs/specs/feature-guides.md: every guide is written and edited in docs mode; articles keep their rules (AC-06).
+describe("docs mode", () => {
+  const states = (text: string, rules: [string, string][]) => { for (const [name, rule] of rules) expect(text, name).toContain(rule); };
+
+  test("covers every guide request and leaves the article rules out", () => {
+    const rule = fold(partOf(REF, "## Write a task guide"));
+    states(rule, [
+      ["every request", "Write every guide, tutorial or reference page in docs mode, whether the request comes from the owner or from a feature's `Guide:` line, and whatever the loop settings say."],
+      ["what stays of the reading experience", "From Compose the reading experience, only Asset and quote integrity, Diagrams in public guides and articles, Presentation inputs and Rendering checks apply."],
+      ["no decoration", "A guide needs no picture or pull quote to break up its prose, has no `No-visual exception:` line, and shows an image only where it helps the reader do or check a step."],
+      ["text and images in one request", "The three revision kinds do not apply. One request may extend a guide with text and images together."],
+      ["the rest is kept", "Everything the request does not touch stays as it was, and a review-only request changes no file."],
+      ["the sources", "The sources are the accepted spec, the code and the running product."],
+      ["the voice", "The voice follows the project's existing guides and its instructions. The text has no personal experience and no pull quotes."],
+      ["a pending release", "Treat a release that is not out yet as Write and check says for a launch draft. The handoff lists the steps and values that wait for it."],
+      ["the editor is told", "Give the editor the line `Mode: docs`."],
+      ["later changes find the page", "give a new page the `covers` metadata that `references/docs-impact.md` reads"],
+    ]);
+    expect(fold(partOf(REF, "## Independent edit"))).toContain("In docs mode, put `Mode: docs` on a line of its own.");
+    expect(fold(partOf(REF, "## Handoff"))).toContain("Every new article, guide in docs mode and presentation revision handoff has this line");
+  });
+
+  test("the skill names the mode, and the article sentences stay for articles", () => {
+    const skill = fold(raw(SKILL));
+    states(skill, [
+      ["the mode", "Write a guide, tutorial or reference page in docs mode, as Write a task guide in `references/blog.md` says."],
+      ["articles only", "In docs mode the visual reading pass, the three revision kinds and the handoff's line for each placed treatment do not apply."],
+      ["articles keep the pass", "For a new long-form article, complete the visual reading pass"],
+    ]);
+  });
+
+  test("the editor drops three labels only when the writer names the mode", () => {
+    const editor = fold(raw(EDITOR));
+    states(editor, [
+      ["the switch", "When the writer's inputs hold the line `Mode: docs`, the candidate is a guide, tutorial or reference page. Do not use the labels `no body treatment`, `unbroken prose` and `invalid exception` for it."],
+      ["everything else applies", "Every other check applies, the task guide checks below included."],
+      ["articles as before", "Without that line, use all labels."],
+      ["the article rule stays", "long-form articles without a treatment inside the body, `no body treatment`"],
+    ]);
+  });
+});

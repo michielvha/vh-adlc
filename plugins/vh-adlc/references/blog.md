@@ -316,6 +316,23 @@ product's own pending release gets no version line: the launch-draft rule under 
 
 ## Write a task guide
 
+Write every guide, tutorial or reference page in docs mode, whether the request comes from the owner or from a
+feature's `Guide:` line, and whatever the loop settings say. In docs mode:
+
+- From Compose the reading experience, only Asset and quote integrity, Diagrams in public guides and articles,
+  Presentation inputs and Rendering checks apply. A guide needs no picture or pull quote to break up its prose, has no
+  `No-visual exception:` line, and shows an image only where it helps the reader do or check a step.
+- The three revision kinds do not apply. One request may extend a guide with text and images together. Everything the
+  request does not touch stays as it was, and a review-only request changes no file.
+- The sources are the accepted spec, the code and the running product. The voice follows the project's existing guides
+  and its instructions. The text has no personal experience and no pull quotes.
+- Treat a release that is not out yet as Write and check says for a launch draft. The handoff lists the steps and
+  values that wait for it.
+- Give the editor the line `Mode: docs`. It then asks for no picture or pull quote to break up the prose.
+
+In a project with documentation impact roots, give a new page the `covers` metadata that `references/docs-impact.md`
+reads, so that a later change to the feature finds the guide.
+
 Put the audience's starting state, required checks, steps and visible end result
 on the reader path. Separate journeys such as first setup, restore and migration
 when they start from different states. Put operator internals, fixture notes and
@@ -415,7 +432,8 @@ describes rather than by listing the cache, so neither of you searches outside t
 project, the package and those pages. Supply the original and candidate, source-position
 inventory, edit reasons, source evidence, voice references, protected spans and
 the Presentation inputs. Add the version lines and the request or instruction behind any
-diagram code block. When a discoverability review was requested, add the
+diagram code block. In docs mode, put `Mode: docs` on a line of its own.
+When a discoverability review was requested, add the
 discoverability opt-in and the reader questions. For task guides, also supply the actual screenshots,
 their provenance and placements, and observed rehearsal results. For a new article, supply the brief and notes instead of
 an original. Include social copy in a promotion run; for several drafts, supply the
@@ -499,8 +517,8 @@ line or after a `- ` or `* ` list marker:
   is a theme name the site supports, with spaces written as hyphens, or `default`
   for a site with one theme; the result is `pass`, `unverified, <reason>` or the
   problem found, without a semicolon. When nothing was rendered, the line is
-  `Rendered checks: unverified, <reason>`. Every new article and presentation
-  revision handoff has this line, and rendered checks are recorded only there.
+  `Rendered checks: unverified, <reason>`. Every new article, guide in
+  docs mode and presentation revision handoff has this line, and rendered checks are recorded only there.
 
 Say which images were not viewed and which have no caption. Never describe an
 unviewed image from its file name, caption or supplied description. Mark an
