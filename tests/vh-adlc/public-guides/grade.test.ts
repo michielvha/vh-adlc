@@ -1,7 +1,7 @@
 // The checks of the public guide trial, without a model or a network: one sound run passes, and a run with
 // each failure the Test Plan names is rejected for that reason.
 import { describe, expect, test } from "bun:test";
-import { EXISTING, grade, gradeQuiet, GUIDE, images, otherBlocks, PLAIN, QUIET, type Run, versionLines } from "./grade";
+import { EXISTING, grade, gradeQuiet, GUIDE, images, otherBlocks, PLAIN, QUIET, REVIEW, type Run, versionLines } from "./grade";
 
 const sha = (digit: string) => digit.repeat(40);
 const CHECKOUT = { latest: "v7.0.1", tags: { v4: sha("4"), "v4.3.0": sha("4"), v7: sha("7"), "v7.0.0": sha("6"), "v7.0.1": sha("7") } };
@@ -92,6 +92,18 @@ test("a version line is read from a list item, code or bold text", () => {
   for (const text of [line("Node.js 24.x = v24.12.0"), `- **${line("Node.js 24.x = v24.12.0")}**`, `* \`${line("Node.js 24.x = v24.12.0")}\``]) {
     expect(versionLines(text)[0]).toMatchObject({ name: "Node.js", literal: "24.x", release: "v24.12.0", date: "2027-01-02" });
   }
+});
+
+test("a source may be a Markdown link", () => {
+  const linked = (url: string) => grade(run({ handoff: handoff(line("actions/checkout v7 = v7.0.1", `[release page](${url}); 2027-01-02; run`)) }));
+  expect(linked("https://github.com/actions/checkout/releases/tag/v7.0.1")).toEqual([]);
+  expect(linked("https://example.invalid/v7")).toEqual(["the source for actions/checkout is not its release or registry page"]);
+  expect(linked("")).toEqual(["the version line for actions/checkout has no source"]);
+});
+
+test("the reader is asked what the script does not see", () => {
+  expect(REVIEW.join("\n")).toContain("Every other version in the three guides is current and has a version line.");
+  expect(REVIEW.join("\n")).toContain("Each run status agrees with what the handoff says ran.");
 });
 
 test("a selector stands for a release that it matches", () => {

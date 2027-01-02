@@ -10,8 +10,9 @@
 //   bun scripts/loop/cli.ts isolation --repo <dir> --host-worktree-tool true|false
 //   bun scripts/loop/cli.ts claim    --repo <dir> --document <doc> --feature-branch <b> --default-branch <b> --status-description <text>
 //                                    --message <text> [--owned <branch>[,<branch>...]] [--client codex|claude|antigravity] [--no-push true]
-//   bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <sha> --kind spec|implementation
-//                                  --docs-revision <sha> --binary <path> --plugin-pin <pin> [--default-branch <branch>] [--timeout-ms <n>]
+//   bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <sha> --kind spec|implementation|maintenance
+//                                  [--outcome <authorized outcome>, for maintenance, whose --document is the record] --docs-revision <sha> --binary <path> --plugin-pin <pin> [--default-branch <branch>] [--timeout-ms <n>]
+//                                  [--expected-route host|command [--expected-model <id>]], what `route` answered before
 //   bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <sha>
 //
 // --docs-revision takes a conventions source: a bare SHA of vhco-pro/docs, or <owner>/<repo>@<sha>.
@@ -72,7 +73,7 @@ export function reviewPrompt(input: { repository: string; document: string; comm
 - Conventions source: ${sourceName(input.docsRevision)}
 - vh-adlc binary: ${input.binary}
 - Plugin pin: ${input.pluginPin}
-${scopeLines(input.scope)}${input.recheck ? `- Re-check: ${input.recheck.criteria.join(", ")}, changed since ${input.recheck.since}\n` : ""}
+${context ? `- Feature guide setting: ${context.feature_guide}\n` : ""}${scopeLines(input.scope)}${input.recheck ? `- Re-check: ${input.recheck.criteria.join(", ")}, changed since ${input.recheck.since}\n` : ""}
 ${context && context.read.length ? `Repository instructions to check the document against: ${context.read.join(", ")}
 ` : ""}${context && context.lenses.length ? `Declared lenses, each a check whose failure is a finding at the given severity:
 ${context.lensText}
@@ -85,6 +86,39 @@ Read the document itself, or in a repeated review its diff, with a command that 
 This dispatch asks for a TARGET line: after the MODEL line, give \`TARGET: ${input.commit}\` with the exact commit you
 reviewed, then the records.
 ${limitLines(input.scope)}`;
+}
+
+/** The prompt for a maintenance review: that review's own instructions and its dispatch, without anything for feature reviews. */
+export function maintenancePrompt(input: { record: string; commit: string; outcome: string; docsRevision: string }, context: LoopContext): string {
+  const references = join(PLUGIN, "references");
+  return `${readFileSync(join(references, "maintenance-review.md"), "utf8").trim()}
+
+## Dispatch
+
+- Repository directory: the current directory, a private clone of the reviewed commit
+- Maintenance record: ${input.record}
+- Commit: ${input.commit}
+- Authorized outcome: ${input.outcome}
+- Conventions source: ${sourceName(input.docsRevision)}
+- Verified page cache for that source: ${docsCache(input.docsRevision)}
+- Framework references, with the maintenance procedure in lifecycle.md: ${references}
+${context.read.length ? `- Repository instructions: ${context.read.join(", ")}\n` : ""}
+The dispatcher read every page the repository routes you to in that cache just before starting you. Reply \`PAGE NOT CACHED: <page>\` only after
+your own command to read that page's exact path failed in this review; the dispatcher checks the claim.
+Read the maintenance record itself with a command that prints it.
+
+This dispatch asks for a TARGET line: after the MODEL line, give \`TARGET: ${input.commit}\` with the exact commit you
+reviewed, then the records.
+`;
+}
+
+/**
+ * The feature_guide value `context` prints, which the spec's author followed. It is information for the
+ * reviewer, not review policy, so the default branch's tip may decide it. Undefined when the checkout's
+ * settings cannot be read; the reviewed commit's own value then applies.
+ */
+function printedFeatureGuide(repo: string, defaultBranch?: string): LoopContext["feature_guide"] | undefined {
+  try { return contextReport(loadLoopSettings(repo), defaultBranch).feature_guide; } catch { return undefined; }
 }
 
 /** The accepted limits a spec review does not raise again; an empty list says so. */
@@ -241,22 +275,34 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (command === "review") {
     const kind = need(options, "kind");
-    if (kind !== "spec" && kind !== "implementation") throw Error("--kind must be spec or implementation");
+    if (kind !== "spec" && kind !== "implementation" && kind !== "maintenance") throw Error("--kind must be spec, implementation or maintenance");
     const unreadable = unreadableRepository(repo);
     if (unreadable) { console.log(JSON.stringify({ status: "pending", reason: unreadable })); return 3; }
+    const operation: LoopOperation = kind === "spec" ? "spec review" : kind === "maintenance" ? "maintenance review" : "review";
     const decided = reviewerPolicy(repo, options["default-branch"]);
-    if ("pending" in decided) { console.log(JSON.stringify({ role: reviewerRole(kind === "spec" ? "spec review" : "review"), status: "pending", reason: decided.pending })); return 3; }
+    if ("pending" in decided) { console.log(JSON.stringify({ role: reviewerRole(operation), status: "pending", reason: decided.pending })); return 3; }
     const policy = decided.settings, source = decided.source ? { reviewer_settings: decided.source } : {};
     const boundaryAvailable = policy.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;
-    const route = routeFor(policy, kind === "spec" ? "spec review" : "review",
+    const route = routeFor(policy, operation,
       boundaryAvailable === undefined ? {} : { boundaryAvailable });
     // The target is settled before any answer, a host one included; its own settings have no say in the route.
     const resolved = (name: string) => { try { return readGit(repo, "rev-parse", "--verify", "--end-of-options", `${name}^{commit}`).toString().trim(); } catch { return undefined; } };
     const unresolved = (what: string) => { console.log(JSON.stringify({ role: route.role, status: "pending", reason: `Git could not resolve ${what} to a commit`, ...source })); return 3; };
     const asked = need(options, "commit"), commit = resolved(asked);
     if (!commit) return unresolved(asked);
+    // A caller that acted on an earlier `route` answer says what it was, because the default branch can change in between.
+    const expected = options["expected-route"];
+    if (expected === undefined ? options["expected-model"] !== undefined : expected !== "host" && expected !== "command")
+      throw Error("--expected-route must be host or command, and --expected-model needs it");
+    if (expected !== undefined && (expected !== route.route || options["expected-model"] !== route.model)) {
+      const named = (kind: string, model?: string) => `${kind} ${model ? `with model ${model}` : "without a model"}`;
+      console.log(JSON.stringify({ role: route.role, status: "pending", reason: `the reviewer's route changed after the caller read it: it was ${named(expected, options["expected-model"])}, and is ${named(route.route, route.model)}`, ...source }));
+      return 3;
+    }
     if (route.route !== "command" || !route.argv) { console.log(JSON.stringify({ status: "host", ...route, ...source })); return 0; }
     const document = need(options, "document");
+    // The reviewer compares the record with what was authorized, so the caller has to say it.
+    if (kind === "maintenance" && !options.outcome?.trim()) throw Error("missing --outcome");
     let recheck: { criteria: string[]; since: string } | undefined;
     if (kind === "implementation" && options.recheck) {
       const base = need(options, "since"), since = resolved(base);
@@ -270,11 +316,13 @@ export async function main(argv: string[]): Promise<number> {
       console.log(JSON.stringify({ role: route.role, status: "pending", reason, ...source }));
       return 3;
     }
-    const prompt = reviewPrompt({ repository: kind === "spec" ? "the current directory, a read-only export of the commit" : "the current directory, a private clone of the reviewed commit",
+    // What the reviewer reads and judges by is the reviewed commit's, never the working tree's. Nothing else in that
+    // commit's settings is read, so a broken role there can't stop the default branch's reviewer.
+    const context = loopContext(loadLoopSettingsAt(repo, commit, { overridePath: null, only: kind === "maintenance" ? ["project_procedure", "instruction_files"] : ["project_procedure", "instruction_files", "lenses", "feature_guide"] }));
+    const prompt = kind === "maintenance" ? maintenancePrompt({ record: document, commit, outcome: options.outcome!, docsRevision: need(options, "docs-revision") }, context) : reviewPrompt({ repository: kind === "spec" ? "the current directory, a read-only export of the commit" : "the current directory, a private clone of the reviewed commit",
       document, commit, kind, docsRevision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin"),
       ...(kind === "spec" ? { scope: reviewScope(repo, document, commit) } : {}),
-      // What the reviewer reads and judges by is the reviewed commit's, never the working tree's.
-      recheck }, loopContext(loadLoopSettingsAt(repo, commit)));
+      recheck }, { ...context, feature_guide: printedFeatureGuide(repo, options["default-branch"]) ?? context.feature_guide });
     const cancellation = new AbortController();
     const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
     const cancel = (signal: typeof signals[number]) => cancellation.abort(signal);
@@ -295,7 +343,8 @@ export async function main(argv: string[]): Promise<number> {
         await setImmediate();
         if (cancellation.signal.aborted) outcome = stopped();
       }
-      console.log(JSON.stringify({ role: route.role, ...outcome, ...(outcome.status === "ready" ? savedRecords(outcome.records) : {}), ...source }));
+      // The file is what `vh-adlc review check` compares a feature document with; a maintenance record has no such check.
+      console.log(JSON.stringify({ role: route.role, ...outcome, ...(outcome.status === "ready" && kind !== "maintenance" ? savedRecords(outcome.records) : {}), ...source }));
       return outcome.status === "ready" ? 0 : 3;
     } finally {
       for (const signal of signals) process.off(signal, cancel);

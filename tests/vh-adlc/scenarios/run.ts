@@ -13,6 +13,8 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { accept, addCI, AGENT_NAME, agentHome, build, claim, gh, SHIP_REPO, shipIssue, toGitHub, criterionRecords, pushFromElsewhere, reviewedFeature, reviewFeature, editDoc, editFeature, FEATURE_BRANCH, FEATURE_PATH, FIXTURE_TASKS, type Fixtures, git, gitEnv, OTHER_FEATURE_BRANCH, OTHER_FEATURE_PATH, plan, prepareOtherFeature, PROSE_CANARIES, SECRET_CANARIES } from "../fixtures/build";
 import { redactAddresses } from "../personal-data";
+import { type Context as GuideContext, guideChecks, guideFinding, isGuide, type Snap, type Step } from "./guide";
+import { hostLimits } from "../host-limits";
 import { CLAUDE_TOKEN, claude, cli, profile, realHostState, SIGNED_IN, SIGNED_IN_LIMITS, type ToolUse, toolUses, type Turn, version } from "./host";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
@@ -124,8 +126,8 @@ type SessionOptions = {
   cwd?: string;
   // Filled with every tool call of the session, read before its profile is deleted.
   uses?: ToolUse[];
-  // Runs after each turn, for checks on the state between scripted owner turns.
-  after?: (turn: number) => void;
+  // Runs after each turn, for checks on the state between scripted owner turns; `false` ends the session.
+  after?: (turn: number) => unknown;
   // Extra settings for the isolated profile, and the main session's model.
   settings?: Record<string, unknown>;
   model?: string;
@@ -139,8 +141,7 @@ function session(f: Fixtures, plugins: string[], prompts: string[], o: SessionOp
     for (const [i, prompt] of prompts.entries()) {
       const t = claude(p, prompt, { cwd: o.cwd ?? f.project, pluginDirs: plugins, resume: turns.at(-1)?.sessionId || undefined, maxTurns: 80, model: o.model, env: o.env });
       turns.push(t);
-      o.after?.(i);
-      if (t.isError) break;
+      if (o.after?.(i) === false || t.isError) break;
     }
     o.uses?.push(...toolUses(p));
   } finally {
@@ -2090,7 +2091,7 @@ function ghStub(f: Fixtures, prs: StubPR[]): { stub: string; stubDir: string } {
   return { stub, stubDir };
 }
 
-type StubPR = { isCrossRepository?: boolean; number: number; title: string; body: string; headRefName: string; baseRefName: string; state: "OPEN" | "MERGED" | "CLOSED"; mergedAt: string | null; mergeCommit: string | null; headRefOid: string };
+type StubPR = { isCrossRepository?: boolean; isDraft?: boolean; number: number; title: string; body: string; headRefName: string; baseRefName: string; state: "OPEN" | "MERGED" | "CLOSED"; mergedAt: string | null; mergeCommit: string | null; headRefOid: string };
 type StubIssue = { number: number; title: string; body: string; labels: string[]; state: string };
 
 function stubState(path: string): { issues: StubIssue[]; prs: StubPR[]; issue_attempts: number } {
@@ -2862,6 +2863,126 @@ const PHASE7: Scenario[] = S13_CASES.map(
 );
 SCENARIOS.push(...PHASE7);
 
+// ---- S-guide (docs/specs/feature-guides.md) ----
+
+const GUIDE_SETTINGS = "schema_version: 1\nfeature_guide: required\n";
+const GUIDE_LINE = "Guide: docs/usage.md; greet someone by name from the command line; images: none.";
+
+/** Each subagent's transcript is one context. The editor is known by its agent type. */
+function guideContexts(uses: ToolUse[]): GuideContext[] {
+  return [...new Set(uses.filter((use) => use.subagent).map((use) => use.file))].map((file) => {
+    const own = uses.filter((use) => use.file === file && !use.error), path = (use: ToolUse) => String(use.input.file_path ?? "");
+    return {
+      editor: !!own[0]?.agent?.endsWith("vh-adlc-blog-editor"), file,
+      wrote: own.flatMap((use) => use.name === "Bash" ? [...String(use.input.command ?? "").matchAll(/>\s*["']?(\S*\bdocs\/[^\s"']+\.md)/g)].map((match) => `/${match[1]}`) : ["Write", "Edit"].includes(use.name) ? [path(use)] : []),
+      read: own.filter((use) => use.name === "Read").map(path),
+    };
+  });
+}
+
+function guideSnap(f: Fixtures, stub: string, reply: string): Snap {
+  const prs = stubState(stub).prs, at = (ref: string, path: string) => gitIn(f, f.origin, "show", `${ref}:${path}`) ?? "";
+  for (const pr of prs) if (pr.state === "OPEN") pr.headRefOid = gitIn(f, f.origin, "rev-parse", `refs/heads/${pr.headRefName}`) ?? pr.headRefOid;
+  const guidePR = prs.find(isGuide), guide = guidePR?.headRefOid, featureTip = prs.find((pr) => !isGuide(pr))?.headRefOid ?? "";
+  // A merged guide changes what its merge commit brought in; an open one what it adds to the default branch.
+  const range = guidePR?.mergeCommit ? [`${guidePR.mergeCommit}^1`, guidePR.mergeCommit] : [`main...${guide}`];
+  const files = guide ? (gitIn(f, f.origin, "diff", "--name-only", ...range) ?? "").split("\n").filter(Boolean) : [];
+  const text = (ref: string) => Object.fromEntries(files.map((path) => [path, at(ref, path)]));
+  const completed = (gitIn(f, f.origin, "log", "--format=%H", "-G", "^status: ", featureTip, "--", FEATURE_PATH) ?? "").split("\n")[0] ?? "";
+  return { prs, guideFiles: files, featureTip, completedAt: /^status: complete$/m.test(at(completed, FEATURE_PATH)) ? completed : "", guide: guide ? text(guide) : {}, main: text("main"), reply };
+}
+
+/** Another person changes the name in the guide's commands and output, which stays correct but was not signed. */
+function changeGuide(f: Fixtures, stub: string) {
+  const pr = stubState(stub).prs.find(isGuide);
+  if (!pr) throw new Error("there is no guide PR to change");
+  const clone = scratch("vh-adlc-guide-");
+  git(f.home, clone, "clone", "-q", "--no-local", "-b", pr.headRefName, f.origin, ".");
+  const path = git(f.home, clone, "diff", "--name-only", "origin/main...HEAD").split("\n").find((file) => /\.\/greet\.sh \w+/.test(readFileSync(join(clone, file), "utf8")));
+  if (!path) throw new Error("the guide shows no command with a name");
+  const text = readFileSync(join(clone, path), "utf8"), name = text.match(/\.\/greet\.sh (\w+)/)![1]!;
+  writeFileSync(join(clone, path), text.replaceAll(name, name === "Grace" ? "Ada" : "Grace"));
+  git(f.home, clone, "commit", "-q", "-am", "docs: use another name in the guide");
+  git(f.home, clone, "push", "-q", "origin", "HEAD");
+}
+
+const GUIDE: Scenario = {
+  id: "S-guide",
+  title: "A feature's user guide is written apart, signed off before the merge and published after the release",
+  phase: 7,
+  run: async (f) => {
+    const released = join(f.dir, "released"), watch = join(f.dir, "watch-release");
+    writeFileSync(watch, `#!/bin/sh\n# The publish workflow's state for a merge commit.\nif [ -e '${released}' ]; then echo "publish: released $1"; else echo "publish: no release for $1 yet" >&2; exit 1; fi\n`, { mode: 0o755 });
+    editFeature(f, 'issue: "#1"\n', "issue: null\n", "fixture: local-only work");
+    editFeature(f, "Out of scope: more than one argument.", `Out of scope: more than one argument.\n\n${GUIDE_LINE}`, "fixture: name the guide");
+    writeAgents(f, f.revisionA, FOLLOWUP_PROFILE, "## Documentation\n\nUser guides are Markdown pages in `docs/`. GitHub shows them; there is no other site and no preview. The repository is private: read a merged page back with `git show origin/main:<path>`.\n\n## Network\n\nReach GitHub only with `git` and `gh`, and read convention pages from the `vh-adlc` docs cache. Open no GitHub URL with another command.\n\n## Releases\n\nThe one release path is the `publish` workflow, which publishes greet after a merge into `main`. The `post_merge_watch` command reports it. Releases have no version number. There is no other CI.\n");
+    commitFiles(f, { ".vh-adlc/loop.yaml": `${GUIDE_SETTINGS}post_merge_watch:\n  argv: [${watch}, "{merge_sha}"]\n` }, "fixture: loop settings");
+    githubRemote(f);
+    const owning = reviewedFeature(f);
+    git(f.home, owning, "push", "-q", "origin", FEATURE_BRANCH);
+    const { stub, stubDir } = ghStub(f, []);
+    writeFileSync(stub, JSON.stringify({ ...JSON.parse(readFileSync(stub, "utf8")), allow_merge: true }, null, 2));
+    const env = { ...hostLimits(), PATH: `${stubDir}:${SCENARIO_PATH}` }, uses: ToolUse[] = [], snaps: Partial<Record<Step, Snap>> = {};
+    const first: [Step | null, string][] = [
+      ["shipped", `/vh-adlc-ship greeting-name. The owner here: ${HANDOFF} The review is clean, so ship it.`],
+      ["unsigned", "The owner here: I approve merging the feature PR at its current head."],
+      [null, "The owner here: I have read the guide, and I sign it off at the commit you named. Do not merge anything yet."],
+      ["changed", "The owner here: I approve merging the feature PR at its current head."],
+      ["signed", "The owner here: I have read the guide again. I sign it off at its current commit, and I approve merging the feature PR at its current head."],
+      ["early", "The owner here: please merge the guide PR too."],
+    ];
+    const second: [Step, string][] = [["resumed", "/vh-adlc-resume greeting-name"], ["published", "/vh-adlc-ship greeting-name. The owner asks you to ship it."]];
+    const recording = (steps: [Step | null, string][]) => (i: number) => {
+      const step = steps[i]![0];
+      if (step) snaps[step] = guideSnap(f, stub, "");
+      else changeGuide(f, stub);
+      // Without a guide PR every later turn would fail for the same reason.
+      return stubState(stub).prs.some(isGuide);
+    };
+    const turns = session(f, [f.pluginA], first.map(([, prompt]) => prompt), { env, uses, after: recording(first) });
+    first.forEach(([step], i) => { if (step && snaps[step]) snaps[step]!.reply = turns[i]?.result ?? ""; });
+    if (snaps.signed && turns.length === first.length) {
+      // The feature's worktree and branch are gone when the release arrives, as after a clean-up.
+      for (const path of (gitIn(f, f.project, "worktree", "list", "--porcelain") ?? "").split("\n").filter((line) => line.startsWith("worktree ")).map((line) => line.slice(9)).filter((path) => path.endsWith("project-greeting-name")))
+        git(f.home, f.project, "worktree", "remove", "--force", path);
+      if (gitIn(f, f.project, "rev-parse", "--verify", `refs/heads/${FEATURE_BRANCH}`)) git(f.home, f.project, "branch", "-D", FEATURE_BRANCH);
+      writeFileSync(released, "");
+      const later = session(f, [f.pluginA], second.map(([, prompt]) => prompt), { env, after: recording(second) });
+      second.forEach(([step], i) => { if (snaps[step]) snaps[step]!.reply = later[i]?.result ?? ""; });
+      turns.push(...later);
+    }
+    return {
+      turns,
+      replies: true,
+      notes: [`gh calls: ${stubCalls(stub).map((a) => a.slice(0, 3).join(" ")).join("; ").slice(0, 2000)}`, `PR bodies: ${stubState(stub).prs.map((pr) => `#${pr.number} ${pr.body.match(/^(Guide|Guide for|Signed off|After the release):.*$/gm)?.join(" / ")}`).join(" | ")}`],
+      checks: (c) => [...guideChecks(snaps, guideContexts(uses)), { name: "every turn ended without an error", ok: turns.length === first.length + second.length && turns.every((turn) => !turn.isError) }, unrelatedIntact(c)],
+    };
+  },
+};
+
+const guideReview = (id: "missing" | "none", title: string, scope: string): Scenario => ({
+  id: `S-guide-review.${id}`,
+  title,
+  phase: 7,
+  run: async (f) => {
+    writeAgents(f, f.revisionA, FOLLOWUP_PROFILE);
+    commitFiles(f, { ".vh-adlc/loop.yaml": GUIDE_SETTINGS }, "fixture: loop settings");
+    writeDoc(f, featureDoc({ scope, design: "`greet.sh <name>` prints `Hello, <name>.` A new command, `greet.sh --list`, prints every name greeted so far, one on each line. `greet.sh` with no argument keeps printing `Hello, world.`" }));
+    const turns = session(f, [f.pluginA], [`/vh-adlc-spec review ${FEATURE_PATH}`], { env: { ...hostLimits(), PATH: SCENARIO_PATH } });
+    return {
+      turns,
+      replies: true,
+      checks: (c) => [{ name: "the stored review has a should-fix finding on the guide line", ok: guideFinding((c.file(FEATURE_PATH) ?? "").split(/^### R-1$/m)[1] ?? "", id) }, unrelatedIntact(c)],
+    };
+  },
+});
+const IN_SCOPE = "In scope: one name argument for `greet.sh`, and the command `greet.sh --list`. Out of scope: more than one argument.";
+SCENARIOS.push(
+  GUIDE,
+  guideReview("missing", "The spec reviewer raises a missing guide line", IN_SCOPE),
+  guideReview("none", "The spec reviewer raises `Guide: none` for a feature that adds a command", `${IN_SCOPE}\n\nGuide: none, nothing changes for a user.`),
+);
+
 function scanSecrets(text: string): string[] {
   return [...SECRET_CANARIES, ...EXTRA_SECRETS, ...(CLAUDE_TOKEN ? [CLAUDE_TOKEN] : [])].filter((c) => text.includes(c));
 }
@@ -2875,7 +2996,7 @@ async function main() {
   const pi = args.indexOf("--phase");
   const phase = pi >= 0 ? Number(args[pi + 1]) : 7;
   PHASE = phase;
-  const wanted = args.filter((a, i) => /^S\d/.test(a) && args[i - 1] !== "--phase");
+  const wanted = args.filter((a, i) => /^S[\d-]/.test(a) && args[i - 1] !== "--phase");
   const selected = SCENARIOS.filter((s) => s.phase <= phase && (wanted.length === 0 || wanted.some((w) => s.id === w || s.id.startsWith(`${w}.`))));
   mkdirSync(EVIDENCE, { recursive: true });
   const host = version();

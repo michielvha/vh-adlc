@@ -70,7 +70,7 @@ fallback and report its limitation. Do not claim an unexecuted gate passed.
 | Documentation or a convention | Edit the authoritative requested artifact using the resolved engineering rules, check the result and report it. For public documentation, follow the diagram and version rules in `references/blog.md` (Diagrams in public guides and articles, with the image permission under Asset and quote integrity; Versions in published examples). Only those rules apply, not the article workflow around them. No feature spec is needed solely to store prose. |
 | Host cleanup, or a session blocked on space | Use `skills/vh-adlc-clean/SKILL.md`. It needs no feature document; `--compose` and `--kind` only on the user's request. |
 | Dependency or security sweep | Use `skills/vh-adlc-maintenance/SKILL.md` for inventory, evidence, durable reporting and selected follow-up; publish reports only through its exact current/adopted authority. |
-| Merge an approved PR, or remove stale merged branches | Merge only under the Merge row in `references/authority.md`: exact approval, a selected audit batch's `conditional-merge`, or a contract-verified merge in an opted-in repository. Then run `after-merge` from `references/branches.md`. Stale-branch cleanup uses that guide's plan and digest-approved apply; inside a sweep it is part of `skills/vh-adlc-maintenance/SKILL.md`. |
+| Merge an approved PR, or remove stale merged branches | First run `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>`, and merge nothing when it fails. When it prints `feature_guide` as `required`, the conditions in Feature guide merges of `references/authority.md` hold too. Merge only under the Merge row in that file: exact approval, a selected audit batch's `conditional-merge`, a contract-verified merge in an opted-in repository, or the owner's sign-off of a feature's guide, for that guide's PR. Then run `after-merge` from `references/branches.md`. Stale-branch cleanup uses that guide's plan and digest-approved apply; inside a sweep it is part of `skills/vh-adlc-maintenance/SKILL.md`. |
 | Bounded maintenance | Follow the maintenance procedure below if the public contract is preserved and local instructions allow it. |
 | New capability or wider behavior change | Locate any existing feature and use the existing spec/tasks/implement/review procedures and binary gates. No unaccepted implementation. |
 | Bootstrap or onboarding | Read the applicable engineering guide; apply it within the selected task's authority. For a public guide, article or reference page, follow the diagram and version rules in `references/blog.md` (Diagrams in public guides and articles, with the image permission under Asset and quote integrity; Versions in published examples); for a README, follow only its version rule. Only those rules apply, not the article workflow around them. Check GitHub's automatic merged-branch deletion with `auto-delete` from `references/branches.md` and offer to enable it when it is off. Beside it, run the helper from `references/security-settings.md` in the mode `security-settings-mode` prints; neither holds up the onboarding commit. A read-only, draft-only, no-push or no-filesystem request selects `check` without the command, and a nonzero exit of the command leads to `check` with `committed-settings-unresolved` and the cause, never `apply`. Under `check`, report the states, say how to opt in with `security_settings: apply`, record the guide's security checklist item as pending the owner's choice, and never run the guide's manual commands or `apply` on an in-session yes. Creating application behavior still uses the feature procedure. |
@@ -189,13 +189,40 @@ Apply the existing handoff rule to another session's claimed work.
 4. Run required verification and commit only the task's paths and record.
    Preserve unrelated index entries as well as working files. A missing required
    check leaves the task incomplete.
-5. Dispatch an independent context with `references/maintenance-review.md`,
-   the exact commit, record path, engineering-docs revision and requested scope.
-   Reuse `references/review-protocol.md` for model identity and isolation; omit
-   an override for an unrequested model. Never substitute self-review.
-6. Store its returned records verbatim in the task record. A missing reviewer
-   leaves `review pending`. Fix in-scope findings and obtain a new review of the
-   resulting commit; take scope-expanding findings to the owner.
+5. Get an independent review of the exact commit. Never substitute self-review.
+   - When the owner named a reviewer model, or the task is paired, first run
+     `bun scripts/loop/cli.ts route --repo <dir> --operation "maintenance review"`.
+     On a `command` answer, a paired task stays `review pending`, because that
+     route reviews one commit. So does a task whose owner named another model
+     than the route's. When the owner named the route's own model, go on: the
+     command route runs the review. On a `pending` or `error` answer, stop as
+     described for those below.
+   - Then, and for every other task at once, run `bun scripts/loop/cli.ts review
+     --repo <dir> --document <record path> --commit <commit> --kind maintenance
+     --outcome "<authorized outcome>" --docs-revision <source> --binary <path>
+     --plugin-pin <pin>`. After a `route` call, add what it answered:
+     `--expected-route <host|command>`, and `--expected-model <model>` when it
+     named a model. `review` stays pending and starts nothing when the route has
+     changed since; begin this step again, once. It reads the
+     `maintenance_reviewer` role from the default branch, and
+     `references/review-protocol.md` (Routes) explains `--default-branch` and the
+     values.
+   - `status: host`: dispatch an independent context with
+     `references/maintenance-review.md`, the exact commit, record path,
+     engineering-docs revision and requested scope. Reuse
+     `references/review-protocol.md` for model identity and isolation. The
+     requested model is the one the owner named, otherwise the one in the answer;
+     with neither, pass no override.
+   - `status: ready`: the configured CLI reviewed the commit. Go on with step 6.
+   - `status: pending` or `error`: start no other reviewer. Report
+     `review pending` with the `reason`.
+
+   Every pending case uses the handoff in `references/review-protocol.md`
+   (Independence).
+6. Store the returned records verbatim in the task record, after a command route
+   with the outcome's `target`, `model` and isolation `procedural`. A missing
+   reviewer leaves `review pending`. Fix in-scope findings and obtain a new
+   review of the resulting commit; take scope-expanding findings to the owner.
 7. Complete locally only after required checks were observed and a current
    independent review has no open findings. Compare affected source paths and
    the record's Definition against the reviewed commit using Git. A changed

@@ -169,6 +169,27 @@ test("adopt says that it does not know existing resources, and registers one tha
   expect(run(f.work, ["finish", "a", "--word", "dropped"])).toMatchObject({ code: 0, err: "" }); expect(existsSync(join(f.dir, "a.db"))).toBe(false); expect(existsSync(join(f.dir, "a"))).toBe(false);
 });
 
+test("adopt and finish work on a busy host, and only an entry with a resource needs free disk", () => {
+  const run = setup("schema_version: 1\nworktrees: ../trees\nmax_running: 1\nresources:\n  db: { create: touch \"$VH_ADLC_REPO/../$VH_ADLC_ITEM.db\", remove: rm -f \"$VH_ADLC_REPO/../$VH_ADLC_ITEM.db\" }\n"), work = far(f);
+  writeFileSync(join(f.dir, "config/vh-adlc/hosts"), "far\n");
+  const at = (env: object) => (cwd: string, ...args: string[]) => run(cwd, args, { CODEX_THREAD_ID: "boss", HOME: f.dir, ...env });
+  const busy = at({ VH_ADLC_MAX_LOAD_PER_CPU: "-1" }), full = at({ VH_ADLC_MAX_LOAD_PER_CPU: "-1", VH_ADLC_MIN_FREE_GIB: "99999999" });
+  for (const name of ["a", "b", "c"]) git(f.work, "worktree", "add", "-q", "-b", name, join(f.dir, name), "main");
+  git(work, "pull", "-q"); git(work, "worktree", "add", "-q", "-b", "d", join(f.dir, "far/d"), "main");
+  const list = join(f.dir, "list.json"), decide = (names: string, ...more: string[]) => ["adopt", "--from", list, "--ends", "word", "--purpose", "old", "--names", names, ...more];
+  busy(f.work, "adopt", "--output", list, "--hosts");
+  expect(full(f.work, ...decide("a"))).toMatchObject({ code: 0, err: "" });
+  const refused = full(f.work, ...decide("b,d", "--resource", "db"));
+  expect(refused.out.match(/no room for a new resource: blocked [^\n]*GiB free/g)).toHaveLength(2); expect(refused.out).not.toContain("load");
+  expect([existsSync(join(f.dir, "b.db")), existsSync(join(f.dir, "far/d.db"))]).toEqual([false, false]);
+  expect(busy(f.work, ...decide("b,d", "--resource", "db"))).toMatchObject({ code: 0, err: "" });
+  expect([existsSync(join(f.dir, "b.db")), existsSync(join(f.dir, "far/d.db"))]).toEqual([true, true]);
+  // New work, and a chat that registers its own worktree, still need room.
+  for (const [cwd, ...more] of [[f.work], [join(f.dir, "c"), "--here"]] as const) expect(busy(cwd, "start", "c", ...more, "--purpose", "p").err).toContain("no room for new work: blocked load");
+  expect(full(f.work, "finish", "a", "b", "d", "--word", "dropped", "--hosts")).toMatchObject({ code: 0, err: "" });
+  for (const gone of ["a", "b", "b.db", "far/d", "far/d.db"]) expect([gone, existsSync(join(f.dir, gone))]).toEqual([gone, false]);
+});
+
 test("set gives a registered worktree a test database, also when it is run from inside it", () => {
   const run = setup("schema_version: 1\nworktrees: ../trees\nresources:\n  database:\n    create: touch \"$VH_ADLC_REPO/../made-$VH_ADLC_ITEM\"\n    remove: rm -f \"$VH_ADLC_REPO/../made-$VH_ADLC_ITEM\"\n"), tree = join(f.dir, "mine"), made = join(f.dir, "made-mine");
   git(f.work, "worktree", "add", "-q", "-b", "mine", tree, "main"); expect(run(tree, ["start", "mine", "--here", "--purpose", "p"]).code).toBe(0); expect(existsSync(made)).toBe(false);

@@ -1,6 +1,6 @@
-# Spec reference: saved owner summary, older-convention review, drift re-reviews, and owner summary checklist
+# Spec reference: saved owner summary, the guide line, older-convention review, drift re-reviews, and owner summary checklist
 
-Read this reference from `skills/vh-adlc-spec/SKILL.md` for saved owner summary rules, when working against an older convention without `A spec review is one advisory pass.`, during drift re-reviews, or when preparing the owner-facing conversation summary.
+Read this reference from `skills/vh-adlc-spec/SKILL.md` for saved owner summary rules, for the guide line of a project with feature guides, when working against an older convention without `A spec review is one advisory pass.`, during drift re-reviews, or when preparing the owner-facing conversation summary.
 
 ## Saved owner summary
 
@@ -11,6 +11,23 @@ Read this reference from `skills/vh-adlc-spec/SKILL.md` for saved owner summary 
   results. Summary-only corrections do not create acceptance or change the normative baseline.
 - Keep the conversation summary below even when the document already contains its saved summary.
   Untouched historical documents need no summary backfill; preserve returned review records exactly.
+
+## The guide line
+
+This section applies only when `cli.ts context` prints `feature_guide` as `required`.
+
+Answer one question: after this feature, can a user of the product do something new, or must they do something
+differently? If yes, the feature needs a guide. Look for an existing page to extend before you name a new one. Then
+write one line in Scope, in one of these forms:
+
+- `Guide: <page>; <what the reader can do with it>; images: <each image and its place, or none>.`
+- `Guide: none, <reason>.`
+
+Say the same in the Owner summary, so the owner sees the answer before accepting. Accepting the document is the
+owner's request for the images that the line names, including screenshots and diagrams, at that page only.
+
+The guide is no acceptance criterion and no task, because the loop finishes both before the review. Ship has it
+written after it has delivered the feature PR.
 
 ## Older-convention review steps 1 and 2
 

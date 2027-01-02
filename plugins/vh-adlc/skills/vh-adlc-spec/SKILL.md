@@ -97,6 +97,8 @@ exception rules. The stated goal and criteria still apply.
   describes and, for a fallback, the supported harnesses that lack the feature and how the fallback is
   retired.
 - Write criteria as end states, each with a Test Plan row naming a real check.
+- When `cli.ts context` prints `feature_guide` as `required`, write the `Guide:` line in Scope as
+  `references/spec-reference.md` (The guide line) says.
 - Where the design changes state, runs concurrently, or crosses a process or network boundary, state in
   Design what happens under concurrent requests, partial failure, retry or replay, and upgrade or rollback
   from the previous version. Put any of those choices you cannot settle into Open Questions, except

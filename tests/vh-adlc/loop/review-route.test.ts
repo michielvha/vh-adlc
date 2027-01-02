@@ -123,7 +123,7 @@ test("the private clone can check out a partial clone with a missing historical 
   expect(git(source, "rev-list", "--objects", "--missing=print", "HEAD")).toContain(`?${oldBlob}`);
 });
 
-async function review(root: string, commit: string, script: string, options: { kind?: "spec" | "implementation"; scratch?: string[]; timeoutMs?: number; model?: string; pagesDir?: string } = {}): Promise<ReviewOutcome> {
+async function review(root: string, commit: string, script: string, options: { kind?: "spec" | "implementation" | "maintenance"; scratch?: string[]; timeoutMs?: number; model?: string; pagesDir?: string } = {}): Promise<ReviewOutcome> {
   return runReviewRoute({ repo: root, commit, kind: options.kind ?? "implementation", document: "docs/specs/feature.md",
     route: { model: options.model ?? "gpt-6.1-sol", argv: [script, "{model}", "{prompt_file}", "{export_dir}"] },
     prompt: `Review docs/specs/feature.md at ${commit}.`, scratch: options.scratch ?? ["build"], timeoutMs: options.timeoutMs ?? 10_000, pagesDir: options.pagesDir });
@@ -170,6 +170,15 @@ describe("replies", () => {
       const { root, commit } = repository();
       pending(await review(root, commit, stub("", reply(commit))), reason);
     });
+
+  routed("an abbreviated target counts only when Git resolves it to the reviewed commit", async () => {
+    const { root, commit } = repository(), short = commit.slice(0, 10);
+    expect(await review(root, commit, stub("", ok(short)))).toMatchObject({ status: "ready", target: commit });
+    // Git takes a tag of that name before the abbreviated commit.
+    git(root, "tag", short, git(root, "commit-tree", "-m", "another", `${commit}^{tree}`));
+    pending(await review(root, commit, stub("", ok(short))), `target ${short}`);
+    expect((await review(root, commit, stub("", ok(commit)))).status).toBe("ready");
+  });
 
   routed("a non-zero exit leaves the review pending", async () => {
     const { root, commit } = repository();
@@ -726,6 +735,47 @@ describe("the owning repository's Git configuration and hooks", () => {
     }, kind);
     expect(git(at.root, "config", "branch.feat/other.merge")).toBe("refs/heads/feat/other");
     expect(outcome.status).toBe("ready");
+  });
+});
+
+describe("maintenance reviews", () => {
+  const finding = (id: string, evidence = "src/app.txt:1 says app") => `FINDING: ${id}\nKIND: factual\nSEVERITY: should-fix\nWHERE: src/app.txt\nEVIDENCE: ${evidence}\nPROPOSAL: Say what it is.\n`;
+  const maintenance = (root: string, commit: string, records: string, model = "gpt-6.1-sol", body = "") =>
+    review(root, commit, stub(body, `MODEL: ${model}\nTARGET: ${commit}\n\n${records}`), { kind: "maintenance" });
+
+  routed("run in a private clone at the commit", async () => {
+    const { root, commit } = repository(), seen = join(realpathSync(mkdtempSync(join(tmpdir(), "vh-review-where-"))), "where");
+    made.push(dirname(seen));
+    expect((await maintenance(root, commit, "NO FINDINGS", undefined, `{ pwd -P; git rev-parse HEAD; git rev-parse --absolute-git-dir; } > ${seen}`)).status).toBe("ready");
+    const [where, head, gitDir] = readFileSync(seen, "utf8").trim().split("\n");
+    expect([where === root, head, gitDir!.startsWith(`${where}/`)]).toEqual([false, commit, true]);
+  });
+  routed.each([
+    ["two complete findings, one with evidence over several lines", `${finding("F-01", "the file says:\n\n  app\n\nand nothing else")}\n${finding("F-02")}`],
+    ["NO FINDINGS", "NO FINDINGS\n"],
+  ])("%s are ready to store, byte for byte", async (_, records) => {
+    const { root, commit } = repository();
+    expect(await maintenance(root, commit, records.replace(/\n$/, ""))).toMatchObject({ status: "ready", records });
+  });
+  routed.each([
+    ["a finding whose number has one digit", finding("F-1")],
+    ["a finding without PROPOSAL", finding("F-01").replace(/PROPOSAL.*\n/, "")],
+    ["a finding with an empty field", finding("F-01").replace(/WHERE.*/, "WHERE:")],
+    ["a finding with an unlisted severity", finding("F-01").replace("should-fix", "major")],
+    ["a finding with an unlisted kind", finding("F-01").replace("factual", "opinion")],
+    ["fields out of order", finding("F-01").replace(/(KIND.*\n)(SEVERITY.*\n)/, "$2$1")],
+    ["an incomplete finding after a complete one", `${finding("F-01")}\nFINDING: F-02\nKIND: factual`],
+    ["prose before a finding", `I looked at it.\n${finding("F-01")}`],
+    ["a criterion record alone", "CRITERION: AC-01 It works.\nVERDICT: met\nEVIDENCE: ran it"],
+    ["a criterion record after a finding", `${finding("F-01")}\nCRITERION: AC-01 It works.\nVERDICT: met\nEVIDENCE: ran it`],
+    ["NO FINDINGS after a finding", `${finding("F-01")}\nNO FINDINGS`],
+  ])("%s leaves the review pending", async (_, records) => {
+    const { root, commit } = repository();
+    pending(await maintenance(root, commit, records), records.startsWith("I looked") ? "neither FINDING" : "a maintenance review returns complete finding records or NO FINDINGS");
+  });
+  routed("another model leaves the review pending", async () => {
+    const { root, commit } = repository();
+    pending(await maintenance(root, commit, "NO FINDINGS", "claude-opus-5-5"), "model");
   });
 });
 

@@ -1,6 +1,6 @@
 // Loop settings: the route each loop role runs on, read from `.vh-adlc/loop.yaml`.
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { loadLoopSettings, routeFor } from "../../../plugins/vh-adlc/scripts/loop/settings";
@@ -71,6 +71,50 @@ describe("declared routes", () => {
   });
 });
 
+describe("the maintenance reviewer", () => {
+  const entry = (body: string) => loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": `${full}  maintenance_reviewer:\n${body}` }), { overridePath: null });
+  test("runs on the host without a model when no entry names it, even when both other reviewers have a command route", () => {
+    for (const files of [{}, { ".vh-adlc/loop.yaml": full }] as Record<string, string>[])
+      expect(routeFor(loadLoopSettings(checkout(files), { overridePath: null }), "maintenance review")).toEqual({ role: "maintenance_reviewer", route: "host" });
+  });
+  test("takes the route its entry declares, and needs a model for a command route", () => {
+    expect(routeFor(entry("    route: host\n    model: opus\n"), "maintenance review")).toEqual({ role: "maintenance_reviewer", route: "host", model: "opus" });
+    expect(routeFor(entry(reviewer), "maintenance review")).toMatchObject({ role: "maintenance_reviewer", route: "command", model: "gpt-6.1-sol" });
+    expect(refusal(() => entry('    route: command\n    argv: [cli, "{prompt}"]\n'))).toContain("roles.maintenance_reviewer.model");
+  });
+  test("takes a per-user executable and nothing else, and falls back to the host without a boundary like the other reviewers", () => {
+    const override = join(checkout(), "loop.local.yaml");
+    writeFileSync(override, "schema_version: 1\nfallback_to_host_without_boundary: true\nroles:\n  maintenance_reviewer:\n    executable: /home/someone/bin/codex\n");
+    const settings = loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": `${full}  maintenance_reviewer:\n${reviewer}` }), { overridePath: override });
+    expect(settings.roles.maintenance_reviewer.argv).toEqual(["/home/someone/bin/codex", "--model", "{model}", "-p", "{prompt}"]);
+    expect(settings.roles.implementation_reviewer.argv?.[0]).toBe("/usr/bin/copilot");
+    expect(routeFor(settings, "maintenance review", { boundaryAvailable: false })).toEqual({ role: "maintenance_reviewer", route: "host", model: "gpt-6.1-sol", fallback: "no-process-boundary" });
+  });
+});
+
+// docs/specs/feature-guides.md AC-01.
+describe("the feature guide setting", () => {
+  const read = (yaml?: string) => loadLoopSettings(checkout(yaml === undefined ? {} : { ".vh-adlc/loop.yaml": yaml }), { overridePath: null }).feature_guide;
+  test("is none without the file or the field, and otherwise the declared value", () => {
+    expect(read()).toBe("none");
+    expect(read("schema_version: 1\n")).toBe("none");
+    expect(read("schema_version: 1\nfeature_guide: none\n")).toBe("none");
+    expect(read("schema_version: 1\nfeature_guide: required\n")).toBe("required");
+  });
+
+  test("its reference names the values, the first plugin version, the update order and the readable draft", () => {
+    const reference = readFileSync(join(import.meta.dir, "../../../plugins/vh-adlc/references/loop-settings.md"), "utf8").replace(/\s+/g, " ");
+    const version = JSON.parse(readFileSync(join(import.meta.dir, "../../../plugins/vh-adlc/plugin.json"), "utf8")).version;
+    expect(reference).toContain("| `feature_guide` | `none` (default) or `required`.");
+    const first = reference.match(/\| `feature_guide` \|[^|]*Needs plugin (\d+\.\d+\.\d+) or later/)?.[1] ?? "no version";
+    // A documented version above the manifests is a leftover of a placeholder number.
+    expect(first).toMatch(/^\d/);
+    expect(Bun.semver.order(first, version)).toBeLessThanOrEqual(0);
+    expect(reference).toContain("Update the plugin on every host before you set `feature_guide`");
+    expect(reference).toContain("In a public repository, anyone can read a guide's draft PR before the release.");
+  });
+});
+
 describe("refused settings", () => {
   const cases: [string, string, string][] = [
     ["a command route for the author", "schema_version: 1\nroles:\n  author:\n" + reviewer, "roles.author: a command route is only for reviewer roles"],
@@ -81,6 +125,8 @@ describe("refused settings", () => {
     ["an unknown role", "schema_version: 1\nroles:\n  deployer:\n    route: host\n", "roles contains unsupported fields"],
     ["an unknown top-level key", "schema_version: 1\nreviewer_model: x\n", "settings contains unsupported fields"],
     ["a missing schema version", "roles:\n  author:\n    route: host\n", "schema_version must be 1"],
+    ["an unknown feature guide value", "schema_version: 1\nfeature_guide: optional\n", "feature_guide must be none or required"],
+    ["a boolean feature guide value", "schema_version: 1\nfeature_guide: true\n", "feature_guide must be none or required"],
     ["an unknown route", "schema_version: 1\nroles:\n  author:\n    route: remote\n", "roles.author.route must be host or command"],
   ];
   for (const [name, yaml, reason] of cases)

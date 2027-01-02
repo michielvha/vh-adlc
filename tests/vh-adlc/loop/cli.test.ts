@@ -6,6 +6,7 @@ import { pagesStub, pathWithYamlReader } from "./pages-stub";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { mentionedFile } from "../../../plugins/vh-adlc/scripts/loop/review-route";
+import { sourceName } from "../../../plugins/vh-adlc/scripts/loop/pages";
 import { loadLoopSettings } from "../../../plugins/vh-adlc/scripts/loop/settings";
 import { markedProcesses, OWNER_MARKER_VARIABLE } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 
@@ -19,7 +20,8 @@ let cliPath: string;
 beforeAll(() => { cliPath = pathWithYamlReader(); });
 
 function git(root: string, ...args: string[]) {
-  const run = Bun.spawnSync(["git", ...args], { cwd: root, stdout: "pipe", stderr: "pipe",
+  // Some hosts use a bare repository only when it is named.
+  const run = Bun.spawnSync(["git", ...(root.endsWith(".git") ? ["--git-dir", root] : []), ...args], { cwd: root, stdout: "pipe", stderr: "pipe",
     env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid" } });
   if (run.exitCode !== 0) throw Error(run.stderr.toString());
   return run.stdout.toString().trim();
@@ -68,6 +70,79 @@ describe("route", () => {
     rmSync(config, { recursive: true, force: true });
     expect([run.exitCode, run.stderr.toString()]).toEqual([0, ""]);
     expect(JSON.parse(run.stdout.toString())).toEqual({ role: "spec_reviewer", route: "host", reviewer_settings: LOCAL_MAIN });
+  });
+});
+
+// docs/specs/feature-guides.md: the setting that turns the feature guide step on.
+describe("the feature guide setting", () => {
+  const yaml = (value?: string) => `schema_version: 1\n${value ? `feature_guide: ${value}\n` : ""}`;
+  /** A clone of an origin whose default branch takes `tip` after the clone was made. */
+  function cloned(files: Record<string, string>, tip?: Record<string, string>) {
+    const seed = repo(files), parent = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-guide-")));
+    made.push(parent);
+    const origin = join(parent, "origin.git"), clone = join(parent, "clone");
+    git(parent, "clone", "-q", "--bare", "--no-local", seed.root, origin); git(origin, "config", "maintenance.auto", "false");
+    git(parent, "clone", "-q", "--no-local", origin, clone);
+    if (tip) {
+      for (const [path, text] of Object.entries(tip)) { mkdirSync(dirname(join(seed.root, path)), { recursive: true }); writeFileSync(join(seed.root, path), text); }
+      git(seed.root, "add", "-A"); git(seed.root, "commit", "-q", "-m", "tip"); git(seed.root, "push", "-q", origin, "main");
+    }
+    return { root: clone, origin, commit: git(clone, "rev-parse", "HEAD") };
+  }
+
+  test("context prints none without the field and the declared value with it (AC-01)", () => {
+    for (const [files, value] of [[{}, "none"], [{ ".vh-adlc/loop.yaml": yaml() }, "none"], [{ ".vh-adlc/loop.yaml": yaml("required") }, "required"]] as const) {
+      const run = cli("context", "--repo", cloned(files).root, "--default-branch", "main");
+      expect({ code: run.code, value: run.json.feature_guide }, run.stderr).toEqual({ code: 0, value });
+    }
+  });
+
+  test("context prints the value of the default branch's tip when only the tip has the field (AC-01)", () => {
+    const { root } = cloned({ ".vh-adlc/loop.yaml": yaml() }, { ".vh-adlc/loop.yaml": yaml("required") });
+    expect(cli("context", "--repo", root, "--default-branch", "main").json.feature_guide).toBe("required");
+  });
+
+  /** A command route whose reviewer returns the dispatch line that states the setting. */
+  function echoing() {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-guide-stub-"))), stub = join(dir, "reviewer.sh");
+    made.push(dir);
+    writeFileSync(stub, `#!/bin/bash\ncommit=$(grep -o 'Commit: [0-9a-f]*' <<<"$1" | cut -d' ' -f2)\nprintf 'MODEL: m\\nTARGET: %s\\n\\nFINDING: F-01\\nKIND: factual\\nSEVERITY: nit\\nWHERE: Scope\\nEVIDENCE: %s\\nPROPOSAL: none\\n' "$commit" "$(grep '^- Feature guide setting: ' <<<"$1")"\n`);
+    chmodSync(stub, 0o700);
+    return (value?: string) => `${yaml(value)}roles:\n  spec_reviewer:\n    route: command\n    model: m\n    argv: [${stub}, "{prompt}"]\n`;
+  }
+  const reviewed = (root: string, commit: string) => cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
+    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", "--default-branch", "main");
+
+  test("a command review states the value, also when only the default branch's tip has the field (AC-02)", () => {
+    const settings = echoing();
+    for (const [local, tip, value] of [[settings(), undefined, "none"], [settings("required"), undefined, "required"], [settings(), settings("required"), "required"]] as const) {
+      const { root, commit } = cloned({ ".vh-adlc/loop.yaml": local }, tip && { ".vh-adlc/loop.yaml": tip });
+      const run = reviewed(root, commit);
+      expect(run.json.records, run.stderr + JSON.stringify(run.json)).toContain(`EVIDENCE: - Feature guide setting: ${value}\n`);
+    }
+  });
+
+  test("a command review whose checkout has unreadable settings states the reviewed commit's value (AC-02)", () => {
+    const { root, commit } = cloned({ ".vh-adlc/loop.yaml": echoing()("required") });
+    writeFileSync(join(root, ".vh-adlc/loop.yaml"), "feature_guide: [\n");
+    const run = reviewed(root, commit);
+    expect(run.json.records, run.stderr + JSON.stringify(run.json)).toContain("EVIDENCE: - Feature guide setting: required\n");
+  });
+
+  test("without a reachable default branch the reviewer settings decide, the same with and without the field (AC-01)", () => {
+    const answers = [undefined, "required"].map((value) => {
+      const { root, origin, commit } = cloned({ ".vh-adlc/loop.yaml": echoing()(value) });
+      rmSync(origin, { recursive: true, force: true });
+      const run = reviewed(root, commit);
+      return { code: run.code, status: run.json.status, reason: String(run.json.reason).replaceAll(dirname(root), "") };
+    });
+    expect(answers[0]).toMatchObject({ code: 3, status: "pending" });
+    expect(answers[1]).toEqual(answers[0]!);
+  });
+
+  test("the review protocol makes a host dispatch state the value context printed (AC-02)", () => {
+    const protocol = readFileSync(join(import.meta.dir, "../../../plugins/vh-adlc/references/review-protocol.md"), "utf8").replace(/\s+/g, " ");
+    expect(protocol).toContain("the `feature_guide` value that `cli.ts context` printed, as `Feature guide setting: <value>`");
   });
 });
 
@@ -370,7 +445,8 @@ describe("the default branch decides who reviews", () => {
   // Four places hold settings that differ in every field. Only `settled`, on the branch origin names now, may choose.
   const HOLDERS = ["settled", "former", "commit", "tree"] as const;
   type Holder = typeof HOLDERS[number];
-  const KINDS = [["spec", "spec review", "spec_reviewer"], ["implementation", "review", "implementation_reviewer"]] as const;
+  const KINDS = [["spec", "spec review", "spec_reviewer"], ["implementation", "review", "implementation_reviewer"],
+    ["maintenance", "maintenance review", "maintenance_reviewer"]] as const;
 
   /**
    * One stub CLI for each holder. It saves what it was started with, then runs `act` and answers as `model`, when those files exist.
@@ -437,7 +513,7 @@ ${name === attested ? "    model_attestation: codex-session\n" : ""}`).join("")}
   const outcome = ({ code, json }: ReturnType<typeof cliWith>) => ({ code, json });
   const route = (root: string, operation: string, flags: string[] = [], env = {}) => outcome(cliWith(env, "route", "--repo", root, "--operation", ...operation.split("/").flatMap((part, i) => i ? ["--continues", part] : [part]), ...flags));
   const review = (root: string, commit: string, kind: string, flags: string[] = [], env = {}) => outcome(cliWith({ ...STUB.env, ...env }, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", kind,
-    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", ...flags));
+    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", ...(kind === "maintenance" ? ["--outcome", "Fix it."] : []), ...flags));
 
   describe.each(KINDS)("for the %s review", (kind, operation, role) => {
     test.each([["an ordinary clone", {}], ["a shallow clone", { shallow: true }], ["a commit without common history", { unrelated: true }], ["a command route only on the default branch", { commit: undefined }]] as const)("in %s", (_, options) => {
@@ -447,7 +523,7 @@ ${name === attested ? "    model_attestation: codex-session\n" : ""}`).join("")}
       expect(review(root, commit, kind)).toMatchObject({ code: 0, json: { role, status: "ready", model: "gpt-settled", target: commit } });
       expect(stubs.started()).toEqual(["settled"]);
       expect(readFileSync(join(stubs.dir, "settled.args"), "utf8")).toBe("settled-argument\ngpt-settled\n");
-      const prompt = readFileSync(join(stubs.dir, "settled.prompt"), "utf8"), own = "commit" in options ? [] : ["commit-rules.md", "commit-procedure.md", "commit-lens"];
+      const prompt = readFileSync(join(stubs.dir, "settled.prompt"), "utf8"), own = "commit" in options ? [] : ["commit-rules.md", "commit-procedure.md", ...(kind === "maintenance" ? [] : ["commit-lens"])];
       expect([...new Set(prompt.match(/\b(?:settled|former|commit|tree)-(?:rules\.md|procedure\.md|lens)/g) ?? [])].sort()).toEqual([...own].sort());
     });
 
@@ -456,6 +532,18 @@ ${name === attested ? "    model_attestation: codex-session\n" : ""}`).join("")}
       expect(route(root, operation)).toEqual({ code: 0, json: { role, route: "host" } });
       expect(review(root, commit, kind)).toEqual({ code: 0, json: { status: "host", role, route: "host" } });
       expect(stubs.started()).toEqual([]);
+    });
+
+    test("settings at the commit that are broken outside the reviewer's reading list do not stop the default branch's reviewer", () => {
+      const { root, stubs } = cloned(), file = join(root, ".vh-adlc/loop.yaml");
+      const list = "project_procedure: docs/commit-procedure.md\ninstruction_files: [docs/commit-rules.md]\n";
+      for (const broken of [`roles:\n  ${role}:\n    route: command\n`, "roles:\n  later_reviewer:\n    route: host\n", "later_field: 1\n", ...(kind === "maintenance" ? ["lenses: broken\n"] : [])]) {
+        writeFileSync(file, `schema_version: 1\n${list}${broken}`);
+        git(root, "add", "-A"); git(root, ...identity, "commit", "-q", "-m", "broken settings");
+        expect([broken, review(root, git(root, "rev-parse", "HEAD"), kind)]).toMatchObject([broken, { code: 0, json: { role, status: "ready", model: "gpt-settled" } }]);
+        expect(readFileSync(join(stubs.dir, "settled.prompt"), "utf8")).toContain("docs/commit-rules.md, docs/commit-procedure.md");
+      }
+      expect(stubs.started()).toEqual(["settled"]);
     });
 
     test("a reply under the model that the commit names is pending", () => {
@@ -601,13 +689,13 @@ ${name === attested ? "    model_attestation: codex-session\n" : ""}`).join("")}
       const { root, commit, ran } = wrapped((_root, dir) => [join(dir, "outside.sh"), "{prompt}", join(dir, "elsewhere/tools/r.sh"), "docs", "tools/r-notes", "MY-AGENTS.md", "{export_dir}", "tools/absent.sh", join(dir, "checkout/untracked.sh")]);
       writeFileSync(join(root, "untracked.sh"), "");
       for (const [kind] of KINDS) expect(review(root, commit, kind)).toMatchObject({ code: 0, json: { status: "ready" } });
-      expect(readFileSync(ran, "utf8")).toBe("outside.sh\noutside.sh\n");
+      expect(readFileSync(ran, "utf8")).toBe("outside.sh\n".repeat(KINDS.length));
     });
   });
 
   test("this repository's own reviewer routes name none of its files", () => {
     const own = resolve(import.meta.dir, "../../.."), files = git(own, "ls-files").split("\n"), { roles } = loadLoopSettings(own, { overridePath: null });
-    for (const [, , role] of KINDS) expect([role, roles[role].route, mentionedFile(roles[role].argv!, files)]).toEqual([role, "command", undefined]);
+    for (const role of ["spec_reviewer", "implementation_reviewer"] as const) expect([role, roles[role].route, mentionedFile(roles[role].argv!, files)]).toEqual([role, "command", undefined]);
   });
 
   test("a reviewer that moved to the host after the route was read starts nothing", () => {
@@ -802,6 +890,67 @@ printf 'MODEL: %s\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$1" "$commit"
     rmSync(seen);
     const missing = cliWith(STUB.env, ...args, "0".repeat(since.length));
     expect(missing, missing.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining("re-check base") } });
+    expect(existsSync(seen)).toBe(false);
+  });
+});
+
+describe("maintenance review", () => {
+  const RECORD = "docs/internal/maintenance/fix.md";
+  function setup(route: (stub: string) => string, extra: Record<string, string> = {}) {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-maintenance-")));
+    made.push(dir);
+    const stub = join(dir, "reviewer.sh"), seen = join(dir, "prompt.txt");
+    writeFileSync(stub, `#!/bin/bash\nprintf '%s' "$2" > ${seen}\nprintf 'MODEL: %s\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$1" "$(git rev-parse HEAD)"\n`);
+    chmodSync(stub, 0o700);
+    return { stub, seen, ...repo({ [RECORD]: "# Maintenance: fix\n", ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n${route(stub)}`, ...extra }) };
+  }
+  const command = (role: string) => (stub: string) => `  ${role}:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n`;
+  const review = (root: string, commit: string, ...more: string[]) => cliWith(STUB.env, "review", "--repo", root, "--document", RECORD, "--commit", commit, "--kind", "maintenance",
+    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", ...more);
+
+  test("prints the host route and starts nothing when only the implementation reviewer has a command route", () => {
+    const { root, commit, seen } = setup(command("implementation_reviewer"));
+    const { code, json } = review(root, commit);
+    expect({ code, json }).toEqual({ code: 0, json: { status: "host", role: "maintenance_reviewer", route: "host", reviewer_settings: LOCAL_MAIN } });
+    expect(existsSync(seen)).toBe(false);
+  });
+  test("gives the configured CLI the maintenance instructions and each dispatch value, and nothing for feature reviews", () => {
+    const { root, commit, seen } = setup(stub => `${command("maintenance_reviewer")(stub)}instruction_files: [AGENTS.md]\nlenses:\n  - name: spec-lens\n    check: c\n    severity: nit\n`, { "AGENTS.md": "rules\n" });
+    expect(review(root, commit, "--outcome", "Fix the greeting.").json).toMatchObject({ role: "maintenance_reviewer", status: "ready", target: commit, records: "NO FINDINGS\n" });
+    const prompt = readFileSync(seen, "utf8"), references = resolve(import.meta.dir, "../../../plugins/vh-adlc/references");
+    expect(prompt).toContain(readFileSync(join(references, "maintenance-review.md"), "utf8").trim());
+    for (const value of [`Maintenance record: ${RECORD}`, `Commit: ${commit}`, "Authorized outcome: Fix the greeting.", `Conventions source: ${sourceName("abc")}`, references, `TARGET: ${commit}`, "PAGE NOT CACHED: <page>", "AGENTS.md"])
+      expect(prompt).toContain(value);
+    for (const other of ["# vh-adlc reviewer", "spec-lens", "- Scope:", "- Review kind:"]) expect(prompt).not.toContain(other);
+  });
+  test("a reply ready to store leaves no second copy behind", () => {
+    const { root, commit } = setup(command("maintenance_reviewer")), { json } = review(root, commit, "--outcome", "Fix the greeting.");
+    expect(json).toMatchObject({ status: "ready", records: "NO FINDINGS\n" });
+    expect(Object.keys(json).filter(key => key.startsWith("records_"))).toEqual([]);
+  });
+  const host = "  maintenance_reviewer:\n    route: host\n    model: opus\n";
+  test.each([
+    ["the command route it was told", command("maintenance_reviewer"), ["command", "gpt-6.1-sol"], 0, "ready"],
+    ["a command route instead of the host", command("maintenance_reviewer"), ["host"], 3, "pending"],
+    ["another model on the command route", command("maintenance_reviewer"), ["command", "gpt-6.2-sol"], 3, "pending"],
+    ["the host route it was told", () => host, ["host", "opus"], 0, "host"],
+    ["the host instead of a command route", () => host, ["command", "opus"], 3, "pending"],
+    ["a host model it was not told", () => host, ["host"], 3, "pending"],
+  ] as const)("compares the route with the caller's: %s", (_, route, [kind, model], code, status) => {
+    const { root, commit, seen } = setup(route), run = review(root, commit, "--outcome", "Fix it.", "--expected-route", kind, ...(model ? ["--expected-model", model] : []));
+    expect([run.code, run.json.status]).toEqual([code, status]);
+    if (status === "pending") expect(run.json.reason).toStartWith("the reviewer's route changed after the caller read it: ");
+    expect(existsSync(seen)).toBe(status === "ready");
+  });
+  test("refuses an expected route it can't compare", () => {
+    const { root, commit, seen } = setup(command("maintenance_reviewer"));
+    for (const more of [["--expected-route", "codex"], ["--expected-model", "gpt-6.1-sol"]])
+      expect(review(root, commit, "--outcome", "Fix it.", ...more)).toMatchObject({ code: 2, json: { status: "error", reason: expect.stringContaining("--expected-route") } });
+    expect(existsSync(seen)).toBe(false);
+  });
+  test("starts nothing without an authorized outcome", () => {
+    const { root, commit, seen } = setup(command("maintenance_reviewer"));
+    for (const more of [[], ["--outcome", " "]]) expect(review(root, commit, ...more)).toMatchObject({ code: 2, json: { status: "error", reason: "missing --outcome" } });
     expect(existsSync(seen)).toBe(false);
   });
 });

@@ -65,6 +65,11 @@ label or labels given:
 - quotes that repeat a point from the batch or related articles, compared by
   meaning as well as wording, `repeated quote`.
 
+When the writer's inputs hold the line `Mode: docs`, the candidate is a guide, tutorial
+or reference page. Do not use the labels `no body treatment`, `unbroken prose` and
+`invalid exception` for it. Every other check applies, the task guide checks below
+included. Without that line, use all labels.
+
 Label a missing rendered check for a viewport or supported theme `unverified
 render`, and any other presentation repair `other`. An image whose content
 contradicts its caption or description is labelled `irrelevant image` and not also

@@ -13,11 +13,12 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
+import { hostLimits } from "../host-limits";
 import { ACTIONS, EXISTING, type Files, grade, gradeQuiet, GUIDE, PLAIN, QUIET, type Releases, REVIEW, type Run } from "./grade";
 
 const repo = resolve(import.meta.dir, "../../..");
 const SCHEMA = "905db85d4e8ebec0e91518cdd62982e0afb3f09ebdcaf9e6b1952957a606639a";
-const env: Record<string, string> = {};
+const env: Record<string, string> = hostLimits();
 for (const key of ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "TMPDIR", "TERM"]) if (process.env[key]) env[key] = process.env[key];
 
 function command(args: string[], cwd = repo): string {

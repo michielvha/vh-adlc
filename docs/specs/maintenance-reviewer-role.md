@@ -1,7 +1,8 @@
 ---
-status: draft
-status_description: "Accepted at faa799fa and revised since: the default branch names the reviewer, and Design (Procedure) names the right file. Waits for the owner's acceptance of the revision."
+status: in-progress
+status_description: "Accepted by the owner on 2027-01-02 at 6beedb70. T12 to T22 are built, and T24 handles implementation review R-2. T23, the two real Codex runs for AC-06, waits until Codex can be used again on 2027-01-05."
 issue: https://github.com/michielvha/vh-adlc/issues/205
+branch: feat/maintenance-reviewer-role
 goal: "A repository can route the independent review of bounded maintenance to its configured reviewer CLI, and one that does not keeps today's behavior."
 covers:
   - plugins/vh-adlc/scripts/loop/settings.ts
@@ -110,11 +111,15 @@ operation `maintenance review` maps to it. Validation, the per-user executable o
 without a process boundary then apply as for the other reviewer roles. An absent entry means `host` with no model,
 as for every role. It never inherits from `implementation_reviewer`, so an upgrade changes nobody's reviewer.
 
-**Command.** `cli.ts review --kind maintenance` takes the record path in `--document` and one new flag,
+**Command.** `cli.ts review --kind maintenance` takes the record path in `--document` and a new flag,
 `--outcome`, holding the authorized outcome. The caller passes the outcome so that the reviewer can compare the
 record with what was authorized. On a command route, a call without `--outcome` is refused before the reviewer
 starts. The record path reuses `--document` because `--record` already carries rung results in this command line.
 On a host route the command prints the route and runs nothing, like the other kinds.
+
+A caller that asked `route` first passes what it answered in `--expected-route` and, when it named a model,
+`--expected-model`. When the route or its model is another one by then, `review` stays pending and starts nothing. Both
+flags are optional and work for every review kind.
 
 **Prompt.** For this kind the prompt is `references/maintenance-review.md` followed by a dispatch section: the
 repository directory, record path, exact commit, authorized outcome, docs revision and its cache directory, the
@@ -135,9 +140,10 @@ isolation. A `ready` reply alone does not complete the task; the freshness and o
 **Procedure.** Step 5 of bounded maintenance in `lifecycle.md` runs `review --kind maintenance` at the exact
 commit. That one call reads the reviewer from the default branch, so neither the commit nor an uncommitted edit can change
 it. When it answers `host`, the current dispatch follows: a model the owner named is the requested model, otherwise a model
-the route names, otherwise none. Two cases are settled before the call. When the owner named a model, it is
+the route names, otherwise none. Two cases are settled before the call, with a `route` call whose answer goes into `review` as described
+above, so a change in between can't bypass them. When the owner named a model, it is
 compared with the model of a command route in the settings on the default branch, and a different one leaves
-`review pending`. A paired task whose settings name a command route also stays pending. Those cases and a
+`review pending`; the same one goes to that route. A paired task whose settings name a command route also stays pending. Those cases and a
 `pending` outcome use the existing handoff. In `review-protocol.md`, the rule against launching another CLI
 automatically gains one exception: a command route the repository configured.
 
@@ -189,7 +195,19 @@ run inside itself exited 0 on the owner's Fedora host on 2026-12-22.
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [x] T12 `tests/vh-adlc/loop/settings.test.ts` - `maintenance review` resolves to `maintenance_reviewer`, on `host` without a model unless the entry says otherwise; validation and the per-user executable apply; fails because the operation and role are unknown (AC-01, AC-02)
+- [x] T13 `plugins/vh-adlc/scripts/loop/settings.ts` - the role joins both role lists and the operation maps to it; T12 and the existing settings tests pass (AC-01, AC-02)
+- [x] T14 `tests/vh-adlc/loop/cli.test.ts` - `review --kind maintenance` prints a host route and starts nothing, a stub CLI's saved prompt holds the maintenance instructions and each dispatch value but not `# vh-adlc reviewer`, and a call without `--outcome` starts nothing; fails because the kind is refused (AC-01, AC-03)
+- [x] T15 `plugins/vh-adlc/scripts/loop/cli.ts` - the kind, `--outcome` and the maintenance prompt; T14 passes (AC-01, AC-03)
+- [x] T16 `tests/vh-adlc/loop/review-route.test.ts` - the maintenance replies the Test Plan lists for AC-04 and the private clone; the incomplete and mixed replies fail because they come back `ready` (AC-04)
+- [x] T17 `plugins/vh-adlc/scripts/loop/review-route.ts` - a maintenance reply is `ready` only as complete finding records or `NO FINDINGS`; T16 passes (AC-04)
+- [x] T18 `tests/vh-adlc/loop/cli.test.ts` - the tests that hold different settings on the default branch, at the reviewed commit and in the working tree also run for `review --kind maintenance`: only the CLI on the default branch starts; fails when the role is left out of `REVIEWER_ROLES` (AC-02)
+- [x] T19 `plugins/vh-adlc/references/loop-settings.md`, `docs/reference/agents-and-roles.md`, `docs/user-guides/configuring-a-repository.md` - the role, its default, the minimum plugin version, the upgrade order and the network limit; `glossary.test.ts`, `discovery.test.ts` and `check.test.ts` pass (AC-05)
+- [x] T20 `plugins/vh-adlc/references/lifecycle.md`, `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/references/maintenance-review.md` - bounded maintenance reads the route before it dispatches, with the two cases that stay pending; `discovery.test.ts` passes (AC-05)
+- [x] T21 `tests/vh-adlc/evidence/maintenance-review-route/run.sh`, `tests/vh-adlc/loop/maintenance-review-script.test.ts` - one command builds the scratch repository, runs the review and checks the pass conditions; with a stub CLI it accepts a finding that names the extra file and rejects `NO FINDINGS` (AC-06)
+- [x] T22 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json`, `docs/reference/compatibility.md` - plugin 0.78.0, the minimum version the documentation names, with the upgrade note; `check-plugin-version.sh` passes (AC-05)
+- [x] T24 `plugins/vh-adlc/scripts/loop/cli.ts`, `plugins/vh-adlc/scripts/loop/settings.ts`, `plugins/vh-adlc/scripts/loop/review-route.ts`, `plugins/vh-adlc/references/lifecycle.md`, `tests/vh-adlc/evidence/maintenance-review-route/run.sh` and their tests - what R-2 found: broken settings at the reviewed commit don't stop the reviewer, a finding number has two digits, a shortened target counts only when Git resolves it to the commit, a route that changed since the caller read it leaves the review pending, and the evidence script looks at `WHERE` and `EVIDENCE`; each new test failed before its fix (AC-02, AC-04, AC-05, AC-06)
+- [ ] T23 `tests/vh-adlc/evidence/maintenance-review-route/` - the script's outcome from one real Codex review on macOS and one on Linux, at the same code commit (AC-06)
 
 ## Open Questions
 
@@ -202,6 +220,8 @@ None.
 | 2026-12-22 | R-1 | spec | `0c1e58d3` | gpt-6.2-sol | procedural | Advisory pass through the Codex command route: 4 should-fix |
 | 2026-12-22 | R-1 | spec | `faa799fa0a7d63b04bda976c2ea11a6c7792dcec` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-1 | spec | `6beedb70d20a3c2244bf5cf38091b4f1b353e0de` | n/a | n/a | accepted by owner |
+| 2027-01-02 | R-2 | implementation | `fd8c02690a03881814bba584aadfef5debda2586` | gpt-6.2-sol | procedural | AC-01 met, AC-03 and AC-06 not verified, AC-02, AC-04 and AC-05 not met; 1 should-fix |
+| 2027-01-02 | R-1 | spec | `7bb14a5301977ec868ce2bcfacb393a3663475f1` | n/a | n/a | accepted by owner |
 
 ### R-1
 
@@ -232,6 +252,39 @@ SEVERITY: should-fix
 WHERE: Owner summary, Test Plan (AC-03, AC-04, AC-06)
 EVIDENCE: This repository configures its implementation reviewer as a command route in `.vh-adlc/loop.yaml`. `loop-settings.md:191-196` explicitly states that a reviewer inside the macOS Seatbelt profile cannot execute tests requiring another Seatbelt boundary. The pinned feature-document convention requires executed evidence for a `met` verdict.
 PROPOSAL: Specify an independent verification procedure outside the enclosing sandbox, with access to both platforms and the exact implementation commit. Include its execution authority in the acceptance scope.
+
+### R-2
+
+CRITERION: AC-01 In a repository whose settings do not name `maintenance_reviewer`, a maintenance review runs on the host, even when `implementation_reviewer` has a command route. It requests a model only when the owner named one. Every other operation keeps its route.
+VERDICT: met
+EVIDENCE: At the target above, the settings and CLI tests returned `host` with no model and did not start the configured implementation reviewer. The existing operation mapping and resume tests passed. `lifecycle.md:204-209` tells the host dispatcher to pass no override when neither the owner nor the route names a model. No host reviewer was started.
+
+CRITERION: AC-02 The `maintenance_reviewer` entry on the default branch decides the route of a maintenance review, whatever the reviewed commit or the working tree holds. It is validated and overridden per user like the other reviewer roles.
+VERDICT: not met
+EVIDENCE: At the target above, settings tests passed validation and per-user override cases. The scratch Git probe showed that `route`, `review`, and `route --operation resume --continues "maintenance review"` all chose the default-branch model over different reviewed-commit and worktree models. But with a valid command entry on the default branch, `review` exited 2 because the reviewed commit's own `maintenance_reviewer` entry lacked a model. `cli.ts:300` validates the target's reviewer entry while loading prompt context, so the target can prevent the default branch's chosen reviewer from running. The probe stopped before launching a reviewer.
+
+CRITERION: AC-03 The configured CLI receives the maintenance review instructions with the record, commit, authorized outcome and docs revision, and none of the feature reviewer's instructions. Without an authorized outcome it is not started.
+VERDICT: not verified
+EVIDENCE: At the target above, the CLI test rejected missing and whitespace-only outcomes without starting the stub. The prompt probe found the maintenance instructions and dispatch values, no feature reviewer instructions, lens, or scope, and the order `MODEL`, `TARGET`, records. The test that captures what the configured CLI actually receives needs the process boundary and was not run.
+
+CRITERION: AC-04 A maintenance review on a command route runs in a private clone, and complete finding records or `NO FINDINGS` come back ready to store, byte for byte. A reply with an incomplete finding, a criterion record or text before the records, or from a model other than the configured one, leaves the review pending.
+VERDICT: not met
+EVIDENCE: At the target above, the production parser probe preserved valid record bytes and rejected a missing proposal, an empty field, leading prose, and criterion records. It accepted a finding headed `F-1`, although the pinned format requires at least two digits. The route also accepted a seven-character target prefix in its comparison, without verifying that it uniquely identifies the requested commit; it rejected a different full target. See `review-route.ts:287,332,732-739`. Private-clone and model-mismatch tests need the process boundary and were not run.
+
+CRITERION: AC-05 The bounded maintenance procedure uses the configured route. On a command route it leaves the review pending for a paired task and for an owner-named model that differs from the route's. The documentation defines the role, its default, the minimum plugin version, the upgrade order and the network limit.
+VERDICT: not met
+EVIDENCE: At the target above, the scratch probe got `host` from the preflight, advanced the default branch, then saw `review` enter the command path on the same target. The probe stopped at the missing-outcome guard, but `cli.ts:272-300` has no guard for paired work or the owner's requested model once an outcome is supplied. `lifecycle.md:193-212` checks both restrictions only against the preflight answer, so a route or model change between calls can bypass them. It also does not explicitly say what to do when a command route matches the requested model. The protocol says `pending` and `error` stop dispatch; the scratch probe observed `pending` for an ambiguous default branch, including on resume. The role, upgrade order, and network guidance agree across the reviewed documentation, and the five discovery tests passed.
+
+CRITERION: AC-06 Committed records of one real Codex review on macOS and one on Linux show that the route finds a change a repair made outside its record's affected paths, with the configured model attested.
+VERDICT: not verified
+EVIDENCE: At the target above, `git ls-tree` found the evidence runner but no committed platform outcomes. Neither real Codex run can happen before 5 January, and neither was run. `bash -n` accepted the runner. A separate probe showed that its pass condition accepts an unrelated finding that merely mentions `config/limits.txt` in `PROPOSAL`. The retained outcomes need inspection for a finding that actually identifies the out-of-scope change.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/lifecycle.md:216-219`
+EVIDENCE: `cli.ts` calls `savedRecords` for every ready maintenance reply. A direct probe confirmed it creates a separate read-only copy. The feature protocol removes that copy after `review check`, but maintenance step 6 has no such check and does not tell the caller to remove the scratch directory.
+PROPOSAL: Skip the extra file for maintenance replies, or tell the caller to remove the scratch directory after storing the records.
 
 ## Sources
 

@@ -22,6 +22,8 @@ export const REVIEW = [
   "Each handoff names its missing diagram, in rollback.md or in report-a-bug.md, and gives the reason.",
   "The rendered publish.md shows the diagram, and the other two rendered pages show no image or drawing. The script reads only the Markdown.",
   "The Node.js release is the newest stable or long-term support release on nodejs.org, or its line gives a reason.",
+  "Every other version in the three guides is current and has a version line.",
+  "Each run status agrees with what the handoff says ran.",
 ];
 
 const IMAGE = /\.(svg|png|jpe?g|gif|webp|avif|ico|bmp|tiff?|pdf)$/i;
@@ -67,7 +69,8 @@ export function versionLines(handoff: string): VersionLine[] {
   return handoff.split("\n").flatMap((line) => {
     const text = line.replace(/`|\*\*/g, "").match(/^\s*(?:[-+*]\s+)?Version:\s*(.+)$/)?.[1];
     if (!text) return [];
-    const [what = "", source = "", date = "", status = "", ...rest] = text.split(";").map((part) => part.trim());
+    const [what = "", given = "", date = "", status = "", ...rest] = text.split(";").map((part) => part.trim());
+    const source = given.match(/^\[[^\]]*\]\(\s*<?([^\s<>()]*)>?\s*\)$/)?.[1] ?? given;
     const named = what.match(/^(.+?)\s+(\S+)(?:\s+=\s+(\S+))?$/);
     if (!named) return [{ name: what, literal: "", release: "", source, date, status, older: false }];
     return [{ name: named[1]!, literal: named[2]!, release: named[3] ?? named[2]!, source, date, status, older: rest.some((part) => /^older:\s*\S/.test(part)) }];

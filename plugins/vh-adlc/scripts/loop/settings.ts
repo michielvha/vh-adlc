@@ -11,19 +11,19 @@ import { RUNG_STAGES, type Rung, type RungStage } from "./rungs";
 import type { ContractVerifiedMerge } from "./merge";
 import { linkTargets, treeEntries, TreeIndex, writeEntries, type TreeEntry } from "./tree-export";
 
-export const LOOP_ROLES = ["author", "implementer", "spec_reviewer", "implementation_reviewer"] as const;
+export const LOOP_ROLES = ["author", "implementer", "spec_reviewer", "implementation_reviewer", "maintenance_reviewer"] as const;
 export type LoopRole = typeof LOOP_ROLES[number];
-export const REVIEWER_ROLES: readonly LoopRole[] = ["spec_reviewer", "implementation_reviewer"];
+export const REVIEWER_ROLES: readonly LoopRole[] = ["spec_reviewer", "implementation_reviewer", "maintenance_reviewer"];
 
 export type HostRoute = { route: "host"; model?: string };
 export type CommandRoute = { route: "command"; model: string; argv: string[]; model_attestation?: "codex-session" };
 export type Route = HostRoute | CommandRoute;
 export type RoleRoute = { route: "host" | "command"; model?: string; argv?: string[]; model_attestation?: "codex-session"; fallback?: "no-process-boundary" };
 
-export type LoopOperation = "spec" | "spec review" | "tasks" | "implement" | "review" | "ship" | "investigate" | "resume";
+export type LoopOperation = "spec" | "spec review" | "tasks" | "implement" | "review" | "maintenance review" | "ship" | "investigate" | "resume";
 const OPERATION_ROLE: Record<Exclude<LoopOperation, "resume">, LoopRole> = {
   spec: "author", tasks: "author", investigate: "author", "spec review": "spec_reviewer",
-  implement: "implementer", ship: "implementer", review: "implementation_reviewer",
+  implement: "implementer", ship: "implementer", review: "implementation_reviewer", "maintenance review": "maintenance_reviewer",
 };
 
 export type LoopSettings = {
@@ -52,6 +52,8 @@ export type LoopSettings = {
   analysis_dir: string;
   /** `isolated` keeps implement out of the primary worktree. */
   implement_worktree: "shared" | "isolated";
+  /** `required` makes ship have a user guide written and signed off before a feature PR merges. */
+  feature_guide: "none" | "required";
   /** The repository's opt-in to merging contract-verified changes without a separate owner approval. */
   contract_verified_merge?: ContractVerifiedMerge;
   /** Per-user opt-in from loop.local.yaml to fall back to route: host when no command-route boundary exists. */
@@ -59,7 +61,7 @@ export type LoopSettings = {
 };
 export type Lens = { name: string; check: string; severity: "blocking" | "should-fix" | "nit" };
 
-export const LOOP_SETTINGS_KEYS = ["schema_version", "roles", "review_scratch", "project_procedure", "instruction_files", "lenses", "verification_rungs", "ci_trigger", "post_merge_watch", "skip_ci_paths", "findings_document", "analysis_dir", "implement_worktree", "contract_verified_merge"];
+export const LOOP_SETTINGS_KEYS = ["schema_version", "roles", "review_scratch", "project_procedure", "instruction_files", "lenses", "verification_rungs", "ci_trigger", "post_merge_watch", "skip_ci_paths", "findings_document", "analysis_dir", "implement_worktree", "feature_guide", "contract_verified_merge"];
 const PLACEHOLDERS = ["{model}", "{prompt}", "{prompt_file}", "{export_dir}"];
 
 function fail(field: string): never { throw Error(`invalid loop settings: ${field}`); }
@@ -245,12 +247,16 @@ function applyOverride(roles: Record<LoopRole, RoleRoute>, path: string): { fall
   return { fallbackToHostWithoutBoundary: input.fallback_to_host_without_boundary === true };
 }
 
-/** Reads loop settings for `root`. `overridePath: null` ignores any per-user override. */
-export function loadLoopSettings(root: string, options: { settingsPath?: string; overridePath?: string | null; /** Told the paths the settings name before they are checked. */ named?: (paths: string[]) => void } = {}): LoopSettings {
+/** What a review takes from the reviewed commit: what its reviewer reads, and for a feature review the lenses and the guide setting. */
+export type ContextField = "project_procedure" | "instruction_files" | "lenses" | "feature_guide";
+
+/** Reads loop settings for `root`. `overridePath: null` ignores any per-user override, and `only` every other field, whatever it holds. */
+export function loadLoopSettings(root: string, options: { settingsPath?: string; overridePath?: string | null; only?: readonly ContextField[]; /** Told the paths the settings name before they are checked. */ named?: (paths: string[]) => void } = {}): LoopSettings {
   root = realpathSync(root);
   const inside = (path: string) => { try { return resolveInside(root, path); } catch { fail("settings path"); } };
   const settingsRead = settingsFile({ root, name: "loop", settingsPath: options.settingsPath, inside, fail });
-  const input = object(settingsRead.value, "settings object");
+  const all = object(settingsRead.value, "settings object"), { only } = options;
+  const input = only ? Object.fromEntries(Object.entries(all).filter(([key]) => key === "schema_version" || only.includes(key as ContextField))) : all;
   keys(input, LOOP_SETTINGS_KEYS, "settings");
   if (settingsRead.configured && input.schema_version !== 1) fail("schema_version must be 1");
   options.named?.([input.project_procedure, input.analysis_dir, ...(Array.isArray(input.instruction_files) ? input.instruction_files : [])].filter(path => typeof path === "string"));
@@ -276,6 +282,7 @@ export function loadLoopSettings(root: string, options: { settingsPath?: string;
     ...(input.post_merge_watch === undefined ? {} : { post_merge_watch: watch(input.post_merge_watch) }),
     ci_trigger: input.ci_trigger === undefined ? "automatic" : input.ci_trigger === "manual" || input.ci_trigger === "automatic" ? input.ci_trigger : fail("ci_trigger must be automatic or manual"),
     implement_worktree: input.implement_worktree === undefined ? "shared" : input.implement_worktree === "isolated" || input.implement_worktree === "shared" ? input.implement_worktree : fail("implement_worktree must be shared or isolated"),
+    feature_guide: input.feature_guide === undefined ? "none" : input.feature_guide === "required" || input.feature_guide === "none" ? input.feature_guide : fail("feature_guide must be none or required"),
     findings_document: input.findings_document === undefined ? "on_request" : input.findings_document === "always" || input.findings_document === "on_request" ? input.findings_document : fail("findings_document must be on_request or always"),
     analysis_dir: input.analysis_dir === undefined ? "docs/analysis" : (() => { const dir = text(input.analysis_dir, "analysis_dir").replace(/\/+$/, ""); try { resolveInside(root, dir); } catch { fail("analysis_dir"); } return dir; })(),
     skip_ci_paths: input.skip_ci_paths === undefined ? [] : (Array.isArray(input.skip_ci_paths) ? input.skip_ci_paths.map((p, i) => text(p, `skip_ci_paths[${i}]`)) : fail("skip_ci_paths")),
@@ -286,7 +293,7 @@ export function loadLoopSettings(root: string, options: { settingsPath?: string;
  * Loop settings as committed at `commit`: the review policy a review recorded against that commit
  * applies, whatever the working tree holds. Only the per-user executable override stays local.
  */
-export function loadLoopSettingsAt(repo: string, commit: string, options: { overridePath?: string | null } = {}): LoopSettings {
+export function loadLoopSettingsAt(repo: string, commit: string, options: { overridePath?: string | null; only?: readonly ContextField[] } = {}): LoopSettings {
   repo = realpathSync(repo);
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-adlc-loop-policy-")));
   try {

@@ -308,9 +308,27 @@ post_merge_watch:
 - `post_merge_watch` runs after a merge; exit 0 means every release path published.
 - `skip_ci_paths` adds skip-eligible paths, when your pinned delivery convention allows it.
 
+## Require a user guide for each feature
+
+To have a user guide written and signed off before a feature merges, add:
+
+```yaml
+feature_guide: required
+```
+
+Update the plugin on every host before you commit this line. It needs plugin 0.75.0 or later, and an older plugin stops
+at a settings file that has it. With `none`, the default, nothing changes.
+
+Each spec then says which guide its feature gets, or why it gets none. A feature that is already accepted without that
+line is not reopened: you are asked once when it ships. In a public repository, anyone can read the guide's draft pull
+request before the release. [Workflows](workflows.md#a-user-guide-for-each-feature) explains what you do for each feature.
+
+Ship waits for the release before it merges the guide. With `post_merge_watch` set, its success means that the release is
+published. Without it, name the release paths in your project's instructions, such as a package registry.
+
 ## Route a reviewer to another CLI
 
-To have Claude Code write and Codex review, route both reviewer roles to the Codex CLI:
+To have Claude Code write and Codex review features, route both feature reviewers to the Codex CLI:
 
 ```yaml
 roles:
@@ -335,6 +353,9 @@ roles:
 - Keep the reviewer's program, and everything it loads, outside the repository. The reviewer starts in the files of the commit
   under review, so that commit could change a script kept there. A route whose `argv` plainly names a file of the commit stays
   pending, also when only instruction text names it. That check catches common mistakes and proves nothing.
+- To send the reviews of bounded maintenance there too, add a `maintenance_reviewer` entry with the implementation
+  reviewer's fields. Without it they stay on the host. Update the plugin to 0.78.0 on every machine that works on the
+  repository before you add it, because an older plugin refuses the whole file. Remove it before going back.
 - `argv` must contain `{prompt}` or `{prompt_file}`; prefer `{prompt_file}`, since a large re-review
   prompt can pass Linux's 128 KiB argument limit.
 - `model_attestation: codex-session` reads the served model from Codex's session log and needs `--json`.

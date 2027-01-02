@@ -47,6 +47,8 @@ export interface Sessions { count: number; origin: string; own: boolean }
 export interface Context {
   repo: string; repository: string; state: string; run: Run; chat: string; settings: Settings;
   capacity: () => Capacity;
+  /** Why the disk has no room, without a look at the load. */
+  full: () => string | undefined;
   /** The processes that work in a directory. */
   busy: (path: string) => number[];
   /** Whether a chat still runs. Throws when this host cannot tell. */

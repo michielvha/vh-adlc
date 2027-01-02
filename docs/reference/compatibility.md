@@ -18,6 +18,12 @@ prints. When the next step is your decision, your acceptance or `ship`, resume s
 gives no command. Under an orchestrator you start nothing: the sub-session sends the same report to its
 orchestrator.
 
+## Feature guides
+
+From plugin 0.75.0, a project can set `feature_guide: required` in `.vh-adlc/loop.yaml`. An older plugin refuses the field
+and stops with `invalid loop settings`, so update every host first. Docs mode for guides comes with the same version and
+needs no setting. See [the step from your side](../user-guides/workflows.md#a-user-guide-for-each-feature).
+
 ## Session Cockpit
 
 The optional cockpit has an in-client Observe view for ChatGPT desktop `26.1123.92249` with Codex `0.173.0-alpha.4.1`, and Claude desktop `19.9903.1` with its Code engine `2.1.345`. Both desktop trials verified child activity, exact chat binding, chat switching and reconnect. The Codex viewer can receive live project hooks after owner review. Its context, cache and plan readings display as unavailable on the tested connection. Claude Code reports its own context and usage, including estimated cache expiry where available.
@@ -350,6 +356,11 @@ tree. No settings field changes. Three things break, and each needs an action fr
 
 A command-route review now also stays pending when the repository's local Git configuration or a hook in effect changed while it
 ran. An older plugin reads the reviewer from its former source again; nothing has to be converted. See the
+[loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#roles).
+
+Plugin 0.78.0 adds the optional reviewer role `maintenance_reviewer` and `review --kind maintenance`. Without an entry for the
+role nothing changes. An older plugin refuses a `loop.yaml` or `loop.local.yaml` that names it, so update the plugin on every
+machine first, and remove the entry before going back. See the
 [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#roles).
 
 Plugin 0.46.0 pins `vhco-pro/docs@5e8e154`, where a spec review is one advisory pass and the gates no longer
