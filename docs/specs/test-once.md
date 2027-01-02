@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner and planned in eleven tasks; the build starts after host limits."
+status: in-progress
+status_description: "Accepted by the owner on 2027-01-02; being built on feat/test-once."
 issue: https://github.com/michielvha/vh-adlc/issues/527
+branch: feat/test-once
 goal: "On one clone and its worktrees, a declared check that passed on the same inputs is answered from that pass and not run again."
 covers:
   - plugins/vh-adlc/scripts/loop/saved-pass.ts
