@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Everything is built and the live trial passed; the implementation re-check remains."
+status: complete
+status_description: "Complete: implementation review R-4 met every criterion and ran the live trial. Its four findings are follow-ups in issue 540. It is released together with the change of pull request 535."
 issue: https://github.com/michielvha/vh-adlc/issues/518
 branch: feat/public-guide-standards
 goal: "New diagrams in public guides and articles are draw.io diagrams with icons and outlines, and published examples show versions that were looked up on the day they were handed over."
@@ -322,11 +322,16 @@ is the subject of the branch commit that adds the diagram rule to `blog.md`:
 
 ## Acceptance Criteria
 
-- [ ] AC-01: A new diagram in a public guide written with image permission is a draw.io diagram with an icon for each component and an outline for each named platform. The guide has no diagram code block, and an existing Mermaid diagram in the project is unchanged.
-- [ ] AC-02: A public guide written without image permission, whether the request refuses images or does not mention them, has no newly drawn diagram in any format, and the handoff names the missing diagram and the reason. Project instructions that only say where images are kept do not count as permission.
-- [ ] AC-03: Each released version in a new example in a public guide is the newest stable or long-term support release on the day of the handoff, unless its version line gives the reason for an older one or says that the lookup failed. The handoff gives each one a version line.
-- [ ] AC-04: Both rules are written out only in `blog.md`. The documentation and onboarding rows of the lifecycle, the documentation impact procedure, the diagram procedure and the implement and ship skills point to those that apply to them, and to the image permission with the diagram rule. The blog editor, for public documentation only, and the implementation reviewer have their checks. The diagram rule asks for the same reported gap when draw.io is missing or its export fails.
-- [ ] AC-05: The user guide explains both rules, how to keep Mermaid and how to ask for diagrams in advance; the subject of the branch commit that adds the diagram rule states the new default and how to keep Mermaid; and all three plugin manifests carry the same new version.
+- [x] AC-01: A new diagram in a public guide written with image permission is a draw.io diagram with an icon for each component and an outline for each named platform. The guide has no diagram code block, and an existing Mermaid diagram in the project is unchanged.
+      Evidence: R-4 ran `bun tests/vh-adlc/public-guides/run.ts` at `4b1d1cc1` on Claude Code 2.1.358 with draw.io 32.7.4 and returned `met`. It exported the diagram again and rendered the page with a plain Markdown renderer, because the sample has no site build.
+- [x] AC-02: A public guide written without image permission, whether the request refuses images or does not mention them, has no newly drawn diagram in any format, and the handoff names the missing diagram and the reason. Project instructions that only say where images are kept do not count as permission.
+      Evidence: R-4 ran `bun tests/vh-adlc/public-guides/run.ts` at `4b1d1cc1` on Claude Code 2.1.358 with draw.io 32.7.4 and returned `met`: `rollback.md` refuses images and `report-a-bug.md` does not mention them. One run of each request.
+- [x] AC-03: Each released version in a new example in a public guide is the newest stable or long-term support release on the day of the handoff, unless its version line gives the reason for an older one or says that the lookup failed. The handoff gives each one a version line.
+      Evidence: R-4 ran `bun tests/vh-adlc/public-guides/run.ts` at `4b1d1cc1` on Claude Code 2.1.358 with draw.io 32.7.4 and returned `met`. The script itself ended with exit 1, because it does not read a source given as a Markdown link; the reviewer found all three sources in the handoff and looked the versions up again. The script fix is in issue 540.
+- [x] AC-04: Both rules are written out only in `blog.md`. The documentation and onboarding rows of the lifecycle, the documentation impact procedure, the diagram procedure and the implement and ship skills point to those that apply to them, and to the image permission with the diagram rule. The blog editor, for public documentation only, and the implementation reviewer have their checks. The diagram rule asks for the same reported gap when draw.io is missing or its export fails.
+      Evidence: `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/public-guides tests/vh-adlc/check.test.ts --timeout 60000` at `4b1d1cc1` passed, 274 tests, and R-4 returned `met`. That no paraphrase of a rule stands elsewhere rests on the reviewer's search. Issue 540 adds a sentence on permission that Design has and `blog.md` lacks.
+- [x] AC-05: The user guide explains both rules, how to keep Mermaid and how to ask for diagrams in advance; the subject of the branch commit that adds the diagram rule states the new default and how to keep Mermaid; and all three plugin manifests carry the same new version.
+      Evidence: R-4 read the user guide and the subject of `35aec0e6` at `4b1d1cc1`, ran `bash scripts/release/check-plugin-version.sh plugins/vh-adlc refs/review/main`, which exited 0 with 0.72.0 in all three manifests, and returned `met`. The reviewer did not check PR CI.
 
 ## Test Plan
 
