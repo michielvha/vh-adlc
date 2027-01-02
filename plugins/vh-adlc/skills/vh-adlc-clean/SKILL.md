@@ -27,7 +27,7 @@ On a Linux host the plugin's hooks also run `clean` and `clean --caches` by them
 work items were started. `references/clean.md` says when. That needs no request and no step here.
 
 If the preview reports `manifest-invalid`, report the manifest finding and stop. If an older binary
-returns `usage` in steps 2 or 3, or if `vh-adlc` is missing, give the user the install
+returns `usage` for an unsupported command or flag in step 2 or 3, or if `vh-adlc` is missing, give the user the install
 line from `references/clean.md` and stop. For any other failure, report the finding and stop.
 
 Never run `rm`, `docker rm`, `docker volume rm` or `pkill` on anything the plan lists or keeps.
