@@ -9,6 +9,7 @@ covers:
   - plugins/vh-adlc/scripts/loop/cli.ts
   - plugins/vh-adlc/scripts/loop/review-route.ts
   - plugins/vh-adlc/scripts/loop/freshness.ts
+  - plugins/vh-adlc/scripts/loop/settings.ts
   - plugins/vh-adlc/references/loop-settings.md
   - plugins/vh-adlc/references/review-protocol.md
   - docs/reference/agents-and-roles.md
@@ -50,12 +51,16 @@ changed. The check reports a change; it does not prevent or undo one. Reviews on
 after this change. Other branches, tags, stashes and your user-wide Git configuration stay outside it, because other
 sessions change them during a review.
 
+The reviewer's program has to live outside the repository. A script kept in the repository would be the version of the commit
+under review, so a branch could write its own passing review. Such a route now leaves the review pending.
+
 Two complete specs say that the reviewer comes from the reviewed commit. The Design below gives their new sentences word
 for word, and the lines that change in the maintenance reviewer spec. Accepting this document accepts the edits to
 the two complete specs. The maintenance reviewer spec gets its own acceptance.
 
 No question is open. The one advisory review returned eleven findings, all handled in this text.
-You accepted this text on 2027-01-02. It is built on a local branch. Each of the two implementation
+You accepted this text on 2027-01-02, and it was revised since: the rule on the reviewer's program, two details of the check
+afterwards and one more corrected sentence in the shared loop. It is built on a local branch. Each of the two implementation
 reviews left three criteria open; the last tasks handle them and the findings.
 
 ### Background
@@ -112,6 +117,13 @@ reviewer settings is no exception: the default branch's reviewer reviews it (own
 choice was settled before the change. `loop.local.yaml` keeps its two powers: the path of the executable, and
 the opt-in to a host review where no process boundary exists.
 
+**Where the reviewer's program is.** A command-route reviewer starts in the files of the reviewed commit, so a script from the
+repository would be that commit's own version. `review` therefore stays pending and starts nothing when the executable is a
+relative path with a slash, or when the executable or a word in another argument names a file the reviewed commit holds. An
+absolute path in the checkout and a link to such a file count too. The reason names the word and says that the reviewer's
+program must live outside the repository. The check reads the configured `argv` only: a path that a shell command puts together,
+or a file a program takes from its working directory by itself, is not seen, and the reference says so.
+
 **Which branch.** The commands ask origin for the branch its `HEAD` names (`git ls-remote --symref origin HEAD`) each time, and
 never use a local record of it. `--default-branch <branch>` fills in only when origin names none, for example because its
 `HEAD` is detached. When origin names a branch and the flag names another, the review stays pending and the reason gives
@@ -139,14 +151,15 @@ platforms and for both kinds of review:
 
 | Entry | Compared | Left out |
 | --- | --- | --- |
-| `configuration` | The effective values of the local and worktree Git configuration, included files counted, and `info/exclude` | `branch.*` keys, which another session's push or new branch writes; comments and order of keys; the user's and the system's configuration |
+| `configuration` | The effective values of the local and worktree Git configuration, included files counted, `info/exclude` and `info/attributes` | `branch.*` keys, which another session's push or new branch writes; comments and order of keys; the user's and the system's configuration |
 | `hooks` | Names, modes and contents in the hooks directory in effect for the owning worktree, which is the one `core.hooksPath` names or else the repository's own | Hooks directories not in effect; files a hook calls elsewhere |
 
 Git itself resolves the hooks directory (`git rev-parse --git-path hooks`), so a relative `core.hooksPath` and a linked
 worktree are handled as Git handles them. A changed `core.hooksPath` shows as `configuration`.
 
 As before, the worktree's files, index, `HEAD` and branch are compared, and other branches, tags, stashes and worktrees are
-not. A difference leaves the review pending, stores nothing and names the entry. The values are compared as digests, so no
+not. A difference leaves the review pending, stores nothing and names the entry. The two entries are compared first, and a
+difference there is reported alone. A configuration that Git can no longer read counts as changed. The values are compared as digests, so no
 configuration value reaches the output.
 
 **Accepted documents.** In `docs/specs/shared-development-loop.md`, Design, the paragraph that starts "The review policy comes
@@ -162,6 +175,12 @@ from the reviewed commit" becomes:
 In the same Design, "in the owning worktree it records the same except that, of its refs, only `HEAD`, `HEAD`'s symbolic
 target and that branch's ref count, since other sessions move the rest" gains at its end: ", and it also records the
 repository's local Git configuration without `branch.*` and its hooks".
+
+In the same Design, the sentence that starts "The binary path in `argv` is machine-specific" becomes:
+
+> The binary path in `argv` is machine-specific, so a per-user file outside the repository may override `argv[0]` and opt in to
+> a host review where no process boundary exists; the model, the arguments and the role mapping always come from the default
+> branch's settings.
 
 In `docs/specs/macos-review-boundary.md`, Design, the text from "Rolling back for future commits means" to the end of that
 paragraph becomes:
@@ -195,12 +214,13 @@ there for the route, for the comparison with a model the owner named, and for th
 - In the same paragraph, "a command route in the settings at that commit" becomes "a command route in the settings on the
   default branch".
 
-**Upgrade and rollback.** No settings field or stored format changes. Two things break for an adopter, and the release notes and
-the compatibility page name both with the plugin version and the action:
+**Upgrade and rollback.** No settings field or stored format changes. Three things break for an adopter, and the release notes and
+the compatibility page name them with the plugin version and the action:
 
 - A reviewer that exists only on an unmerged branch is no longer used: merge the reviewer settings first.
 - In a repository with an origin, a review needs access to it: restore the connection and run the review again. A repository
   without one uses its local default branch.
+- A command route that names a file of the reviewed commit stays pending: keep the reviewer's program outside the repository.
 
 Going back to an older plugin restores the former source; nothing has to be converted.
 
@@ -226,10 +246,10 @@ Going back to an older plugin restores the former source; nothing has to be conv
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | One table of cases in `tests/vh-adlc/loop/cli.test.ts`, with origin's default branch, the reviewed commit, the working tree and origin's former default branch each holding settings that differ in every field: stub CLI, arguments, model check, `review_scratch`, procedure, instruction file and lens. Cases: direct; `resume` of each review; the local record of origin's `HEAD` still names the former default, which still exists; a shallow clone and unrelated history; a command route only on the default branch, and only at the commit. Each time `route` and `review` agree, the stub saves the arguments of the default branch and a prompt with the commit's three texts, a reply under another model is `pending`, and a write is accepted only inside the default branch's scratch directory |
+| AC-01 | One table of cases in `tests/vh-adlc/loop/cli.test.ts`, with origin's default branch, the reviewed commit, the working tree and origin's former default branch each holding settings that differ in every field: stub CLI, arguments, model check, `review_scratch`, procedure, instruction file and lens. Cases: direct; `resume` of each review; the local record of origin's `HEAD` still names the former default, which still exists; a shallow clone and unrelated history; a command route only on the default branch, and only at the commit. Each time `route` and `review` agree, the stub saves the arguments of the default branch and a prompt with the commit's three texts, a reply under another model is `pending`, and a write is accepted only inside the default branch's scratch directory. A second table, with and without an origin, has routes that name a script of the repository, which the reviewed commit rewrote: as the program, through `PATH`, as an argument, inside a shell command, as a variable's value, by absolute path and through a link. Each is `pending` and starts nothing; a program outside the repository may get a directory, a missing file or an uncommitted one |
 | AC-02 | One table of cases in the same file, for a host and a command route: origin's path does not exist, origin's `HEAD` is detached without a flag, the flag contradicts origin, and a held ref lock. Both commands are `pending` with the fitting reason and exit with 3, and the stub leaves no file. A detached `HEAD` with the flag, and a lock released before the second try, succeed. When the default branch changes to `host` after `route`, `review` answers `host` and starts nothing. The implementation reviewer reads the caller's rule for `pending` and for a changed route in `review-protocol.md` |
 | AC-03 | One table of cases in the same file: no remote, and only a remote named `upstream`, each with `main` alone, `master` alone and another name with `--default-branch`, which decide and are named in `reviewer_settings`; `main` beside `master`, neither, and a flag that names only a tag are `pending` without that field |
-| AC-04 | One table of cases in `tests/vh-adlc/loop/review-route.test.ts` with stub reviewers that change, in the owning repository, a configuration value, a value in an included file, or `core.hooksPath` (`configuration`), and a hook's content, a hook's mode or a new hook (`hooks`), the last three also in a directory that a relative `core.hooksPath` already named, seen from a linked worktree. Each is `pending`, names that entry and prints no configured value. While a stub runs, a sibling worktree creates a branch and a tag and pushes with `-u`: that review is `ready`. On macOS the write profile already refuses a reviewer's writes there, so a process outside it makes them |
+| AC-04 | One table of cases in `tests/vh-adlc/loop/review-route.test.ts` with stub reviewers that change, in the owning repository, a configuration value, a value in an included file, `info/attributes`, `core.hooksPath`, `core.bare`, or an included file so that Git can no longer read it (`configuration`), and a hook's content, a hook's mode or a new hook (`hooks`), the last three also in a directory that a relative `core.hooksPath` already named, seen from a linked worktree. Each is `pending`, names that entry and prints no configured value. While a stub runs, a sibling worktree creates a branch and a tag and pushes with `-u`: that review is `ready`. On macOS the write profile already refuses a reviewer's writes there, so a process outside it makes them |
 | AC-05 | Manual procedure: the implementation reviewer compares the quoted sentences and notes with the accepted documents, and reads the whole Design, Acceptance Criteria and Test Plan sections they stand in for a current statement that contradicts this document. The same for `loop-settings.md`, `review-protocol.md`, `agents-and-roles.md`, `compatibility.md`, `configuring-a-repository.md` and the release notes in the PR, for each statement the criterion lists. `bun test tests/vh-adlc/check.test.ts` passes, and `vh-adlc lint` and `review check` pass on the changed documents |
 
 ## Tasks
