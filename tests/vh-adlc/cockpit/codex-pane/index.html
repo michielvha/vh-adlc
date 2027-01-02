@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Session Cockpit probe</title>
+  </head>
+  <body>
+    <main>
+      <h1>Session Cockpit probe</h1>
+      <p>Read-only fixture</p>
+      <p id="marker">Fixture chat unavailable</p>
+    </main>
+    <script>
+      const fixtureChats = new Map([["#a", "Fixture chat A"], ["#b", "Fixture chat B"]]);
+      const marker = document.getElementById("marker");
+      function render() {
+        marker.textContent = fixtureChats.get(location.hash) ?? "Fixture chat unavailable";
+      }
+      render();
+      window.addEventListener("hashchange", render);
+    </script>
+  </body>
+</html>

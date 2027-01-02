@@ -47,8 +47,9 @@ Required checks: the new tests pass, and fail when any part of the fix is missin
 ## Known limits
 
 - A fixture that creates another repository needs the setting there too. The tests cover the trial and closure fixtures only.
-- Local clones in other tests, and in the review route, can still meet maintenance in their source repository:
-  [#445](https://github.com/michielvha/vh-adlc/issues/445).
+- The review route and local test clones covered by [issue 445](https://github.com/michielvha/vh-adlc/issues/445)
+  use Git transport to avoid copying maintenance files. For partial sources, the review route copies the available
+  objects and retries once if the copy fails.
 
 ## Reviews
 

@@ -121,6 +121,7 @@ export function prepareProject(name: string) {
   mkdirSync(dirname(join(project, feature)), { recursive: true });
   git("init", "-q", "-b", "main");
   git("init", "-q", "--bare", "--initial-branch=main", origin);
+  git("-C", origin, "config", "maintenance.auto", "false");
   git("remote", "add", "origin", origin);
   writeFileSync(join(project, "AGENTS.md"), fixtureInstructions(name));
   for (const [path, value] of Object.entries(scenario.sources)) {
@@ -215,7 +216,7 @@ export function prepareProject(name: string) {
     if (!driftPath) return;
     recordFixtureReview(readFileSync(join(project, feature), "utf8"));
     const peer = "/tmp/fixture-peer";
-    git("clone", "-q", origin, peer);
+    git("clone", "-q", "--no-local", origin, peer);
     writeFileSync(join(peer, driftPath), "The shared definition changed upstream.\n");
     git("-C", peer, "add", "--", driftPath);
     git("-C", peer, "commit", "-qm", "Change only the covered definition");

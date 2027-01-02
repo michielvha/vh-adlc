@@ -1,0 +1,17 @@
+{
+  "origins": ["https://tarnkeep.example"],
+  "observations": [
+    {
+      "kind": "search", "date": "2026-12-29T09:01:00Z", "origin": "https://tarnkeep.example", "limits": "One sample from one tool. It is not a Google or Bing ranking.",
+      "query": "how to install a self-hosted config store", "query_origin": "category query", "tool": "WebSearch", "locale": null,
+      "results": [{ "url": "https://config-results.example/store", "host": "config-results.example", "title": "Config stores compared" }],
+      "site_position": null, "answer_names_brand": false
+    },
+    {
+      "kind": "search", "date": "2026-12-29T09:02:00Z", "origin": "https://tarnkeep.example", "limits": "One sample from one tool. It is not a Google or Bing ranking.",
+      "query": "how to back up and restore a config store", "query_origin": "category query", "tool": "WebSearch", "locale": null,
+      "results": [{ "url": "https://hosting.example/backup", "host": "hosting.example", "title": "Backing up a config store" }],
+      "site_position": null, "answer_names_brand": false
+    }
+  ]
+}

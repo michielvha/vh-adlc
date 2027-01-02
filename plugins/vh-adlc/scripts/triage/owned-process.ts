@@ -235,14 +235,21 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
       return await Promise.race([child.exited.then(exit => ({ exit })), new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), milliseconds); })]);
     } finally { clearTimeout(timer); }
   }
+  async function scanMarked(): Promise<number[]> {
+    const live = markedProcesses(marker);
+    if (live.length || process.platform !== "linux" || boundary !== "marker") return live;
+    // During exec, /proc can briefly show an empty environment for a live helper.
+    await Bun.sleep(20);
+    return markedProcesses(marker);
+  }
   async function stopMarked(): Promise<number[]> {
     for (const value of ["SIGTERM", "SIGKILL"] as const) {
-      const live = markedProcesses(marker);
+      const live = await scanMarked();
       if (!live.length) return [];
       for (const pid of live) { try { process.kill(pid, value); } catch { /* already gone */ } }
       await Bun.sleep(value === "SIGTERM" ? limits.grace_ms : 100);
     }
-    return markedProcesses(marker);
+    return scanMarked();
   }
   const readers: ReadableStreamDefaultReader<Uint8Array>[] = [];
   let capturedBytes = 0;

@@ -1,0 +1,7 @@
+{
+  "name": "github-app-registration",
+  "version": "0.2.1",
+  "description": "Register GitHub Apps through the manifest flow and keep their credentials out of chat and Git.",
+  "logo": "assets/icon.png",
+  "author": { "name": "Michiel VH" }
+}

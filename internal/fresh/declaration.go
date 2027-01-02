@@ -79,6 +79,9 @@ func parseDeclaration(b []byte) (declaration, error) {
 				if !ok || key == "" {
 					return nil, fmt.Errorf("%s.with must hold non-empty key names", where)
 				}
+				if key == version {
+					return nil, fmt.Errorf("%s.with must not list the version key %q", where, version)
+				}
 				with = append(with, key)
 			}
 		}
@@ -149,7 +152,7 @@ func intersect(a, b declaration) declaration {
 // versionOnly reports whether the change from before to after is
 // version-only under e: both are JSON objects whose top-level version key
 // holds a string, the strings differ, and the texts are byte for byte equal
-// once every string value of a declared key is blanked.
+// once that string and every string value of a with key are blanked.
 func (e entry) versionOnly(before, after []byte) bool {
 	b, ok := e.versionString(before)
 	if !ok {
@@ -159,9 +162,8 @@ func (e entry) versionOnly(before, after []byte) bool {
 	if !ok || a == b {
 		return false
 	}
-	keys := append([]string{e.version}, e.with...)
-	x, okb := blank(before, keys)
-	y, oka := blank(after, keys)
+	x, okb := blank(before, e.version, e.with)
+	y, oka := blank(after, e.version, e.with)
 	return okb && oka && bytes.Equal(x, y)
 }
 
@@ -181,13 +183,17 @@ func (e entry) versionString(text []byte) (string, bool) {
 	return s, true
 }
 
-// blank replaces the string value of every object member whose key is in
-// keys, at any depth, with "". The text must be valid JSON.
-func blank(text []byte, keys []string) ([]byte, bool) {
+// blank replaces with "" the string value of the top-level member named
+// version and of every member, at any depth, whose key is in with. A member
+// named version below the top level is content: it is the version of
+// something else, such as a dependency. A text that repeats the version key
+// at the top level is refused. The text must be valid JSON.
+func blank(text []byte, version string, with []string) ([]byte, bool) {
 	var out bytes.Buffer
 	var stack []byte
 	expectKey := false
 	key := ""
+	versions := 0
 	for i := 0; i < len(text); i++ {
 		c := text[i]
 		switch c {
@@ -209,8 +215,14 @@ func blank(text []byte, keys []string) ([]byte, bool) {
 					return nil, false
 				}
 				expectKey = false
+				// A repeated version key has no single value to compare.
+				if len(stack) == 1 && key == version {
+					if versions++; versions > 1 {
+						return nil, false
+					}
+				}
 				out.Write(s)
-			case inObject && slices.Contains(keys, key):
+			case inObject && (len(stack) == 1 && key == version || slices.Contains(with, key)):
 				out.WriteString(`""`)
 			default:
 				out.Write(s)
