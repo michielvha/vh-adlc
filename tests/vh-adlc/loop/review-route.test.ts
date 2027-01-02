@@ -689,6 +689,13 @@ describe("the owning repository's Git configuration and hooks", () => {
     ["a key that gets an empty value", "configuration", undefined, at => writeFileSync(at.included, "[example]\n\tvalue = before\n\tflag =\n")],
     ["a value for this worktree alone", "configuration", undefined, at => { git(at.root, "config", "extensions.worktreeConfig", "true"); git(at.worktree, "config", "--worktree", "example.other", SECRET); }],
     ["core.hooksPath", "configuration", undefined, at => git(at.root, "config", "core.hooksPath", `/${SECRET}`)],
+    // After these Git refuses the worktree or can no longer read its configuration.
+    ["core.bare in the main worktree", "configuration", undefined, at => git(at.root, "config", "core.bare", "true")],
+    ["core.worktree in the main worktree", "configuration", undefined, at => git(at.root, "config", "core.worktree", `/${SECRET}`)],
+    ["core.bare for this worktree alone", "configuration", undefined, at => { git(at.root, "config", "extensions.worktreeConfig", "true"); git(at.worktree, "config", "--worktree", "core.bare", "true"); }],
+    ["a value Git refuses", "configuration", undefined, at => git(at.root, "config", "core.ignorecase", "maybe")],
+    ["an included file, which breaks it", "configuration", undefined, at => writeFileSync(at.included, `[broken ${SECRET}`)],
+    ["the repository's attributes file", "configuration", undefined, at => { mkdirSync(join(at.root, ".git/info"), { recursive: true }); writeFileSync(join(at.root, ".git/info/attributes"), `* merge=${SECRET}\n`); }],
     ["the repository's exclude file", "configuration", undefined, at => { mkdirSync(join(at.root, ".git/info"), { recursive: true }); writeFileSync(join(at.root, ".git/info/exclude"), `${SECRET}\n`); }],
     ...hookChanges.map(([name, change]): typeof changes[number] => [name, "hooks", undefined, change]),
     ...hookChanges.map(([name, change]): typeof changes[number] => [`${name} under a relative core.hooksPath`, "hooks", "build/hooks", change]),
@@ -697,6 +704,7 @@ describe("the owning repository's Git configuration and hooks", () => {
   routed.each(changes)("a change to %s leaves the review pending and names %s", async (name, entry, hooksPath, change) => {
     for (const kind of ["spec", "implementation"] as const) {
       const at = linked(hooksPath);
+      if (name.includes("in the main worktree")) at.worktree = at.root;
       if (name.includes("symlink")) { writeFileSync(`${at.included}-hook`, "#!/bin/sh\n"); symlinkSync(`${at.included}-hook`, join(at.hooks, "linked")); }
       // `build` is scratch, so the worktree's own comparison leaves the hooks there out.
       const outcome = await during(at, () => change(at), kind, ["build"]);

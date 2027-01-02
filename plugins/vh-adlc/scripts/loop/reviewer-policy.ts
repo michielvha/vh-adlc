@@ -1,7 +1,7 @@
 // Who reviews (references/loop-settings.md, Roles): the default branch's settings name the reviewer of every commit and
 // its `review_scratch`, whatever the reviewed commit, the working tree or a local record of origin says.
 import { fetchBranch, git, NETWORK_TIMEOUT_MS } from "./freshness";
-import { loadLoopSettingsAt, LOOP_ROLES, routeFor, type LoopOperation, type LoopRole, type LoopSettings } from "./settings";
+import { loadLoopSettingsAt, LOOP_ROLES, REVIEWER_ROLES, routeFor, type LoopOperation, type LoopRole, type LoopSettings } from "./settings";
 
 /** `source` names the local branch that decided in a repository without an origin, so the output can say so. */
 export type ReviewerPolicy = { settings: LoopSettings; source?: string } | { pending: string };
@@ -12,7 +12,7 @@ const RETRY_MS = 1_000;
 export function reviewerRole(operation: LoopOperation, continues?: Exclude<LoopOperation, "resume">): LoopRole | undefined {
   const hosts = { roles: Object.fromEntries(LOOP_ROLES.map(role => [role, { route: "host" }])), fallback_to_host_without_boundary: false } as LoopSettings;
   const { role } = routeFor(hosts, operation, continues ? { continues } : {});
-  return role === "spec_reviewer" || role === "implementation_reviewer" ? role : undefined;
+  return REVIEWER_ROLES.includes(role) ? role : undefined;
 }
 
 const firstLine = (text: string) => text.split("\n")[0];

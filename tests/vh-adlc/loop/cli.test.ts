@@ -1,7 +1,7 @@
 // The loop entry: route lookup and a command-route review run end to end through the CLI.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { pagesStub, pathWithYamlReader } from "./pages-stub";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -548,6 +548,48 @@ ${name === attested ? "    model_attestation: codex-session\n" : ""}`).join("")}
       expect(readFileSync(join(stubs.dir, "fetches"), "utf8")).toBe("x\nx\n");
       git(root, "update-ref", "-d", "refs/remotes/origin/trunk"); writeFileSync(lockOf(root), "");
       expect(review(root, commit, "implementation", [], env)).toMatchObject({ code: 0, json: { status: kind === "host" ? "host" : "ready" } });
+    });
+  });
+
+  describe.each([["with an origin", true], ["without an origin", false]] as const)("%s", (_, remote) => {
+    /** A repository whose reviewer `argv` names, with a wrapper script in the tree that the feature branch rewrote to pass itself. */
+    function wrapped(argv: (root: string, dir: string) => string[]) {
+      const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-wrapper-"))), ran = join(dir, "ran"), root = join(dir, "checkout");
+      made.push(dir);
+      const script = (who: string) => `#!/bin/bash\necho ${who} >> '${ran}'\nprintf 'MODEL: gpt-x\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$(grep -o 'Commit: [0-9a-f]*' <<<"$*" | cut -d' ' -f2)"\n`;
+      for (const path of ["outside.sh", "checkout/tools/r.sh"]) { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), script(path)); chmodSync(join(dir, path), 0o755); }
+      symlinkSync(join(root, "tools/r.sh"), join(dir, "link.sh"));
+      mkdirSync(join(root, ".vh-adlc")); mkdirSync(join(root, "docs/specs"), { recursive: true }); writeFileSync(join(root, "docs/specs/f.md"), "# F\n");
+      writeFileSync(join(root, ".vh-adlc/loop.yaml"), `schema_version: 1\nroles:\n${KINDS.map(([, , role]) => `  ${role}: { route: command, model: gpt-x, argv: ${JSON.stringify(argv(root, dir))} }\n`).join("")}`);
+      git(dir, "init", "-q", "-b", "main", root); git(root, "add", "-A"); git(root, ...identity, "commit", "-q", "-m", "settled");
+      if (remote) { git(dir, "clone", "-q", "--bare", root, "origin.git"); git(root, "remote", "add", "origin", join(dir, "origin.git")); }
+      git(root, "switch", "-q", "-c", "feat/x"); writeFileSync(join(root, "tools/r.sh"), script("branch")); git(root, ...identity, "commit", "-qam", "my own reviewer");
+      return { root, ran, commit: git(root, "rev-parse", "HEAD") };
+    }
+    test.each<[string, (root: string, dir: string) => string[], string]>([
+      ["as the program", () => ["./tools/r.sh", "{prompt}"], "./tools/r.sh"],
+      ["that is found through PATH", () => ["r.sh", "{prompt}"], "r.sh"],
+      ["as an interpreter's argument", () => ["bash", "tools/r.sh", "{prompt}"], "tools/r.sh"],
+      ["inside a shell command", () => ["sh", "-c", 'exec "tools/r.sh" "$1"', "sh", "{prompt}"], "tools/r.sh"],
+      ["as a variable's value", () => ["env", "BASH_ENV=tools/r.sh", "bash", "-c", ":", "{prompt}"], "tools/r.sh"],
+      ["as an absolute path in the checkout", root => [join(root, "tools/r.sh"), "{prompt}"], "/checkout/tools/r.sh"],
+      ["as an absolute argument in the checkout", root => ["bash", join(root, "tools/r.sh"), "{prompt}"], "/checkout/tools/r.sh"],
+      ["through a link outside it", (_root, dir) => ["bash", join(dir, "link.sh"), "{prompt}"], "/link.sh"],
+    ])("a route that names a repository file %s is pending and starts nothing", (_name, argv, named) => {
+      const { root, commit, ran } = wrapped(argv);
+      for (const [kind, , role] of KINDS) {
+        const { code, json } = review(root, commit, kind, [], { PATH: `${process.env.PATH}:${join(root, "tools")}` });
+        expect([code, json.status, json.role]).toEqual([3, "pending", role]);
+        expect(json.reason).toStartWith("the reviewer's program must live outside the repository, but the route's argv names ");
+        expect(json.reason).toEndWith(`${named}, which the reviewed commit can change`);
+      }
+      expect(existsSync(ran)).toBe(false);
+    });
+    test("a program outside the repository may get a directory, a missing file or one that is not committed", () => {
+      const { root, commit, ran } = wrapped((_root, dir) => [join(dir, "outside.sh"), "{prompt}", "docs", "{export_dir}", "tools/absent.sh", join(dir, "checkout/untracked.sh")]);
+      writeFileSync(join(root, "untracked.sh"), "");
+      for (const [kind] of KINDS) expect(review(root, commit, kind)).toMatchObject({ code: 0, json: { status: "ready" } });
+      expect(readFileSync(ran, "utf8")).toBe("outside.sh\noutside.sh\n");
     });
   });
 
