@@ -136,8 +136,8 @@ The orchestrator reads `status --hosts` before it starts new work and before it 
 
 The orchestrator checks the running-session limit before it tells a dependent session that its blocker cleared, and
 suspends that session instead when no slot is free. It reports sessions waiting on a permission prompt, without answering the
-prompt. A session that has stopped on an error, a limit or a sign-in is the exception to this and to the suspensions below,
-as the last paragraph of this section says.
+prompt. A session that has stopped on an error, a limit or a sign-in counts as failed, so the suspensions below do not
+apply to it.
 
 A session that has finished its one operation, with a next step that needs nothing from you first, is
 suspended at once. Any other that has not stopped is suspended once it has had no runnable work for two passes or 24 hours,
@@ -149,11 +149,10 @@ place in a resource queue.
 
 A worker that may write keeps its handoff file current from its ready message on, so a turn that ends without
 warning leaves the handoff behind. Each pass also reads the host's record of every live session. When one has
-stopped on an error, a usage or spend limit or an expired sign-in, the orchestrator notes the kind of stop and
-any reset time in the ledger, without copying the host's message, and reports the stop to you once. A stopped
-session keeps its work item and is not suspended. Once your recorded word or the host shows the cause gone, the
-orchestrator treats it as a cleared blocker, except that with no free slot the session stays open until the next
-pass. Restarting, recreating or archiving it follows the rules for pending and failed sessions.
+stopped on an error, a usage or spend limit or an expired sign-in, the orchestrator records it in the ledger as a
+failed session, with the kind of stop and any reset time but without the host's message, and reports the stop to
+you once. It keeps its work item and is not suspended, and you decide how it goes on. Recreating it needs your
+approval.
 
 ## Automatic Goal continuation
 

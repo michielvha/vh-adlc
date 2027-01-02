@@ -69,9 +69,8 @@ Ask `status` at any time for a table of every sub-session and everything that wa
 
 A sub-session that has finished its one operation is suspended at once when the next step needs nothing from
 you, so that step starts in a fresh session. Any other idle sub-session is suspended after two status passes or
-24 hours, unless you set another limit. One that has stopped on an error, a limit or an expired sign-in is not
-suspended. A suspended session writes a handoff first, and its worktree and branch
-stay.
+24 hours, unless you set another limit. One that has stopped on an error, a limit or an expired sign-in counts
+as failed and is not suspended. A suspended session writes a handoff first, and its worktree and branch stay.
 
 A sub-session is archived as finished only when GitHub shows its work merged, or its issue closed if there was
 nothing to merge, or when you say the work is abandoned.
@@ -82,5 +81,5 @@ nothing to merge, or when you say the work is abandoned.
 | --- | --- |
 | A sub-session stays pending | The host has no room for another worker. The orchestrator starts nothing new until one is archived. |
 | A sub-session waits for permission | Answer the prompt in that session. The orchestrator reports it and never answers it for you. |
-| A sub-session stopped on an error, a limit or an expired sign-in | The orchestrator reports it once and keeps its work. Clear the cause, for example by signing in again, and tell the orchestrator. The same session goes on when a slot is free. Restarting or recreating it needs your approval. |
+| A sub-session stopped on an error, a limit or an expired sign-in | The orchestrator reports it once, as a failed session, and keeps its work. You decide how it goes on. Clear the cause first, for example by signing in again. Restarting or recreating it needs your approval. |
 | Two sessions claim one feature | Stop one of them. A feature has [one writer](workflows.md#reserve-a-feature-while-you-work). |
