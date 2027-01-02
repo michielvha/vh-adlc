@@ -761,12 +761,15 @@ describe("README", () => {
 // docs/specs/work-item-lifecycle.md then retires the rules a program enforces or nobody needs any more: its
 // table names them, and their text must be gone from the reference.
 // docs/specs/session-context-rules.md replaces S-73 and S-79 after the session hygiene document.
+// docs/specs/orchestration-relay-and-stop-rules.md is read after the clean-up rules; it replaces S-02 and adds
+// S-90, S-91, S-93, S-95 and S-97.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
 const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
 const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
 const SESSION_HYGIENE_SPEC = join(ROOT, "docs", "specs", "orchestration-session-hygiene.md");
 const CLEANUP_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-cleanup-rules.md");
 const CONTEXT_RULES_SPEC = join(ROOT, "docs", "specs", "session-context-rules.md");
+const RELAY_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-relay-and-stop-rules.md");
 const WORK_ITEMS_SPEC = join(ROOT, "docs", "specs", "work-item-lifecycle.md");
 const WORK_ITEMS_GLOSSARY = join(ROOT, "docs", "internal", "maintenance", "orchestration-work-items.md");
 const WORKER_READY_AMENDMENT = join(ROOT, "docs", "internal", "maintenance", "orchestration-visible-workers.md");
@@ -804,6 +807,20 @@ const LEGACY_ASK_FIRST: RequiredSentence = {
   text: "Where the host's archive action would remove a taken-over session's worktree, ask the owner before archiving it.",
 };
 
+// Two rules this branch built and then dropped (relay rules R-5), kept only so that their return fails.
+const DROPPED_RELAY_RULES: RequiredSentence[] = [
+  {
+    id: "S-94",
+    section: "## Status pass",
+    text: "A stopped sub-session keeps its work item and is not suspended; when the owner's recorded word or the host's own record shows the cause gone, the orchestrator treats that as a cleared blocker, but with no free slot it leaves the session open and checks again at the next status pass; restarting, recreating or archiving it stays under the rules for pending and failed sessions.",
+  },
+  {
+    id: "S-96",
+    section: "## Status pass",
+    text: "Where the host can schedule a wake-up, no pause applies and no active Goal already continues the work, the orchestrator keeps at most one scheduled, at the known reset time of a stopped sub-session or, while a sub-session has runnable work and the host does not itself tell the orchestrator when one stops, no sooner than eight hours ahead, and checks that it was registered.",
+  },
+];
+
 function specSection(text: string, heading: string): string {
   const start = text.indexOf(`\n${heading}\n`);
   if (start < 0) throw new Error(`feature document has no ${heading}`);
@@ -816,9 +833,9 @@ function specSection(text: string, heading: string): string {
 // retaining the superseded wording for the reference check.
 // Each document's IDs must be unique within it first, so a duplicate fails instead of being overwritten.
 function requiredSentences(): SentenceHistory {
-  const superseded = [LEGACY_ASK_FIRST];
+  const superseded = [LEGACY_ASK_FIRST, ...DROPPED_RELAY_RULES];
   const merged: RequiredSentence[] = [];
-  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, CONTEXT_RULES_SPEC, WORKER_READY_AMENDMENT, CLEANUP_RULES_SPEC]) {
+  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, CONTEXT_RULES_SPEC, WORKER_READY_AMENDMENT, CLEANUP_RULES_SPEC, RELAY_RULES_SPEC]) {
     const list = sentencesFrom(spec);
     const dupes = duplicateIds(list);
     if (dupes.length > 0) throw new Error(`duplicate required sentence IDs: ${dupes.join(", ")}`);
@@ -958,7 +975,7 @@ describe("workstream orchestration reference", () => {
   const sentences = history.active;
 
   test("the feature document lists the required sentences with unique IDs", () => {
-    expect(sentences.length).toBe(48);
+    expect(sentences.length).toBe(53);
     expect(new Set(sentences.map((s) => s.id)).size).toBe(sentences.length);
   });
 
@@ -982,14 +999,14 @@ describe("workstream orchestration reference", () => {
 
   test("retains the earlier required sentence versions and the D-07 Close-out wording", () => {
     const originalIds = ["S-02", "S-18", "S-20", "S-25", "S-30", "S-31", "S-36", "S-37", "S-45"];
-    const archiveIds = ["S-36", "S-45", "S-55", "S-57"];
+    const archiveIds = ["S-02", "S-36", "S-45", "S-55", "S-57"];
     const earlier = [
       ...sentencesFrom(ORCHESTRATION_SPEC).filter((rule) => originalIds.includes(rule.id)),
       ...sentencesFrom(ARCHIVE_RULES_SPEC).filter((rule) => archiveIds.includes(rule.id)),
       ...sentencesFrom(SESSION_HYGIENE_SPEC).filter((rule) => WORKER_READY_IDS.includes(rule.id)),
       LEGACY_ASK_FIRST,
     ];
-    expect(earlier.length).toBe(16);
+    expect(earlier.length).toBe(17);
     expect(history.superseded).toEqual(expect.arrayContaining(earlier));
   });
 
@@ -1006,6 +1023,7 @@ describe("workstream orchestration reference", () => {
   for (const [index, former] of history.superseded.entries()) {
     if (sentences.some((rule) => normalise(rule.text) === normalise(former.text))) continue;
     if (retiredIds().includes(former.id)) continue; // It has no replacement; the test above covers it.
+    if (DROPPED_RELAY_RULES.includes(former)) continue; // The relay rules case covers these.
     test(`rejects superseded ${former.id} (history entry ${index + 1}) beside its replacement`, () => {
       const current = sentences.find((rule) => rule.id === former.id);
       if (!current) throw new Error(`Missing active sentence ${former.id}`);
@@ -1064,10 +1082,10 @@ describe("workstream orchestration reference", () => {
   });
 
   test("the archive rules replace and add sentences by ID (archive rules AC-01)", () => {
-    const amended = sentencesFrom(ARCHIVE_RULES_SPEC);
-    // S-02 is replaced here and by no later document, so the reference must hold this document's text.
-    const s02 = amended.find((s) => s.id === "S-02")?.text ?? "";
-    const oldS02 = sentencesFrom(ORCHESTRATION_SPEC).find((s) => s.id === "S-02")?.text ?? "";
+    // The relay rules replace the archive rules' S-02, so that text is history and the reference holds the merged one.
+    const s02 = sentences.find((s) => s.id === "S-02")?.text ?? "";
+    const oldS02 = sentencesFrom(ARCHIVE_RULES_SPEC).find((s) => s.id === "S-02")?.text ?? "";
+    expect(oldS02).not.toBe("");
     expect(oldS02).not.toBe(s02);
     const withOldS02 = reference.replace(s02, oldS02);
     expect(withOldS02).not.toBe(reference);
@@ -1151,6 +1169,28 @@ describe("workstream orchestration reference", () => {
     expect(sentenceViolations(`${reference}\n\n${former[0].text}\n`, history)).toEqual({ missing: [], superseded: former });
   });
 
+  test("the relay and stop rules are in their sections with exact spelling (relay rules AC-01, AC-02)", () => {
+    const listed = sentencesFrom(RELAY_RULES_SPEC);
+    expect(listed.map((s) => s.id).sort()).toEqual(["S-02", "S-90", "S-91", "S-93", "S-95", "S-97"]);
+    expect(misspelledSentences(reference, listed)).toEqual([]);
+    const s93 = listed.find((s) => s.id === "S-93")?.text ?? "";
+    const without = reference.replace(s93, "");
+    expect(without).not.toBe(reference);
+    expect(misspelledSentences(without, listed)).toEqual(["S-93"]);
+    for (const rule of DROPPED_RELAY_RULES) {
+      expect(sentenceViolations(`${reference}\n\n${rule.text}\n`, history)).toEqual({ missing: [], superseded: [rule] });
+    }
+  });
+
+  test("carries the Stopped glossary row verbatim (relay rules AC-01)", () => {
+    const rows = glossaryRows(RELAY_RULES_SPEC);
+    expect(rows.map((r) => r.split(" | ")[0])).toEqual(["| Stopped"]);
+    expect(missingGlossaryRows(reference, rows)).toEqual([]);
+    const deleted = reference.replace(rows[0] + "\n", "");
+    expect(deleted).not.toBe(reference);
+    expect(missingGlossaryRows(deleted, rows)).toEqual(rows);
+  });
+
   test("no ready-message rule stands without the verified checkout and identity (visible workers R-1 F-01)", () => {
     // `start` binds the session to the item, so S-77 and S-86 went. The check itself is worker-checkout below.
     for (const rule of [...sentencesFrom(SESSION_HYGIENE_SPEC), ...sentencesFrom(WORKER_READY_AMENDMENT)]) {
@@ -1230,14 +1270,15 @@ describe("workstream orchestration reference", () => {
     expect(incidentRows(longId).find((r) => r.n === 17)?.ids).toEqual([]);
   });
 
-  test("maps each of the seventeen incidents to sentence IDs that exist (AC-15, session hygiene AC-03)", () => {
+  test("maps each of the twenty incidents to sentence IDs that exist (AC-15, session hygiene AC-03, relay rules AC-04)", () => {
     const ids = new Set(["program", ...sentences.map((s) => s.id)]);
     const rows = incidentRows(reference);
-    expect(rows.map((r) => r.n)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1));
+    expect(rows.map((r) => r.n)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     for (const row of rows) {
       expect(row.ids.length).toBeGreaterThan(0);
       for (const id of row.ids) expect(ids.has(id)).toBe(true);
     }
+    expect(rows.slice(17).map((r) => r.ids)).toEqual([["S-90"], ["S-91"], ["S-93", "S-95"]]);
   });
 
   test("no file in the plugin names a known adopter (AC-14)", () => {
@@ -1259,11 +1300,12 @@ describe("workstream orchestration reference", () => {
   });
 });
 
-// The four writes S-02 grants, each of which the authority row must name (AC-02).
+// The five writes S-02 grants, each of which the authority row must name (AC-02).
 const ORCHESTRATION_GRANT = [
   "workstream ledger",
   "owner-answer comments on work-item issues",
   "harm statements and handoffs",
+  "the acceptance row of a feature document without a `branch` field for an acceptance the owner gave in the orchestrator's own session",
   "archiving",
 ];
 
@@ -1326,7 +1368,7 @@ const PINNED_HANDOFF = "A session cannot see whether another session is still wr
 
 // The guide's Admission, Status passes, Plugin upgrades and Close-out sections, pinned the same way (session hygiene AC-07, R-5).
 const PINNED_GUIDE: Record<string, string> = {
-  "## Status passes": "The orchestrator reads `status --hosts` before it starts new work and before it reports to you. It shows, in this order: - what waits for you, with the exact reply where one is recorded; - what could not be read, such as a host that did not answer; the result is then `incomplete`, never `clean`; - finished work that still has something left, with the reason and the next command; - open work, with a conflict, failing checks, a cleared blocker, or commits that are not pushed; - worktrees that nobody registered. The orchestrator checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free. It reports sessions waiting on a permission prompt, without answering the prompt. A session that has finished its one operation, with a next step that needs nothing from you first, is suspended at once. Any other is suspended once it has had no runnable work for two passes or 24 hours, unless your project sets another limit. A suspended session writes a handoff, and the orchestrator records it in the ledger and archives the session, keeping its worktree and branch. Once the host shows the session archived, any blocker has cleared and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.",
+  "## Status passes": "The orchestrator reads `status --hosts` before it starts new work and before it reports to you. It shows, in this order: - what waits for you, with the exact reply where one is recorded; - what could not be read, such as a host that did not answer; the result is then `incomplete`, never `clean`; - finished work that still has something left, with the reason and the next command; - open work, with a conflict, failing checks, a cleared blocker, or commits that are not pushed; - worktrees that nobody registered. The orchestrator checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free. It reports sessions waiting on a permission prompt, without answering the prompt. A session that has stopped on an error, a limit or a sign-in counts as failed, so the suspensions below do not apply to it. A session that has finished its one operation, with a next step that needs nothing from you first, is suspended at once. Any other that has not stopped is suspended once it has had no runnable work for two passes or 24 hours, unless your project sets another limit. A suspended session writes a handoff, and the orchestrator records it in the ledger and archives the session, keeping its worktree and branch. Once the host shows the session archived, any blocker has cleared and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue. A worker that may write keeps its handoff file current from its ready message on, so a turn that ends without warning leaves the handoff behind. Each pass also reads the host's record of every live session. When one has stopped on an error, a usage or spend limit or an expired sign-in, the orchestrator records it in the ledger as a failed session, with the kind of stop and any reset time but without the host's message, and reports the stop to you once. It keeps its work item and is not suspended, and you decide how it goes on. Recreating it needs your approval.",
   "## Plugin upgrades: suspend and resume": "A session is stale when the plugin version it runs differs from the version installed locally, which happens once you update the plugin. Claude Code compares the two and reports `plugin.stale`; Codex cannot, so there the session is stale once you confirm that its running version differs from the one installed in its profile. A stale session writes nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval, and resumes the work in a fresh session once the host shows the stale session archived and the release has landed. ```mermaid sequenceDiagram participant O as Orchestrator participant S as Stale sub-session participant N as Fresh session O->>S: Send your handoff S-->>O: Handoff (worktree, branch, next step) O->>O: Record the handoff in the ledger O->>S: Archive, keeping worktree and branch O->>O: Wait until the host shows S archived O->>N: Start through admission (read-only) O->>O: Record N's session ID and the handover N-->>O: Report actual checkout root while read-only O->>O: Verify session identity and intended worktree alt Identity and checkout verified O->>N: Your ledger entry is ready N->>N: Check the entry and the archive, then continue else Unknown or mismatch O->>O: Keep N read-only and reconcile the entry end ``` The orchestrator sends a ready message only after verifying the fresh session's read-only checkout-root report and identity against the ledger. An unknown or mismatched check keeps the worker read-only for reconciliation. The fresh session takes the feature over under the [orchestration handover](../../plugins/vh-adlc/references/authority.md#handoff): your request to orchestrate counts as the handover for a session the same orchestrator suspended, for the same feature. It waits read-only for the ready message, checks its ledger entry and the archive, and asks you only when a check fails or its checkout pins conventions older than the handover. Any other change of writer still needs you in the receiving session. If the orchestrator itself is stale, it sends you its handoff and stops steering. You start the replacement orchestrator first, and it collects the reports again.",
   "## Admission": "Before starting any work, the orchestrator checks: 1. **Proportion.** The work has a harm statement, and machinery out of proportion to the harm goes to you first. 2. **Gates.** If the next gate the work reaches is blocked for everyone, it waits. 3. **Exclusive resources.** One heavy job at a time on each. The `start` command checks the rest, and refuses when the host has no room or when `max_running` items of this orchestrator already have a running chat. Nothing overrides that, not even an urgent request from you. For each admitted work item the orchestrator uses an independent host worker session. It uses owner-visible sessions where supported and groups the workers by workstream where the host supports and permits grouping. The ledger records the actual session identity and owned worktree, and the worker verifies its checkout before it can change assigned work. A Goal continues the orchestrator's coordination. If visibility or grouping is unavailable the orchestrator reports that limitation; if independent workers are unavailable the work stays queued. A session that stays pending without a worker is a capacity signal. The orchestrator records it, starts nothing new until another session is archived, and never archives running sessions to recover from overload.",
   "## Close-out": "A sub-session ends in one of three ways: - **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you said the work is abandoned. A session's own report of \"done\" is not enough. `finish` then ends the whole work item. - **Taken over.** Another session carries the feature on, in the same worktree or in a new item that replaces this one. - **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. Its worktree, branch and uncommitted changes stay for the session that resumes it. When you ask for a general clean-up, your pick covers only the host and session ID in the list you got. It does not say the work is abandoned, so for open work the orchestrator asks you that separately. Before any archive, the orchestrator reads the session's latest events. While you have an unsettled exchange there, the session stays open and the status pass lists it; a read that fails leaves it open until a later pass reads it. Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge, the orchestrator removes only what it created and no open work needs, then reports what it removed and kept.",
@@ -1335,7 +1377,7 @@ const PINNED_GUIDE: Record<string, string> = {
 // Incident 17's row and the orchestration authority row, pinned whole (session hygiene AC-03 and AC-05, R-6):
 // a shifted Rules column or an added approval in the row's Authority cell changes the line and fails.
 const PINNED_INCIDENT_17 = "| 17 | More than fifteen sub-sessions stayed open: finished ones, ones waiting days on an owner answer, ones queued behind one heavy test lane and ones on a stale plugin; the orchestrator cleaned up only after the owner asked. | program, S-73, S-79, S-30, S-82 |";
-const PINNED_ORCHESTRATION_ROW = "| Under `skills/vh-adlc-orchestrate/SKILL.md`: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules in `references/orchestrate.md`; and the orchestration handover in Handoff, from a sub-session it suspended to the fresh session that resumes the same feature | The owner's request to orchestrate that workstream. It grants nothing else: creating the ledger issue, writing a feature document, merging, releasing and ending any other live session keep the authority their own rows give, and archiving a session outside the workstream needs the owner to pick it |";
+const PINNED_ORCHESTRATION_ROW = "| Under `skills/vh-adlc-orchestrate/SKILL.md`: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, the acceptance row of a feature document without a `branch` field for an acceptance the owner gave in the orchestrator's own session, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules in `references/orchestrate.md`; and the orchestration handover in Handoff, from a sub-session it suspended to the fresh session that resumes the same feature | The owner's request to orchestrate that workstream. It grants nothing else: creating the ledger issue, any other write to a feature document, merging, releasing and ending any other live session keep the authority their own rows give, and archiving a session outside the workstream needs the owner to pick it |";
 
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
 

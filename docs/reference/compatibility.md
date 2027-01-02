@@ -322,12 +322,26 @@ refuse the field, so update the plugin before adding it to `.vh-adlc/loop.yaml`.
 Plugin 0.48.0 reads `contract_verified_merge` from `.vh-adlc/loop.yaml` and adds the
 `merge-eligibility` command. Older plugins refuse the field, so update every session's plugin before adding
 it. See the [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#contract-verified-merge).
+From 0.70.0 the gate paths also cover agent configuration, Git hooks and attributes, `CODEOWNERS`, symlinks and
+submodules, so a contract-verified PR that touches one needs the owner. That includes a bot's submodule update.
 
 Plugin 0.46.0 pins `vhco-pro/docs@5e8e154`, where a spec review is one advisory pass and the gates no longer
 need a fresh spec review once you have accepted the current text. Under that convention the spec and review
 skills follow the [criterion-verdict reviews](../specs/criterion-verdict-review.md) rules. A repository that
 pins an older convention keeps the earlier review loop. See the
 [spec skill](../../plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md#review-mode).
+
+A repository that [declares its own conventions source](../user-guides/configuring-a-repository.md#use-your-own-conventions-repository)
+needs, in every session, a plugin that installs the binary from the release whose
+[notes](https://github.com/michielvha/vh-adlc/releases) list "read conventions from the repository AGENTS.md
+declares", or a later one. The first plugin version with these instructions still installs the binary before it;
+the next plugin version installs the right one. A plugin with an older binary ignores the line and applies its
+default rules without a warning, and so does a plugin you roll back. A binary that supports the line reports
+`conventions_repository` in the output of `vh-adlc knowledge`.
+
+A plugin with these instructions also checks the conventions revision of every review through another CLI against
+the checkout, and the review stays pending when they differ. Earlier versions started the review when its pages
+were already cached. If a review stays pending for this reason, pass the revision that `vh-adlc knowledge` answers.
 
 ## Article operation
 

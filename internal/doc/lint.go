@@ -63,8 +63,20 @@ func Lint(ctx context.Context, g gitcmd.Git, d *Doc, r *rules.Rules) ([]report.F
 		}
 	}
 
-	out = append(out, d.lintReviews(r)...)
-	out = append(out, d.strayReviewRows(r)...)
+	// lines_known covers every form of the rows and subsections in the Review Log
+	// section, so where the rules name it, one wrong row gives one finding. A row
+	// in another section is out of its reach.
+	lines := r.Names(report.ConditionLinesKnown)
+	out = append(out, d.lintReviews(r, !lines)...)
+	if lines {
+		out = append(out, d.UnknownLines()...)
+	}
+	log := d.Section(sectionReviewLog)
+	for _, f := range d.strayReviewRows(r) {
+		if i := f.Line - 1; !lines || !d.record[i] && (log == nil || i < log.start || i >= log.end) {
+			add(f)
+		}
+	}
 	out = append(out, d.emptyFrontmatter(r)...)
 
 	for _, c := range d.Covers {
@@ -91,38 +103,46 @@ func first(cs []string) string {
 	return cs[0]
 }
 
-func (d *Doc) lintReviews(r *rules.Rules) []report.Finding {
+// reviewCells returns what is wrong with a row's ID, kind, commit and isolation.
+func (d *Doc) reviewCells(rv *Review) []string {
+	r := d.rules
+	var bad []string
+	if !r.Re.ReviewID.MatchString(rv.ID) {
+		bad = append(bad, fmt.Sprintf("review %q does not match %s", rv.ID, r.IDs.Review))
+	}
+	if !slices.Contains(r.ReviewKinds, rv.Kind) {
+		bad = append(bad, fmt.Sprintf("kind %q is not one of %s", rv.Kind, strings.Join(r.ReviewKinds, ", ")))
+	}
+	if !r.Re.ReviewCommit.MatchString(rv.RawCommit) {
+		bad = append(bad, fmt.Sprintf("commit %q does not match %s", rv.RawCommit, r.ReviewCommit))
+	}
+	if !slices.Contains(r.Isolation, rv.Isolation) {
+		bad = append(bad, fmt.Sprintf("isolation %q is not one of %s", rv.Isolation, strings.Join(r.Isolation, ", ")))
+	}
+	return bad
+}
+
+// lintReviews checks the records that still decide something, and, when forms
+// is true, the form of each row and the number of rows and subsections.
+func (d *Doc) lintReviews(r *rules.Rules, forms bool) []report.Finding {
 	var out []report.Finding
 	add := func(f report.Finding) { out = append(out, f) }
 	seen := map[string]bool{}
 	for _, rv := range d.Reviews {
-		var bad []string
-		if !r.Re.ReviewID.MatchString(rv.ID) {
-			bad = append(bad, fmt.Sprintf("review %q does not match %s", rv.ID, r.IDs.Review))
-		}
-		if !slices.Contains(r.ReviewKinds, rv.Kind) {
-			bad = append(bad, fmt.Sprintf("kind %q is not one of %s", rv.Kind, strings.Join(r.ReviewKinds, ", ")))
-		}
-		if !r.Re.ReviewCommit.MatchString(rv.RawCommit) {
-			bad = append(bad, fmt.Sprintf("commit %q does not match %s", rv.RawCommit, r.ReviewCommit))
-		}
-		if !slices.Contains(r.Isolation, rv.Isolation) {
-			bad = append(bad, fmt.Sprintf("isolation %q is not one of %s", rv.Isolation, strings.Join(r.Isolation, ", ")))
-		}
-		if bad != nil {
+		if bad := d.reviewCells(&rv); forms && bad != nil {
 			add(d.finding(rv.Line, report.CodeReviewRowMalformed, "Review Log row: %s", strings.Join(bad, "; ")))
 		}
 		if rv.Acceptance {
 			continue
 		}
-		if seen[rv.ID] {
+		if forms && seen[rv.ID] {
 			add(d.finding(rv.Line, report.CodeIDDuplicate, "review %s has more than one Review Log row", rv.ID))
 		}
 		seen[rv.ID] = true
 	}
 	subs := map[string]bool{}
 	for _, s := range d.Subsections {
-		if subs[s.ID] {
+		if forms && subs[s.ID] {
 			add(d.finding(s.Line, report.CodeIDDuplicate, "review %s has more than one subsection", s.ID))
 		}
 		subs[s.ID] = true

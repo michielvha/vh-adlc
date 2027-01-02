@@ -25,6 +25,9 @@ func Standard() string {
 	return string(b)
 }
 
+// StandardStrict returns the standard that names the strict gate rules.
+func StandardStrict() string { return File("docs/feature-documents-strict.md") }
+
 // File returns a file from the package's testdata directory.
 func File(name string) string {
 	b, err := files.ReadFile("testdata/" + name)

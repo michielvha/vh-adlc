@@ -3,13 +3,13 @@
 // only a merge commit that carries the skip marker and touches only skip-eligible paths has no
 // publication path. Every other merge runs the declared post-merge watch, which does its own waiting.
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import type { LoopSettings } from "./settings";
 import { diffPaths } from "./git-paths";
+import { PIN_BRIDGES } from "./gate-paths";
+import { docsCache } from "./pages";
 
 const SKIP = /\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|^skip-checks: *true/im;
-const ONBOARDING = ["AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md"];
 
 export type DeliveryVerdict = { delivered: true; reason: string } | { delivered: false; state: "failed" | "blocked" | "manual"; reason: string; output?: string };
 
@@ -39,16 +39,15 @@ export function ciReport(settings: LoopSettings, visibility: Visibility = "unkno
     : { state: "follow runs", reason: "automatic CI", dispatch: false };
 }
 
-/** Whether the pinned delivery convention lets a repository declare extra skip-eligible paths. */
-export function conventionSupportsSkipPaths(docsRevision: string): boolean {
-  const cache = process.platform === "darwin" ? join(homedir(), "Library", "Caches") : (process.env.XDG_CACHE_HOME?.trim() || join(homedir(), ".cache"));
-  try { return readFileSync(join(cache, "vh-adlc", "docs", docsRevision, "conventions", "delivery.md"), "utf8").includes("skip_ci_paths"); } catch { return false; }
+/** Whether the delivery convention of the conventions source lets a repository declare extra skip-eligible paths. */
+export function conventionSupportsSkipPaths(source: string): boolean {
+  try { return readFileSync(join(docsCache(source), "conventions", "delivery.md"), "utf8").includes("skip_ci_paths"); } catch { return false; }
 }
 
 function eligible(path: string, settings: LoopSettings, featureRoot: string, supportsSkipPaths: boolean): boolean {
   const root = featureRoot.replace(/\/*$/, "/");
   if (path.startsWith(root) && path.endsWith(".md")) return true;
-  if (ONBOARDING.includes(path)) return true;
+  if (PIN_BRIDGES.includes(path)) return true;
   return supportsSkipPaths && settings.skip_ci_paths.some(pattern => new Bun.Glob(pattern).match(path));
 }
 

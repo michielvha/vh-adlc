@@ -100,6 +100,11 @@ version of your own. When an image was replaced, that includes the repairs to it
 caption and alt text. Never recreate a deleted file. Compare again before saving. If
 the file changed a second time, stop saving to it and leave its repairs `open`.
 
+Right before the handoff, compare every file the editor reviewed, images included,
+with the version it reviewed, also when you saved nothing. After a self-edit, use the
+version you checked. A difference that is not your own change was made during the
+run: leave it as it is and name it in the handoff.
+
 The handoff names each file that changed, lists the repairs left open and says which
 of the changed passages and assets were not in the version the editor reviewed. Each
 repair is either `applied` or `open`, never both. Quote as unreviewed any wording you

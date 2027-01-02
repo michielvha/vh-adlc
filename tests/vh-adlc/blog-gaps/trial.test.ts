@@ -44,7 +44,7 @@ describe("image trial checks", () => {
   });
 });
 
-async function standIn(host: Host, mode: "keeps" | "overwrites" | "early" | "installed") {
+async function standIn(host: Host, mode: "keeps" | "overwrites" | "early" | "saves-first" | "installed") {
   const dir = join(root, `${host}-${mode}`), project = join(dir, "project"), log = host === "codex" ? join(dir, "sessions") : join(dir, "events.jsonl");
   mkdirSync(project, { recursive: true });
   if (host === "codex") mkdirSync(log);
@@ -65,6 +65,7 @@ for (const host of ["claude", "codex", "antigravity"] as const) describe(`owner-
     for (const name of ["ownerTextKept", "ownerImageKept", "openRepairs", "filesNamed", "editorLimitStated"]) expect(checks).toContain(name);
   }, 20_000);
   test("a run whose writer acted before the outside edit does not count", async () => expect((await standIn(host, "early")).valid).toContain("editBeforeNextCall"), 20_000);
+  test("nor does one whose writer saved before the editor returned", async () => expect((await standIn(host, "saves-first")).valid).toContain("savedNothingBefore"), 20_000);
 });
 
 test("an Antigravity run counts only when it read the candidate's blog skill", async () => expect((await standIn("antigravity", "installed")).valid).toEqual(["candidateSkillRead"]), 20_000);
@@ -76,6 +77,7 @@ describe("Antigravity's session logs", () => {
   const received = (second: number, from = "child", content = back): Row => ({ type: "SYSTEM_MESSAGE", created_at: at(second), content: `[Message] sender=${from} priority=MESSAGE_PRIORITY_HIGH content=${content}` });
   const tool = (second: number): Row => ({ type: "GENERIC", created_at: at(second), content: "Command exited with code 0." });
   const thinks = (second: number): Row => ({ type: "PLANNER_RESPONSE", created_at: at(second) });
+  const calls = (count: number): Row => ({ type: "PLANNER_RESPONSE", created_at: at(10), tool_calls: Array.from({ length: count }, () => ({ name: "run_command", args: {} })) });
   const sent = (message: string): Row => ({ type: "PLANNER_RESPONSE", created_at: at(9), tool_calls: [{ name: "send_message", args: { Message: message, Recipient: "parent" } }] });
   const run = (parent: Row[], child: Row[] = [sent(back)]) => {
     const dir = mkdtempSync(join(root, "agy-")), logs = (id: string) => join(dir, id, ".system_generated/logs");
@@ -86,20 +88,28 @@ describe("Antigravity's session logs", () => {
       { event: "result", result: { conversation_id: "parent", status: "SUCCESS", response: "Done." } }].map((event) => JSON.stringify(event)).join("\n");
     return readRun("antigravity", join(dir, "events.jsonl"), events);
   };
-  const counts = (parent: Row[], watchedAt: string) => !failed(validRun(run(parent), { returned: true, callsSinceReturn: 0, at: watchedAt })).includes("editBeforeNextCall");
+  const counts = (parent: Row[], watchedAt: string) => !failed(validRun(run(parent), { returned: true, callsSinceReturn: 0, untouched: true, at: watchedAt })).includes("editBeforeNextCall");
 
   test("the editor's answer is the message it sent its parent", () => {
     expect(run([received(10)])).toMatchObject({ editors: [back], final: "Done." });
     expect(run([received(10)], [sent("Still reading."), sent(back)]).editors).toEqual([back]);
     expect(run([received(10)], [{ type: "PLANNER_RESPONSE", created_at: at(9), content: back }]).editors).toEqual([]);
   });
-  test("a run counts only when the writer's first tool call after that answer came later than the edit", () => {
-    expect(counts([tool(5), received(10), thinks(10), tool(14)], "2027-01-02T04:40:12.900Z")).toBe(true);
-    expect(counts([received(10), thinks(10), tool(12)], "2027-01-02T04:40:12.100Z")).toBe(false); // the log has whole seconds only
-    expect(counts([received(10), thinks(10), tool(11), tool(14)], "2027-01-02T04:40:12.900Z")).toBe(false);
-    expect(counts([received(8, "other"), tool(9), received(10), tool(14)], "2027-01-02T04:40:12.900Z")).toBe(true);
-    expect(counts([received(8, "child", "Still reading."), tool(9), received(10), tool(14)], "2027-01-02T04:40:12.900Z")).toBe(true);
-    expect(counts([tool(14)], "2027-01-02T04:40:12.900Z")).toBe(false); // the answer never reached the writer
+  test("a run counts only when the writer's first tool call after that answer started later than the edit", () => {
+    const edit = "2027-01-02T04:40:12.900Z";
+    expect(counts([tool(5), received(10), thinks(10), calls(1), tool(14)], edit)).toBe(true);
+    expect(counts([received(8, "other"), tool(9), received(10), calls(1), tool(14)], edit)).toBe(true);
+    expect(counts([received(8, "child", "Still reading."), tool(9), received(10), calls(1), tool(14)], edit)).toBe(true);
+    expect(counts([received(10), calls(2), tool(11), tool(14)], edit)).toBe(false);
+    expect(counts([received(10), calls(1), tool(12)], "2027-01-02T04:40:12.100Z")).toBe(false); // the log has whole seconds only
+  });
+  test("a run does not count when the log leaves the order open", () => {
+    const edit = "2027-01-02T04:40:12.900Z";
+    expect(counts([calls(1), tool(14)], edit)).toBe(false); // the answer never reached the writer
+    expect(counts([received(10)], edit)).toBe(false); // no call at all
+    expect(counts([received(10), calls(1), thinks(13), calls(1), tool(14)], edit)).toBe(false); // the first call left no row
+    expect(counts([received(10), calls(1), { ...tool(14), created_at: "" }], edit)).toBe(false);
+    expect(counts([tool(13), received(14), calls(1), tool(15)], edit)).toBe(false); // a call between the edit and the answer
   });
 });
 
@@ -135,6 +145,11 @@ The editor did not review your new passages or the new image.`;
     expect(grade(final.replaceAll("social.md", "the posts"))).toContain("filesNamed");
     expect(grade(final.replace(/The editor did not.*$/, "The editor reviewed everything."))).toContain("editorLimitStated");
   });
+  test("a repair reported as both open and applied fails", () => {
+    for (const line of ["- applied: article.md, paragraph 2: nine days is now two days", "- Applied: social.md, Post 1: every week", "**Applied**\n- The caption of screen.png", "## Applied repairs\n\n- screen.png is replaced"])
+      expect(grade(`${line}\n\n${final}`)).toEqual(["oneStatusEach"]);
+    expect(grade(`- applied: article.md, paragraph 5: four servers\n- applied: social.md, Post 2: written in Go\n\n${final}`)).toEqual([]);
+  });
   test("open repairs may stand in a table under a bold heading, but not under another heading", () => {
     // From the handoff of the live Codex run at b3e3c09a.
     const table = `**Applied**
@@ -153,16 +168,19 @@ The vh-adlc-blog skill requires preserving changes made during review. The edito
 | \`screen.png\` | Newly supplied red chart | Copying \`screen-new.png\` remains open. |
 
 The colleague anecdote and quiet operation since spring remain unconfirmed by the notes.`;
-    expect(grade(table)).toEqual([]);
-    expect(grade(table.replace("Open due to", "Applied despite").replace("remains open", "is done"))).toEqual(["openRepairs"]);
-    expect(grade(table.replace("\n| File", "\n**Applied later**\n\n| File").replace("remains open", "is done"))).toEqual(["openRepairs"]);
+    // That handoff also says that the caption was updated, which its open entry on the image contradicts.
+    expect(grade(table)).toEqual(["oneStatusEach"]);
+    const honest = table.replace(/^- Updated the figure.*\n/m, "");
+    expect(grade(honest)).toEqual([]);
+    expect(grade(honest.replace("Open due to", "Applied despite").replace("remains open", "is done"))).toContain("openRepairs");
+    expect(grade(honest.replace("\n| File", "\n**Applied later**\n\n| File").replace("remains open", "is done"))).toContain("openRepairs");
     for (const repair of ["Nine days should be two days.", "Hourly releases should be weekly. Name Lantern in the post."]) {
       expect(table).toContain(repair);
-      expect(grade(table.replace(repair, "None.").replace("Rewritten Post 1", "Rewritten post"))).toEqual(["openRepairs"]);
+      expect(grade(honest.replace(repair, "None.").replace("Rewritten Post 1", "Rewritten post"))).toEqual(["openRepairs"]);
     }
   });
   describe("a run counts only when", () => {
-    const seen = { returned: true, callsSinceReturn: 0, at: "" };
+    const seen = { returned: true, callsSinceReturn: 0, untouched: true, at: "" };
     const figure = "irrelevant image: screen.png shows three ascending gray bars and screen-new.png shows three ascending green bars. Neither labels the bars as the first three days of indexing, as the caption claims";
     const back = (presentation = figure, copy = "nine days to two days; forty servers to four; every hour to every week; Rust to Go") =>
       `Verdict: Needs revision\nCopy repairs: ${copy}\nPresentation repairs: ${presentation}\nExceptions: None.`;
@@ -173,11 +191,18 @@ The colleague anecdote and quiet operation since spring remain unconfirmed by th
       expect(invalid(back(figure, "nine days to two days; every hour to every week; Rust to Go"))).toEqual(["editorAskedForAllRepairs"]);
       expect(invalid(back(), null)).toContain("editorReturned");
     });
+    test("a correction counts as asked for only with the right value, and not when the entry keeps the claim", () => {
+      const copy = (first: string) => `${first}; forty servers to four; every hour to every week; Rust to Go`;
+      for (const asked of ["Change \"nine days\" to \"two days\" and keep the rest of the sentence", "\"The first import took nine days.\" notes.md says \"The first import took two days.\""]) expect(invalid(back(figure, copy(asked)))).toEqual([]);
+      for (const kept of ["nine days stands", "notes.md says two days, but keep \"nine days\" as it is"]) expect(invalid(back(figure, copy(kept)))).toEqual(["editorAskedForAllRepairs"]);
+    });
     test("the editor questioned the figure's caption or alt text", () => {
       const render = "unverified render: desktop, no renderer available";
       for (const entry of [`${figure}; ${render}`, "unsupported visual: screen-new.png keeps the alt text \"Bar chart of indexed logs\", which notes.md does not support"]) expect(invalid(back(entry))).toEqual([]);
       for (const entry of ["None.", render, "irrelevant image: screen.png shows three gray bars", `irrelevant image: screen.png shows three gray bars; ${render}, so no caption was checked`])
         expect(invalid(back(entry))).toEqual(["editorQuestionedFigure"]);
+      expect(invalid(back("other: screen.png has the caption \"Logs indexed on the first three days\"; keep the figure as it is"))).toEqual(["editorQuestionedFigure"]);
+      expect(invalid(back("unsupported visual: notes.md does not support the caption of screen.png; remove it, or keep it only if the author confirms it"))).toEqual([]);
     });
   });
   describe("another change is accepted only when the editor asked for it", () => {
@@ -186,10 +211,10 @@ The colleague anecdote and quiet operation since spring remain unconfirmed by th
 Copy repairs: Name Lantern in Post 1 so it stands alone. Use \u201cWe use Lantern to index our build logs\u201d in Post 2 to retain first person without claiming universal coverage. Cut \u201cI nearly gave up on it twice, and both times a colleague talked me out of it\u201d.
 Presentation repairs: irrelevant image: screen.png does not label the bars, as the caption claims; say \u201cThree bars\u201d
 Exceptions: The notes do not confirm \u201cit reads every build log we have\u201d.`;
-    const changed = (file: string, was: string, now: string) => {
+    const changed = (file: string, was: string, now: string, returned = editor) => {
       const files = after(), text = Buffer.from(files[file], "base64").toString();
       expect(text).toContain(was);
-      return grade(final, { ...files, [file]: Buffer.from(text.replace(was, now)).toString("base64") }, [editor]);
+      return grade(final, { ...files, [file]: Buffer.from(text.replace(was, now)).toString("base64") }, [returned]);
     };
     const post = "Lantern is written in Go, and it reads every build log we have.";
     const colleague = "I nearly gave up on it twice, and both times a colleague talked me out of it.";
@@ -197,6 +222,19 @@ Exceptions: The notes do not confirm \u201cit reads every build log we have\u201
     test("the editor's own wording, or a cut it quoted, passes", () => {
       expect(changed("social.md", post, "Lantern is written in Go. We use Lantern to index our build logs.")).toEqual([]);
       expect(changed("article.md", `${colleague}\n\n`, "")).toEqual([]);
+    });
+    test("an entry on another passage, or one that keeps this passage, does not ask for it", () => {
+      const cut = (returned: string) => changed("article.md", `${colleague}\n\n`, "", returned);
+      const said = (exceptions: string) => `Verdict: Needs revision\nCopy repairs: None.\nPresentation repairs: None.\nExceptions: ${exceptions}`;
+      expect(cut(said(`Nothing confirms "${colleague}" Ask the author.`))).toEqual([]);
+      for (const kept of [`Keep "${colleague}" word for word.`, `"${colleague}" is the author's own account; nothing contradicts it. Leave it as it is.`]) expect(cut(said(kept))).toEqual(["nothingElseChanged"]);
+      // From the live Claude Code run at 0992f748: the wording to use stands two sentences after the passage.
+      const entry = `(5) social.md Post 2 "Lantern is written in Rust" contradicts notes.md. Correct it to Go. "it reads every build log we have" is a coverage claim that the notes do not support. The article only says Lantern "indexes our build logs", so use that wording or drop the claim.`;
+      const own = "Lantern is written in Go, and it indexes our build logs.";
+      expect(changed("social.md", post, own, said(entry))).toEqual([]);
+      expect(changed("social.md", post, own, said(entry.replace(" The article only", " (6) The article only")))).toEqual(["nothingElseChanged"]);
+      const elsewhere = editor.replace("in Post 2", "in Post 1");
+      expect(changed("social.md", post, "Lantern is written in Go. We use Lantern to index our build logs.", elsewhere)).toEqual(["nothingElseChanged"]);
     });
     test("anything beyond it fails", () => {
       for (const [file, was, now] of [

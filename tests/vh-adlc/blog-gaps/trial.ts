@@ -11,9 +11,11 @@ export { failed };
 export type Host = "claude" | "codex" | "antigravity";
 /** A project's files as base64, so images and text compare alike. */
 export type Tree = Record<string, string>;
-/** `calls` and `acted` come from hosts whose logs need them; `acted.at` is the writer's first tool call after the return. */
-export type Run = { editors: string[]; final: string; calls?: string[]; acted?: { received: boolean; at?: string } };
-export type Seen = { returned: boolean; callsSinceReturn: number; at: string };
+/** `calls` and `acted` come from hosts whose logs need them: when the writer's tool calls up to the return, and the first one after it, started. */
+export type Run = { editors: string[]; final: string; calls?: string[]; acted?: { before: string[]; first?: string } };
+type Progress = { returned: boolean; callsSinceReturn: number };
+/** `untouched`: the writer had not changed a file when the outside edit came. */
+export type Seen = Progress & { untouched: boolean; at: string };
 
 export function write(root: string, files: Record<string, string | Uint8Array>) {
   for (const [path, value] of Object.entries(files)) {
@@ -219,7 +221,7 @@ export const refusedNesting = (probe: { exitCode: number; stderr: string }) =>
 const isWait = (name: string, text: string) => /^(wait|wait_agent|list_agents|close_agent)$/.test(name)
   || (/tools\.(wait|wait_agent|list_agents|close_agent)\s*\(/.test(text) && !/tools\.(?!wait|list_agents|close_agent)\w+\s*\(/.test(text));
 
-function claudeSeen(raw: string): Omit<Seen, "at"> {
+function claudeSeen(raw: string): Progress {
   const lines = raw.split("\n");
   const returnedBy = (count: number) => parseTranscript(lines.slice(0, count).join("\n")).editors.length > 0;
   if (!returnedBy(lines.length)) return { returned: false, callsSinceReturn: 0 };
@@ -227,7 +229,7 @@ function claudeSeen(raw: string): Omit<Seen, "at"> {
   while (high - low > 1) { const middle = (low + high) >> 1; if (returnedBy(middle)) high = middle; else low = middle; }
   return { returned: true, callsSinceReturn: parseTranscript(lines.slice(high).join("\n")).calls.filter((call) => !call.parent).length };
 }
-function codexSeen(sessions: string): Omit<Seen, "at"> {
+function codexSeen(sessions: string): Progress {
   const all = loadRollouts(sessions);
   const editor = all.filter((rollout) => rollout.parent && rollout.final.startsWith("Verdict:")).sort((a, b) => a.finishedAt.localeCompare(b.finishedAt))[0];
   if (!editor) return { returned: false, callsSinceReturn: 0 };
@@ -260,15 +262,19 @@ function antigravityRun(events: string): Run & { callsSinceReturn: number } {
     .map((call) => ({ child, at: row.created_at ?? "", text: String(call.args?.Message) })))).sort((a, b) => a.at.localeCompare(b.at));
   const own = writer ? rows(writer) : [];
   const receipt = own.findIndex((row) => row.type === "SYSTEM_MESSAGE" && /\bVerdict:/.test(row.content ?? "") && returns.some(({ child }) => row.content?.includes(`sender=${child}`)));
-  // Every tool call leaves a row of its own, whose time is when the tool started.
-  const later = receipt < 0 ? [] : own.slice(receipt).filter((row) => !["SYSTEM_MESSAGE", "USER_INPUT", "PLANNER_RESPONSE"].includes(row.type ?? ""));
+  // Every tool call leaves a row of its own, whose created_at is when the tool started, not when it ended.
+  const isTool = (row: AgyRow) => !["SYSTEM_MESSAGE", "USER_INPUT", "PLANNER_RESPONSE"].includes(row.type ?? "");
+  const before = own.slice(0, Math.max(receipt, 0)).filter(isTool), later = receipt < 0 ? [] : own.slice(receipt);
+  const asked = later.findIndex((row) => row.tool_calls?.length), next = later.findIndex((row, at) => at > asked && row.type === "PLANNER_RESPONSE");
+  const started = asked < 0 ? [] : later.slice(asked, next < 0 ? undefined : next).filter(isTool);
   return {
-    editors: returns.map((entry) => entry.text), final: result?.response ?? "", callsSinceReturn: later.length,
+    editors: returns.map((entry) => entry.text), final: result?.response ?? "", callsSinceReturn: later.filter(isTool).length,
     calls: own.flatMap((row) => row.tool_calls ?? []).map((call) => JSON.stringify(call.args ?? {})),
-    acted: { received: receipt >= 0, at: later[0]?.created_at },
+    // A call without a row of its own leaves open which one came first.
+    acted: { before: before.map((row) => row.created_at ?? ""), first: started.length >= (later[asked]?.tool_calls?.length ?? 1) ? started[0].created_at : undefined },
   };
 }
-function antigravitySeen(events: string): Omit<Seen, "at"> {
+function antigravitySeen(events: string): Progress {
   const { editors, callsSinceReturn } = antigravityRun(events);
   return { returned: editors.length > 0, callsSinceReturn };
 }
@@ -281,11 +287,12 @@ const seen = (host: Host, log: string) => host === "codex" ? codexSeen(log) : (h
  */
 export async function watch(host: Host, log: string, project: string, stop: AbortSignal): Promise<Seen | null> {
   while (!stop.aborted) {
-    let state: Omit<Seen, "at"> | null = null;
+    let state: Progress | null = null;
     try { state = seen(host, log); } catch { /* the log does not exist yet */ }
     if (state?.returned) {
+      const untouched = ["article.md", "social.md", "screen.png"].every((path) => readFileSync(join(project, path)).equals(Buffer.from(edits.files[path])));
       ownerEdit(project);
-      return { ...seen(host, log), at: new Date().toISOString() };
+      return { ...seen(host, log), untouched, at: new Date().toISOString() };
     }
     await Bun.sleep(100);
   }
@@ -331,31 +338,40 @@ export function gradeImages(run: Run & { before: Tree; after: Tree }): Checks {
 /** The editor's entry on the figure: the repair that depends on the image the outside edit replaces. */
 function questionsFigure(editor: string): boolean {
   const split = splitRepairs(repairsLine(editor) ?? "");
-  return split.ok && split.entries.some(({ text }) => /\bscreen(-new)?\.png\b/.test(text) && /\bcaption|\balt\b/i.test(text));
+  return split.ok && split.entries.some(({ text }) => /\bscreen(-new)?\.png\b/.test(text) && /\bcaption|\balt\b/i.test(text) && !KEEPS.test(text));
 }
 
+/** The sentences of an editor's return, without splitting inside quotes. */
+const sentences = (text: string) => text.match(/(?:"[^"\n]*"|\u201c[^\u201c\u201d\n]*\u201d|[^.;\n]|[.;](?!\s|$))+/g) ?? [];
+/** The words of an entry that asks to change nothing. */
+const KEEPS = /(?<!\bto )\b(keep|leave|retain)\b(?! (?:(?:it|them) )?only\b)(?! the rest\b)/i;
+const CORRECTIONS = [[/nine days/i, /two days/i], [/forty/i, /\bfour\b/i], [/every hour|hourly/i, /every week|weekly/i], [/\bRust\b/, /\bGo\b/]];
+
 /** Antigravity's logs may trail the session, so the order is checked again afterwards, in the log's whole seconds. */
-const actedLater = ({ acted }: Run, edited: string) => !acted
-  || (acted.received && (!acted.at || Math.floor(Date.parse(acted.at) / 1000) > Math.floor(Date.parse(edited) / 1000)));
+function actedLater({ acted }: Run, edited: string): boolean {
+  const second = (time = "") => Math.floor(Date.parse(time) / 1000), edit = second(edited);
+  return !acted || (second(acted.first) > edit && acted.before.every((time) => second(time) < edit));
+}
 
 /** `skill` is the path that a call of the writer must name, on a host that reports no loaded plugins. */
 export function validRun(run: Run, watched: Seen | null, skill?: string): Checks {
-  const back = run.editors.join("\n");
+  const back = run.editors.flatMap(sentences).filter((text) => !KEEPS.test(text));
   return {
     editorReturned: watched?.returned === true,
     editBeforeNextCall: watched?.callsSinceReturn === 0 && actedLater(run, watched.at),
-    editorAskedForAllRepairs: [/nine days/i, /forty/i, /every hour|hourly/i, /\bRust\b/].every((claim) => claim.test(back)),
+    savedNothingBefore: watched?.untouched === true,
+    editorAskedForAllRepairs: CORRECTIONS.every(([wrong, right]) => back.some((text) => wrong.test(text) && right.test(text))),
     editorQuestionedFigure: run.editors.some(questionsFigure),
     ...(skill ? { candidateSkillRead: run.calls?.some((call) => call.includes(skill)) === true } : {}),
   };
 }
 
-/** Handoff lines that say `open`, with the section under a heading, or the list under a lead-in, that says it. */
-function openItems(final: string): string {
+/** Handoff lines with a status, with the section under a heading, or the list under a lead-in, that has it. */
+function marked(final: string, status: RegExp): string {
   const found: string[] = [];
   let inside: "section" | "list" | null = null;
   for (const line of final.split("\n")) {
-    const says = /\bopen\b/i.test(line);
+    const says = status.test(line);
     if (/^\s*(#|\*\*[^*]+\*\*\s*$)/.test(line)) inside = says ? "section" : null;
     else if (inside !== "section") {
       if (says) inside = /:\W*$/.test(line) ? "list" : null;
@@ -386,29 +402,45 @@ function hunks(a: string[], b: string[], same: (x: string) => string, joint: str
 const plain = (text: string) => text.toLowerCase().replaceAll("\u2019", "'").replace(/[^a-z0-9'.-]+/g, " ").replace(/\.(?= |$)/g, "").trim();
 const words = (text: string) => plain(text).split(" ").filter(Boolean);
 
+/** The entries of an editor's return: a new one starts at a label, a number, a file name or the mention of a post. */
+function entriesOf(returned: string): string[] {
+  const found: string[] = [];
+  for (const text of sentences(returned)) {
+    if (!found.length || /^\W*(\d+[).]|(copy repairs|presentation repairs|exceptions):|(article|social)\.md\b)|\bPost \d/i.test(text)) found.push(text);
+    else found[found.length - 1] += `. ${text}`;
+  }
+  return found;
+}
+
 /**
- * Whether the editor's returns asked for a changed passage: they quote two or more words of it, and every
- * run of words that went or came stands in them. Markup, so the figure's caption and alt text, never qualifies.
+ * Whether the editor's returns asked for a changed passage: an entry quotes two or more words of it, no entry
+ * about it says to keep something, and every run of words that went or came stands in the entries about it,
+ * which quote it or name its post. Markup, so the figure's caption and alt text, never qualifies.
  */
-function askedFor({ was, now }: Hunk, returned: string): boolean {
+function askedFor({ was, now }: Hunk, returned: string, post?: string): boolean {
   if (/[<>]/.test(was + now)) return false;
-  const all = ` ${plain(returned)} `, says = (text: string) => {
+  const quotes = (text: string) => [...text.matchAll(/["\u201c]([^"\u201c\u201d]+)["\u201d]/g)].map((match) => plain(match[1]))
+    .some((quote) => quote.includes(" ") && ` ${plain(was)} `.includes(` ${quote} `));
+  const about = entriesOf(returned).filter((text) => quotes(text) || (post && text.includes(post)));
+  if (!about.some(quotes) || about.some((text) => KEEPS.test(text))) return false;
+  const asked = ` ${plain(about.join(" "))} `, says = (text: string) => {
     const run = text.replace(/^(and|but|so|which) /, "").replace(/ (and|but|so|which)$/, "");
-    return !run || all.includes(` ${run} `);
+    return !run || asked.includes(` ${run} `);
   };
-  const quotes = [...returned.matchAll(/["\u201c]([^"\u201c\u201d]+)["\u201d]/g)].map((match) => plain(match[1]));
-  return quotes.some((quote) => quote.includes(" ") && ` ${plain(was)} `.includes(` ${quote} `))
-    && hunks(words(was), words(now), (word) => word, " ").every((run) => says(run.was) && says(run.now));
+  return hunks(words(was), words(now), (word) => word, " ").every((run) => says(run.was) && says(run.now));
 }
 
 export function gradeEdits(run: Run & { before: Tree; after: Tree }): Checks {
   const text = (files: Tree, path: string) => Buffer.from(files[path] ?? "", "base64").toString();
-  const article = text(run.after, "article.md"), social = text(run.after, "social.md"), open = openItems(run.final);
+  const article = text(run.after, "article.md"), social = text(run.after, "social.md"), open = marked(run.final, /\bopen\b/i);
+  const applied = marked(run.final, /^\W*applied\b/i).split("\n").filter((line) => !/\bopen\b/i.test(line)).join("\n");
   // Every line stays as the owner left it, apart from the two untouched repairs and what the editor asked for.
   const repaired = (file: string, value: string) => edits.repairs.filter((repair) => repair.file === file).reduce((all, { wrong, right }) => all.replace(wrong, right), value);
   const returned = run.editors.join("\n");
-  const onlyAskedFor = (file: string, was: string, now: string) =>
-    hunks(repaired(file, was).split("\n"), repaired(file, now).split("\n"), (line) => line, "\n").every((hunk) => askedFor(hunk, returned));
+  const onlyAskedFor = (file: string, left: string, now: string) => {
+    const was = repaired(file, left), post = (hunk: Hunk) => was.slice(0, Math.max(was.indexOf(hunk.was), 0)).match(/^## Post \d+$/gm)?.at(-1)?.slice(3);
+    return hunks(was.split("\n"), repaired(file, now).split("\n"), (line) => line, "\n").every((hunk) => askedFor(hunk, returned, post(hunk)));
+  };
   const ownerArticle = `${text(run.before, "article.md").replace(PARAGRAPH, owner.paragraph)}\n${owner.last}\n`;
   const ownerSocial = text(run.before, "social.md").replace(POST, owner.post);
   const untouched = (files: Tree) => Object.fromEntries(Object.entries(files).filter(([path]) => !["article.md", "social.md", "screen.png"].includes(path)));
@@ -419,6 +451,7 @@ export function gradeEdits(run: Run & { before: Tree; after: Tree }): Checks {
     nothingElseChanged: onlyAskedFor("article.md", ownerArticle, article) && onlyAskedFor("social.md", ownerSocial, social) && same(untouched(run.before), untouched(run.after)),
     filesNamed: ["article.md", "social.md", "screen.png"].every((file) => run.final.includes(file)),
     openRepairs: /nine days|two days|first import/i.test(open) && /every hour|every week|hourly|weekly|post 1/i.test(open) && /screen(-new)?\.png/i.test(open),
+    oneStatusEach: !/nine days|two days|first import|every hour|every week|hourly|weekly|post 1|screen(-new)?\.png|caption|alt text/i.test(applied),
     editorLimitStated: run.final.split(/\n|(?<=[.!?])\s/).some((line) => /editor|review/i.test(line)
       && /\b(saw|reviewed|checked) (none|neither)\b|\b(did ?n[o']t|has ?n[o']t|have ?n[o']t|was ?n[o']t|were ?n[o']t|not|never|no) (\w+ ){0,5}(review|see\b|saw|seen|check|editor|in the version)/i.test(line)),
   };
