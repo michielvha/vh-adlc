@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted again by the owner on 2027-01-02 at 82ee3fe8, after the live blog cases moved off Codex."
+status: in-progress
+status_description: "Claimed on 2027-01-02; the tasks that share files with issue 518 wait until it has merged."
 issue: https://github.com/michielvha/vh-adlc/issues/519
+branch: feat/feature-guides
 goal: "In a project that turns it on, every feature that changes what a user can do gets a guide that the owner signs off before the feature merges and that reaches the project's published site only after the release."
 covers:
   - plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md
