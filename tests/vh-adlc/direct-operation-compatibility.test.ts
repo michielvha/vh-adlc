@@ -135,6 +135,8 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     removeApproved("the issue and any PR.\n", "   Then look for [Guide work](#guide-work), which needs no feature worktree.\n", "3. Establish the owning worktree.");
     removeApproved("| `none` | Report that nothing is left", ", unless [guide work](#guide-work) is", " |");
   } else expect(current).not.toContain("## Guide work\n");
+  if (name === "spec") removeApproved("with a Test Plan row naming a real check.\n",
+    "- When `cli.ts context` prints `feature_guide` as `required`, write the `Guide:` line in Scope as\n  `references/spec-reference.md` (The guide line) says.\n", "- Where the design changes state");
   // Public marketplaces and logo (docs/specs/public-marketplaces-and-logo.md) trims vh-adlc-spec/SKILL.md
   // below Antigravity's 24,000-byte load cap by relocating reference blocks into references/spec-reference.md.
   // Restore them before the bounded-spec-review assertions below so step 1 matches verbatim.

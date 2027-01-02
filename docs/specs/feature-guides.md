@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Claimed on 2027-01-02; the tasks that share files with issue 518 wait until it has merged."
+status_description: "Built on top of issue 518, which is in its last review; T10 (version) and T11 (live runs) come last."
 issue: https://github.com/michielvha/vh-adlc/issues/519
 branch: feat/feature-guides
 goal: "In a project that turns it on, every feature that changes what a user can do gets a guide that the owner signs off before the feature merges and that reaches the project's published site only after the release."
@@ -11,6 +11,7 @@ covers:
   - plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md
   - plugins/vh-adlc/references/authority.md
   - plugins/vh-adlc/references/review-protocol.md
+  - plugins/vh-adlc/references/spec-reference.md
   - plugins/vh-adlc/references/blog.md
   - plugins/vh-adlc/references/loop-settings.md
   - plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md
@@ -400,7 +401,8 @@ commits whose subjects are the changelog entries in Design (AC-07).
       Evidence: `bun test tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/loop/cli.test.ts tests/vh-adlc/loop/lenses.test.ts tests/vh-adlc/loop/context-freshness.test.ts tests/vh-adlc/retro/context.test.ts` passed; the new cases failed before the change. The documented first version and the manifests hold the placeholder 0.999.0 until T10.
 - [x] T2 `plugins/vh-adlc/scripts/loop/cli.ts`, `plugins/vh-adlc/references/review-protocol.md`, `tests/vh-adlc/loop/cli.test.ts` - the value in every review dispatch, taken from the default branch's tip when only that has the field; the new case fails before the change and passes after it (AC-02)
       Evidence: `bun test tests/vh-adlc/loop/cli.test.ts` passed; the three new cases failed before the change. One case gives only the default branch's tip the field.
-- [ ] T3 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `tests/vh-adlc/feature-guide.test.ts` - the `Guide:` line in Scope and the reviewer's check; the new cases fail before the text and pass after it (AC-02)
+- [x] T3 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `tests/vh-adlc/feature-guide.test.ts` - the `Guide:` line in Scope and the reviewer's check; the new cases fail before the text and pass after it (AC-02)
+      Evidence: `bun test tests/vh-adlc/feature-guide.test.ts` passed; four of the five new cases failed before the text; the fifth, on the size of the spec skill, guards later edits. The rules stand in `references/spec-reference.md`, because the spec skill is close to the size at which Antigravity cuts it off.
 - [ ] T4 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/references/authority.md`, `tests/vh-adlc/feature-guide.test.ts` - the guide step, the sign-off, both merge conditions, publication after the release and the authority for them; the new cases fail before the text and pass after it (AC-03, AC-04, AC-05)
 - [x] T5 `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `tests/vh-adlc/feature-guide.test.ts` - guide work found from the default checkout, before the worktree is needed; the new case fails before the text and passes after it (AC-05)
       Evidence: `bun test tests/vh-adlc/feature-guide.test.ts` passed; the three cases failed before the text. `tests/vh-adlc/direct-operation-compatibility.test.ts` lists the additions to the approved resume text.

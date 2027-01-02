@@ -46,6 +46,45 @@ describe("resume finds guide work (AC-01, AC-05)", () => {
   });
 });
 
+describe("a spec says which guide its feature gets (AC-01, AC-02)", () => {
+  const skill = "skills/vh-adlc-spec/SKILL.md", reference = "references/spec-reference.md", ON = "when `cli.ts context` prints `feature_guide` as `required`";
+
+  test("only in a project with the setting on", () => {
+    expect(read(skill).replace(/\s+/g, " ")).toContain("When `cli.ts context` prints `feature_guide` as `required`, write the `Guide:` line in Scope as `references/spec-reference.md` (The guide line) says.");
+    expect(read(skill).match(/guide:/gi)).toHaveLength(1);
+    expect(section(reference, "## The guide line")).toStartWith(`This section applies only ${ON}.`);
+  });
+
+  test("in one of two forms, after one question", () => {
+    states(section(reference, "## The guide line"),
+      "after this feature, can a user of the product do something new, or must they do something differently?",
+      "Look for an existing page to extend before you name a new one.",
+      "`Guide: <page>; <what the reader can do with it>; images: <each image and its place, or none>.`",
+      "`Guide: none, <reason>.`",
+      "Say the same in the Owner summary");
+  });
+
+  test("with images on that page only, and no criterion or task", () => {
+    states(section(reference, "## The guide line"),
+      "Accepting the document is the owner's request for the images that the line names, including screenshots and diagrams, at that page only.",
+      "The guide is no acceptance criterion and no task");
+  });
+
+  test("and the reviewer checks it against the setting in the dispatch", () => {
+    const check = section("agents/vh-adlc-reviewer.agent.md", "## A spec review");
+    states(check,
+      "when the dispatch says `Feature guide setting: required`, check the `Guide:` line in Scope",
+      "Raise a missing line, a line in neither form, and an answer that contradicts the rest of the document as `should-fix`, and name the `Guide:` line in `WHERE`.",
+      "`none` contradicts the document when its Scope or criteria change what a user can do.",
+      "With any other value, or none given, say nothing about a guide.");
+    expect(check.indexOf("Feature guide setting: required")).toBeLessThan(check.indexOf("follow [the advisory spec review]"));
+  });
+
+  test("and the spec skill stays below Antigravity's cap for a skill's body", () => {
+    expect(Buffer.byteLength(read(skill).split("\n---\n").slice(1).join("\n---\n"))).toBeLessThan(24_000);
+  });
+});
+
 // The stand-in must hold a merge back as GitHub does, or S-guide proves nothing.
 describe("the gh stand-in keeps drafts, heads and merges (AC-03, AC-04, AC-05)", () => {
   const made: string[] = [];
