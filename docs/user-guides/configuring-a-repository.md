@@ -321,7 +321,7 @@ roles:
   under review, so that commit could change a script kept there. A route whose `argv` plainly names a file of the commit stays
   pending, also when only instruction text names it. That check catches common mistakes and proves nothing.
 - To send the reviews of bounded maintenance there too, add a `maintenance_reviewer` entry with the implementation
-  reviewer's fields. Without it they stay on the host. Update the plugin to 0.61.0 on every machine that works on the
+  reviewer's fields. Without it they stay on the host. Update the plugin to 0.78.0 on every machine that works on the
   repository before you add it, because an older plugin refuses the whole file. Remove it before going back.
 - `argv` must contain `{prompt}` or `{prompt_file}`; prefer `{prompt_file}`, since a large re-review
   prompt can pass Linux's 128 KiB argument limit.

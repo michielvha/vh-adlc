@@ -69,7 +69,7 @@ reviewer gets `maintenance-review.md`, the maintenance record, the commit and th
 private clone like an implementation reviewer. Its reply is stored only when it is complete finding records or
 `NO FINDINGS`. Audit repairs are not reviewed through this role.
 
-The role needs plugin 0.61.0. An older plugin refuses a `loop.yaml` or `loop.local.yaml` that names it, and every loop
+The role needs plugin 0.78.0. An older plugin refuses a `loop.yaml` or `loop.local.yaml` that names it, and every loop
 operation that reads the file stops. So update every machine that works on the repository first, then add the entry.
 Before going back to an older plugin, remove the entry.
 

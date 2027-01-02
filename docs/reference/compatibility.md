@@ -339,6 +339,11 @@ A command-route review now also stays pending when the repository's local Git co
 ran. An older plugin reads the reviewer from its former source again; nothing has to be converted. See the
 [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#roles).
 
+Plugin 0.78.0 adds the optional reviewer role `maintenance_reviewer` and `review --kind maintenance`. Without an entry for the
+role nothing changes. An older plugin refuses a `loop.yaml` or `loop.local.yaml` that names it, so update the plugin on every
+machine first, and remove the entry before going back. See the
+[loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#roles).
+
 Plugin 0.46.0 pins `vhco-pro/docs@5e8e154`, where a spec review is one advisory pass and the gates no longer
 need a fresh spec review once you have accepted the current text. Under that convention the spec and review
 skills follow the [criterion-verdict reviews](../specs/criterion-verdict-review.md) rules. A repository that

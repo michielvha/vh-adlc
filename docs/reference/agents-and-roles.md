@@ -47,9 +47,9 @@ A repository can route each of the feature loop's four roles, and the reviewer o
 
 Resume takes the route of the operation it continues. A role without an entry runs on the host. `maintenance_reviewer`
 does not follow `implementation_reviewer`, so maintenance reviews go to a CLI only when it has an entry of its own. It
-needs plugin 0.61.0; an older plugin refuses settings that name it.
+needs plugin 0.78.0; an older plugin refuses settings that name it.
 
-The default branch decides both reviewer roles, whatever the reviewed commit or your working tree says. So a change to the
+The default branch decides all three reviewer roles, whatever the reviewed commit or your working tree says. So a change to the
 reviewer counts from its merge, for every branch. The
 [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#roles) says which branch that is and what happens
 when it can't be read.
