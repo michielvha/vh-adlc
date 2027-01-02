@@ -203,9 +203,10 @@ Apply the existing handoff rule to another session's claimed work.
      --plugin-pin <pin>`. After a `route` call, add what it answered:
      `--expected-route <host|command>`, and `--expected-model <model>` when it
      named a model. `review` stays pending and starts nothing when the route has
-     changed since; begin this step again, once. It reads the `maintenance_reviewer` role from the
-     default branch, and `references/review-protocol.md` (Routes) explains
-     `--default-branch` and the values.
+     changed since; begin this step again, once. It reads the
+     `maintenance_reviewer` role from the default branch, and
+     `references/review-protocol.md` (Routes) explains `--default-branch` and the
+     values.
    - `status: host`: dispatch an independent context with
      `references/maintenance-review.md`, the exact commit, record path,
      engineering-docs revision and requested scope. Reuse
@@ -220,8 +221,8 @@ Apply the existing handoff rule to another session's claimed work.
    (Independence).
 6. Store the returned records verbatim in the task record, after a command route
    with the outcome's `target`, `model` and isolation `procedural`. A missing
-   reviewer leaves `review pending`. Fix in-scope findings and obtain a new review of the
-   resulting commit; take scope-expanding findings to the owner.
+   reviewer leaves `review pending`. Fix in-scope findings and obtain a new
+   review of the resulting commit; take scope-expanding findings to the owner.
 7. Complete locally only after required checks were observed and a current
    independent review has no open findings. Compare affected source paths and
    the record's Definition against the reviewed commit using Git. A changed
