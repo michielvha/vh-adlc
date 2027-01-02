@@ -445,13 +445,13 @@ installed one.
 outside the profile, so their writes to the worktree's parents are unaffected; a protected file another
 session removes or makes unreadable during the link check leaves the review pending with a retryable
 reason. A review interrupted mid-run
-leaves no state behind beyond what it leaves today. Rolling back for future commits means deleting
-`.vh-adlc/loop.yaml`, which returns both roles to the host. A commit that already holds the Codex routes
-keeps them, because the route reads settings from the reviewed commit. An older plugin reviewing such a
-commit stays pending on macOS, because it can't start the reviewer, and it works on Linux. The route always
-comes from the reviewed commit and a local override can change only the executable (`settings.ts:190-207`),
-so there is no host fallback for such a commit: the recovery is to update the host to a plugin that can run
-the committed route, or to review a later commit without `loop.yaml`.
+leaves no state behind beyond what it leaves today.
+Rolling back means deleting `.vh-adlc/loop.yaml` on the default branch, which returns both roles to the host for every
+commit, because the route reads the reviewer roles from the default branch
+([reviewer settings from the default branch](reviewer-settings-source.md)). A plugin from before that change still reads
+them from the reviewed commit, and one from before this macOS boundary can't start a command route on a Mac and leaves the
+review pending there. The recovery for both is to update the plugin. A local override can't change the route, except for
+the opt-in to a host review where no process boundary exists.
 
 **Documentation.** `loop-settings.md` owns the details. Its command-route paragraphs state: the two
 boundaries and what each denies; that everything else stays writable; the pending cases; that a Codex

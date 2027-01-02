@@ -238,7 +238,7 @@ Going back to an older plugin restores the former source; nothing has to be conv
 - [x] T3 `plugins/vh-adlc/scripts/loop/reviewer-policy.ts`, `plugins/vh-adlc/scripts/loop/cli.ts` - the default branch is found as Design says and gives the reviewer roles and `review_scratch` to `route`, resume included, and to `review`; T1 passes (AC-01, AC-02, AC-03)
 - [x] T4 `tests/vh-adlc/loop/review-route.test.ts` - the table of changed configuration and hooks, and the sibling worktree that creates a branch and a tag and pushes; the changed cases fail because neither is compared (AC-04)
 - [x] T5 `plugins/vh-adlc/scripts/loop/review-route.ts` - the `configuration` and `hooks` entries of the owning worktree; T4 passes, and each case fails again with its part taken out (AC-04)
-- [ ] T6 `docs/specs/shared-development-loop.md`, `docs/specs/macos-review-boundary.md` - the sentences and notes Design gives, word for word; `vh-adlc lint` and `review check` pass on both (AC-05)
+- [x] T6 `docs/specs/shared-development-loop.md`, `docs/specs/macos-review-boundary.md` - the sentences and notes Design gives, word for word; `vh-adlc lint` and `review check` pass on both (AC-05)
 - [ ] T7 `plugins/vh-adlc/references/loop-settings.md`, `plugins/vh-adlc/references/review-protocol.md`, `docs/reference/agents-and-roles.md`, `docs/reference/compatibility.md`, `docs/user-guides/configuring-a-repository.md` - the source, the three defaults with their cost, the two operator actions, what the check covers and leaves out, and the caller's rules for `pending` and a changed route; `check.test.ts` passes (AC-02, AC-05)
 
 ## Open Questions
