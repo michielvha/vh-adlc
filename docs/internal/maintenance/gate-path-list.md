@@ -15,8 +15,8 @@ onboarding files a delivery may skip CI for, stay the same three. No settings fi
 A repository without a `contract_verified_merge` block sees no difference; the delivery check and the rung selection read
 their paths as before.
 
-Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`. Main was merged in several times, last at `193ed0fb`, so
-`git diff 193ed0fb HEAD` shows this change alone.
+Task base: `2bf96ed852d3fa3e76d9ae5a664f1120f43e9d13`. Main was merged in several times, last at `48a28579`, so
+`git diff 48a28579 HEAD` shows this change alone.
 
 Affected paths:
 
@@ -24,7 +24,8 @@ Affected paths:
   `tree-export.ts` beside it, the last only to share the letter-case function
 - `plugins/vh-adlc/references/loop-settings.md` and `plugins/vh-adlc/references/authority.md`
 - `docs/concepts/authority.md`, `docs/reference/compatibility.md` and `docs/user-guides/configuring-a-repository.md`
-- `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: to 0.60.6
+- the three plugin manifests, `plugin.json`, `.claude-plugin/plugin.json` and `.antigravity-plugin/plugin.json` in
+  `plugins/vh-adlc`, which hold the placeholder 0.999.0 until the workstream orchestrator gives the number
 - `tests/vh-adlc/loop/merge.test.ts` and this record
 
 Verification inputs: the affected paths, and the `delivery` and `review-scope` tests beside `merge.test.ts`.
@@ -53,6 +54,8 @@ Required checks: those three test files and PR CI pass.
 - The code R-4 read, with main merged in, macOS outside any sandbox, Bun 1.4.5: `bun test tests/vh-adlc/loop
   tests/vh-adlc/check.test.ts --timeout 60000`: 603 pass, 6 skip, 9 fail. The nine are in `owner-asks-live.test.ts`, which
   fails the same way on main on this Mac and runs in Linux CI.
+- After main at `48a28579` was merged in, without a conflict, macOS, Bun 1.4.5: `merge`, `delivery`, `rungs`, `review-scope`,
+  `cli`, `check` and `plugin-version-check`: 343 pass, 0 fail.
 
 ## Known limits
 
@@ -119,7 +122,10 @@ Reply: SHA-256 `61bccfbd6982b7af84f36282f25fe292052ef67800c7e79b418565c345f5a838
 - R-3's four findings count as resolved.
 - F-01, blocking, about a clone whose history is incomplete or changed locally: such a clone is refused, with a test.
 - F-02, blocking, about repositories that did not opt in: `diffPaths` is as it is on main again.
-- F-03, blocking, about the route, because the rule for links and submodules is a new condition: OWNER_ROUTE
+- F-03, blocking, about the route, because the rule for links and submodules is a new condition: the owner's choice stands
+  in for a separate spec. On 2026-12-23 they answered a list of decisions, option A of this approval list among them, with
+  "yes to all five". On 2027-01-02, with this change on the list again, they answered: "please fix it and continue and bring
+  all of this stuff out, and then yeah, please do fix all of this".
 
 The orchestrator compares the changes since that target with these points instead of asking for another round.
 
