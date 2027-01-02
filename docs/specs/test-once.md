@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Being specified; review R-1 is applied, a second look at the changes follows, and three questions wait for the owner."
+status_description: "Being specified; reviews R-1 and R-2 are applied, the last cuts are unreviewed, and four questions wait for the owner."
 issue: https://github.com/michielvha/vh-adlc/issues/527
 goal: "On one clone and its worktrees, a declared check that passed on the same inputs is answered from that pass and not run again."
 covers:
@@ -9,9 +9,6 @@ covers:
   - plugins/vh-adlc/scripts/loop/settings.ts
   - plugins/vh-adlc/scripts/loop/cli.ts
   - plugins/vh-adlc/scripts/loop/merge.ts
-  - plugins/vh-adlc/scripts/loop/command-hook.ts
-  - plugins/vh-adlc/hooks/
-  - plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md
   - plugins/vh-adlc/references/loop-settings.md
   - plugins/vh-adlc/references/authority.md
   - plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md
@@ -20,12 +17,9 @@ covers:
   - plugins/vh-adlc/.claude-plugin/plugin.json
   - plugins/vh-adlc/.antigravity-plugin/plugin.json
   - docs/concepts/authority.md
-  - docs/get-started/installation.md
   - docs/user-guides/configuring-a-repository.md
   - docs/reference/compatibility.md
   - tests/vh-adlc/loop/
-  - tests/vh-adlc/items/hooks.test.ts
-  - tests/vh-adlc/check.test.ts
   - tests/vh-adlc/direct-operation-compatibility.test.ts
 ---
 
@@ -39,7 +33,7 @@ command reports the earlier pass and does not run it again.
 ### Owner summary
 
 Implement runs a feature's checks at every task. Ship runs them again at completion, before a retried push
-and after the merge. A merge without your approval runs them once more. Nothing looks at whether anything
+and after the merge. A merge without your approval runs them once more, even when nothing
 changed in between. In one project, 3803 runs in three days repeated a check that had already passed.
 
 After this change, a check in `.vh-adlc/loop.yaml` can have an `inputs` block: the files it depends on, the
@@ -48,28 +42,25 @@ check's own command and the platform. If the check passed before with the same h
 and names the commit and date of that run. Otherwise it runs the check. A check without `inputs` runs every time,
 as today.
 
-Only a complete pass is saved. It counts in every worktree of the clone, on any branch, for 30 days.
-`--again true` forces a run. In Claude Code and Codex, a hook refuses the bare command of such a check and
-gives the command to use instead.
+Only a complete pass is saved. It counts in every worktree of the clone, on any branch, for 30 days. `--again true` forces a
+run, and `--only <check>` runs a single check.
 
-You asked that this lets you do more at the same time and never makes work slower. No session waits for another one. The files
-are read once per call, which took 0.2 to 0.8 seconds for this repository. That is a loss for a check that takes less, so the command names
-such a check and the guide says to leave `inputs` out there. For an ordinary shell command the hook costs about as much as starting an empty shell.
+This version cannot stop an agent that types the bare test command. It removes the repeats at tasks, pushes, completion and merges, which
+all go through `rungs`. A hook that refuses the bare command is a possible next step, once the first numbers show how often
+that happens.
+
+You asked that this lets you do more at the same time and never makes work slower. No session waits for another one. Reading the files took 0.2 to
+0.8 seconds for this repository, once per call. The command names a check that takes less than that, and the guide says to leave `inputs` out there.
 
 The main risk is an input nobody declared: the check is then skipped when it should have run. The advice is
-therefore to start with all files and list only what cannot matter. Forgetting something on that list costs
-an extra run, not a missed failure.
+therefore to start with all files and list only what cannot matter. With all files as inputs, one changed file runs the whole check again. Splitting a
+check by module, or the cache of its own tool, narrows that.
 
-There is one saved pass per check, not per package. With all files as inputs, one changed file runs the whole check again. A
-check can narrow that with a command that prints the files it depends on, or rely on the cache of its tool.
+Four decisions are yours, under Open Questions: merges without your approval, one clone first, the shared testing convention, and a first step without the hook.
 
-Sharing passes between machines and letting heavy runs wait for each other are left out. Three decisions are
-yours: whether a saved pass is enough for a merge without your approval, whether this smaller first version is
-right, and whether the shared testing convention may accept a saved pass.
-
-Before you add `inputs`, update the plugin on every machine, because older versions stop on the new field.
-Nothing is built. One review ran, and its nine findings are applied. Acceptance allows building this on a feature branch. Merging and
-releasing stay separate.
+Update the plugin on every machine before you add `inputs`, because older versions stop on the new field.
+Nothing is built. Two reviews are applied, but no reviewer has read the last cuts. Acceptance allows building this on a
+feature branch. Merging and releasing stay separate.
 
 ### Background
 
@@ -128,11 +119,13 @@ In scope:
 - An optional `inputs` block on a command rung in `.vh-adlc/loop.yaml`.
 - Saved passes, kept inside the clone, and their use by `cli.ts rungs` and `cli.ts merge-eligibility`.
 - `--again true` on both commands, and `--only <rung>` on `rungs`.
-- A hook that refuses the bare command of a rung with `inputs`, in Claude Code and Codex.
 - The procedures, references and guides that state today's rules.
 
 Out of scope:
 
+- A hook that refuses the bare test command: every task, push, completion and merge already goes through `rungs`. Recognising a typed command reliably took
+  more machinery than the rest of this feature. It is its own next step, decided when the first numbers show how often agents type the bare command.
+- An input list that a command prints, such as `go list`: a list that leaves out a fixture skips the check without any sign of it.
 - Sharing passes between machines: it needs a store, network access at every run and a rule for whose pass to trust.
 - Letting heavy runs wait for each other: it needs a lock with its own rules for waiting and crashes, and belongs in its own issue.
 - A saved pass per package: the tools above already do this for their languages.
@@ -142,15 +135,15 @@ Out of scope:
 - A reviewer that relies on saved passes: the convention asks the reviewer to observe its own run.
 - Keeping file hashes between calls: reading sizes and times alone took 0.04 seconds against 0.17 for hashing everything, too little to keep a second store correct.
 - Fixing #461 for rung selection and the skip marker: it changes delivery decisions, so it stays its own issue.
-- Hooks for other clients: the plugin installs none there today.
 
 Limits that stay:
 
 - An input nobody declared is not seen. Examples are a database's content, a network service, the clock, an
   environment variable, Git history, an installed package that differs from the lockfile, and a file that Git ignores. Declare
   it under `commands` or leave `inputs` out.
-- A check that passes only sometimes keeps its pass if its first run on those inputs passed.
-- A test tool that retries failed tests by itself and then exits 0 looks like a pass. Turn its retries off in the command.
+- A check that passes only sometimes keeps its pass once it has one, until its inputs change or 30 days pass. The same holds for a test tool that
+  retries failed tests by itself.
+- An agent that types the bare test command runs it, and that run saves nothing.
 - A file that changes during a run and is changed back before the end is not noticed.
 - Two sessions that start the same check at the same moment both run it. Neither waits.
 - An edit to any file in the worktree during a run, by you or another session, means that its pass is not saved.
@@ -165,7 +158,6 @@ Limits that stay:
 | --- | --- |
 | Inputs | What a check's result depends on: files, tool versions, its command and the platform. |
 | Saved pass | The note that a rung passed on exact inputs, kept in the clone. |
-| Failure note | The note that a rung failed on exact inputs. It keeps a retry on them from being saved as a pass. |
 | Reused | A rung reported as passed from a saved pass, without running. |
 
 "Saved pass" avoids "record", which already names the result of a written procedure (`--record`).
@@ -185,28 +177,24 @@ verification_rungs:
 
 | Field | Value |
 | --- | --- |
-| `inputs.paths` | At least one glob, matched from the root of the repository. |
-| `inputs.except` | Optional globs of files that cannot change the result. Only with `paths`. |
-| `inputs.list` | Instead of `paths`: a shell command that prints the files the check depends on, one path per line from the root of the repository. |
+| `inputs.paths` | Required. At least one glob, matched from the root of the repository. |
+| `inputs.except` | Optional globs of files that cannot change the result. |
 | `inputs.commands` | Required. At least one shell command whose output is part of the inputs, such as a tool version, `echo "$DB_KIND"` or a checksum of an ignored file. |
 
 `commands` is required because a missing tool version is the easiest input to forget. It also covers
 environment variables, build tags set outside the command, and ignored files such as generated code, so none of those needs a field. Nx has the same kind of
 input. Only a hash of the output is kept.
 
-`paths: ["**"]` with a short `except` is the safe start. Its price is that one edit runs the whole check again. `list` lets a
-check bring a narrower answer from a tool that knows its dependencies, such as `go list`, without vh-adlc knowing the language. The author of
-the command answers for its completeness: a file that a test opens and the command does not print is an undeclared input. A printed file
-counts even when Git ignores it.
+`paths: ["**"]` with a short `except` is the safe start. Its price is that one edit runs the whole check again.
 
-The parser refuses `inputs` on a written procedure, an empty or missing `commands`, anything but exactly one of `paths` and `list`, `except` beside `list`, and unknown keys, with
+The parser refuses `inputs` on a written procedure, an empty or missing `paths` or `commands`, and unknown keys, with
 the existing `invalid loop settings: verification_rungs[<i>].inputs...` form. A rung without `inputs` never reads or
 writes a saved pass.
 
 ### The hash
 
 `saved-pass.ts` holds the whole definition of the inputs and the form of a saved pass. It has three operations: compute the
-hash, find the note for it, and save a pass or a failure. The hash covers:
+hash, find a pass, and save or remove one. The hash covers:
 
 - a version number of this format;
 - the rung's `command`, `skipped_pattern` and `inputs` block;
@@ -215,7 +203,7 @@ hash, find the note for it, and save a pass or a failure. The hash covers:
 - for each input file, its path, whether it is executable, and its bytes, or the target of a symbolic link.
 
 The input files are the tracked files and the untracked files Git does not ignore, when they match `paths` and not
-`except`, or the files `list` prints. A file that matches the rung's own `when.paths` is always an input. Otherwise a
+`except`. A file that matches the rung's own `when.paths` is always an input, even under `except`. Otherwise a
 change could select the rung and then be left out of its hash.
 
 The bytes come from the worktree, not from Git, so a test that runs before the commit and one that runs after it
@@ -236,7 +224,6 @@ No host name, user name or absolute path is added, so a later version can share 
 - an input path is a submodule or another Git repository inside the worktree;
 - an input is a symbolic link that leads to anything but an input file, or a folder whose files are all inputs;
 - a pattern in `paths` matches no file, which is usually a typing error;
-- `list` fails, takes too long, prints nothing, or prints anything but files in the worktree;
 - a file cannot be read, or its name is not valid UTF-8;
 - a command in `inputs.commands` fails or takes more than 60 seconds. `saved-pass.ts` takes this limit as an option, and tests pass a short one.
 
@@ -250,37 +237,34 @@ For each rung it would start, `runRungs` does the following:
 1. It computes the hash. If a saved pass with that hash is at most 30 days old and `--again true` is absent, the result is `passed`
    for the current head. It carries `reused` with the commit and time of the run, and the reason says the same in words.
 2. Otherwise it runs the command as today.
-3. After a pass it reads the worktree again. It saves the pass only if the hash is the same, `HEAD` did not move, no file that Git does not
-   ignore changed, `except` included, and there is no failure note for the hash. This holds at every stage and for `--only`.
-4. After a failure it replaces any saved pass with that hash by a failure note. A later run on the same inputs that passes is a retry. Its
-   result counts for that call, as today, and leaves no saved pass, so the check runs each time until an input changes.
-5. After any other ending it saves nothing and removes a saved pass with that hash.
+3. After a pass it reads the worktree again. It saves the pass only if the hash is the same, `HEAD` did not move, and no file that Git does not
+   ignore changed, `except` included. This holds at every stage and for `--only`.
+4. After any ending that saves no pass it removes a saved pass with that hash. A later clean pass may be saved again.
 
 These results never become a saved pass: a failure, a timeout, a killed run, exit 126 or 127, a run with skipped mandatory
-subchecks, a rung the owner allowed for one run, a retry after a failure, and a run that changed the worktree.
+subchecks, a rung the owner allowed for one run, and a run that changed the worktree.
 A command always runs in full under its rung, so a run with a test filter never counts.
 
-The 30 days limit how long an undeclared input can go unnoticed. They hold for failure notes too, and saving either deletes older ones.
+The 30 days limit how long an undeclared input can go unnoticed. Saving a pass also deletes older ones.
 
 There is no lock. Sessions never wait for each other, and the work on saved passes starts nothing in the background.
 
 Saved passes are files in `vh-adlc/passes/` in the Git directory that all worktrees of a clone share
 (`git rev-parse --git-common-dir`). They never appear in `git status` and disappear with the clone. Each holds the hash, the rung's name, the
-commit, whether the worktree had uncommitted changes, the result, the time and the duration. It holds no output. A file is written under a
+commit, whether the worktree had uncommitted changes, the time and the duration. It holds no output. A file is written under a
 temporary name and then renamed, so a reader never sees half of one. An unreadable one counts as absent. If
 the directory cannot be written, for instance in a sandbox, the result of the run stands and the report says it was not saved.
 
 ### What replaces each rule
 
-| Situation | New rule |
-| --- | --- |
-| Each task | The same command runs. Rungs with a saved pass for these inputs are reused. |
-| Completion, before the push | The same. The last task's pass counts when only files under `except` changed since. |
-| Retried or resumed push, later commit | The same. |
-| After the merge | The same, in a checkout of the merge commit. If the default branch did not move in files that matter, the feature's pass counts. |
-| Contract-verified merge | Each rung the class names passes at the exact head through a run or a saved pass for that head's inputs ([Q1](#q1-is-a-saved-pass-enough-for-a-merge-without-your-approval)). |
-| A result at another commit | It counts only through a saved pass with the same hash. |
-| Written procedure | Unchanged: performed again at each stage. |
+Each stage in the Background table runs the same command as today, and that command reuses a rung that has a saved pass for the
+inputs at hand:
+
+- At completion, the last task's pass counts when only files under `except` changed since. A retried push and a later commit work the same way.
+- After the merge, the feature's pass counts in a checkout of the merge commit when the default branch did not move in files that matter.
+- In a contract-verified merge, each rung the class names passes at the exact head through a run or a saved pass for that head's inputs ([Q1](#q1-is-a-saved-pass-enough-for-a-merge-without-your-approval)).
+- A result at another commit counts only through a saved pass with the same hash.
+- A written procedure is performed again at each stage, as today.
 
 Every other condition stays, such as the clean worktree at the completion stage, allowances, path classes and the owner's
 paths. For a contract-verified merge, `merge-eligibility` takes the rung and its `inputs` from the default branch, as it already does for
@@ -298,69 +282,33 @@ locked to their approved text by `tests/vh-adlc/direct-operation-compatibility.t
 
 ### One saved pass per rung
 
-| | Per rung (chosen) | Per package |
-| --- | --- | --- |
-| Saves | Every repeat on the same inputs, in any language | Also the unchanged packages when one file changed |
-| Costs | One changed input runs the whole rung | A dependency graph and a list of files read for each language, which the tools above already maintain |
-| Wrong skips | Hashing all files covers tests that read other packages | Each such test has to be observed, declared or always run |
+One saved pass per rung works for any language, and hashing all files covers tests that read other packages. Its cost is that one changed
+input runs the whole rung. A saved pass per package would also skip the unchanged packages. It needs a dependency graph and a list of files read for each
+language, which the tools above already maintain, and each test that reads other packages would have to be found and declared.
 
-A project that wants more splits a rung by module, each with its own `when.paths` and its own `inputs.paths` or `inputs.list`, or uses the
-cache of its tool in `command`. A rung that must not use that cache says so itself, for example with `-count=1`.
+A project that wants more splits a rung by module, each with its own `when.paths` and `inputs.paths`, or uses the cache of its tool in
+`command`. A rung that must not use that cache says so itself, for example with `-count=1`.
 
 ### Running one rung
 
 `rungs --only <rung> --run true` runs or reuses that rung alone, whatever its path condition and stage. It exits 0 when the rung passed
 and 3 otherwise. Its `advance` is always false, so it never lets a task, push or merge go ahead. Its saved pass counts later.
 
-When the rung does not pass, it prints the check's whole output on standard error before its JSON answer. The first error is then there to
-read, also through `2>&1 | head`; the JSON itself keeps only the last 2000 characters, as today (`plugins/vh-adlc/scripts/loop/cli.ts:218`).
+When the rung does not pass, it prints the check's whole output on standard error before its JSON answer, so the first error is there to
+read. The JSON itself keeps only the last 2000 characters, as today (`plugins/vh-adlc/scripts/loop/cli.ts:218`).
 
 An unknown name, a written procedure, a missing `--run true`, and `--base`, `--merge`, `--stage`, `--record` or `--allow` beside `--only` exit 2.
 
-### The hook
-
-Claude Code and Codex can both refuse a shell command before it runs, through `PreToolUse`. The plugin already
-ships one hooks file for both (`plugins/vh-adlc/hooks/hooks.json`). A fourth entry calls a plain `sh` script, which decides in two steps:
-
-1. The script looks for the text of a declared `command` in what the agent typed, up to the command's first quote or backslash. It reads
-   `loop.yaml` line by line and starts no other program. Without a match it ends. That covers `git status`, `go test ./api` and every repository without the file.
-2. Only after a match it starts `command-hook.ts`, which reads the settings properly and refuses when the rung has `inputs` and its
-   whole command is there as a command of its own, also after `cd x &&` or before a pipe or redirection.
-
-A trial version of the first step took 4.9 to 5.5 ms at the median for `git status` in a repository with rungs. Starting an empty `sh` took 4.8 to 5.7 ms in the
-same runs, and the hook the plugin already has after each command took 7.2 to 8.3 ms.
-
-The refusal names the rung and gives the full `rungs --only` command, and the same command with `--again true`. Refusing a piped command loses
-nothing, because `--only` prints the whole output of a failure. Narrower or longer commands go through, such as one package or one test, so single tests
-while building stay free.
-
-A command that starts with a variable assignment also goes through, because it is a different run. Reviewers use this: the reviewer's
-instructions, which every review route and host passes on, say to start a declared check with `VH_ADLC_REVIEW=1`. No client-specific way to recognise a reviewer is
-needed. A reviewer that forgets it is refused once and can use the command with `--again true`.
-
-The hook cannot see:
-
-- a script, Makefile target or Git hook that runs the test tool itself;
-- the same check written differently, for example with `-count=1` or a variable in front;
-- a command whose text in `loop.yaml` spans lines, apart from its first line;
-- a terminal outside the agent;
-- a command in Codex before the user has trusted the plugin's hooks, which is needed again after an update;
-- any other client.
-
-A hook that fails lets the command through. It saves time and is no safety measure, so nothing relies on it.
-
 ### Several machines
 
-Each machine has its own saved passes, and the saving applies on each of them. Sharing would take a store that every machine can reach, such as Git
-refs on the remote. It would also take permission to push to it, a network read before each check, a rule for deleting old passes and a
-decision about whose pass to trust. Anybody who can write there could make a check disappear elsewhere. Machines with a
-different system or tool version would not match anyway. Turborepo offers this today through its remote cache, inside the rung's command.
+Each machine has its own saved passes. Sharing them would take a store every machine can reach, permission to write there, a network read before each
+check, and a decision about whose pass to trust, since a false pass would make a check disappear elsewhere. Turborepo offers this today through its
+remote cache, inside the rung's command.
 
 ### Update and rollback
 
 1. Update the plugin on every machine, and in every session, that works on the repository.
 2. Add `inputs` to a rung in `.vh-adlc/loop.yaml` on the default branch. Start with `paths: ["**"]` and add to `except` only what the check never reads.
-3. In Codex, trust the hooks again.
 
 An older plugin stops every loop command in that repository until it is updated. To go back, remove `inputs` first and then
 install the older plugin. Saved passes left in the clone do no harm. Nothing changes for a repository that does not add
@@ -369,17 +317,16 @@ install the older plugin. Saved passes left in the clone do no harm. Nothing cha
 ## Acceptance Criteria
 
 - [ ] AC-01: A rung with `inputs` that passed is not started again for the same inputs: not at either stage, at a later commit, on another branch, in another worktree of the clone, or after the merge. Its result is `passed` and names the commit and time of the run it relies on.
-- [ ] AC-02: A rung runs when anything in its inputs differs from its saved pass: the bytes, executable bit, link target, presence or name of an input file, committed or not and also when marked `assume-unchanged`; its command, skipped pattern or `inputs`; the files `list` prints; what a declared command prints on either output; the system, its release or the processor type. A file that matches `when.paths` counts even under `except`.
+- [ ] AC-02: A rung runs when anything in its inputs differs from its saved pass: the bytes, executable bit, link target, presence or name of an input file, committed or not and also when marked `assume-unchanged`; its command, skipped pattern or `inputs`; what a declared command prints on either output; the system, its release or the processor type. A file that matches `when.paths` counts even under `except`.
 - [ ] AC-03: When the inputs cannot be known, for each case the Design lists, the rung runs, no pass is saved and the result gives the reason.
-- [ ] AC-04: Only a complete pass is saved, at every stage. A failure, timeout, killed run, command that could not run, skipped mandatory subcheck, allowed rung, retry after a failure on the same inputs, input that changed during the run, moved `HEAD`, or changed file that Git does not ignore leaves no saved pass.
+- [ ] AC-04: Only a complete pass is saved, at every stage. A failure, timeout, killed run, command that could not run, skipped mandatory subcheck, allowed rung, input that changed during the run, moved `HEAD`, or changed file that Git does not ignore leaves no saved pass for those inputs, and a later clean pass may be saved.
 - [ ] AC-05: A rung without `inputs` runs at every call and saves nothing. A saved pass that is damaged or cannot be written never changes the result of a run, and the report says when a pass could not be saved.
 - [ ] AC-06: `merge-eligibility` accepts a saved pass for the inputs of the exact head under the default branch's definition of the rung, names each reused rung in its `reason`, and still refuses every change it refuses today.
 - [ ] AC-07: On `rungs` and `merge-eligibility`, `--again true` runs a rung that has a saved pass, a failure then removes that pass, and a pass older than 30 days is not reused.
 - [ ] AC-08: `rungs --only <rung> --run true` runs or reuses that rung alone, its pass is reused by later stages, a failure prints the check's whole output, and it never reports that a stage may advance.
-- [ ] AC-09: In Claude Code, the bare command of a rung with `inputs` is refused with the command to use instead, while a narrower command, a rung without `inputs`, a command that starts with `VH_ADLC_REVIEW=1` and a failing hook are let through. A command without the text of a declared check, up to that check's first quote or backslash, starts nothing beyond the hook's own shell.
 - [ ] AC-10: A wrong `inputs` block is refused with the name of the field.
 - [ ] AC-11: From the last task of a feature through ship's completion stage, a session that follows implement and ship runs a rung with `inputs` once when only files under `except` change in between, and its report names the reused rung with the commit and date of that run.
-- [ ] AC-12: The loop settings reference, the authority reference and its concept page, the configuration guide, the installation page and the compatibility page state the new rules, the terms in Words with the same meaning, the limits, what the hook does and cannot see, whether it was tried in Codex, and the order of the update. The guide says to leave `inputs` out for a check that is faster than reading the files, and how generated files and build tags become inputs.
+- [ ] AC-12: The loop settings reference, the authority reference and its concept page, the configuration guide and the compatibility page state the new rules, the terms in Words with the same meaning, the limits, among them the bare test command, and the order of the update. The guide says to leave `inputs` out for a check that is faster than reading the files, and how generated files and build tags become inputs.
 - [ ] AC-13: One call reads the files and runs each declared command once, and again only after a check has run. It waits for no other session, and its report gives the time spent on reading and names a rung that ran faster than that.
 
 ## Test Plan
@@ -390,13 +337,12 @@ Each check counts its own starts in a file outside the repository, so a test see
 | --- | --- |
 | AC-01 | `tests/vh-adlc/loop/saved-pass.test.ts`, through the command line in a real Git repository: pass with uncommitted work at the task stage, commit, then the completion stage, a second worktree on another branch and `--merge` on a merge commit. The counter stays at 1 and each result names the first run. |
 | AC-02 | The same file: a table with one case for each part of the hash, among them a tool that prints its version on standard error only. Each case starts from a saved pass, changes only that part and expects the counter to rise. System, release and processor type are passed in. Leaving any one part out of the hash makes its case fail. |
-| AC-03 | The same file: a submodule with `ignore = all`, a nested repository, a link to an ignored file, to a file under `except` and out of the worktree, a pattern without a match, a `list` that fails, prints nothing or prints a folder, an unreadable file, a name that is not UTF-8 (on Linux, since macOS refuses such a name), and a declared command that fails or exceeds a limit of 0.2 seconds passed in by the test. Two calls give two starts, no saved pass and the reason. A link to an input file is reused. |
-| AC-04 | The same file: one case for each ending, each asserting that the directory holds no saved pass at all, whatever the hash. For a changed input the test then checks both the old and the new content. For a file left behind or a moved `HEAD` it uses a file under `except`, at the task stage, the completion stage and with `--only`, and cleans up before the next call, which has to start the check. For a retry: fail, pass, and a third call that starts again. |
+| AC-03 | The same file: a submodule with `ignore = all`, a nested repository, a link to an ignored file, to a file under `except` and out of the worktree, a pattern without a match, an unreadable file, a name that is not UTF-8 (on Linux, since macOS refuses such a name), and a declared command that fails or exceeds a limit of 0.2 seconds passed in by the test. Two calls give two starts, no saved pass and the reason. A link to an input file is reused. |
+| AC-04 | The same file: one case for each ending, each asserting that the directory is empty, whatever the hash. For a changed input the test then checks both the old and the new content. For a file left behind or a moved `HEAD` it uses a file under `except`, at the task stage, the completion stage and with `--only`, and cleans up before the next call, which has to start the check. A fail followed by a clean pass leaves that pass saved. |
 | AC-05 | The existing `rungs.test.ts` and `cli.test.ts` cases pass with their expectations unchanged. New cases: two calls without `inputs` start twice and create no file in the directory; a saved pass cut in half leads to a run; with a directory that cannot be written the rung passes and the report says that the pass was not saved. |
 | AC-06 | `tests/vh-adlc/loop/merge.test.ts`: eligible with a saved pass, no start, and a `reason` that names the rung, commit and date; not eligible after a failing run; a pass saved under a different definition on the branch leads to a run; the existing refusals stay. |
 | AC-07 | `saved-pass.test.ts` and `merge.test.ts`: with a saved pass, `--again true` starts the check. When that run fails, a normal call starts it again. A saved pass dated 31 days back is not reused. |
 | AC-08 | `tests/vh-adlc/loop/cli.test.ts`, with two rungs and separate counters: `--only` starts a rung whose path condition does not hold and one that runs only at completion, and leaves the other alone; a second call reuses; the next stage reuses. It checks the exit codes, `advance: false`, a failing check whose first of 5000 output lines arrives on standard error, and exit 2 for each refused use in the Design. |
-| AC-09 | `tests/vh-adlc/loop/command-hook.test.ts` runs the entry from `hooks.json` with the input format both clients document and a `bun` that logs its starts. Must refuse: `go test ./...`, `cd api && go test ./...`, `go test ./... 2>&1 \| tail`, and a declared command with quotes. Must let through: `go test ./api`, `go test ./... -run TestA`, `git commit -m "run go test ./..."`, `VH_ADLC_REVIEW=1 go test ./...`, a rung without `inputs`, and settings that cannot be read. `git status` and `go test ./api` start no `bun`, and with a `PATH` of only `sh` and `cat` the entry ends quietly, as `items/hooks.test.ts` asks of each hook. `tests/vh-adlc/loop/command-hook-live.sh` starts a Claude Code session with the plugin from the branch and keeps its transcript: one refusal, then the given command. |
 | AC-10 | `tests/vh-adlc/loop/settings.test.ts`: each refusal named under Settings. |
 | AC-11 | `tests/vh-adlc/loop/test-once-live.sh`, in a scratch repository with a local remote, runs a fresh Claude Code session on the last task of an accepted feature and another for ship's completion stage. It keeps both transcripts. The feature document is under `except`, so ship's head is a later commit than the one of the run. Pass: the counter is 1, and ship's report names the rung as reused, with the commit and date in the saved pass and not the pushed commit. |
 | AC-12 | The documentation is read against the criterion by the implementation reviewer. `direct-operation-compatibility.test.ts` still finds the exact `rungs` commands in both skills. |
@@ -443,6 +389,17 @@ asks for one full, uncached run on the final change, and `conventions/delivery.m
 | **B. Leave the convention as it is** | No change outside this repository | Saved passes work only where a repository's own instructions override the convention |
 
 **Why this is yours:** it changes a rule for all your repositories, in another repository.
+
+### Q4: Is this version right as a first step without the hook?
+
+**Recommendation:** A. Every stage of the loop already goes through `rungs`, and a hook can be added later without changing that.
+
+| Option | You get | It costs |
+| --- | --- | --- |
+| **A. Yes, decide on the hook later** | The saving at tasks, pushes, completion and merges soon, with little to go wrong | An agent can still type the bare test command, and only the instructions ask it not to |
+| **B. No, include the hook** | The bare command is refused in Claude Code and Codex as well | A longer specification and build, and a hook that runs at every shell command |
+
+**Why this is yours:** you asked for a tool and not for an instruction, and this version enforces it only inside the loop.
 
 ## Review Log
 
@@ -569,5 +526,3 @@ CHECKS RUN
 - [Nx, inputs](https://nx.dev/docs/reference/inputs): file sets, environment variables and runtime commands as inputs.
 - [Bazel, command-line reference](https://bazel.build/reference/command-line-reference): when `cache_test_results` runs a test again.
 - [Task, up-to-date checks](https://taskfile.dev/docs/guide/up-to-date): checksums of `sources` and the `.task/` folder.
-- [Claude Code, hooks](https://code.claude.com/docs/en/hooks.md): refusing a command in `PreToolUse`, `agent_type`, and that hooks also run in subagents.
-- [Codex, hooks](https://learn.chatgpt.com/docs/hooks.md): refusing a command in `PreToolUse`, trust after each change, and that hooks are no complete boundary.
