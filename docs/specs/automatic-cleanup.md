@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Being specified; four reviews are applied, no reviewer has read the last edits, and three questions wait for the owner. The caches of other tools get their own document."
+status_description: "Specified; the owner accepted the text and the three choices on 2027-01-02, and no reviewer has read the last edits. The caches of other tools get their own document."
 issue: https://github.com/michielvha/vh-adlc/issues/531
 goal: "`vh-adlc clean` runs by itself on a Linux host: it frees old folders and the Go build cache, and status says what went and what still holds room."
 covers:
@@ -70,7 +70,7 @@ left running are now named in `status` with their age and memory, but not stoppe
 The main risk is something old that is still wanted, and nobody looks first. For the Go cache that means a longer build. For a folder it means the
 content is lost, as it can be today.
 
-Three decisions are yours, under Open Questions. Nothing is built. Four reviews are applied. No reviewer has read the edits made after the last one.
+You made three choices on 2027-01-02: it is on without a setting, forgotten programs are named and not stopped, and Linux comes first. Nothing is built. Four reviews are applied. No reviewer has read the edits made after the last one.
 
 ### Background
 
@@ -121,8 +121,8 @@ Out:
   hook at its start, is the better answer. It needs its own issue, because it is not known whether sub-agents get it, and
   no way was found for Codex.
 - Removing build output from a worktree that `finish` keeps. What keeps it may be using it.
-- macOS, see Q3.
-- Stopping any process, see Q2.
+- macOS. Linux comes first, see [Choices of the owner](#choices-of-the-owner).
+- Stopping any process, see the same choices.
 - A service or timer of its own. The hooks cover Claude Code and Codex; other clients have no hooks from the plugin.
 
 ## Design
@@ -273,7 +273,7 @@ that code. One part that fails does not stop the others. Nothing of this reaches
 | `--compose`, `--kind` | As today: you asked for that option |
 | Stopping a process, removing anything by hand | As today: never under this rule |
 
-The `clean` row of the authority table gets the first two lines. Until now `clean` removed only what a project's file or its built-in Go rules name. The Go cache is a new promise, which Q1 asks for.
+The `clean` row of the authority table gets the first two lines. Until now `clean` removed only what a project's file or its built-in Go rules name. The Go cache is a new promise, which the owner chose.
 
 To switch it off: `go: off` on that host, no `.vh-adlc/cleanup.yaml` for the folders of a repository, or no hooks for everything.
 
@@ -324,6 +324,15 @@ counts as not met:
 This leaves out system services, a `tmux` server with open windows, editors, and a shell loop that sleeps and looks again, because its `sleep` is a new process each time. It does
 not leave out one program that waits silently for an answer, such as a script waiting for a release. That one meets
 all seven. On macOS it is also not known whether condition 4 can be read. So this version names processes and stops none.
+
+### Choices of the owner
+
+Made on 2027-01-02, each as recommended:
+
+- **On without a setting**, for folders and the Go cache, on every Linux host with work items. `go: off` switches the cache part off. The cost: vh-adlc cleans something that no
+  project listed, also for other users of the plugin, and some builds take longer.
+- **Forgotten programs are named and not stopped.** No live work can be stopped by mistake. Somebody still has to stop them.
+- **Linux first.** The binary needs its own way on macOS to see which files are in use, which is a separate piece of work. Leftovers on a Mac stay until somebody removes them.
 
 ## Acceptance Criteria
 
@@ -378,39 +387,7 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: May this be on without a setting?
-
-**Recommendation:** A. You asked for a cleanup nobody has to ask for. Until now `clean` promised to remove only what a project's file or its Go rules name, and the Go build cache of a host is named nowhere.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. On for every Linux host with work items, folders and the Go cache** | It works after the update, and `go: off` switches the cache part off | vh-adlc cleans something that no project listed, also for other users of the plugin. Some builds take longer |
-| **B. Folders on, the Go cache only after a line in `caches.yaml`** | No surprise in the cache | You write that file on every host |
-| **C. Everything off until a setting turns it on** | Each host and project chooses | You add settings everywhere |
-
-**Why this is yours:** it lets the plugin delete things without a request, and widens what it may delete, for everybody who uses it.
-
-### Q2: Is naming forgotten programs enough for now?
-
-**Recommendation:** A. The names and ages show how often it happens, and which programs they are.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Name them and stop nothing** | No live work can be stopped by mistake | Somebody still has to stop them |
-| **B. Stop what meets all seven conditions, on Linux** | Worktrees and memory come free by themselves | A program that waits silently for an answer can be stopped, and this part needs much more testing |
-
-**Why this is yours:** you asked for cleanup without asking, and only you can accept that live work is stopped now and then.
-
-### Q3: Can the Mac wait?
-
-**Recommendation:** A. The binary needs its own way on macOS to see which files are in use, which is a separate piece of work.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Linux first** | The automatic cleanup sooner | Leftovers on a Mac stay until you remove them |
-| **B. macOS in the same version** | All your machines | A later delivery, and new checks for files in use |
-
-**Why this is yours:** you know on which machines the leftovers hurt.
+None.
 
 ## Review Log
 
