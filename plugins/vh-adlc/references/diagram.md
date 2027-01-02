@@ -14,7 +14,7 @@ Use a Markdown brief to record components, boundaries and directed relationships
 
 Use `documented` or `proposed` for depicted entries. Use an Unresolved section for missing information and leave those connections undrawn. A dependency can establish an association or order of operations. A traffic arrow needs evidence for the flow and its direction. Include ports and protocols that the source establishes. Limit the diagram to the subject the owner asked about.
 
-For public documentation, `references/blog.md` (Diagrams in public guides and articles) decides when a page gets a diagram and in which format; only that rule applies here, not the article workflow around it. A small flow, a sequence or a CI handoff follows the same icon and outline rules below, with no provider asset when it shows no provider.
+For public documentation, `references/blog.md` (Diagrams in public guides and articles, with the image permission under Asset and quote integrity) decides when a page gets a diagram and in which format; only those rules apply here, not the article workflow around them. A small flow, a sequence or a CI handoff follows the same icon and outline rules below, with no provider asset when it shows no provider.
 
 ## Draw and inspect
 

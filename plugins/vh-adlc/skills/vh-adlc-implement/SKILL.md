@@ -38,8 +38,9 @@ within scope or hand it off. Undeclared repositories retain their existing flow.
 
 With or without declared documentation roots, a task that writes public
 documentation follows the diagram and version rules in `references/blog.md`
-(Diagrams in public guides and articles; Versions in published examples). Only
-those two rules apply, not the article workflow around them.
+(Diagrams in public guides and articles, with the image permission under Asset
+and quote integrity; Versions in published examples). Only those rules apply, not
+the article workflow around them.
 
 ## Loop routes
 

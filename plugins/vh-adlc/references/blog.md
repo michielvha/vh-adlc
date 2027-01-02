@@ -214,10 +214,12 @@ Use Mermaid or another diagram code block only when the owner's request or the a
 ask for it. General advice in the shared conventions is not such a request, and a site that can render
 Mermaid is not one either.
 
-The image permission above still applies. An accepted feature document gives it only for a diagram that it
-names, in the place it names. Without permission, or when a prerequisite of the diagram procedure is missing
-or its export fails, draw no diagram in any format. If no image can be reused either, report the missing
-diagram as a presentation gap, with the reason.
+The image permission under Asset and quote integrity still applies, whatever the format. An accepted feature
+document gives it only for a diagram that it names, in the place it names. Without permission, draw no diagram
+in any format. Do the same when a draw.io diagram cannot be made, because a prerequisite of the diagram
+procedure is missing or its export fails. Provider assets are a prerequisite only for a diagram that shows that
+provider, and a code block that was asked for needs no draw.io. If no image can be reused either, report the
+missing diagram as a presentation gap, with the reason.
 
 Leave an existing diagram in its format unless the request asks to convert or replace it. Correcting a label
 or a step in it is not a replacement.

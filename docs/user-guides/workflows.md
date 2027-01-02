@@ -260,7 +260,7 @@ outline around each named platform. To keep Mermaid, say so in your request or i
 instructions, for example "Use Mermaid for diagrams in public documentation". READMEs and internal
 documents may use any format, and existing diagrams stay as they are until you ask to replace them. Without
 permission for images, or when draw.io cannot run, the handoff reports the missing diagram and nothing is
-drawn in its place.
+drawn in its place. Mermaid that you ask for needs no draw.io.
 
 Versions in a new or changed example are looked up on the day you get the work, in a README too. The handoff
 has one `Version:` line for each version, with its source, the date and whether the example ran. An older
@@ -486,7 +486,8 @@ renders in the same request when the sources support a useful view. Proposed con
 unresolved ones stay in the brief.
 
 It needs a local draw.io Desktop executable and a graphical environment, Bun, `xmllint`, GNU `mv` with
-no-replace support, the local XML schema and provider shape assets with their expected SHA-256 digests.
+no-replace support, and the local XML schema with its expected SHA-256 digest. A diagram that shows a provider
+also needs that provider's shape assets, with their digests.
 The [diagram procedure](../../plugins/vh-adlc/references/diagram.md) details the inputs and the export
 command.
 

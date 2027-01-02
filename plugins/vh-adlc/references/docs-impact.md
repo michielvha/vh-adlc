@@ -105,8 +105,8 @@ A report-only request permits inspection and reporting. An authorized update
 permits minimal doc corrections and local checks. Follow the project's site/index,
 visual and preview rules; collection itself runs no generator. For public documentation,
 follow the diagram and version rules in `references/blog.md` (Diagrams in public guides
-and articles; Versions in published examples). Only those two rules apply, not the
-article workflow around them. Stop on missing
+and articles, with the image permission under Asset and quote integrity; Versions in
+published examples). Only those rules apply, not the article workflow around them. Stop on missing
 checks or unexpected writes and preserve unrelated files and index entries.
 
 For a moved code area, review ordinary-document mappings and update them to the

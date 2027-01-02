@@ -84,6 +84,9 @@ a fixed image quota or a replacement article. A missing rendered check or an
 image you could not view is listed but does not by itself make the verdict
 `Needs revision`.
 
+The checks in this paragraph apply only to public documentation, which is an article,
+guide, reference page or README written for the people who use the product. Never apply
+them to an internal document, such as a spec, an investigation or contributor notes.
 Outside a README, a new or replaced diagram in a code block that the supplied request
 or instruction does not ask for is an `other` entry under `Presentation repairs`. A
 corrected label or step is neither new nor replaced. A new draw.io diagram with a

@@ -929,7 +929,10 @@ describe("diagrams and versions in public documentation", () => {
       ["a shared convention is no request", "General advice in the shared conventions is not such a request"],
       ["an image in the project is reused without permission", "supplied or is already in the project, and reuse it unchanged if it fits"],
       ["a feature document permits what it names", "An accepted feature document gives it only for a diagram that it names, in the place it names"],
-      ["no permission, no draw.io or a failed export leaves a reported gap", "Without permission, or when a prerequisite of the diagram procedure is missing or its export fails, draw no diagram in any format"],
+      ["no permission, no draw.io or a failed export leaves a reported gap", "Without permission, draw no diagram in any format. Do the same when a draw.io diagram cannot be made, because a prerequisite of the diagram procedure is missing or its export fails"],
+      ["the permission has its place named", "The image permission under Asset and quote integrity still applies, whatever the format"],
+      ["a diagram without a provider", "Provider assets are a prerequisite only for a diagram that shows that provider"],
+      ["requested Mermaid without draw.io", "a code block that was asked for needs no draw.io"],
       ["an existing diagram stays", "Leave an existing diagram in its format unless the request asks to convert or replace it"],
     ]);
     const integrity = fold(partOf(REF, "### Asset and quote integrity"));
@@ -958,6 +961,7 @@ describe("diagrams and versions in public documentation", () => {
 
   test("the editor checks both rules without judging what it cannot see or look up", () => {
     states(fold(raw(EDITOR)), [
+      ["public documentation only", "apply only to public documentation, which is an article, guide, reference page or README written for the people who use the product. Never apply them to an internal document"],
       ["an unrequested code block", "a new or replaced diagram in a code block that the supplied request or instruction does not ask for is an `other` entry"],
       ["a README may use any format", "Outside a README, a new or replaced diagram in a code block"],
       ["a corrected label is no replacement", "A corrected label or step is neither new nor replaced"],
@@ -973,19 +977,19 @@ describe("diagrams and versions in public documentation", () => {
   test("every route points to its rules in blog.md and takes nothing else from it", () => {
     const row = (name: string) => raw("plugins/vh-adlc/references/lifecycle.md").split("\n").find((line) => line.startsWith(`| ${name} |`)) ?? "";
     const section = (skill: string) => fold(partOf(`plugins/vh-adlc/skills/${skill}/SKILL.md`, "## Documentation impact"));
-    const both = "follow the diagram and version rules in `references/blog.md` (Diagrams in public guides and articles; Versions in published examples)";
-    const only = "Only those two rules apply, not the article workflow around them.";
+    const both = "follow the diagram and version rules in `references/blog.md` (Diagrams in public guides and articles, with the image permission under Asset and quote integrity; Versions in published examples)";
+    const only = "Only those rules apply, not the article workflow around them.";
     for (const text of [row("Documentation or a convention"), fold(raw("plugins/vh-adlc/references/docs-impact.md"))]) {
       expect(text).toContain(both);
       expect(text).toContain(only);
     }
-    expect(row("Bootstrap or onboarding")).toContain("follow the version rule in `references/blog.md` (Versions in published examples). Only that rule applies, not the article workflow around it.");
+    expect(row("Bootstrap or onboarding")).toContain(`For a public guide, article or reference page, ${both}; for a README, follow only its version rule. ${only}`);
     for (const [skill, writer] of [["vh-adlc-implement", "a task"], ["vh-adlc-ship", "a shipping edit"]] as const) {
       expect(section(skill)).toContain(`With or without declared documentation roots, ${writer} that writes public documentation ${both.replace("follow ", "follows ")}`);
       expect(section(skill)).toContain(only);
     }
     const diagram = fold(raw("plugins/vh-adlc/references/diagram.md"));
-    expect(diagram).toContain("`references/blog.md` (Diagrams in public guides and articles) decides when a page gets a diagram and in which format; only that rule applies here, not the article workflow around it");
+    expect(diagram).toContain("`references/blog.md` (Diagrams in public guides and articles, with the image permission under Asset and quote integrity) decides when a page gets a diagram and in which format; only those rules apply here, not the article workflow around them");
     expect(diagram).toContain("A small flow, a sequence or a CI handoff follows the same icon and outline rules below, with no provider asset when it shows no provider");
   });
 
@@ -1013,9 +1017,11 @@ describe("diagrams and versions in public documentation", () => {
       ["the default format", "A new diagram in a public guide or article is a draw.io diagram"],
       ["how to keep Mermaid", "To keep Mermaid, say so in your request or in your project's own instructions"],
       ["when a diagram is missing", "Without permission for images, or when draw.io cannot run, the handoff reports the missing diagram"],
+      ["Mermaid without draw.io", "Mermaid that you ask for needs no draw.io"],
       ["the version lines", "one `Version:` line for each version, with its source, the date and whether the example ran"],
       ["an older version", "An older version comes with a reason"],
     ]);
+    expect(fold(partOf("docs/user-guides/workflows.md", "## Architecture diagrams"))).toContain("A diagram that shows a provider also needs that provider's shape assets");
     const context = fold(partOf("docs/specs/blog-visual-reading.md", "## Context"));
     expect(context).toContain("[public guide standards](public-guide-standards.md)");
     expect(context).toContain("\"With permission it uses the host's image capability inside the authorized destination\"");
