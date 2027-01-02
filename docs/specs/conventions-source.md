@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Built, with the proof through the Codex route recorded; R-3 found every criterion met except AC-05, which it could not run inside the review sandbox; waits for the owner's decision on it (see Handoff under Tasks)."
+status: complete
+status_description: "Complete on feat/conventions-source: R-3 met every criterion except AC-05, which its sandbox could not observe; AC-05 is a residual on #522 by the owner's choice. Ships as PR #485."
 issue: https://github.com/michielvha/vh-adlc/issues/361
 branch: feat/conventions-source
 goal: "A repository selects its own public, version-pinned conventions repository with one line in AGENTS.md, and every vh-adlc operation, check and review uses exactly that source or stops."
@@ -64,9 +64,11 @@ making existing reviews stale when the source changes. Moving today's pin does n
 Everyone working in such a repository needs the new version. An older plugin ignores the line and uses its
 default rules.
 
-Nothing is implemented; the Test Plan lists planned checks. The one advisory review returned six findings. Five
-led to changes and one to a stated limit. Acceptance authorizes implementation on a feature branch and one pull
-request. Merging and releasing follow their own approval.
+The feature is built. The independent implementation review met five of the six criteria and had no findings. It
+could not observe AC-05, a review that applies the declared source, because its sandbox cannot start a second
+review. Outside that sandbox the proof ran six times: four runs passed, one failed and one stayed pending; the
+last three, fixed beforehand, passed. On 2027-01-02 the owner accepted AC-05 as a residual, tracked in
+[#522](https://github.com/michielvha/vh-adlc/issues/522). Merging and releasing follow their own approval.
 
 ### Background
 
@@ -234,6 +236,7 @@ team that rolls back should expect them.
 - [ ] AC-05: An independent review in a repository with a declared source applies the conventions of that source, and stays pending when the dispatched source differs from the one the checkout declares, whether or not its pages are cached. The skip-CI check and the confined triage run read their pages from the declared source too.
       Evidence: `pages.test.ts`, `cli.test.ts`, `delivery.test.ts` and `engineering-inputs.test.ts` pass at `777fad9c4df2166ac4e8e83c1fee970c511513d3`, after main's changes to the review route. The spec review through the configured Codex route ran six times: four passed, one failed and one stayed pending (T9). The three runs fixed beforehand at `9d2328d3e5734b9018483a042ef9ed0ba5f0da79`, after T14, all passed. In every run the reviewer opened the declared source and no other. The trial source was placed in the cache, so these runs fetched nothing from GitHub.
       Evidence: R-3 at `af66b948` returned not verified: the reviewer ran inside the route's macOS sandbox, where the route cannot start a second reviewer, so it could not observe the run with the source's own rule. The mismatch, skip-CI and triage checks passed in that review.
+      Residual: https://github.com/michielvha/vh-adlc/issues/522 (accepted by the owner on 2027-01-02)
 - [x] AC-06: The public documentation shows how to declare a conventions source, which pages it must contain, what happens when it is invalid or unavailable, the limits in Scope, which policies stay with the plugin and the required version, and uses "conventions source" as the glossary defines it.
       Evidence: the four pages read against the Design and the glossary after the merge of main. The eight listed pages still match a search of `plugins/vh-adlc`, because main added no convention page name, and no public page says that only `vhco-pro/docs` can be used. The compatibility page names the required release by its line in the release notes, because the number exists only after the merge (T13). R-2 returned not met for a predicted version, so the re-check decided: R-3 at `af66b948` returned met.
 
@@ -289,39 +292,6 @@ Each task writes its test first and watches it fail before the change it names.
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes 135 of 135 with the three manifests equal. The conflicts in the merge were the version, one import line and four golden files, which keep main's `inherited` and `uncovered_paths` beside `conventions_repository`.
 - [x] T14 `tests/vh-adlc/conventions-source/run.ts` - the trial's rule opens the page, so the proof measures which source the reviewer reads and not how much of it; the stand-in that reads the source passes and the one that does not fails (AC-05)
       Evidence: at `9d2328d3e5734b9018483a042ef9ed0ba5f0da79` the two stand-ins give exit 0 with `passed` and exit 1 with `failed`. The scratch repository does not mention the rule.
-
-### Handoff
-
-Main is merged at `777fad9c` and again at `5a65a80b`, and draft PR https://github.com/michielvha/vh-adlc/pull/485 is
-open. What the first merge changed in the code R-2 reviewed, so the re-check covered it:
-
-- `review-route.ts` (#441, #453, #463): a review through Codex is stored only when a command returned text of the
-  document, and the export and the settings come from the commit's own tree. AC-05.
-- `vh-adlc-reviewer.agent.md` and `review-protocol.md`: the plugin now limits what a spec review raises, over the
-  feature document standard of the source. AC-05 and AC-06.
-- `internal/doc`, `internal/gate`, `internal/fresh`, `internal/review` and `internal/rules`: the commands of AC-01
-  read documents more strictly, and the binary now fixes the section name `Review Log`, as it already fixed
-  `Open Questions`, so a source cannot rename it. AC-01, and AC-06 for the sentence that says so.
-
-Compared with `git diff f1323e3e` per path, these are the same bytes as R-2 judged: `internal/knowledge`,
-`internal/report`, `internal/next`, `internal/settings`, the schema, `delivery.ts`, `triage/controller.ts` and
-`conventions_source_test.go`. The stop list in `loop.md` is unchanged too, so AC-02, AC-03 and AC-04 rest on what R-2
-judged. `pages.ts` changed only by T11.
-
-The second merge changed nothing that R-3 judged. Compared per file, the feature's change against main is the same
-before and after it, apart from the version. `cli.ts` and `review-route.ts` gained cancellation, a resolved re-check
-base and another way to make the private clone (#488, #491, #495); how a source is resolved, checked and passed to
-the reviewer did not change. The new `jobs` command reads no conventions.
-
-The plugin version is 0.65.0 in the three manifests, which are outside `covers`. Left, in this order:
-
-1. AC-05 waits for the owner's decision. R-3 could not start the route from inside the review sandbox, because macOS
-   sandbox profiles do not nest, and the convention accepts `met` only for evidence observed in the review itself.
-   The proposal is a residual with its own issue. Otherwise a third implementation review, which also needs the
-   owner's yes, runs where it can start the route itself.
-2. With every criterion `met` or residualised, run `git fetch origin main` and `vh-adlc gate complete`, set `complete`, remove this
-   subsection and commit with the gate's line.
-3. Check that 0.65.0 is still free on main, push and mark the PR ready. The owner decides the merge.
 
 ## Open Questions
 
