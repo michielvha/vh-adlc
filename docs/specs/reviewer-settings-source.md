@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: complete
 branch: feat/reviewer-settings-source
-status_description: "Accepted by the owner on 2027-01-02 at bc420f02. All tasks are built, the findings of the implementation reviews R-2 to R-5 are handled, and a confirmation of AC-01 and AC-04 is still to come."
+status_description: "Complete: implementation review R-6 met every criterion at 890a8533. Merged with pull request 535 as plugin 0.73.0. Its one nit, a sentence on absolute paths, goes into the next revision of the loop settings reference."
 issue: null
 goal: "The default branch decides who reviews a commit, and a command-route review confirms that the owning repository's Git configuration and hooks did not change while it ran."
 covers:
@@ -63,8 +63,8 @@ new sentences word for word. Accepting this document accepts the edits to the tw
 separately on 2027-01-02.
 
 You accepted an earlier text of this plan on 2027-01-02. This revision adds the rule on the reviewer's program, its limit, and
-two details of the check after a review. It also makes the first acceptance criterion promise only what is true. Three reviews
-of the code found gaps, and the last tasks handle them. No question is open.
+two details of the check after a review. It also makes the first acceptance criterion promise only what is true. The reviews
+of the code found gaps, all closed since, and the last one met every criterion. No question is open.
 
 ### Background
 
@@ -234,22 +234,27 @@ Going back to an older plugin restores the former source; nothing has to be conv
 
 ## Acceptance Criteria
 
-- [ ] AC-01: For any reviewed commit, the route that `route` names and `review` uses, its arguments, its model check and the
+- [x] AC-01: For any reviewed commit, the route that `route` names and `review` uses, its arguments, its model check and the
       directories left out of the check after the review are those on the branch that origin names as its default at that
       moment, a resumed review included, whatever the commit, the working tree or a local record of origin
       says. A `--default-branch` that names another branch leaves the review pending. So does a route that plainly names a
       repository file, as Design describes, and it starts nothing. On a command route the instruction files, project procedure and lenses are the commit's.
-- [ ] AC-02: When a repository has an origin and its default branch can't be determined or fetched, both commands report the
+      Evidence: `bun test tests/vh-adlc/loop/cli.test.ts` at `890a8533` passed, 179 tests, and R-6 returned `met` after probes of its own. One unusual form is still accepted (R-6 F-01, a nit): a shell command without any space that starts with a slash. The next revision of the reference names it.
+- [x] AC-02: When a repository has an origin and its default branch can't be determined or fetched, both commands report the
       review as pending with the reason and start no reviewer. The review procedure starts no host reviewer either, and says
       what to do when the route changes between its two calls.
-- [ ] AC-03: Without a remote named `origin` the local default branch decides, and the output names that branch. When there is
+      Evidence: `bun test tests/vh-adlc/loop/cli.test.ts` at `890a8533` passed, 179 tests, and R-6 returned `met`. R-5 read the rules for the caller in `review-protocol.md`, which has not changed since.
+- [x] AC-03: Without a remote named `origin` the local default branch decides, and the output names that branch. When there is
       no single candidate, the review stays pending and the reason names the flag that settles it.
-- [ ] AC-04: When the owning repository's effective local Git configuration or a hook in effect differs after a command-route
+      Evidence: `bun test tests/vh-adlc/loop/cli.test.ts` at `890a8533` passed, 179 tests, with both tables for a repository without an origin, and R-6 returned `met`.
+- [x] AC-04: When the owning repository's effective local Git configuration or a hook in effect differs after a command-route
       review, the review stays pending, stores nothing and names which of the two changed. Another session's new branch,
       push, tag or `branch.*` setting during the review does not leave it pending.
-- [ ] AC-05: The accepted documents hold the sentences and notes this Design gives, and no other current statement in them
+      Evidence: `bun test tests/vh-adlc/loop/review-route.test.ts` at `890a8533` passed, 168 tests, and R-6 returned `met`. On macOS a process outside the write profile makes the changes. The `checker` job of pull request 535 passed at that commit on Linux.
+- [x] AC-05: The accepted documents hold the sentences and notes this Design gives, and no other current statement in them
       contradicts this document. The references, the user guide, the compatibility page and the release notes state the
       source, the three defaults with their cost, the operator actions, and what the check covers and leaves out.
+      Evidence: R-5 compared the documents by hand at `441a2d93` and R-6 confirmed at `890a8533` that they had not changed, read the release notes again and returned `met`. `bun test tests/vh-adlc/check.test.ts` passed in the `checker` job of pull request 535.
 
 ## Test Plan
 
@@ -301,6 +306,7 @@ None.
 | 2027-01-02 | R-4 | implementation | `83db939d0aecfc19eb57a97b14138b7ae8f61343` | claude-opus-5-6 | procedural | AC-02 to AC-05 met, AC-01 not met; 1 should-fix, 2 nits. F-03 is left for the next revision of the shared loop |
 | 2027-01-02 | R-1 | spec | `bc420f02731bca0c21bda5b09a0103dd7ccb0dd7` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-5 | implementation | `441a2d93d448aaa37a7d392ce59bcfd0052a5556` | claude-opus-5-6 | procedural | AC-02 to AC-05 met, AC-01 not met; 1 should-fix |
+| 2027-01-02 | R-6 | implementation | `890a8533fece3e1770e18bf0a853853ca8a8beac` | claude-opus-5-6 | procedural | all five criteria met; 1 nit for the next revision of the reference |
 
 ### R-1
 
@@ -552,3 +558,32 @@ SEVERITY: should-fix
 WHERE: `plugins/vh-adlc/scripts/loop/review-route.ts:383`; Design, Where the reviewer's program is; `plugins/vh-adlc/references/loop-settings.md:60-62`; AC-01
 EVIDENCE: `mentionedFile` drops every argument for which `isAbsolute` is true. The comment says this is for a program elsewhere whose path ends the same, but a whole shell command that opens with an absolute interpreter also starts with a slash. Three forms ran the reviewed branch's script and came back `ready` with exit 0, for both kinds and with and without an origin: `sh -c '/bin/bash tools/r.sh "$1"' sh {prompt}`, `env -S "/bin/bash tools/r.sh" {prompt}`, and the absolute path of the checkout's script without its extension, appended by the shell. Calling the function directly also accepted `/usr/bin/node tools/review.js` as a shell command and the instruction text `/review and read AGENTS.md first`. Design and the reference say that an argument containing the path as text is refused and that the extension may be missing, and neither states an exception for a leading slash. Writing an interpreter by its absolute path is ordinary in a route, so this is not an exotic form. No test row covers it.
 PROPOSAL: Exempt an argument only when it is one absolute path, not a command line, for example when it starts with a slash and holds no whitespace; with that one change in the scratch copy all 29 existing route tests still passed. For an absolute path inside a checkout, also compare without the extension. Add a row for each form.
+
+### R-6
+
+CRITERION: AC-01 For any reviewed commit, the route that `route` names and `review` uses, its arguments, its model check and the directories left out of the check after the review are those on the branch that origin names as its default at that moment, a resumed review included, whatever the commit, the working tree or a local record of origin says. A `--default-branch` that names another branch leaves the review pending. So does a route that plainly names a repository file, as Design describes, and it starts nothing. On a command route the instruction files, project procedure and lenses are the commit's.
+VERDICT: met
+EVIDENCE: At TARGET `bun test tests/vh-adlc/loop/cli.test.ts` passed 179 of 179. In a scratch copy I ran my own rows for the R-5 F-01 forms, for both kinds, with and without an origin: `sh -c '/bin/bash tools/r.sh "$1"'`, `env -S "/bin/bash tools/r.sh"`, the checkout's absolute path without its extension, `/usr/bin/node tools/r` inside a shell command, and the instruction text `/review and read AGENTS.md first`. Each was `pending` with exit 3, named the file and started nothing. With 626ce25f taken out, 10 of the 39 route cases failed; with only its exemption rule or only its lookup without an extension taken out, 6 and 4 failed. This repository's two routes and the three documented Codex examples are accepted, and a program elsewhere whose path ends the same still runs. `reviewer-policy.ts`, `cli.ts`, `settings.ts` and `freshness.ts` are unchanged since R-5, so its finding that the reviewed branch can't change the route still holds. Limitation: F-01 names one unusual form that is still accepted; I do not count it as plainly naming a file.
+
+CRITERION: AC-02 When a repository has an origin and its default branch can't be determined or fetched, both commands report the review as pending with the reason and start no reviewer. The review procedure starts no host reviewer either, and says what to do when the route changes between its two calls.
+VERDICT: met
+EVIDENCE: At TARGET the failure table in `cli.test.ts` passed in the same run of 179 tests, for a host and a command route. The code and text it rests on (`reviewer-policy.ts`, `freshness.ts`, `cli.ts` and `review-protocol.md`) are unchanged since R-5, where I read the procedure and saw the tests fail with the second fetch removed. I did not repeat that removal.
+
+CRITERION: AC-03 Without a remote named `origin` the local default branch decides, and the output names that branch. When there is no single candidate, the review stays pending and the reason names the flag that settles it.
+VERDICT: met
+EVIDENCE: At TARGET the "with no remote" and "with only a remote named upstream" tables in `cli.test.ts` passed in the same run. `reviewer-policy.ts` and `cli.ts` are unchanged since R-5, where the tag and expression cases failed with the exact `refs/heads/` lookup removed. I did not repeat that removal.
+
+CRITERION: AC-04 When the owning repository's effective local Git configuration or a hook in effect differs after a command-route review, the review stays pending, stores nothing and names which of the two changed. Another session's new branch, push, tag or `branch.*` setting during the review does not leave it pending.
+VERDICT: met
+EVIDENCE: At TARGET `bun test tests/vh-adlc/loop/review-route.test.ts` passed 168 of 168. In my own probe the configuration digest changed when `info/attributes` was added and when it was edited, and returned to its first value when the file was removed, both in a main checkout and in a linked worktree. The file was at the path that `git rev-parse --git-path info/attributes` gave there. `tests/vh-adlc/docs-drift/git-process-count.test.ts` passed 35 of 35. With 2395dc86 taken out, its count test failed with 5 `rev-parse` calls instead of 4. With the attributes file left out of the digest, the attributes case in `review-route.test.ts` failed. The comparison of configuration and hooks is otherwise unchanged since R-5. Limitation: on macOS a process outside the write profile makes the changes, and I did not run the tests on Linux.
+
+CRITERION: AC-05 The accepted documents hold the sentences and notes this Design gives, and no other current statement in them contradicts this document. The references, the user guide, the compatibility page and the release notes state the source, the three defaults with their cost, the operator actions, and what the check covers and leaves out.
+VERDICT: met
+EVIDENCE: At TARGET the three other accepted specs, `loop-settings.md`, `review-protocol.md`, `agents-and-roles.md`, `compatibility.md` and `configuring-a-repository.md` are unchanged since R-5, where I compared them with the Design. The Scope, Design, Acceptance Criteria, Test Plan and `covers` of this document equal those accepted at `bc420f02`. I read the updated release notes: they still state the source, the defaults with their cost, the three operator actions, what the check covers and leaves out, and that the check on `argv` proves nothing. The added part on public guides does not contradict them. `vh-adlc lint` passed on all four specs. Limitation: I did not run `tests/vh-adlc/check.test.ts`, because the dispatch limits the test files.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: `plugins/vh-adlc/scripts/loop/review-route.ts:384`; Design, Where the reviewer's program is; `plugins/vh-adlc/references/loop-settings.md:60-62`
+EVIDENCE: An argument that starts with a slash and holds no whitespace is taken for one absolute path and is not searched. So `sh -c '/bin/bash<tools/r.sh' sh {prompt}` started the reviewed branch's script in a spec review. With any space in the command, as in `/bin/bash</dev/null tools/r.sh "$1"`, it was refused. A command without a single space is unusual and can't hand the script its prompt as an argument, so I do not expect it in a real route. Design and the reference state the rule for every argument; only the Test Plan and the code comment show the exception for an absolute path elsewhere.
+PROPOSAL: No change is needed before the merge. When the reference is next revised, say that an argument that is one absolute path outside the repository is not searched for file names.
