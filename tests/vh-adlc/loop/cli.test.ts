@@ -49,6 +49,9 @@ function cliWith(env: Record<string, string>, ...args: string[]) {
   return { code: run.exitCode, json, stderr };
 }
 
+/** What the output says when a fixture without an origin takes the reviewer from its local `main`. */
+const LOCAL_MAIN = "local branch main, because the repository has no remote named origin";
+
 describe("route", () => {
   test("without settings every operation runs on the host default", () => {
     const { root } = repo({});
@@ -62,7 +65,7 @@ describe("route", () => {
     const run = Bun.spawnSync([process.execPath, CLI, "route", "--repo", root, "--operation", "spec review"], { stdout: "pipe", stderr: "pipe", env: { ...process.env, XDG_CONFIG_HOME: config }, timeout: 60_000 });
     rmSync(config, { recursive: true, force: true });
     expect([run.exitCode, run.stderr.toString()]).toEqual([0, ""]);
-    expect(JSON.parse(run.stdout.toString())).toEqual({ role: "spec_reviewer", route: "host" });
+    expect(JSON.parse(run.stdout.toString())).toEqual({ role: "spec_reviewer", route: "host", reviewer_settings: LOCAL_MAIN });
   });
 });
 
@@ -71,7 +74,7 @@ describe("review", () => {
     const { root, commit } = repo({});
     const { code, json, stderr } = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
-    expect({ code, json }, stderr).toEqual({ code: 0, json: { status: "host", role: "spec_reviewer", route: "host" } });
+    expect({ code, json }, stderr).toEqual({ code: 0, json: { status: "host", role: "spec_reviewer", route: "host", reviewer_settings: LOCAL_MAIN } });
   });
 
   test("a command route runs the reviewer with the dispatch identity and returns a ready outcome", () => {
@@ -141,7 +144,7 @@ exec "$VH_TEST_GIT" "$@"
     expect(existsSync(`${snapshot}.signalled`)).toBe(true);
     expect({ started: existsSync(started), code, json, scratch: readdirSync(scratch) }, stderr).toEqual({
       started: phase === "final snapshot", code: 3,
-      json: { role: `${kind}_reviewer`, status: "pending", reason: `the review was stopped by ${signal}` }, scratch: [],
+      json: { role: `${kind}_reviewer`, status: "pending", reason: `the review was stopped by ${signal}`, reviewer_settings: LOCAL_MAIN }, scratch: [],
     });
   });
 
@@ -233,7 +236,7 @@ setTimeout(() => process.exit(0), 15_000);
           otherAlive: other.exitCode === null && other.signalCode === null,
         }, errors).toEqual({ reviewer: [], scratch: [], otherAlive: true });
         expect({ code, outcome: JSON.parse(output) }, errors).toEqual({
-          code: 3, outcome: { role: `${kind}_reviewer`, status: "pending", reason: expect.stringContaining(signal) },
+          code: 3, outcome: { role: `${kind}_reviewer`, status: "pending", reason: expect.stringContaining(signal), reviewer_settings: LOCAL_MAIN },
         });
         if (withHelper) expect(runningHelper()).toBeUndefined();
         const [, ...targets] = readFileSync(audit, "utf8").trim().split("\n").map(Number);
@@ -357,6 +360,200 @@ describe("review pages", () => {
     const path = join(pages.cache, "vh-adlc", "docs", "abc", "conventions/feature-documents.md");
     expect(run, run.stderr).toMatchObject({ code: 3, json: { status: "pending", reason: expect.stringContaining(`the route can read ${path}; claim rejected`) } });
     expect(readFileSync(seen, "utf8")).toContain(`Your first action is a command that reads \`${path}\`.`);
+  });
+});
+
+describe("the default branch decides who reviews", () => {
+  // Four places hold settings that differ in every field. Only `settled`, on the branch origin names now, may choose.
+  const HOLDERS = ["settled", "former", "commit", "tree"] as const;
+  type Holder = typeof HOLDERS[number];
+  const KINDS = [["spec", "spec review", "spec_reviewer"], ["implementation", "review", "implementation_reviewer"]] as const;
+
+  /** One stub CLI for each holder. It saves what it was started with, then runs `act` and answers as `model`, when those files exist. */
+  function reviewers() {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-policy-")));
+    made.push(dir);
+    for (const name of HOLDERS) {
+      writeFileSync(join(dir, name), `#!/bin/bash
+cd "$(dirname "$0")"; printf '%s\\n' "$1" "$2" > ${name}.args; printf '%s' "$3" > ${name}.prompt
+[ -f act ] && . ./act
+model="$2"; [ -f model ] && model=$(cat model)
+printf 'MODEL: %s\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$model" "$(grep -o 'Commit: [0-9a-f]*' <<<"$3" | cut -d' ' -f2)"
+`);
+      chmodSync(join(dir, name), 0o700);
+    }
+    const argv = (name: Holder) => [join(dir, name), `${name}-argument`, "{model}", "{prompt}", ...(name === "commit" ? ["--json"] : [])];
+    return { dir, argv, started: () => HOLDERS.filter(name => existsSync(join(dir, `${name}.args`))),
+      // Only the reviewed commit asks for a Codex session, which no stub has: a route that read it there would stay pending.
+      settings: (name: Holder) => `schema_version: 1
+project_procedure: docs/${name}-procedure.md
+instruction_files: [docs/${name}-rules.md]
+review_scratch: [${name}-scratch]
+lenses:
+  - name: ${name}-lens
+    check: c
+    severity: nit
+roles:
+${KINDS.map(([, , role]) => `  ${role}:
+    route: command
+    model: gpt-${name}
+    argv: ${JSON.stringify(argv(name))}
+${name === "commit" ? "    model_attestation: codex-session\n" : ""}`).join("")}` };
+  }
+  type Stubs = ReturnType<typeof reviewers>;
+  const identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"];
+  /** Commits the settings of `name`, or a tree without any, on the current branch. */
+  function settle(root: string, stubs: Stubs, name: Holder | undefined) {
+    const file = join(root, ".vh-adlc/loop.yaml");
+    if (name) { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, stubs.settings(name)); } else rmSync(file, { force: true });
+    git(root, "add", "-A"); git(root, ...identity, "commit", "-q", "--allow-empty", "-m", `settings ${name ?? "gone"}`);
+    return git(root, "rev-parse", "HEAD");
+  }
+
+  /**
+   * A clone whose origin renamed its default branch from `main` to `trunk`, which then got the settings of `settled`.
+   * The clone saw neither: its record of origin's HEAD still names `main`, and its `origin/trunk` is one commit behind.
+   */
+  function cloned(options: { settled?: Holder; commit?: Holder; shallow?: boolean; unrelated?: boolean } = {}) {
+    const { settled, commit: own } = { settled: "settled" as Holder | undefined, commit: "commit" as Holder | undefined, ...options };
+    const stubs = reviewers(), origin = repo(Object.fromEntries(HOLDERS.flatMap(name => [[`docs/${name}-rules.md`, "r\n"], [`docs/${name}-procedure.md`, "p\n"]]))).root;
+    settle(origin, stubs, "former"); git(origin, "switch", "-q", "-c", "trunk");
+    const root = join(stubs.dir, "clone");
+    git(stubs.dir, "clone", "-q", ...(options.shallow ? ["--depth", "1", "--no-single-branch"] : []), `file://${origin}`, root);
+    git(root, "remote", "set-head", "origin", "main");
+    settle(origin, stubs, settled);
+    git(root, "switch", "-q", ...(options.unrelated ? ["--orphan", "feat/x"] : ["-c", "feat/x"]));
+    if (options.unrelated) git(root, "checkout", "-q", "origin/main", "--", ".");
+    const commit = settle(root, stubs, own);
+    mkdirSync(join(root, ".vh-adlc"), { recursive: true }); writeFileSync(join(root, ".vh-adlc/loop.yaml"), stubs.settings("tree"));
+    return { root, origin, commit, stubs };
+  }
+
+  const outcome = ({ code, json }: ReturnType<typeof cliWith>) => ({ code, json });
+  const route = (root: string, operation: string, flags: string[] = [], env = {}) => outcome(cliWith(env, "route", "--repo", root, "--operation", ...operation.split("/").flatMap((part, i) => i ? ["--continues", part] : [part]), ...flags));
+  const review = (root: string, commit: string, kind: string, flags: string[] = [], env = {}) => outcome(cliWith({ ...STUB.env, ...env }, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", kind,
+    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", ...flags));
+
+  describe.each(KINDS)("for the %s review", (kind, operation, role) => {
+    test.each([["an ordinary clone", {}], ["a shallow clone", { shallow: true }], ["a commit without common history", { unrelated: true }], ["a command route only on the default branch", { commit: undefined }]] as const)("in %s", (_, options) => {
+      const { root, commit, stubs } = cloned(options);
+      const expected = { role, route: "command", model: "gpt-settled", argv: stubs.argv("settled") };
+      for (const asked of [operation, `resume/${operation}`]) expect(route(root, asked)).toEqual({ code: 0, json: expected });
+      expect(review(root, commit, kind)).toMatchObject({ code: 0, json: { role, status: "ready", model: "gpt-settled", target: commit } });
+      expect(stubs.started()).toEqual(["settled"]);
+      expect(readFileSync(join(stubs.dir, "settled.args"), "utf8")).toBe("settled-argument\ngpt-settled\n");
+      const prompt = readFileSync(join(stubs.dir, "settled.prompt"), "utf8"), own = "commit" in options ? [] : ["commit-rules.md", "commit-procedure.md", "commit-lens"];
+      expect([...new Set(prompt.match(/\b(?:settled|former|commit|tree)-(?:rules\.md|procedure\.md|lens)/g) ?? [])].sort()).toEqual([...own].sort());
+    });
+
+    test("a command route only at the commit is not used", () => {
+      const { root, commit, stubs } = cloned({ settled: undefined });
+      expect(route(root, operation)).toEqual({ code: 0, json: { role, route: "host" } });
+      expect(review(root, commit, kind)).toEqual({ code: 0, json: { status: "host", role, route: "host" } });
+      expect(stubs.started()).toEqual([]);
+    });
+
+    test("a reply under the model that the commit names is pending", () => {
+      const { root, commit, stubs } = cloned();
+      writeFileSync(join(stubs.dir, "model"), "gpt-commit");
+      expect(review(root, commit, kind)).toMatchObject({ code: 3, json: { status: "pending", reason: "the reviewer reported model gpt-commit, not the requested gpt-settled" } });
+    });
+
+    test("the reviewer may write in the default branch's scratch directory and in no other", () => {
+      const { root, commit, stubs } = cloned();
+      for (const name of HOLDERS) mkdirSync(join(root, `${name}-scratch`));
+      const write = (name: Holder) => { writeFileSync(join(stubs.dir, "act"), `echo x > '${join(root, `${name}-scratch`, "x")}'`); return review(root, commit, kind).json.status; };
+      expect([write("settled"), existsSync(join(root, "settled-scratch/x"))]).toEqual(["ready", true]);
+      // A process boundary that refuses the write leaves the review ready and the directory empty.
+      for (const name of HOLDERS.slice(1)) {
+        const status = write(name), file = join(root, `${name}-scratch/x`);
+        expect([name, status]).toEqual([name, existsSync(file) ? "pending" : "ready"]);
+        rmSync(file, { force: true });
+      }
+    });
+  });
+
+  test("the author and the implementer keep the working tree's settings and need no origin", () => {
+    const { root } = cloned();
+    git(root, "remote", "set-url", "origin", join(root, "missing"));
+    for (const [operation, role] of [["implement", "implementer"], ["resume/spec", "author"]]) expect(route(root, operation!)).toEqual({ code: 0, json: { role, route: "host" } });
+  });
+
+  describe.each([["command", "settled"], ["host", undefined]] as const)("when the default branch has a %s reviewer", (kind, settled) => {
+    const lockOf = (root: string) => join(root, ".git/refs/remotes/origin/trunk.lock");
+    test.each([
+      ["origin can't be reached", (root: string) => git(root, "remote", "set-url", "origin", join(root, "missing")), [], "origin could not be asked"],
+      ["origin names no branch", (_: string, origin: string) => git(origin, "checkout", "-q", "--detach"), [], "pass --default-branch"],
+      ["the flag names another branch than origin", () => "", ["--default-branch", "main"], "origin's default branch is trunk, but --default-branch names main"],
+      ["the flag is no branch name", (_: string, origin: string) => git(origin, "checkout", "-q", "--detach"), ["--default-branch", "*"], "is not a valid branch name"],
+      ["the flag names a branch that origin lacks", (_: string, origin: string) => git(origin, "checkout", "-q", "--detach"), ["--default-branch", "gone"], "fetching origin/gone failed"],
+      ["another fetch keeps the lock", (root: string) => writeFileSync(lockOf(root), ""), [], "cannot lock ref"],
+    ])("%s: both commands are pending and nothing starts", (_, arrange, flags, reason) => {
+      const { root, origin, commit, stubs } = cloned({ settled });
+      arrange(root, origin);
+      for (const run of [route(root, "review", flags), route(root, "resume/spec review", flags), review(root, commit, "spec", flags), review(root, commit, "implementation", flags)]) {
+        expect([run.code, run.json]).toMatchObject([3, { status: "pending", role: expect.stringMatching(/_reviewer$/), reason: expect.stringContaining(reason) }]);
+        expect(run.json.route).toBeUndefined();
+      }
+      expect(stubs.started()).toEqual([]);
+    });
+
+    test("the flag fills in for an origin that names no branch", () => {
+      const { root, origin, commit } = cloned({ settled });
+      git(origin, "checkout", "-q", "--detach");
+      expect(route(root, "review", ["--default-branch", "trunk"])).toMatchObject({ code: 0, json: { route: kind } });
+      expect(review(root, commit, "implementation", ["--default-branch", "trunk"])).toMatchObject({ code: 0, json: { status: kind === "host" ? "host" : "ready" } });
+    });
+
+    test("a lock that is gone before the second try does not matter", () => {
+      const { root, commit, stubs } = cloned({ settled }), bin = join(stubs.dir, "bin");
+      mkdirSync(bin);
+      // Stands in for git and releases the lock right after the first fetch failed on it.
+      writeFileSync(join(bin, "git"), `#!/bin/bash\n'${Bun.which("git")}' "$@"; code=$?\nfor part; do [ "$part" = fetch ] && { echo x >> '${join(stubs.dir, "fetches")}'; rm -f '${lockOf(root)}'; }; done\nexit $code\n`);
+      chmodSync(join(bin, "git"), 0o700);
+      const env = { PATH: `${bin}:${process.env.PATH}` };
+      writeFileSync(lockOf(root), "");
+      expect(route(root, "review", [], env)).toMatchObject({ code: 0, json: { route: kind } });
+      expect(readFileSync(join(stubs.dir, "fetches"), "utf8")).toBe("x\nx\n");
+      git(root, "update-ref", "-d", "refs/remotes/origin/trunk"); writeFileSync(lockOf(root), "");
+      expect(review(root, commit, "implementation", [], env)).toMatchObject({ code: 0, json: { status: kind === "host" ? "host" : "ready" } });
+    });
+  });
+
+  test("a reviewer that moved to the host after the route was read starts nothing", () => {
+    const { root, origin, commit, stubs } = cloned();
+    expect(route(root, "review").json.route).toBe("command");
+    settle(origin, stubs, undefined);
+    expect(review(root, commit, "implementation")).toEqual({ code: 0, json: { status: "host", role: "implementation_reviewer", route: "host" } });
+    expect(stubs.started()).toEqual([]);
+  });
+
+  describe.each(["no remote", "only a remote named upstream"])("with %s", remote => {
+    /** A repository whose `branches` hold the settings of `settled`, on a feature branch with settings of its own. */
+    function local(branches: string[], tag?: string) {
+      const stubs = reviewers(), { root } = repo(Object.fromEntries(HOLDERS.flatMap(name => [[`docs/${name}-rules.md`, "r\n"], [`docs/${name}-procedure.md`, "p\n"]])));
+      if (remote !== "no remote") { git(root, "remote", "add", "upstream", root); git(root, "fetch", "-q", "upstream"); }
+      const settled = settle(root, stubs, "settled");
+      git(root, "switch", "-q", "-c", "feat/x"); const commit = settle(root, stubs, "commit");
+      git(root, "branch", "-q", "-D", "main");
+      for (const name of branches) git(root, "branch", name, settled);
+      if (tag) git(root, "tag", tag, settled);
+      return { root, commit, stubs };
+    }
+    test.each([["main alone", ["main"], [], "main"], ["master alone", ["master"], [], "master"], ["another branch that the flag names", ["trunk", "main"], ["--default-branch", "trunk"], "trunk"]] as const)("%s decides, and the output names it", (_, branches, flags, named) => {
+      const { root, commit, stubs } = local([...branches]), reviewer_settings = `local branch ${named}, because the repository has no remote named origin`;
+      expect(route(root, "review", [...flags])).toEqual({ code: 0, json: { role: "implementation_reviewer", route: "command", model: "gpt-settled", argv: stubs.argv("settled"), reviewer_settings } });
+      expect(review(root, commit, "implementation", [...flags])).toMatchObject({ code: 0, json: { status: "ready", model: "gpt-settled", reviewer_settings } });
+      expect(stubs.started()).toEqual(["settled"]);
+    });
+    test.each([["main beside master", ["main", "master"], [], undefined], ["neither", [], [], "main"], ["a flag that names only a tag", ["main"], ["--default-branch", "v1"], "v1"], ["a flag that is an expression", ["main"], ["--default-branch", "main~0"], undefined]] as const)("%s is pending", (_, branches, flags, tag) => {
+      const { root, commit, stubs } = local([...branches], tag);
+      for (const run of [route(root, "review", [...flags]), review(root, commit, "implementation", [...flags])]) {
+        expect([run.code, run.json]).toMatchObject([3, { status: "pending", role: "implementation_reviewer", reason: expect.stringContaining("--default-branch") }]);
+        expect(run.json.reviewer_settings).toBeUndefined();
+      }
+      expect(stubs.started()).toEqual([]);
+    });
   });
 });
 
