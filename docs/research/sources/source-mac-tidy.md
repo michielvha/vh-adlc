@@ -5,9 +5,7 @@ verdict: "better"
 received: "2027-01-02"
 urls:
   - https://github.com/Jaffar17/mac-tidy
-follow_ups:
-  - https://github.com/michielvha/vh-adlc/issues/527
-  - https://github.com/michielvha/vh-adlc/issues/150
+follow_ups: []
 ---
 
 A set of shell scripts by Jaffar Abbas for a Mac that runs several Claude Code sessions at once. It makes heavy builds and tests take turns, cleans up idle build daemons, containers and merged worktrees, and warns before memory runs out. MIT license, version 0.1.0 of 2027-01-01, read at `dd9bf3ad`. We read the README, the changelog, the settings, the queue script, the worktree script, the memory checks and the titles of its open issues. We did not read the report, the notifier or the container script, and did not run any of it.
@@ -24,4 +22,4 @@ The repository is four days old. Its changelog says that it was tested on one 16
 | Stop idle build daemons, containers and apps, and stop running builds in an emergency | No | vh-adlc removes only what its own runs or a project's manifest declare, and never stops work it does not own. This is a job for a tool for the whole machine. |
 | Use mac-tidy on the owner's Mac next to vh-adlc | No, for now | It manages memory. The recent stops came from disk space and CPU load. Its hook also changes the settings of every session. Look again when memory becomes the limit and the tool has been used on larger Macs. |
 
-Two proposals, both comments on open issues: the queue rules for issue 527, and the missing memory check for issue 150. They wait for the owner's answer.
+Two proposals were made, both as comments: the queue rules for issue 527, and the missing memory check for issue 150. On 2027-01-02 the owner took neither for now. Anything like this has to let more work run at the same time and must never slow it down, and it has to be compared first with the slots the owner already uses. mac-tidy was made to fit work into 16 GB; on a Mac with much more memory, a queue with few places could cost speed. The spec for issue 527 leaves the queue out. Look again when heavy runs at the same time really slow each other down.
