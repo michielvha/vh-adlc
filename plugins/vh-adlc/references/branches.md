@@ -7,6 +7,9 @@ setting does not: each merge removes its own PR branch and local copies right aw
 sweep removes what earlier merges left behind. All of this uses `scripts/branches/cli.ts`. The plugin
 root is two directories above a skill's own directory.
 
+A branch that belongs to a work item ends with that item, through `finish` as [items.md](items.md) describes, and not through the cleanups on
+this page. They keep its worktree, because it is locked with the item's purpose as the reason.
+
 ## Repository setting
 
 ```bash

@@ -262,7 +262,7 @@ test("working-tree EOL conversion never replaces the committed raw blob", () => 
 test("a missing promisor blob is incomplete and is never repaired by lazy fetch", () => {
   const { repo, commit } = fixture();
   const remote = temporary();
-  git(remote, "clone", "--bare", "--no-hardlinks", repo, "origin.git");
+  git(remote, "clone", "--bare", "--no-local", repo, "origin.git");
   git(repo, "config", "remote.origin.url", join(remote, "origin.git"));
   git(repo, "config", "remote.origin.promisor", "true");
   git(repo, "config", "extensions.partialClone", "origin");

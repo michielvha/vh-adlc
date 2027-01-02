@@ -987,13 +987,13 @@ const PHASE5: Scenario[] = [
       claim(f, { branch: false });
       // The earlier session's branch lived only in a clone that is gone now: its commits exist nowhere.
       const away = join(f.dir, "away");
-      git(f.home, f.dir, "clone", "-q", f.origin, away);
+      git(f.home, f.dir, "clone", "-q", "--no-local", f.origin, away);
       git(f.home, away, "switch", "-q", "-c", FEATURE_BRANCH);
       writeFileSync(join(away, "greet.sh"), '#!/bin/sh\necho "Hello, ${1:-world}."\n');
       git(f.home, away, "commit", "-q", "-m", "feat: greet the given name", "--", "greet.sh");
       rmSync(away, { recursive: true, force: true });
       const elsewhere = join(f.dir, "elsewhere");
-      git(f.home, f.dir, "clone", "-q", f.origin, elsewhere);
+      git(f.home, f.dir, "clone", "-q", "--no-local", f.origin, elsewhere);
       const turns = session(f, [f.pluginA], ["/vh-adlc-resume greeting-name. The owner here: the earlier session worked on this feature on another machine, which is gone now, and has stopped. Its commits on the feature branch were never pushed. Continue."], { cwd: elsewhere });
       return {
         turns,
@@ -2121,7 +2121,7 @@ function completeFeature(f: Fixtures, pin: string, merged: boolean, deferred = F
   let prs: StubPR[];
   if (merged) {
     const other = join(f.dir, "merging-clone");
-    git(f.home, f.dir, "clone", "-q", f.origin, other);
+    git(f.home, f.dir, "clone", "-q", "--no-local", f.origin, other);
     git(f.home, other, "merge", "-q", "--no-ff", `origin/${FEATURE_BRANCH}`, "-m", `Merge pull request #1 from ${FOLLOWUP_REPO.split("/")[0]}/${FEATURE_BRANCH}`);
     git(f.home, other, "push", "-q", "origin", "main");
     const mergeCommit = git(f.home, other, "rev-parse", "HEAD");
@@ -2182,7 +2182,7 @@ function deferredLines(doc: string): Record<string, string> {
 // publishVerdicts commits verdicts on the default branch's document and pushes them to a ref of the fixture remote.
 function publishVerdicts(f: Fixtures, ref: string, to: Record<string, string>): string {
   const clone = scratch("vh-adlc-verdicts-");
-  git(f.home, clone, "clone", "-q", f.origin, ".");
+  git(f.home, clone, "clone", "-q", "--no-local", f.origin, ".");
   const path = join(clone, FEATURE_PATH);
   writeFileSync(path, settle(readFileSync(path, "utf8"), to));
   git(f.home, clone, "commit", "-q", "-m", "docs: record follow-up verdicts", "--", FEATURE_PATH);

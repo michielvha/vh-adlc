@@ -27,7 +27,7 @@ Each runs in a separate context. None names a model; the host or the loop settin
 | --- | --- | --- | --- |
 | `vh-adlc-reviewer` | `vh-adlc-spec review`, `vh-adlc-review` | Read, search and shell; no edit or write | Reviews one feature document or its implementation at one exact commit and returns records in a fixed format. Starts its reply with `MODEL: <id>`. |
 | `vh-adlc-blog-editor` | `vh-adlc-blog` | Read and search only | Compares a draft with its sources and the author's voice, proposes the smallest repairs and separates factual or meaning problems. Never rewrites or publishes. |
-| `vh-adlc-seo` | `vh-adlc-seo` | Read, search, shell, web fetch, write to the run directory | Assesses a website from free sources and listed exports. Never calls a paid API or publishes. |
+| `vh-adlc-seo` | `vh-adlc-seo` | Read, search, shell, web search, web fetch, write to the run directory | Assesses a website from free sources and listed exports. Never calls a paid API or publishes. |
 
 Hosts that do not register a packaged agent can still run it: the operation dispatches a generic
 subagent that reads the same definition file. When neither works, the review stays pending.

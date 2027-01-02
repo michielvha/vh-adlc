@@ -9,6 +9,9 @@ uses the verified binary and knowledge. Clean calls `vh-adlc` from `PATH` withou
 its allow rule matches, and it skips `knowledge`, because `clean` and `env` read no conventions. The
 binary it runs is therefore not checked against the lock.
 
+`skills/vh-adlc-jobs/SKILL.md` also skips them for the list of jobs, which is labels on GitHub. When the user asks for
+the service on this host, it uses the binary from step 1 and still no `knowledge`.
+
 ## Link the work you refer to
 
 In updates, approval requests and handoffs, name the kind of artifact and link it the first time
@@ -62,12 +65,31 @@ temp directory and read its last line:
 bash "<plugin directory>/scripts/host/capacity.sh" "<checkout>" "${TMPDIR:-/tmp}"
 ```
 
-On `capacity: blocked`, start nothing new. Report each blocked line to the owner and wait for them to
-free space or load. Do not delete shared host data to make room, and do not retry on another path of
-the same filesystem. Run the check again before every later wave of fan-out, and as soon as a command
-stalls or fails with no space left on device. Count what you are about to add: several sessions that
-each check out the repository and build images need far more room than one. A btrfs host can report
-free space while its metadata is full, which the check catches and `df` alone does not.
+On `capacity: blocked`, start nothing new. Report each blocked line to the owner. Work goes on once they
+have freed space or load; a long wait follows [Keep a session to one job](#keep-a-session-to-one-job). Do
+not delete shared host data to make room, and do not retry on another path of the same filesystem. Run the
+check again before every later wave of fan-out, and as soon as a command stalls or fails with no space left
+on device. Count what you are about to add: several sessions that each check out the repository and build
+images need far more room than one. A btrfs host can report free space while its metadata is full, which the
+check catches and `df` alone does not.
+
+## Keep a session to one job
+
+Every model call sends the whole conversation again. So each call costs more the longer a session has run.
+
+1. Do one bounded job in a session: one operation on one work item, or one investigation, review or batch.
+   When the job is reported, the session's work is over; the next job starts in a fresh session that reads
+   the feature document, the ledger or the handoff note.
+2. Before a wait you know will last more than an hour, for an owner's answer, a merge, a release or a long
+   job, do not keep the session open for it: a standalone session reports where the work stands and ends,
+   and an orchestrated sub-session reports the wait to its orchestrator, which suspends it under its own
+   rules.
+3. While a job runs, wait for it in one call that returns when it finishes or when your next required check
+   is due, and ask commands for the part you need, the failing lines, a count or a summary, instead of
+   their whole output.
+
+None of this is a new authority: a fresh session passes the feature writer entry and the handoff rule like
+any other, and a job that is not finished is not handed over because of its size.
 
 ## 1. Get the binary
 
@@ -77,6 +99,8 @@ validated settings metadata, then cache-only knowledge for its normalized `knowl
 prerequisites stop audit work with an explicit setup handoff. Never invoke the online installer first.
 The metadata read is the narrow exception to knowledge-first order. Explicit setup may obtain the
 binary and complete pinned pages separately; other operations keep the ordinary procedure below.
+An SEO assessment starts offline too, in the order its skill gives: until that skill is read, run no
+installer, `knowledge` or `curl` command, not even for a page the repository's instructions link.
 
 The plugin directory is the one that holds `skills/`: two levels above the skill's own directory, which
 the host names when it loads the skill. Resolve a symlinked skill directory to its real location first.

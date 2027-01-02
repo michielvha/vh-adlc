@@ -23,6 +23,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } from "./settings";
 import { reviewBoundaryAvailable, runReviewRoute, unreadableRepository } from "./review-route";
 import { contextReport, loopContext, type LoopContext } from "./procedure";
@@ -34,6 +35,7 @@ import { mergeEligibility } from "./merge";
 import { diffPaths, rangePaths } from "./git-paths";
 import { reviewScope, type ReviewScope } from "./review-scope";
 import { execFileSync, execSync } from "node:child_process";
+import { readGit } from "../git-read";
 
 const PLUGIN = join(import.meta.dir, "..", "..");
 
@@ -241,6 +243,19 @@ export async function main(argv: string[]): Promise<number> {
       boundaryAvailable === undefined ? {} : { boundaryAvailable });
     if (route.route !== "command" || !route.argv) { console.log(JSON.stringify({ status: "host", ...route })); return 0; }
     const document = need(options, "document"), commit = need(options, "commit");
+    let recheck: { criteria: string[]; since: string } | undefined;
+    if (kind === "implementation" && options.recheck) {
+      const since = need(options, "since");
+      try {
+        recheck = {
+          criteria: options.recheck.split(",").map(id => id.trim()).filter(Boolean),
+          since: readGit(repo, "rev-parse", "--verify", "--end-of-options", `${since}^{commit}`).toString().trim(),
+        };
+      } catch {
+        console.log(JSON.stringify({ role: route.role, status: "pending", reason: `Git could not resolve the re-check base ${since} to a commit` }));
+        return 3;
+      }
+    }
     // The reviewer reads every routed page from the cache and may not be able to fetch one itself.
     const pages = cacheReviewPages({ repo, commit, revision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin") });
     if (pages.missing.length) {
@@ -250,12 +265,32 @@ export async function main(argv: string[]): Promise<number> {
     const prompt = reviewPrompt({ repository: kind === "spec" ? "the current directory, a read-only export of the commit" : "the current directory, a private clone of the reviewed commit",
       document, commit, kind, docsRevision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin"),
       ...(kind === "spec" ? { scope: reviewScope(repo, document, commit) } : {}),
-      ...(kind === "implementation" && options.recheck ? { recheck: { criteria: options.recheck.split(",").map(id => id.trim()).filter(Boolean), since: need(options, "since") } } : {}) }, loopContext(policy));
-    const outcome = await runReviewRoute({ repo, commit, kind, document, route: { model: route.model!, argv: route.argv, ...(route.model_attestation ? { model_attestation: route.model_attestation } : {}) }, prompt,
-      scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined,
-      convention: conventionText(need(options, "docs-revision")), pagesDir: docsCache(need(options, "docs-revision")) });
-    console.log(JSON.stringify({ role: route.role, ...outcome, ...(outcome.status === "ready" ? savedRecords(outcome.records) : {}) }));
-    return outcome.status === "ready" ? 0 : 3;
+      recheck }, loopContext(policy));
+    const cancellation = new AbortController();
+    const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+    const cancel = (signal: typeof signals[number]) => cancellation.abort(signal);
+    const stopped = () => ({ status: "pending" as const, reason: `the review was stopped by ${cancellation.signal.reason}` });
+    for (const signal of signals) process.on(signal, cancel);
+    try {
+      let outcome = await runReviewRoute({ repo, commit, since: recheck?.since, kind, document, route: { model: route.model!, argv: route.argv, ...(route.model_attestation ? { model_attestation: route.model_attestation } : {}) }, prompt,
+        scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined,
+        convention: conventionText(need(options, "docs-revision")), pagesDir: docsCache(need(options, "docs-revision")), signal: cancellation.signal })
+        .catch(async (error: unknown) => {
+          // A terminal can interrupt Git and the controller during a synchronous snapshot.
+          await setImmediate();
+          if (!cancellation.signal.aborted) throw error;
+          return stopped();
+        });
+      // Keep cancellation details the route already reported. Otherwise deliver queued signals before reporting or saving records.
+      if (outcome.status === "ready" || !cancellation.signal.aborted) {
+        await setImmediate();
+        if (cancellation.signal.aborted) outcome = stopped();
+      }
+      console.log(JSON.stringify({ role: route.role, ...outcome, ...(outcome.status === "ready" ? savedRecords(outcome.records) : {}) }));
+      return outcome.status === "ready" ? 0 : 3;
+    } finally {
+      for (const signal of signals) process.off(signal, cancel);
+    }
   }
   throw Error(`unknown command ${command ?? ""}; use route, context, rungs, ci, skip, delivery, isolation, claim, merge-eligibility, review or review-scope`);
 }

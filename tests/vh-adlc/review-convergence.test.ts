@@ -8,7 +8,8 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const repo = resolve(import.meta.dir, "../..");
-const setup = Bun.spawnSync(["bash", join(repo, "plugins/vh-adlc/scripts/ensure-vh-adlc.sh")], { stdout: "pipe", stderr: "pipe" });
+const cacheOnly = process.env.VH_ADLC_TEST_INPUTS ? ["--offline"] : [];
+const setup = Bun.spawnSync(["bash", join(repo, "plugins/vh-adlc/scripts/ensure-vh-adlc.sh"), ...cacheOnly], { stdout: "pipe", stderr: "pipe" });
 if (setup.exitCode !== 0) throw new Error("verified cached binary required for review convergence checks");
 const binary = setup.stdout.toString().trim();
 
@@ -23,7 +24,7 @@ function resolvedPage(page: string): string {
   const scratch = mkdtempSync(join(tmpdir(), "vh-convergence-"));
   try {
     Bun.spawnSync(["git", "-C", scratch, "init", "-q"], { stdout: "pipe", stderr: "pipe" });
-    const run = Bun.spawnSync([binary, "knowledge", "--repo", scratch, "--plugin-pin", CONVERGENCE_REVISION, "--page", page], { stdout: "pipe", stderr: "pipe" });
+    const run = Bun.spawnSync([binary, "knowledge", "--repo", scratch, "--plugin-pin", CONVERGENCE_REVISION, "--page", page, ...cacheOnly], { stdout: "pipe", stderr: "pipe" });
     const report = JSON.parse(run.stdout.toString());
     if (report.result !== "answered" || report.knowledge.revision !== CONVERGENCE_REVISION) throw new Error(`knowledge did not answer at ${CONVERGENCE_REVISION}: ${run.stdout.toString()}`);
     // The binary caches under ~/Library/Caches on macOS and the XDG cache directory elsewhere.

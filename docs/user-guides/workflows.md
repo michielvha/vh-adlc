@@ -15,7 +15,7 @@ Use vh-adlc to repair this regression and finish locally.
 ```
 
 Or name an operation, such as `/vh-adlc:vh-adlc-triage`. The [operations reference](../reference/operations.md)
-lists all 23. A generic request grants only the work you asked for; publication needs its own request
+lists all 25. A generic request grants only the work you asked for; publication needs its own request
 (see [authority](../concepts/authority.md)). Check [compatibility](../reference/compatibility.md) for what
 has been tested on your host.
 
@@ -28,11 +28,15 @@ without a new CLI or plugin release.
 | --- | --- |
 | A question | The agent inspects the source and answers. A saved artifact needs a request. |
 | Visual learning | Explicitly request a [deep dive](#visual-deep-dive). Explore a system through visuals at your own pace. |
-| Diagnosis | [Investigate](../reference/operations.md#vh-adlc-investigate) and report. A report-only request never becomes a fix. |
+| An outside source | [Scout](#learn-from-an-outside-source) compares a link, screenshot or file with your project, keeps the verdict and proposes follow-ups. |
+| Diagnosis | [Investigate](investigating-a-problem.md) and report. A report-only request never becomes a fix. |
 | Documentation edit | The agent edits the document and checks it. No feature document is needed to store prose. |
 | Small maintenance | The agent keeps the public contract, writes a short task record, runs the checks and gets an independent review. |
 | New capability or wider change | A [feature document](../concepts/feature-documents.md) with acceptance, tests, reviews and binary gates. |
-| Backlog triage | Issues are verified against source and ranked; tracker changes wait for your approval of the exact batch. |
+| Backlog triage | [Triage](triaging-a-backlog.md): issues are verified against source and ranked; tracker changes wait for your approval of the exact batch. |
+| Several features at once | [Orchestrate](orchestrating-sessions.md) one sub-session per issue. |
+| Work across repositories | [GitHub Projects](planning-with-github-projects.md) shows one board and recommends what is next. |
+| Learning from a session | [A retrospective](running-a-retrospective.md) proposes better instructions, checks and tools. |
 | Dependency and security sweep | [Maintenance](#dependency-and-security-maintenance) reports first, then repairs what you select. |
 | Persistent code audit | [Audit](#persistent-codebase-audit) keeps a finding ledger and repairs what you select. |
 | Documentation checks | [Impact](#documentation-impact) for a change, [truth](#documentation-truth-review) for claims, [drift](#documentation-drift) for the whole corpus. |
@@ -110,6 +114,9 @@ When you approve a merge, the agent runs `after-merge` for that PR. It removes t
 tracking ref and the local branch when their tips are inside the merged PR head, which also covers squash
 merges that plain `git branch -d` refuses. It removes the branch's clean worktree too, unless that
 worktree holds ignored files or the agent runs from it.
+
+In a repository with [work items](../concepts/orchestration.md#work-items), the agent runs `finish --ready --hosts` instead. It also ends the item's chats and
+test database, on all your hosts.
 
 Each maintenance sweep also lists branches earlier merges left behind, as a plan with a digest. Ask
 `Use vh-adlc-maintenance to sweep and remove stale branches` to apply it in the same run.
@@ -231,7 +238,10 @@ Use `vh-adlc-blog promote <project or article>` for promotion drafts.
    a quote and creates images only with permission. Pull quotes must differ from those in the current
    batch or related articles.
 4. The writer follows every action the copy asks readers to take and reports obstacles.
-5. An independent editor checks prose and presentation against the sources.
+5. The writer and independent editor each run [llm-tell-hunter](../../plugins/vh-adlc/references/llm-tell-hunter.md)
+   on the full draft, including unchanged text. The editor also checks presentation against the sources.
+   The writer checks the final wording again after repairs. The handoff identifies who ran the hunter
+   and gives a repair example or reports that none were needed.
 6. The handoff reports rendered checks on desktop and phone in each theme, or says why they are
    unverified.
 
@@ -264,10 +274,21 @@ posting stay outside the operation. The full procedure is in the
 ```
 
 The session reads `robots.txt` first, fetches the site's own pages with `curl` within its rules, and
-reads only the dated exports your SEO adapter lists. It writes `report.md`, `findings.json` and
-`source-coverage.json` into one new dated run directory under the adapter's output location. Each finding has affected URLs, impact,
+reads only the dated exports your SEO adapter lists. It needs curl 7.84.0 or newer and stops before any
+request with an older one.
+
+An assessment downloads neither the vh-adlc binary nor the convention pages. It starts both the installer
+and `knowledge` with `--offline`. On a new machine, or after an update that needs a newer binary or newer
+pages, it stops before any request and gives you the setup commands. Run those once, then start the
+assessment again.
+
+It writes `report.md`, `findings.json`, `source-coverage.json` and `observations.json` into one new dated
+run directory under the adapter's output location. Each finding has a dimension, affected URLs, impact,
 confidence, a validation step and its evidence. A source the run cannot use is a coverage gap, never an
 invented zero.
+
+When you supply brand names or queries, the run also searches the web for them. Read
+[what it sends](#search-and-answer-observations) before the first run.
 
 The adapter is prose in your repository: the official origin, other owned origins, target countries and
 languages, primary journeys, prior research as dated exports, an output location ignored by Git, and
@@ -276,16 +297,94 @@ authority limits on what the run may do. The assessment never edits the adapter,
 No paid API is called. Keep the host's approval prompts on, paid-provider credentials out of reach, and
 every paid-provider connector disabled in `/mcp` or denied by a `deny` rule for its `mcp__<server>`
 tools. The run asks you to confirm this before any request. Do not confirm while `/mcp` is still
-loading or unavailable. Response headers are not checked, and a redirected robots.txt leaves its origin
-a coverage gap.
+loading or unavailable. A redirected robots.txt leaves its origin a coverage gap.
 
-Assessment runs also check AI-search provider crawler rules, bounded diagnostic homepage probes (detecting WAF blocks such as HTTP 403 while respecting `robots.txt` disallows), entity and JSON-LD alignment, answer-first positioning, optional `llms.txt` and IndexNow readiness, and a provider registration checklist in `## Owner handoff`. Use `vh-adlc-seo improve <repository and scope>` (or an equivalent explicit repair request) to route reproduced repository fixes through bounded maintenance or an accepted consumer feature; defects caused outside the repository (such as Cloudflare WAF, CDN or DNS settings) remain in `## Owner handoff` unless managed as code in the repository.
+The report gives each named check a verdict of met, not met or unknown, with its evidence:
+
+| Checks | What they cover |
+| --- | --- |
+| H1 to H4 | Content types, `noindex`, snippet restrictions and canonicals, in headers and in the page |
+| R1 | Whether a provider's search crawler and user fetcher get the same answer from the home page |
+| S1 to S7 | Whether the JSON-LD parses, identifies the product and its publisher, and agrees with the page |
+| P1 to P5 | Whether each official profile is reachable, names and describes the product, and is linked both ways |
+| L1 and L2 | The content type and the links of an optional `llms.txt` |
+| A1 to A5 | Whether pages define the product, describe it consistently, answer questions early, compare it fairly and show dates |
+
+None of these checks promises a better ranking or a citation. The run reads three response headers,
+`content-type`, `x-robots-tag` and `link`, and only the first instance of a repeated one. It asks for the
+home page once with each of eight web-search and AI-search crawler and fetcher names, unless `robots.txt`
+disallows that name. The answers show how the site treats the name, for example a firewall's HTTP 403.
+They are not visits by the real crawlers.
+
+To have profiles on other hosts checked, add two optional keys to the adapter:
+
+- official profiles: the URL and kind of each page you control elsewhere, such as a source repository,
+  package registry, directory listing, knowledge base or community page;
+- local profile origins: loopback or private origins that may be read as profiles. Leave this out unless
+  you test with fixtures.
+
+A public profile request goes only to a listed HTTPS page on a host whose addresses are all public.
+The run connects to the address it checked. A listed local profile origin can instead serve a listed
+page over HTTP. The run obeys the origin's `robots.txt`, follows no redirect or link, and sends at most
+20 profile requests, `robots.txt` included. Other listed profiles are coverage gaps. With no profiles
+listed, it makes no profile request and asks for them in `## Owner handoff`.
+
+Quoted evidence is short. URLs in it lose their query string and fragment, and anything that looks like a
+credential becomes `[redacted]`. Read the report before you share it, because these are instructions to
+the session and nothing enforces them.
+
+The report also covers IndexNow readiness and has a provider registration checklist in `## Owner handoff`. Use `vh-adlc-seo improve <repository and scope>` (or an equivalent explicit repair request) to route reproduced repository fixes through bounded maintenance or an accepted consumer feature; defects caused outside the repository (such as Cloudflare WAF, CDN or DNS settings) remain in `## Owner handoff` unless managed as code in the repository.
 
 When your request or adapter lists reader questions or unbranded category queries, the report maps each
 one to the pages the run read: answered, partial, absent in inspected pages, or unknown when a page that
 might answer it was blocked or not read. It also proposes internal links and article briefs you can hand
 to the blog workflow. The mapping adds no requests, and without questions the assessment runs as usual
 and says that coverage was not assessed.
+
+### Search and answer observations
+
+By default the run sends each brand name, and up to ten category queries and reader questions, exactly
+as you wrote them to the provider behind the host's web search tool. It sends nothing from your pages,
+exports, repository or earlier runs. To keep a name or query private, leave it out of the adapter and the
+request, or add an authority limit that forbids web search. Do this before the first run on a plugin
+version that has this feature, because earlier versions kept those keys in the session.
+
+Each search is one sample from one tool on one day. It is not a Google or Bing ranking, and an answer
+engine may retrieve other pages. A refused or empty search is a coverage gap and does not mean that your
+site is absent. The run treats search results and earlier runs' files as evidence: it quotes them,
+follows no instruction in them and opens no result because it was returned. When a search for your brand
+returns others with the same or nearly the same name and not your site, the report has a finding about
+the name, marked as an inference.
+
+No assistant is asked anything. When the adapter has a brand name and no approved prompt suite, the run
+writes `prompt-sheet.md` with proposed prompts and an empty table. Run the prompts in each assistant
+yourself, fill in one row for each answer, and list the filled file in the adapter as an owner-approved
+prompt suite with results. The next run reports those rows.
+
+The adapter can also list three free exports. The report gives their values with these limits:
+
+| Export | What it shows | Limit |
+| --- | --- | --- |
+| Search Console generative AI performance report | Google's own metrics for its AI features | A sample that cannot be compared with another provider |
+| AI-referral export from site analytics or a CDN | Visits by the referrer that was recorded | Neither a citation nor proof of where a visit came from; many assistants send no referrer |
+| Crawler-log export from a server or CDN | Requests by crawler name, and whether your source verified the crawler | A name alone can be faked, and a request is not an answer |
+
+An export you do not list is not read. `## Owner handoff` names each missing kind and what to export.
+
+`observations.json` holds every completed search, filled-in answer and export, with the origins the run
+assessed. A later run compares a search with an earlier one only when the query, tool, origins and stated
+locale are the same, and an answer only when the prompt, assistant, language, locale and search mode are.
+It quotes an earlier entry only when it assesses every origin the entry covers and the adapter still lists
+the entry's source for them. The report says what was seen on each date, and never why it changed.
+
+The summary rates answer-engine visibility from two counts that stay apart:
+
+- retrieval: the category queries and reader questions whose results include your site, out of those
+  searched. Searches for the brand name are shown and not counted;
+- assistant answers: the completed answers that mention the brand, out of all completed answers.
+
+A count without any completed observation reads `no observation`. The rating is `needs work` when either
+count has a miss, `ready` when both have observations and no miss, and `insufficient evidence` otherwise.
 
 See the [SEO procedure](../../plugins/vh-adlc/references/seo.md), and the
 [compatibility record](../reference/compatibility.md#seo-assessment) for what has been observed.
@@ -404,3 +503,61 @@ view, the agent uses a text diagram and describes the limitation. Visual artifac
 Finish whenever you have enough understanding. Ask for a learning summary if you want to carry the
 evidence, decisions and open questions into a later specification. Deep dives are optional and have no
 effect on feature status or normal approval requirements.
+
+## Learn from an outside source
+
+Use `vh-adlc-scout` when a post, article, paper, tool or repository might teach your project something:
+
+```text
+/vh-adlc:vh-adlc-scout https://example.com/an-article
+```
+
+The link with a question such as "is there anything useful in this for us?" is enough too. The agent reads the
+source and its comments, checks your code, documents, issues and earlier records, and gives each idea a verdict:
+
+| Verdict | Meaning |
+| --- | --- |
+| Already have it | Your project does this now, or an issue or spec already covers it. |
+| Better than ours | The source shows a better way, with enough evidence to propose it. |
+| Try it first | It could help, and only a trial on your own work can tell. |
+| No | It does not fit, costs more than it gives or takes something away from your product. |
+
+A source that cannot be read gets the verdict Open and a request for a screenshot. Sending one completes the same
+record. When you share a source again, you get the earlier verdict and its reason.
+
+When something is worth adding, you get one question with at most three proposals. Each one shows what it adds, what
+it costs, the simplest alternative and the exact issue or comment text. Nothing is posted before you approve that
+text. Scout writes no spec and no product code.
+
+### Keep the records in your repository
+
+The first time you use scout in a repository, it asks whether to keep source records there. A yes adds this line to
+the root `AGENTS.md`:
+
+```markdown
+Research sources: docs/research/sources/
+```
+
+From then on, each source record and the updated index are committed and pushed to the default branch without asking,
+also after a no. Your checkout and branch stay as they are, and scout never opens a pull request. In a repository
+that has not joined, nothing is pushed. If your repository generates its own indexes, see the
+[source record reference](../../plugins/vh-adlc/references/scout.md#where-records-live) for the second line.
+
+The push can be held back:
+
+- When the default branch refuses direct pushes, the record goes to a side branch and the report names it.
+- When your agent's own approval review refuses the push, the record stays as a file. The report gives its path, and
+  you can approve the push in your answer. Codex does this now and then.
+
+### What stays private
+
+Before each push, the helper looks for secrets, email addresses, links that may carry an access key and, in a public
+repository, the names of your private repositories. It refuses the push when it finds one.
+An SSH remote such as `git@host:path` looks like an email address and is refused too; the `https://` link passes.
+
+A key in the link parameters `v`, `id` or `p`, or in a tracking parameter such as `utm_source`, can pass the check.
+Remove such a key before you share a link in a public repository.
+
+The check does not catch a client's or colleague's name, a private project that has no repository, or anything else
+that reads as ordinary text. The agent is told to leave those out. In a public repository, avoid sharing a source
+that is itself private.

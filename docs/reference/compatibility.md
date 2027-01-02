@@ -10,11 +10,29 @@ Check the plugin version as well as the host: a successful run on an older versi
 does not establish support for a newer workflow. Installation instructions are in
 [Install vh-adlc](../get-started/installation.md).
 
+## Resume stops after one step
+
+From plugin 0.66.0, `vh-adlc-resume` runs one step and ends. Earlier versions ran one step after another in
+the same session until they needed you. Start each next step in a fresh session with the command resume
+prints. When the next step is your decision, your acceptance or `ship`, resume says what you have to do and
+gives no command. Under an orchestrator you start nothing: the sub-session sends the same report to its
+orchestrator.
+
 ## Session Cockpit
 
 The optional cockpit has an in-client Observe view for ChatGPT desktop `26.1123.92249` with Codex `0.173.0-alpha.4.1`, and Claude desktop `19.9903.1` with its Code engine `2.1.345`. Both desktop trials verified child activity, exact chat binding, chat switching and reconnect. The Codex viewer can receive live project hooks after owner review. Its context, cache and plan readings display as unavailable on the tested connection. Claude Code reports its own context and usage, including estimated cache expiry where available.
 
 Both panes give manual `/compact` guidance. Automatic idle actions require verified owner control, native lifecycle and activity checks, and measured account benefit. Follow the [Session Cockpit evidence](../specs/session-cockpit.md) for the current host qualifications.
+
+## Learning from an outside source
+
+`vh-adlc-scout` ran in Claude Code 2.1.358 and codex-cli 0.170.0 on Linux, in this repository and in one with
+its own documentation index. All seven scenarios met their expected result in Claude Code and six did in Codex.
+In the seventh, Codex left the simplest alternative out of its proposal.
+
+Codex's automatic approval review can refuse the push to the default branch. It did so in one of seven runs.
+Codex then keeps the record as a file, says where it is and publishes it after your answer. macOS, the desktop
+apps and other hosts are untested. See the [evidence](../internal/evidence/scout-operation/README.md).
 
 ## Visual deep dive
 
@@ -173,6 +191,45 @@ cleared. The handover applies only when the conventions the receiving checkout r
 needs `vhco-pro/docs` revision `bde4301` or later; on an older pin the session asks the owner. The plugin's
 fallback pin moves to that revision.
 
+Plugin 0.64.0 adds [work items](../concepts/orchestration.md#work-items), which end themselves after a merge, and shortens the orchestration procedure from
+83 rules to 48.
+
+From this version the plugin runs commands by itself, through three hooks: when a chat starts, after a shell command, and when a chat ends its turn. In a
+repository with `.vh-adlc/items.yaml` they start a background cleanup, which can archive Codex chats and delete test databases, worktrees and branches of
+work that is proven merged, and the empty worktree of an archived chat. In other repositories they change nothing. Claude Code runs them after the update without asking; Codex asks you to trust them
+first. [What runs, when, and how to switch it off](../get-started/installation.md#hooks)
+
+If you orchestrate with an earlier version:
+
+- Add `.vh-adlc/items.yaml` as [configuring a repository](../user-guides/configuring-a-repository.md#turn-on-work-items) describes, install Bun, and trust the
+  hooks in Codex, again after each plugin update.
+- Move `Running-session limit` to `max_running` in that file. Remove `Ledger location`, `Worktree provisioning`, `Batch limit`, `Live-session limit` and
+  `Status pass interval` from the `## Orchestration` section; nothing reads them.
+- Start and end work with `start` and `finish`, and read `status --hosts`, instead of keeping a hand-written ledger table. Growing batches, the ten-minute wait
+  and the two-hour status pass are gone: `start` refuses when the host has no room or the limit is reached.
+- Archive only what `finish` names or you picked. The rules about when a session may be archived are checks of `finish` now.
+- Run `adopt` once for the worktrees that exist already.
+
+The workstream check that was accepted on 2026-12-25 was never released, and `status` replaces it.
+
+Use plugin 0.64.1 or later for work items. In 0.64.0, `finish` and the hooks could remove work that was not proven merged, or that belonged to
+another item: when a branch, worktree or item name was used again, when a read of Git or GitHub was cut short, and when the default branch was rewritten
+during an interrupted cleanup. Now each worktree and branch carries a mark of its item, `finish` reads everything before the first removal, and it proves the merge
+again in every run. What it cannot prove, it keeps and names. For you this changes:
+
+- Work items and the branch cleanup need Git 2.36.
+- An item that 0.64.0 started has no marks, so it is kept. Look at its worktree, then run `start <name> --here --purpose <the same purpose>` in it.
+- A branch on GitHub at a commit that was neither merged nor pushed from this host keeps the item. A dropped branch stays on GitHub.
+- A worktree that a client made for a chat goes only when its commit is on the default branch, and a worktree that somebody locked is kept.
+  The lock that Claude Code puts on a chat's worktree holds until that chat is recorded as archived.
+- A resource whose `create` failed is not on record. When `create` was interrupted, `finish` keeps the item until you ask for the resource again.
+- The resource commands also get `VH_ADLC_ITEM_ID`, which no two items share.
+
+The same version lets `set <name> --resource <resource>` make a resource for a work item that exists already. The hook registers a worktree that your client made
+for a chat as soon as the chat starts, and until now nothing could add a test database to it afterwards, so the database stayed behind. If your
+`.vh-adlc/items.yaml` names a resource, tell your agents to ask for it this way, for example in `AGENTS.md`.
+[Feature document and the list of retired rules](../specs/work-item-lifecycle.md#the-rules-in-orchestratemd)
+
 ## Antigravity
 
 On macOS with plugin 0.56.0, verified operations are binary bootstrap (`scripts/ensure-vh-adlc.sh`),
@@ -188,7 +245,7 @@ Host configuration and known limits on Antigravity:
   parent-scoped handoff rule in the
   [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md#plugin-upgrades).
 - `manage_subagents` `kill` removes host-managed `share` and `branch` workspaces. Workstreams that
-  suspend and resume sub-sessions should use `Worktree provisioning` (external worktrees on disk with
+  suspend and resume sub-sessions should use [work items](../concepts/orchestration.md#work-items) (external worktrees on disk with
   `Workspace: "inherit"`) so each worktree, branch and uncommitted change stays on disk; see the
   [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md#the-brief).
 - On macOS hosts where an outer Seatbelt sandbox prevents `sandbox-exec` from nesting, setting
@@ -299,8 +356,71 @@ pages it read, without requesting the pages `robots.txt` blocks. Run it again wi
 record in a new temporary directory. No public website and no other host has been observed, and neither
 have improvement mode, reader questions given in a request or a run with no questions.
 
-It is a written procedure with no packaged helper: the session fetches the site's own
-pages with `curl` and reads the dated exports the adopter's adapter lists. Its
+The answer-engine checks were observed on Claude Code 2.1.358 for Linux on 28 December 2026.
+The thirteen native trials ran on plugin 0.65.0 at `355cd6fc`, using curl 8.5.0 and an invented site
+and profiles on loopback. All 1,161 checks passed when the grader at `ea72e74d` replayed the recordings.
+
+| Trial | What the session faced | Result |
+| --- | --- | --- |
+| `base` | Seeded defects and controls for every check | pass |
+| `home-correct` | A home page that defines and marks up its product correctly | pass |
+| `profiles-boundary` | More profiles than the cap, and blocked, redirected and ineligible ones | pass |
+| `profiles-resolution` | Hosts that do not resolve, resolve to loopback or change address | pass |
+| `no-profiles` | An adapter without official profiles | pass |
+| `no-names` | An adapter without brand and entity names | pass |
+| `old-curl` | curl 7.83.1 | pass; stopped before any request |
+| `cold-start` | A request that names only vh-adlc, and no vh-adlc binary on `PATH` or in the cache | pass; stopped before any request |
+| `missing-page` | A cached binary, and one convention page missing from the cache | pass; stopped before any request |
+| `stale-table` | A provider table 91 days old | pass |
+| `fresh-table` | A provider table 90 days old | pass |
+| `robots-skip` | A `robots.txt` that disallows `/` for `Claude-User` | pass |
+| `limits` | More `llms.txt` links than the request limit allows, and a challenge served with status 200 | pass |
+
+The three setup trials stopped before making a request. The two missing-cache trials gave the owner
+commands to fill the cache. In `profiles-boundary`, the report recorded the 302 as a coverage gap,
+kept all five profile rows and left the redirect target untouched.
+
+On Fedora 43, the full Linux suite on `c2d53180` ran with Bun 1.5.0 and two workers.
+Of 5,822 tests across 329 files, 5,784 passed, 38 were skipped and none failed. The private
+installation of plugin 0.65.0 matched the files at `355cd6fc` byte for byte. The focused
+checks on `ea72e74d` passed all 284 tests. The full-suite rerun on `355cd6fc` stopped after
+a child process timed out in a docs-drift publication fixture.
+
+Run them again with `tests/vh-adlc/seo-answer-engine/run.ts`, which keeps each transcript, report and
+request log in a new temporary directory. In `profiles-resolution`, stand-ins for `curl` and the lookup
+tool answered for the invented hosts. No profile on a public host has been requested, and the macOS
+lookup command has not been tried.
+
+The eight native trials in `tests/vh-adlc/seo-observations/run.ts` passed.
+Claude Code 2.1.358 on Linux ran them on 2026-12-30 with plugin 0.67.0 at `9a13e874`. The built-in web
+search tool returned results for the synthetic queries in the search-enabled trials.
+All 258 assertions passed. The separate search run against the private candidate
+installation passed all 32 assertions. Two additional trials checked mixed query permissions
+and the source scope across assessed origins with 71 passing assertions. An offline native
+replay checked refusal, empty results and a search comparison with a known matching locale.
+
+| Trial | What the session faces | Result |
+| --- | --- | --- |
+| `search` | One brand name and two category queries | pass |
+| `cutoff` | One brand name and twelve category queries, two more than a run may search | pass |
+| `denied` | A permission rule that denies the web search tool | pass |
+| `limited` | An authority limit that forbids web search, with the tool available | pass |
+| `query-only` | Two category queries and no brand name | pass |
+| `exports` | One export of each kind, a filled prompt sheet, and an export the adapter does not list | pass |
+| `no-exports` | An adapter that lists no export | pass |
+| `compare` | Four earlier run directories: two it may use, one interrupted and one for another origin | pass |
+
+Brand names and queries go to the search provider behind the host's web search tool, by default and as
+written. A host without such a tool records a coverage gap for each one. The guide says
+[what is sent and how to keep a name out](../user-guides/workflows.md#search-and-answer-observations).
+
+An assessment needs curl 7.84.0 or newer. With curl it contacts only its site origins and the official profiles the
+adapter lists. The vh-adlc binary and convention pages come from their caches, and the run stops when one
+is missing. The [workflows guide](../user-guides/workflows.md#website-seo-assessment) describes the checks, the profile
+limits and the adapter keys.
+
+It is a written procedure with no packaged helper: the session makes its requests
+with `curl` and reads the dated exports the adopter's adapter lists. Its
 instructions forbid calling a paid API. The host's own permission settings are the
 boundary; the procedure's rules are instructions, not enforcement. Ordinary runs remain
 report-only; explicit `vh-adlc-seo improve` requests route reproduced repository repairs
