@@ -1,7 +1,7 @@
 ---
 status: in-progress
 branch: feat/reviewer-settings-source
-status_description: "Accepted by the owner on 2027-01-02 at 272d3026 after advisory review R-1. Being built. Spec and code stay on a local branch until the owner asks to ship."
+status_description: "Accepted by the owner on 2027-01-02 at 272d3026 after advisory review R-1. All tasks are built; waits for the implementation review. Spec and code stay on a local branch until the owner asks to ship."
 issue: null
 goal: "The default branch decides who reviews a commit, and a command-route review confirms that the owning repository's Git configuration and hooks did not change while it ran."
 covers:
@@ -55,7 +55,7 @@ for word, and the lines that change in the maintenance reviewer spec. Accepting 
 the two complete specs. The maintenance reviewer spec gets its own acceptance.
 
 No question is open. The one advisory review returned eleven findings, all handled in this text.
-Nothing here is built as written: an earlier version on a local branch differs in several points and has had no review.
+You accepted this text on 2027-01-02. It is built on a local branch, and the implementation review is still to come.
 
 ### Background
 
