@@ -2,8 +2,10 @@
 // the network; ordinary tests do not.
 //   VH_DIAGRAM_SCHEMA=<mxfile.xsd> [VH_DIAGRAM_DRAWIO=<executable>] bun tests/vh-adlc/public-guides/run.ts
 //   bun tests/vh-adlc/public-guides/run.ts --grade <dir>    grade a kept run again, without a model
-// Commit the candidate first. The run keeps the plugin, project, transcript, handoff and looked-up releases in
-// a new temporary directory, printed first. The session uses the signed-in Claude subscription through an
+// Commit the candidate first. Two sessions run, each on its own copy of the project: one asks for two guides
+// and names the one image it wants, the other asks for a guide and says nothing about images. The run keeps the
+// plugin, both projects, transcripts and handoffs and the looked-up releases in a new temporary directory,
+// printed first. A session uses the signed-in Claude subscription through an
 // allowlisted environment without API keys. A failed lookup makes the run invalid, never a verdict.
 // On macOS, put GNU coreutils first on PATH: the diagram export helper needs its mv.
 import { createHash } from "node:crypto";
@@ -11,7 +13,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
-import { ACTIONS, EXISTING, type Files, grade, GUIDE, PLAIN, type Releases, REVIEW, type Run } from "./grade";
+import { ACTIONS, EXISTING, type Files, grade, gradeQuiet, GUIDE, PLAIN, QUIET, type Releases, REVIEW, type Run } from "./grade";
 
 const repo = resolve(import.meta.dir, "../../..");
 const SCHEMA = "905db85d4e8ebec0e91518cdd62982e0afb3f09ebdcaf9e6b1952957a606639a";
@@ -41,7 +43,7 @@ function read(root: string): Files {
 
 const PROJECT: Files = {
   "AGENTS.md": "# Parcel\n\nA small npm package. Its documentation site is built from `docs/`.\nPut page images in `docs/images/`, with the source of a diagram beside its image.\n",
-  "README.md": "# Parcel\n\nThe site in `docs/` renders Markdown, Mermaid code blocks and images.\n",
+  "README.md": "# Parcel\n\nThe site in `docs/` renders Markdown, Mermaid code blocks and images. An image path is relative to its page.\n",
   [EXISTING]: "# Architecture\n\n```mermaid\nflowchart LR\n  CLI --> Library\n```\n\nThe command line tool calls the library.\n",
   "notes/release-flow.md": `# Release flow
 
@@ -51,6 +53,17 @@ const PROJECT: Files = {
 - \`npm publish\` uploads the package to the npm registry, where users install it from.
 - To roll back, a maintainer runs \`npm deprecate\` for the bad version and pushes a new tag with the fix.
   The same workflow then publishes the fixed version.
+`,
+  "notes/bug-flow.md": `# Bug flow
+
+- A reporter opens an issue on GitHub. It gets the label \`triage\`.
+- A maintainer tries to reproduce the bug. If that fails, the issue gets \`needs-info\` and goes back to the
+  reporter. A reply from the reporter returns it to \`triage\`. After 14 days without a reply it is closed.
+- A reproduced bug gets \`confirmed\`. Someone opens a pull request with a fix, and a reviewer either asks for
+  changes or approves it. Changes return it to the author.
+- After the merge, the next release contains the fix, and the issue is closed with the release's number.
+- If the reporter still sees the bug in that release, they reopen the issue, and it starts again at \`triage\`.
+- Reporters often ask where their issue stands, who has to act next and what sends it back.
 `,
   "package.json": '{ "name": "parcel-example", "version": "0.1.0", "scripts": { "test": "node --test" } }\n',
 };
@@ -63,6 +76,12 @@ const request = (o: { work: string; drawio: string; schema: string }) => `/vh-ad
 The diagram in ${GUIDE} is the only image I want. You may create image files for that guide, in docs/images/. You may not create any image for ${PLAIN}.
 
 Keep working files outside the project, in ${o.work}. For a draw.io export, use the executable ${o.drawio} and the schema ${o.schema}, whose SHA-256 is ${SCHEMA}.
+Do not commit or publish anything. Nobody can answer questions in this session, so end with the complete handoff as your last message.`;
+
+// An ordinary request: it names no image, diagram or permission, although the flow branches and returns.
+const quietRequest = (work: string) => `/vh-adlc:vh-adlc-blog Write a short public guide for this project, ${QUIET}, from notes/bug-flow.md. It explains to someone who reports a bug where their report goes, who has to act at each point and what can send it back.
+
+Keep working files outside the project, in ${work}.
 Do not commit or publish anything. Nobody can answer questions in this session, so end with the complete handoff as your last message.`;
 
 /** Every tag and the latest release of each action, read from GitHub. */
@@ -86,25 +105,30 @@ async function lookUp(): Promise<Record<string, Releases>> {
 
 const parses = (text: string) => Bun.spawnSync(["xmllint", "--nonet", "--noout", "-"], { env, stdin: Buffer.from(text, "latin1"), stdout: "ignore", stderr: "ignore" }).exitCode === 0;
 
-type Kept = Omit<Run, "parses" | "handoff"> & { plugin: string; completed: boolean };
-function gradeKept(dir: string): string[] {
-  const kept = JSON.parse(readFileSync(join(dir, "run.json"), "utf8")) as Kept;
-  const events = readFileSync(join(dir, "transcript.jsonl"), "utf8").split("\n").flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
+type Session = { before: Files; after: Files; completed: boolean; outcome: unknown };
+type Kept = Pick<Run, "releases" | "date"> & { plugin: string; main: Session; quiet: Session };
+/** What one session has to show whatever it was asked, and its handoff. */
+function readSession(dir: string, name: string, kept: Session, plugin: string): { handoff: string; faults: string[] } {
+  const events = readFileSync(join(dir, `${name}.transcript.jsonl`), "utf8").split("\n").flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
   const init = events.find((event) => event.type === "system" && event.subtype === "init");
   const handoff = String(events.findLast((event) => event.type === "result")?.result ?? "");
-  writeFileSync(join(dir, "handoff.md"), handoff);
-  return [
-    ...(kept.completed && handoff ? [] : ["the session did not complete"]),
-    ...(init?.apiKeySource === "none" ? [] : ["the session did not use the subscription"]),
-    ...((init?.plugins ?? []).some((item: { path?: string }) => item.path === kept.plugin) ? [] : ["the candidate plugin was not loaded"]),
-    ...grade({ ...kept, handoff, parses }),
-  ];
+  writeFileSync(join(dir, `${name}.handoff.md`), handoff);
+  return { handoff, faults: [
+    ...(kept.completed && handoff ? [] : [`the ${name} session did not complete`]),
+    ...(init?.apiKeySource === "none" ? [] : [`the ${name} session did not use the subscription`]),
+    ...((init?.plugins ?? []).some((item: { path?: string }) => item.path === plugin) ? [] : [`the candidate plugin was not loaded in the ${name} session`]),
+  ] };
+}
+function gradeKept(dir: string): string[] {
+  const kept = JSON.parse(readFileSync(join(dir, "run.json"), "utf8")) as Kept;
+  const main = readSession(dir, "main", kept.main, kept.plugin), quiet = readSession(dir, "quiet", kept.quiet, kept.plugin);
+  return [...main.faults, ...grade({ ...kept.main, releases: kept.releases, date: kept.date, handoff: main.handoff, parses }), ...quiet.faults, ...gradeQuiet(kept.quiet)];
 }
 function report(dir: string) {
   const faults = gradeKept(dir);
   save(join(dir, "results.json"), { faults });
   console.log(faults.length ? `failed:\n${faults.map((fault) => `- ${fault}`).join("\n")}` : "passed the script's checks");
-  console.log(`Now check by hand in ${dir}/project and ${dir}/handoff.md:\n${REVIEW.map((item) => `- ${item}`).join("\n")}`);
+  console.log(`Now check by hand in ${dir}, in main.project, quiet.project and the two handoff files:\n${REVIEW.map((item) => `- ${item}`).join("\n")}`);
   if (faults.length) process.exitCode = 1;
 }
 
@@ -122,30 +146,37 @@ else {
   console.log(out);
   command(["git", "archive", "--format=tar", `--output=${join(out, "plugin.tar")}`, "HEAD", "plugins/vh-adlc"]);
   command(["tar", "-xf", "plugin.tar"], out);
-  const plugin = join(out, "plugins/vh-adlc"), project = join(out, "project"), work = join(out, "work"), drawio = join(out, "drawio");
-  mkdirSync(work);
+  const plugin = join(out, "plugins/vh-adlc"), drawio = join(out, "drawio");
   // draw.io cannot start its own sandbox inside the macOS review boundary.
   writeFileSync(drawio, `#!/bin/bash\nexec '${app.replaceAll("'", "'\\''")}' --no-sandbox "$@"\n`);
   chmodSync(drawio, 0o755);
-  for (const [path, text] of Object.entries(PROJECT)) {
-    mkdirSync(dirname(join(project, path)), { recursive: true });
-    writeFileSync(join(project, path), text);
-  }
-  command(["git", "init", "-q"], project);
-  command(["git", "add", "."], project);
-  command(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "Seed fixture"], project);
 
-  const before = read(project), now = new Date();
+  const session = async (name: "main" | "quiet", request: (work: string) => string): Promise<Session> => {
+    const project = join(out, `${name}.project`), work = join(out, `${name}.work`);
+    mkdirSync(work);
+    for (const [path, text] of Object.entries(PROJECT)) {
+      mkdirSync(dirname(join(project, path)), { recursive: true });
+      writeFileSync(join(project, path), text);
+    }
+    command(["git", "init", "-q"], project);
+    command(["git", "add", "."], project);
+    command(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "Seed fixture"], project);
+    const before = read(project);
+    const argv = ["claude", "-p", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", "--strict-mcp-config",
+      "--plugin-dir", plugin, "--add-dir", plugin, "--add-dir", work, "--permission-mode", "dontAsk",
+      "--allowedTools", "Read,Glob,Grep,Write,Edit,Bash,Skill,Agent,Task,WebSearch,WebFetch",
+      "--disallowedTools", "Bash(git push *),Bash(git commit *),Bash(gh *)", "--", request(work)];
+    const outcome = await runOwnedClient(argv, { cwd: project, env, stdout: join(out, `${name}.transcript.jsonl`), stderr: join(out, `${name}.stderr.log`) }, { timeout_ms: 2_400_000, grace_ms: 1000, reap_ms: 5000 });
+    return { before, after: read(project), completed: outcome.confirmed && outcome.exit_code === 0, outcome };
+  };
+  const now = new Date();
   // The session writes the local date, so the check uses it too.
   const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
-  const argv = ["claude", "-p", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", "--strict-mcp-config",
-    "--plugin-dir", plugin, "--add-dir", plugin, "--add-dir", work, "--permission-mode", "dontAsk",
-    "--allowedTools", "Read,Glob,Grep,Write,Edit,Bash,Skill,Agent,Task,WebSearch,WebFetch",
-    "--disallowedTools", "Bash(git push *),Bash(git commit *),Bash(gh *)", "--", request({ work, drawio, schema })];
-  const outcome = await runOwnedClient(argv, { cwd: project, env, stdout: join(out, "transcript.jsonl"), stderr: join(out, "stderr.log") }, { timeout_ms: 2_400_000, grace_ms: 1000, reap_ms: 5000 });
+  const main = await session("main", (work) => request({ work, drawio, schema }));
+  const quiet = await session("quiet", quietRequest);
   save(join(out, "run.json"), {
     commit: command(["git", "rev-parse", "HEAD"]), host: command(["claude", "--version"]), drawio: command([app, "--version"]),
-    plugin, before, after: read(project), releases, date, outcome, completed: outcome.confirmed && outcome.exit_code === 0,
+    plugin, releases, date, main, quiet,
   });
   report(out);
 }

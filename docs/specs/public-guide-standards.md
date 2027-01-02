@@ -354,7 +354,8 @@ whose subject is the changelog entry in Design (AC-05).
 
 - [x] T8 `plugins/vh-adlc/references/blog.md`, `plugins/vh-adlc/references/lifecycle.md`, `plugins/vh-adlc/references/docs-impact.md`, `plugins/vh-adlc/references/diagram.md`, `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `docs/user-guides/workflows.md`, `tests/vh-adlc/blog.test.ts` - the revised diagram rule, its pointers, the editor's scope and the user guide; the changed cases fail before the text and pass after it (AC-02, AC-04, AC-05)
       Evidence: `bun test tests/vh-adlc/blog.test.ts`: the changed cases failed before the text and pass with it; the rule in `blog.md` is compared with the quoted text in this document
-- [ ] T9 `tests/vh-adlc/public-guides/` - the third request and the stricter checks; `bun test tests/vh-adlc/public-guides` rejects each new failure the Test Plan names (AC-01, AC-02, AC-03)
+- [x] T9 `tests/vh-adlc/public-guides/` - the third request and the stricter checks; `bun test tests/vh-adlc/public-guides` rejects each new failure the Test Plan names (AC-01, AC-02, AC-03)
+      Evidence: `bun test tests/vh-adlc/public-guides`: a sound run with the quiet page is accepted and each new failure is rejected; the kept run of T7 passes the stricter checks for the parts it has; no model was called
 - [ ] T10 `docs/specs/public-guide-standards.md` - the changed live trial at the candidate commit and its checks by hand, recorded as evidence (AC-01, AC-02, AC-03)
 
 ## Open Questions
