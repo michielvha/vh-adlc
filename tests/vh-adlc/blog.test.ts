@@ -909,3 +909,129 @@ test("the user guide states both behaviors and the two unprotected cases (blog-i
   expect(guide).toMatch(/save your own edits[^.]*while the writer works[^.]*keeps them[^.]*names the changed files/);
   expect(guide).toMatch(/not protected[^.]*between the writer's last check and its save[^.]*not saved yet/);
 });
+
+// docs/specs/public-guide-standards.md. The rule text is read from the accepted document, so blog.md cannot drift from it.
+describe("diagrams and versions in public documentation", () => {
+  const SPEC = "docs/specs/public-guide-standards.md", DIAGRAMS = "### Diagrams in public guides and articles", VERSIONS = "## Versions in published examples";
+  /** The quoted block of Design that starts with a heading, without its quote marks. */
+  const quoted = (heading: string) => {
+    const lines = raw(SPEC).split("\n"), start = lines.indexOf(`> ${heading}`), block: string[] = [];
+    for (let at = start; at >= 0 && lines[at]?.startsWith(">"); at++) block.push(lines[at]!.replace(/^> ?/, ""));
+    return block.join("\n");
+  };
+  const states = (rule: string, cases: [string, string][]) => {
+    for (const [name, sentence] of cases) expect({ name, stated: rule.includes(sentence) }).toEqual({ name, stated: true });
+  };
+
+  test("the diagram rule stands after the image permission, in the accepted words", () => {
+    expect(quoted(DIAGRAMS)).toContain("draw.io source");
+    const rule = fold(partOf(REF, DIAGRAMS));
+    expect(fold(raw(REF))).toContain(fold(quoted(DIAGRAMS)));
+    expect(raw(REF).indexOf(DIAGRAMS)).toBeGreaterThan(raw(REF).indexOf("### Asset and quote integrity"));
+    expect(raw(REF).indexOf(DIAGRAMS)).toBeLessThan(raw(REF).indexOf("### Presentation inputs"));
+    states(rule, [
+      ["the owner or adopter can ask for Mermaid", "only when the owner's request or the adopter's own instructions ask for it"],
+      ["a shared convention is no request", "General advice in the shared conventions is not such a request"],
+      ["an image in the project is reused without permission", "supplied or is already in the project, and reuse it unchanged if it fits"],
+      ["a feature document permits what it names", "An accepted feature document gives it only for a diagram that it names, in the place it names"],
+      ["a line on where images are kept is no permission", "An instruction that only says where images or their sources are kept is not permission"],
+      ["a project can permit diagrams in advance", 'One such as "Add a diagram where it helps the reader." is permission'],
+      ["no permission, no draw.io or a failed export leaves a reported gap", "Without permission, draw no diagram in any format. Do the same when a draw.io diagram cannot be made, because a prerequisite of the diagram procedure is missing or its export fails"],
+      ["the permission has its place named", "The image permission under Asset and quote integrity still applies, whatever the format"],
+      ["a diagram without a provider", "Provider assets are a prerequisite only for a diagram that shows that provider"],
+      ["requested Mermaid without draw.io", "a code block that was asked for needs no draw.io"],
+      ["an existing diagram stays", "Leave an existing diagram in its format unless the request asks to convert or replace it"],
+    ]);
+    const integrity = fold(partOf(REF, "### Asset and quote integrity"));
+    expect(integrity).toContain("With permission, make a diagram as Diagrams in public guides and articles says and any other image with the host's image capability, inside the authorized destination.");
+    expect(integrity).not.toContain("With permission, use the host's image capability");
+  });
+
+  test("the version rule stands before the task guide section, in the accepted words", () => {
+    expect(quoted(VERSIONS)).toContain("newest stable release");
+    expect(fold(raw(REF))).toContain(fold(quoted(VERSIONS)));
+    expect(raw(REF)).toContain(`\n\n## Write a task guide\n`);
+    expect(raw(REF).indexOf("\n## ", raw(REF).indexOf(VERSIONS))).toBe(raw(REF).indexOf("\n## Write a task guide\n"));
+    states(fold(partOf(REF, VERSIONS)), [
+      ["an older version needs a reason", "Use an older version only for a stated reason"],
+      ["a failed lookup falls back or leaves the example out", "If the lookup fails, use the version the project's own files use, or leave the example out and report the gap"],
+      ["protected copy and past releases are reported, not changed", "Report an outdated version in protected copy or in text about a past release, and do not change it"],
+      ["the product's pending release needs no line", "The product's own pending release gets no version line"],
+      ["a task and a shipping edit each have a place for the lines", "in its `Evidence:` text. A shipping edit has no task, so it puts them in the message of the commit"],
+    ]);
+  });
+
+  test("the writer hands the version lines to the editor and the owner", () => {
+    expect(fold(partOf(REF, "## Independent edit"))).toContain("Add the version lines and the request or instruction behind any diagram code block.");
+    expect(fold(partOf(REF, "## Handoff"))).toContain("the version lines that Versions in published examples asks for");
+  });
+
+  test("the editor checks both rules without judging what it cannot see or look up", () => {
+    states(fold(raw(EDITOR)), [
+      ["public documentation only", "apply only to public documentation, which is an article, guide, reference page or README written for the people who use the product. Never apply them to an internal document"],
+      ["an unrequested code block", "a new or replaced diagram in a code block that the supplied request or instruction does not ask for is an `other` entry"],
+      ["a README may use any format", "Outside a README, a new or replaced diagram in a code block"],
+      ["a corrected label is no replacement", "A corrected label or step is neither new nor replaced"],
+      ["icons and outlines", "a component without an icon or a named platform without an outline is an `other` entry too, but only when you could view the image"],
+      ["an image that was not viewed", "One you could not view is `unverified image`, as above"],
+      ["a missing or different version line", "compare the version line with the example and report a missing or different one under `Exceptions`"],
+      ["no judgement on the newest version", "Say nothing about whether a version is the newest, because you cannot look one up"],
+      ["the product's pending release", "Ask for no version line for the product's own pending release"],
+      ["the verdict", "An `other` entry or exception from this paragraph makes the verdict `Needs revision`"],
+    ]);
+  });
+
+  test("every route points to its rules in blog.md and takes nothing else from it", () => {
+    const row = (name: string) => raw("plugins/vh-adlc/references/lifecycle.md").split("\n").find((line) => line.startsWith(`| ${name} |`)) ?? "";
+    const section = (skill: string) => fold(partOf(`plugins/vh-adlc/skills/${skill}/SKILL.md`, "## Documentation impact"));
+    const both = "follow the diagram and version rules in `references/blog.md` (Diagrams in public guides and articles, with the image permission under Asset and quote integrity; Versions in published examples)";
+    const only = "Only those rules apply, not the article workflow around them.";
+    for (const text of [row("Documentation or a convention"), fold(raw("plugins/vh-adlc/references/docs-impact.md"))]) {
+      expect(text).toContain(both);
+      expect(text).toContain(only);
+    }
+    expect(row("Bootstrap or onboarding")).toContain(`For a public guide, article or reference page, ${both}; for a README, follow only its version rule. ${only}`);
+    for (const [skill, writer] of [["vh-adlc-implement", "a task"], ["vh-adlc-ship", "a shipping edit"]] as const) {
+      expect(section(skill)).toContain(`With or without declared documentation roots, ${writer} that writes public documentation ${both.replace("follow ", "follows ")}`);
+      expect(section(skill)).toContain(only);
+    }
+    const diagram = fold(raw("plugins/vh-adlc/references/diagram.md"));
+    expect(diagram).toContain("`references/blog.md` (Diagrams in public guides and articles, with the image permission under Asset and quote integrity) decides when a page gets a diagram and in which format; only those rules apply here, not the article workflow around them");
+    expect(diagram).toContain("A small flow, a sequence or a CI handoff follows the same icon and outline rules below, with no provider asset when it shows no provider");
+  });
+
+  test("no other plugin file repeats a sentence of either rule", () => {
+    const sentences = [DIAGRAMS, VERSIONS].flatMap((heading) => fold(quoted(heading)).split(/(?<=\.) /)).filter((sentence) => sentence.length > 60);
+    expect(sentences.length).toBeGreaterThan(15);
+    const files = [...new Bun.Glob("**/*.md").scanSync({ cwd: pkg })].filter((path) => path !== "references/blog.md");
+    expect(files.length).toBeGreaterThan(50);
+    expect(files.flatMap((path) => { const text = read(path); return sentences.filter((sentence) => text.includes(sentence)).map((sentence) => `${path}: ${sentence}`); })).toEqual([]);
+  });
+
+  test("the implementation reviewer compares version lines and only informs", () => {
+    states(fold(partOf("plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md", "## An implementation review")), [
+      ["both places where the lines can be", "look in the feature document's `Evidence:` text and in the messages of the reviewed commits"],
+      ["a missing or different line", "Compare each version in a new or changed example with the lines given there for that file, and report a missing or different one"],
+      ["the product's pending release", "The product's own pending release needs no line"],
+      ["an unexplained code block is unverified", "without a request or instruction named there as unverified, not as a breach"],
+      ["findings outside the criteria", "Both are `should-fix` findings outside the criteria: they inform the owner and send nothing back"],
+      ["no lookup", "Do not look versions up"],
+    ]);
+  });
+
+  test("the user guide explains both rules and the older spec points to them", () => {
+    states(fold(partOf("docs/user-guides/workflows.md", "## Articles and promotion")), [
+      ["the default format", "A new diagram in a public guide or article is a draw.io diagram"],
+      ["how to keep Mermaid", "To keep Mermaid, say so in your request or in your project's own instructions"],
+      ["how to ask for diagrams in advance", 'To get diagrams without asking each time, write for example "Add a diagram where it helps the reader." in those instructions; a line that only says where images are kept is not permission'],
+      ["when a diagram is missing", "Without permission for images, or when draw.io cannot run, the handoff reports the missing diagram"],
+      ["Mermaid without draw.io", "Mermaid that you ask for needs no draw.io"],
+      ["the version lines", "one `Version:` line for each version, with its source, the date and whether the example ran"],
+      ["an older version", "An older version comes with a reason"],
+    ]);
+    expect(fold(partOf("docs/user-guides/workflows.md", "## Architecture diagrams"))).toContain("A diagram that shows a provider also needs that provider's shape assets");
+    const context = fold(partOf("docs/specs/blog-visual-reading.md", "## Context"));
+    expect(context).toContain("[public guide standards](public-guide-standards.md)");
+    expect(context).toContain("\"With permission it uses the host's image capability inside the authorized destination\"");
+  });
+});

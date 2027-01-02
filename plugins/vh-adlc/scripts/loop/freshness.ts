@@ -22,14 +22,31 @@ export type Freshness = {
   settings: FreshnessEntry & { error?: string }; files: FreshnessEntry[];
 };
 
-const NETWORK_TIMEOUT_MS = 30_000;
-const GIT_ENV = { GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" };
+export const NETWORK_TIMEOUT_MS = 30_000;
+const GIT_ENV = { GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0", LC_ALL: "C" };
 
-function git(repo: string, args: string[], timeout?: number): { ok: boolean; out: string; rawOut: string; err: string } {
+export function git(repo: string, args: string[], timeout?: number): { ok: boolean; out: string; rawOut: string; err: string } {
   const run = Bun.spawnSync(["git", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe",
     env: { ...process.env, ...GIT_ENV }, ...(timeout ? { timeout } : {}) });
   const rawOut = run.stdout.toString();
   return { ok: run.exitCode === 0, out: rawOut.trim(), rawOut, err: run.stderr.toString().trim() };
+}
+
+/** Another process is writing the ref, or the list of shallow commits. */
+const LOCKED = /cannot lock ref|\.lock': File exists/;
+/**
+ * Fetches one branch of origin, whose name the caller has checked, and moves only its remote-tracking ref. `locked`
+ * says that another process held a lock, so a second try can succeed.
+ */
+export function fetchBranch(repo: string, branch: string): { tip: string } | { locked: boolean; reason: string } {
+  // --refmap= stops the configured fetch mappings from moving other refs, and fetch.bundleURI= stops a
+  // configured bundle from importing refs/bundles/*; the rest keeps FETCH_HEAD, other refs and
+  // background maintenance untouched (docs/specs/context-freshness-hardening.md).
+  const fetch = git(repo, ["-c", "fetch.bundleURI=", "fetch", "-q", "--no-tags", "--no-prune", "--no-recurse-submodules",
+    "--no-write-fetch-head", "--no-auto-maintenance", "--refmap=", "origin", "--", `+refs/heads/${branch}:refs/remotes/origin/${branch}`], NETWORK_TIMEOUT_MS);
+  if (!fetch.ok) return { locked: LOCKED.test(fetch.err), reason: `fetching origin/${branch} failed${fetch.err ? `: ${fetch.err.split("\n")[0]}` : " (timed out or interrupted)"}` };
+  const tip = git(repo, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}^{commit}`]);
+  return tip.ok ? { tip: tip.out } : { locked: false, reason: `origin/${branch} is missing after the fetch` };
 }
 
 /** The tip a checkout compares against: origin's default branch after a fresh fetch, or why there is none. */
@@ -50,17 +67,11 @@ export function fetchTip(repo: string, requested?: string): Tip {
   }
   if (branch === undefined) return { branch: null, reason: "origin's default branch could not be resolved; pass --default-branch <default branch>" };
   if (!git(repo, ["check-ref-format", "--branch", branch]).ok) return { branch: null, reason: `${JSON.stringify(branch)} is not a valid branch name; pass --default-branch <default branch>` };
-  // --refmap= stops the configured fetch mappings from moving other refs, and fetch.bundleURI= stops a
-  // configured bundle from importing refs/bundles/*; the rest keeps FETCH_HEAD, other refs and
-  // background maintenance untouched (docs/specs/context-freshness-hardening.md).
-  const fetch = git(repo, ["-c", "fetch.bundleURI=", "fetch", "-q", "--no-tags", "--no-prune", "--no-recurse-submodules",
-    "--no-write-fetch-head", "--no-auto-maintenance", "--refmap=", "origin", "--", `+refs/heads/${branch}:refs/remotes/origin/${branch}`], NETWORK_TIMEOUT_MS);
-  if (!fetch.ok) return { branch, reason: `fetching origin/${branch} failed${fetch.err ? `: ${fetch.err.split("\n")[0]}` : " (timed out or interrupted)"}` };
-  const tip = git(repo, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}^{commit}`]);
-  if (!tip.ok) return { branch, reason: `origin/${branch} is missing after the fetch` };
-  const base = git(repo, ["merge-base", "HEAD", tip.out]);
+  const fetched = fetchBranch(repo, branch);
+  if ("reason" in fetched) return { branch, reason: fetched.reason };
+  const base = git(repo, ["merge-base", "HEAD", fetched.tip]);
   if (!base.ok) return { branch, reason: `HEAD has no merge base with origin/${branch} (a shallow clone or unrelated history)` };
-  return { branch, tip: tip.out, base: base.out };
+  return { branch, tip: fetched.tip, base: base.out };
 }
 
 /** What a committed side holds at a path: a regular file's blob and resolved path, nothing, or a symlink leaving the tree. */

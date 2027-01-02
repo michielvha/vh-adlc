@@ -314,11 +314,12 @@ missing log, no recorded model, several different models or a mismatch leaves th
 Review Log then records the attested model. A reviewer self-report that names a different model also
 leaves the review pending. Without `model_attestation`, the reviewer's `MODEL:` line decides, as before.
 
-The review policy comes from the reviewed commit, not the working tree (owner decision on
-2026-11-13): the reviewer role's route, the instruction files and the lenses are read from
-`.vh-adlc/loop.yaml` as committed at the dispatched commit, and the per-user executable override is the
-only local input. An uncommitted edit to `loop.yaml` therefore cannot change which policy a review
-recorded against that commit applied.
+The default branch decides who reviews (owner decision on 2026-12-23,
+[reviewer settings from the default branch](reviewer-settings-source.md)): the reviewer role's route and `review_scratch`
+are read from `.vh-adlc/loop.yaml` at the freshly fetched tip of origin's default branch, or of the local one in a
+repository without an origin. The instruction files and the lenses are read as committed at the dispatched commit. The
+per-user override file adds the executable's path and the opt-in to a host review without a process boundary. An
+uncommitted edit to `loop.yaml` therefore cannot change which policy a review recorded against that commit applied.
 
 A spec review writes nothing, so its route is read-only: the reviewer may run read-only commands (Codex's
 `-s read-only` sandbox allows them), and a route may narrow it further to file tools. It does not read the live worktree: the
@@ -341,7 +342,8 @@ hash of every modified, untracked and ignored file, files inside ignored directo
 every tracked file flagged assume-unchanged or skip-worktree (`git ls-files -v`), which status cannot see, and the index entries with their flags
 (`git ls-files --stage --debug`), leaving out only build-output directories listed under
 `review_scratch` in `loop.yaml`; in the owning worktree it records the same except that, of its refs, only
-`HEAD`, `HEAD`'s symbolic target and that branch's ref count, since other sessions move the rest. After the
+`HEAD`, `HEAD`'s symbolic target and that branch's ref count, since other sessions move the rest, and it also records the
+repository's local Git configuration without `branch.*` and its hooks. After the
 reply it records both again. A read-only spec review, which reads the export, checks the owning worktree
 the same way. A reviewer that reached into the shared repository and moved some other branch or tag there
 is not detected; the owning worktree's files, index, `HEAD` and branch are. Any difference outside `review_scratch`, including a
@@ -353,8 +355,9 @@ attestation, a non-zero exit or a timeout leaves the review pending, writes no R
 and the command's exit status in the handoff. Records are stored byte for byte and pass
 `vh-adlc review check`. Isolation is recorded as `structural` only when the command's tool allow-list
 is one the host is verified to enforce, otherwise `procedural`. The binary path in `argv` is
-machine-specific, so a per-user file outside the repository may override `argv[0]` and nothing else;
-the model, the arguments and the role mapping always come from the committed file.
+machine-specific, so a per-user file outside the repository may override `argv[0]` and opt in to
+a host review where no process boundary exists; the model, the arguments and the role mapping always come from the default
+branch's settings.
 
 ### Claiming from a host worktree
 
@@ -592,6 +595,11 @@ published plugin is installed from the marketplace and exercised, and a rollback
 - [ ] AC-02: From a Claude Code session, a read-only spec review that reads only a read-only export of the target commit and writes nothing, and a shell-enabled implementation review run through declared command routes on `gpt-6.1-sol` against an exact commit; the implementation review can return `met` from checks it ran; the route, instruction files and lenses come from `loop.yaml` at the reviewed commit; a matching reply with the dispatched `TARGET` is stored verbatim and passes `review check`, where a route with `model_attestation: codex-session` matches on the model Codex's session log records rather than the reviewer's self-report; and a mismatched model or target, a missing header, a non-zero exit, a timeout, a failed process cleanup or any change outside the declared `review_scratch` directories to the private clone's `HEAD`, refs, index entries, status, file contents or ignored-file list, or to the owning worktree's `HEAD`, branch ref, index entries, status, file contents or ignored-file list, leaves the review pending, while another session's push to the shared refs during the review does not with no Review Log row.
       Residual: https://github.com/michielvha/vh-adlc/issues/85
       Evidence: R-28 at `15e095bf` returned not met.
+
+Superseded in part on 2026-12-23: the route no longer comes from the reviewed commit but from the default branch, as
+[reviewer settings from the default branch](reviewer-settings-source.md) says. The instruction files and lenses still come
+from the reviewed commit.
+
 - [ ] AC-03: Every SDD operation reads the declared project procedure and instruction files, and a spec review flags a document that contradicts a declared instruction file or lens.
       Residual: https://github.com/michielvha/vh-adlc/issues/85
       Evidence: R-28 at `15e095bf` returned not verified.
@@ -657,6 +665,10 @@ published plugin is installed from the marketplace and exercised, and a rollback
 | AC-17 | A scripted check over `docs/internal/plans/` that lists every non-terminal unenrolled spec, domain-extension plans included; while the list is non-empty the native command routes must resolve and the retirement commit is refused; after retirement, each adapted command and its plain-language form given a terminal unenrolled document must refuse with no write. |
 | AC-18 | Fixtures with the setting on and off; a Claude Code run of the adopted Stackweaver `/implement` started on a clean main checkout, comparing that checkout's branch, `HEAD`, `git write-tree` and file hashes before and after while the feature proceeds in the host worktree; a host without a worktree tool must stop before any write. |
 | AC-19 | A test that greps the plugin's settings reference, report templates and Stackweaver's adapters and project procedure for each glossary term and a list of rejected synonyms, plus a reviewer read of those files against the Glossary. |
+
+Superseded in part on 2026-12-23: the route no longer comes from the reviewed commit but from the default branch, as
+[reviewer settings from the default branch](reviewer-settings-source.md) says. The instruction files and lenses still come
+from the reviewed commit.
 
 ## Tasks
 
@@ -842,6 +854,7 @@ R-4 judgement findings (F-02, F-03, F-04) the two R-5 judgement findings (F-01, 
 | 2026-11-13 | R-26 | implementation | `9268f6a75b8c9e606a039136ffd72a9bd5d4f244` | gpt-6.1-sol | procedural | Eight criteria met, AC-04, AC-06 and AC-15 not met, eight not verified (residualised); three should-fix findings on merge-only range changes, newline paths in Go covers and unreported rungs. Ran in a private clone. |
 | 2026-11-13 | R-27 | implementation | `67c4664e4aa0486ee8ff66871d03f953019c4705` | gpt-6.1-sol | procedural | Eleven criteria met; the eight residualised criteria not verified; no findings. Ran in a private clone. |
 | 2026-11-13 | R-28 | implementation | `15e095bf9bda082aa7b8cf55bc8ed868cfa697b5` | gpt-6.1-sol | procedural | Eleven criteria met; the eight residualised criteria not verified; one should-fix on a same-size, mtime-restored tracked-file rewrite under core.trustctime=false, deferred to issue 85. Ran in a private clone. |
+| 2027-01-02 | R-22 | spec | `22b65b1162eb038c0365170b855d702e3d89e953` | n/a | n/a | accepted by owner |
 
 ### R-1
 
