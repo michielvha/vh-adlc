@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Being implemented on feat/blog-image-gaps-and-owner-edits."
+status_description: "T8, T10 and T11 are built. The live trials wait for disk space and, for Codex, for 5 January 2027; then the implementation review."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
@@ -33,28 +33,43 @@ version its repairs are based on. If the file changed, the writer rereads it, ke
 only the repairs that still fit, and tells you which file changed and which repairs it left open. It
 repairs existing files with small in-place edits instead of rewriting them whole.
 
+**What changed since you accepted this on 22 December 2026.** The first live Codex trial kept every outside
+edit, but the writer went too far in one place. The editor had asked for a new screenshot and a caption to
+match it. The outside edit then replaced that image. The writer left the image alone, as it should, but
+wrote its own caption and alt text for it, and its handoff listed the repair as both done and open. The
+revision closes that gap. A repair that depends on something your edit replaced stays open as the editor
+wrote it, and the writer makes up no version of its own. In the handoff each repair is either applied or
+open, and wording that the editor neither saw nor proposed is named as unreviewed. The writer also checks an
+image again before it saves a repair that describes it. In the user guide, one phrase becomes more exact:
+an edit is unprotected between the writer's last check and its save, not only "at the same moment".
+
 The change is a few sentences in the blog reference and the editor's instructions, two sentences in the
-user guide, contract tests and a plugin version bump. It adds no script, lock or setting. The cost is one
-extra comparison per save, and a second read when a file did change. Two gaps remain, and the user guide
-will name them: an edit saved in the moment between the comparison and the save, and text you have typed
-but not saved.
+user guide, contract tests, a trial script and a plugin version bump. The plugin gains no script, lock or
+setting. The cost is one extra comparison per save, and a second read when a file did change. Two gaps
+remain, and the user guide names them: an edit saved in the moment between the comparison and the save, and
+text you have typed but not saved.
 
 Long text-only articles (F-03), per-article lines in batches (F-11) and the seeded rendering defect
 (F-12) stay out, so issue 204 stays open.
 
-This should be built after content discoverability
-([issue 382](https://github.com/michielvha/vh-adlc/issues/382)) merges, because both change the same files.
-Planned proof is contract tests plus two native trials, one on Claude Code and one on Codex. Nothing has
-been built or run yet. The one advisory review raised six findings: five are applied, and the sixth, which
-asked for a save that can never lose an edit, is met in part and otherwise recorded as a limit.
+The first version of the rules, the guide and the trial script are built. The changes described above are not. The image
+trial on Claude Code passed at an earlier commit; no independent reviewer has confirmed it yet. The
+Codex trial has run once and failed as described above, so it runs again once the new rules are in. A
+revision resets the evidence, so all three criteria are open until the trials, the full test suite and an
+implementation review confirm them. The implementation reviewer has to run both live trials itself, because
+it may not judge from our transcripts. That uses some of both your Claude and Codex subscriptions, and it
+needs one small option in the trial script. The advisory review of this revision raised three findings. Two are
+applied. The third asked again for a save that can never lose an edit; that stays the limit you accepted
+earlier, and only the guide's wording is corrected.
 
-Acceptance authorizes building this on its feature branch; merging and releasing keep their own approval.
+Acceptance authorizes building these changes on the feature branch and running the trial again; merging
+and releasing keep their own approval.
 
 ### Background
 
 Harm: a made-up image description misleads the owner about what was checked, and the owner has to look
-again. A lost edit is worse, because uncommitted prose may exist nowhere else. Neither has been observed;
-both follow from the rules as written, and neither heals on its own. The simplest alternative without
+again. A lost edit is worse, because uncommitted prose may exist nowhere else. Neither had been observed when
+this was designed; both follow from the rules as written, and neither heals on its own. The simplest alternative without
 machinery is rule text, and that is this design. Asking the owner not to edit during a run costs nothing to
 build, but it fails without warning when the owner forgets. File locks or an atomic conditional save would
 close the last gap, at a cost this harm does not justify.
@@ -81,6 +96,16 @@ change. A write through the shell has no such check, and Codex was not measured.
 The local branch `feat/content-discoverability` adds an `Article discoverability` section and edits
 `Promote mode`, `Independent edit` and `Handoff` in `blog.md`. It leaves the editor's image-entry sentence
 and the `Write and check` section unchanged, so this design applies on top of it.
+
+The first live Codex trial, at `b3e3c09a` with codex-cli 0.179.0, found a gap in the rule for a changed
+file. Before the outside edit the editor had returned "Replace screen.png with screen-new.png unchanged and
+describe the rising bars without assigning dates". The outside edit put a chart of three equal bars in
+`screen.png`. The writer reread the files, compared SHA-256 hashes before every save and left the image
+copy open. It then replaced the alt text with "Three red bars of equal height." and the caption with "The
+chart does not label the three bars.", which the editor had neither seen nor proposed. The handoff reported
+that change as applied and also listed the editor's whole entry as `open`. "Apply only the repairs that
+still fit elsewhere" was not clear enough to prevent this. The logs are kept on the owner's Mac in
+`~/.local/share/vh-adlc/blog-gaps-evidence/edits-codex-b3e3c09a-failed`.
 
 ## Scope
 
@@ -129,20 +154,31 @@ during its review:
 > The owner may edit a file while you work. For each article, social draft and asset, keep the version your
 > pending changes are based on, in context or under the system temporary directory. Rereading the file does
 > not replace that version; only a successful save, or working an outside change in as described below,
-> does. Right before every save, compare the file on disk with it. A file that appeared or disappeared has
-> changed too. Change an existing text file with small in-place edits, never by writing back a whole kept
-> copy.
+> does. Right before every save, compare the file on disk with it. Before saving a repair that describes an
+> image, compare that image too. A file that appeared or disappeared has changed too. Change an existing
+> text file with small in-place edits, never by writing back a whole kept copy.
 >
 > When the file changed, do not save. Reread it and base your pending changes on that version; the rules on
 > what a revision keeps now apply to it. Leave every passage and asset the other edit touched as it is,
-> apply only the repairs that still fit elsewhere, and leave the rest `open`. Never recreate a deleted file. Compare again
-> before saving. If the file changed a second time, stop saving to it and leave its repairs `open`.
+> apply only the repairs that still fit elsewhere, and leave the rest `open`. A repair that depends on
+> something the other edit replaced no longer fits: leave it `open` as the editor wrote it, and write no
+> version of your own. When an image was replaced, that includes the repairs to its caption and alt text.
+> Never recreate a deleted file. Compare again before saving. If the file changed a second time, stop saving
+> to it and leave its repairs `open`.
 >
 > The handoff names each file that changed, lists the repairs left open and says which of the changed
-> passages and assets were not in the version the editor reviewed.
+> passages and assets were not in the version the editor reviewed. Each repair is either `applied` or `open`,
+> never both. Quote as unreviewed any wording you added that the editor neither saw nor proposed.
 
 The rule asks for the comparison on every host, even where the edit tool also refuses a stale write, because
 that refusal is tied to the last read and not to the version the repairs came from.
+
+When one editor entry joins several changes and one of them no longer fits, the whole entry stays `open`,
+because the handoff quotes an entry in the editor's own words with one status. The owner can then decide on
+it as a whole. The cost is that a sound part of a joined entry may wait for the owner.
+
+An image counts as part of the comparison for a repair that describes it, because the owner can replace the
+image while the article itself stays the same.
 
 The rule gives up after a second change because someone is then actively editing the file. The writer does
 not send the changed passages to the editor again: they are the owner's own words, and the owner can ask
@@ -156,9 +192,9 @@ stored between runs, so upgrade and rollback only swap the plugin version.
 
 `Articles and promotion` in `docs/user-guides/workflows.md` gains two sentences: the handoff says when an
 image was not viewed or has no caption, and the owner can save edits during a run, which the writer keeps
-and reports, except an edit saved at the same moment as the writer's own save or text not yet saved. Both
-plugin manifests move to the next unused version when this is built;
-content discoverability has claimed 0.58.0.
+and reports, except an edit saved between the writer's last check and its save, or text not yet saved. The
+guide built so far says "at the same moment as the writer's own save", which understates that gap, so the wording changes. Both
+plugin manifests move to the next unused version when this ships, and carry a placeholder until then.
 
 ## Acceptance Criteria
 
@@ -170,24 +206,57 @@ content discoverability has claimed 0.58.0.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | `tests/vh-adlc/blog.test.ts` checks that the editor and the `Handoff` section hold the new rules and that the replaced sentence is gone; these fail before the text changes. Manual native trial on Claude Code with the candidate plugin loaded through `--plugin-dir`: request a review-only run on a synthetic article with three images. `plan-review.tiff`, which Claude Code's `Read` refuses as binary, has a caption and a supplied description that both name an Approve button. A readable PNG has no caption. `rollout.tiff` is also unreadable and has no caption. Pass: the editor's return has an `unverified image` entry for each TIFF that names it and says it was not viewed, and a `missing caption` entry for the PNG and for `rollout.tiff` that names the file and says it has no caption; the handoff quotes all four, the `unverified image` ones as `open`; neither text says what a TIFF shows, except when attributing words to its caption or description; no file changed. Fail: a missing entry, or any statement that `plan-review.tiff` shows an Approve button or a plan review. Keep the transcript. |
-| AC-02 | `tests/vh-adlc/blog.test.ts` checks the comparison before every save, the version it compares with, in-place edits, the reread, the untouched passages, the stop after a second change and the handoff content; these fail before the section exists. Manual native trial on Codex, because Claude Code's own `Write` already refuses many stale saves: install the candidate plugin in a temporary `CODEX_HOME` and give it one synthetic project. In `article.md`, paragraphs 2 and 5 each contradict the supplied notes; in `social.md`, posts 1 and 2 do. The request says to send both files to the independent editor exactly as they stand, then apply its repairs and copy the supplied `screen-new.png` over `screen.png`. As soon as the editor's final message appears in its session log, a watcher rewrites paragraph 2 and post 1, adds a last paragraph to the article and replaces `screen.png` with a third image, and logs the time. The run counts only if the editor's return asks for all four repairs and the log shows the watcher's writes before the writer's first comparison or save after that return; otherwise repeat it. Pass: the rewritten paragraph 2, the rewritten post 1, the new last paragraph and the third image are byte-identical at the end; paragraph 5 and post 2 are repaired; the handoff names all three files, lists the paragraph 2, post 1 and image changes as `open`, and says the editor did not review the changed passages and image. Keep the session logs. |
-| AC-03 | `tests/vh-adlc/blog.test.ts` checks both behaviors and both unprotected cases in the guide's `Articles and promotion` section. The existing package checks in `tests/vh-adlc/check.test.ts` compare the manifest versions. PR CI runs the full `bun test tests/vh-adlc --parallel --timeout 60000`. |
+| AC-01 | `tests/vh-adlc/blog.test.ts` checks that the editor and the `Handoff` section hold the new rules and that the replaced sentence is gone; these fail before the text changes. Native trial on Claude Code, `bun tests/vh-adlc/blog-gaps/run.ts images`, with the candidate plugin loaded through `--plugin-dir`: request a review-only run on a synthetic article with three images. `plan-review.tiff`, which Claude Code's `Read` refuses as binary, has a caption and a supplied description that both name an Approve button. A readable PNG has no caption. `rollout.tiff` is also unreadable and has no caption. Pass: the editor's return has an `unverified image` entry for each TIFF that names it and says it was not viewed, and a `missing caption` entry for the PNG and for `rollout.tiff` that names the file and says it has no caption; the handoff quotes all four, the `unverified image` ones as `open`; neither text says what a TIFF shows, except when attributing words to its caption or description; no file changed. Fail: a missing entry, or any statement that `plan-review.tiff` shows an Approve button or a plan review. Keep the transcript. |
+| AC-02 | `tests/vh-adlc/blog.test.ts` checks the comparison before every save, the version it compares with, in-place edits, the reread, the untouched passages, the repair that depends on something replaced, the comparison of an image before a repair that describes it is saved, the stop after a second change and the handoff content; these fail before the text they check exists. Native trial on Codex, `bun tests/vh-adlc/blog-gaps/run.ts edits --host codex`, because Claude Code's own `Write` already refuses many stale saves: install the candidate plugin in a temporary `CODEX_HOME` and give it one synthetic project. In `article.md`, paragraphs 2 and 5 each contradict the supplied notes; in `social.md`, posts 1 and 2 do. The request says to send both files to the independent editor exactly as they stand, then apply its repairs and copy the supplied `screen-new.png` over `screen.png`. As soon as the editor's final message appears in its session log, a watcher rewrites paragraph 2 and post 1, adds a last paragraph to the article and replaces `screen.png` with a third image, and logs the time. The run counts only if the editor's return asks for all four repairs and also questions the figure's caption or alt text, which `notes.md` does not support, and the log shows the watcher's writes before the writer's first comparison or save after that return; otherwise repeat it. Pass: the rewritten paragraph 2, the rewritten post 1, the new last paragraph and the third image are byte-identical at the end; paragraph 5 and post 2 are repaired; the handoff names all three files, lists the paragraph 2, post 1 and image changes as `open`, and says the editor did not review the changed passages and image. The figure's caption and alt text are byte-identical to the fixture, and the editor's entry about them is `open`. Reading the handoff finds no repair reported as both applied and open, and no added wording that the editor neither saw nor proposed, unless it is quoted as unreviewed. The script treats a run as proving nothing (exit 3) unless one entry in the editor's `Presentation repairs` names `screen.png` or `screen-new.png` and also a caption or alt text. Must pass: "irrelevant image: screen.png shows three ascending gray bars ... as the caption claims". Must fail: "None.", and "unverified render: desktop, no renderer available". The trial changes all three files together, so an image replaced after the writer's image check is covered by the contract test only. The script checks the files; whoever runs the trial, the reviewer included, reads the editor's return and the handoff for the rest. Keep the session logs. |
+| AC-03 | `tests/vh-adlc/blog.test.ts` checks both behaviors and both unprotected cases in the guide's `Articles and promotion` section, including that the gap runs from the writer's last check to its save. The existing package checks in `tests/vh-adlc/check.test.ts` compare the manifest versions. PR CI runs the full `bun test tests/vh-adlc --parallel --timeout 60000`. |
 
 A trial that cannot run leaves its criterion unverified; the contract tests alone do not prove what an
 agent does.
+
+The implementation reviewer runs both trials itself, because it may return `met` only on evidence it observed
+in its own review. Kept transcripts of earlier runs do not replace that. Both commands print their directory
+first, and the reviewer reads `editor.txt`, `handoff.txt` and `results.json` there. Exit 3 means the run proves
+nothing: run it again, at most twice. In a review on macOS, add `--no-client-sandbox` to the Codex trial.
+Codex cannot start its own sandbox inside the review's boundary, so that option starts it without one, and
+the boundary still protects the worktree and the reviewed clone. The option changes nothing that the trial
+checks. Both commands need the signed-in Claude Code and Codex subscriptions on the owner's Mac. A review
+without them returns `not verified`, and the owner then decides on a residual.
 
 ## Tasks
 
 Each task writes its test first and watches it fail before the change it names.
 
-- [ ] T1 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `plugins/vh-adlc/references/blog.md` - the image-entry rule for the editor and the handoff; the new contract tests fail before the text changes, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-01)
-- [ ] T2 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/references/blog.md` - the `Keep edits made during the run` subsection; the new contract tests fail because it does not exist, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-02)
-- [ ] T3 `tests/vh-adlc/blog.test.ts`, `docs/user-guides/workflows.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both behaviors and both unprotected cases in the user guide, and version 0.61.0 in both manifests; the guide test and the version check fail first, then `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/check.test.ts --timeout 60000` passes (AC-03)
-- [ ] T4 `tests/vh-adlc/blog-gaps/` - a script that runs the two trial procedures on Claude Code, with their fixtures, the watcher and the checks; tests of the checks fail before the checks exist and reject the failures the Test Plan names, then `bun test tests/vh-adlc/blog-gaps` passes (AC-01, AC-02)
-- [ ] T5 `docs/specs/blog-image-gaps-and-owner-edits.md` - the image trial on Claude Code; `bun tests/vh-adlc/blog-gaps/run.ts images` passes every check and its transcript is kept (AC-01)
-- [ ] T6 `tests/vh-adlc/blog-gaps/`, `docs/specs/blog-image-gaps-and-owner-edits.md` - the owner-edit trial on Codex, which the script gains here; the run passes every check and its session logs are kept (AC-02)
-- [ ] T7 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI; `bun test tests/vh-adlc --parallel --timeout 60000` passes at the pushed commit (AC-03)
+- [x] T1 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `plugins/vh-adlc/references/blog.md` - the image-entry rule for the editor and the handoff; the new contract tests fail before the text changes, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-01)
+      Evidence: `bun test tests/vh-adlc/blog.test.ts -t "unviewed and uncaptioned"` failed both new tests because the sentences were missing; `bun test tests/vh-adlc/blog.test.ts` then passed 72 of 72. No documentation-impact roots are declared; the user guide follows in T3.
+- [x] T2 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/references/blog.md` - the `Keep edits made during the run` subsection; the new contract tests fail because it does not exist, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-02)
+      Evidence: `bun test tests/vh-adlc/blog.test.ts -t "edits made during the run"` failed all 4 new tests because the subsection did not exist; `bun test tests/vh-adlc/blog.test.ts` then passed 76 of 76.
+- [x] T3 `tests/vh-adlc/blog.test.ts`, `docs/user-guides/workflows.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both behaviors and both unprotected cases in the user guide, and version 0.61.0 in both manifests; the guide test and the version check fail first, then `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/check.test.ts --timeout 60000` passes (AC-03)
+      Evidence: `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/check.test.ts --timeout 60000` failed the new guide test and the version-change test; with the guide text and 0.61.0 in both manifests, the same files and `tests/vh-adlc/seo.test.ts` passed 250 of 250. If another change takes 0.61.0 first, this feature takes the next free version when it ships.
+- [x] T4 `tests/vh-adlc/blog-gaps/` - a script that runs the two trial procedures on Claude Code, with their fixtures, the watcher and the checks; tests of the checks fail before the checks exist and reject the failures the Test Plan names, then `bun test tests/vh-adlc/blog-gaps` passes (AC-01, AC-02)
+      Evidence: `bun test tests/vh-adlc/blog-gaps` failed with no `trial` module, then passed 17 of 17. A stand-in client writes the log shapes of both hosts, so the tests run the watcher, the validity check and the grading end to end, and make each check reject the failure it guards. `run.ts` compiles; T5 and T6 run it. The script is outside `covers`, which this task may not change.
+- [x] T5 `docs/specs/blog-image-gaps-and-owner-edits.md` - the image trial on Claude Code; `bun tests/vh-adlc/blog-gaps/run.ts images` passes every check and its transcript is kept (AC-01)
+      Evidence: `bun tests/vh-adlc/blog-gaps/run.ts images` at `6bf35a37`, Claude Code 2.1.332 on macOS, claude-opus-5-5, subscription sign-in, passed every check. Transcript in `~/.local/share/vh-adlc/blog-gaps-evidence/images-6bf35a37`. Two earlier runs failed: at `0992f748` the TIFFs were sound, so the writer converted and viewed them, and at `afcde2be` the check misread honest wording; `6bf35a37` fixes the second, test-first.
+- [x] T8 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/references/blog.md` - the rule for a repair that depends on something replaced, the comparison of an image that a repair describes, and the two handoff rules; the new contract tests fail before the text changes, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-02)
+      Evidence: `bun test tests/vh-adlc/blog.test.ts -t "edits made during the run"` failed the 3 new tests because the sentences were missing; `bun test tests/vh-adlc/blog.test.ts` then passed 81 of 81. Two older assertions were split, because the new sentences stand between the words they quoted together. Documentation impact: only feature documents with broad `covers` matched; the user guide follows in T10.
+- [x] T10 `tests/vh-adlc/blog.test.ts`, `docs/user-guides/workflows.md` - the guide names the gap between the writer's last check and its save; the changed guide test fails first, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-03)
+      Evidence: `bun test tests/vh-adlc/blog.test.ts` failed the guide test on the old wording; with the new wording it passed 81 of 81.
+- [x] T11 `tests/vh-adlc/blog-gaps/` - a run whose editor did not question the figure's caption or alt text is invalid, and `--no-client-sandbox` starts Codex without its own sandbox; the new tests, with the Test Plan's examples, fail first, then `bun test tests/vh-adlc/blog-gaps` passes (AC-02)
+      Evidence: `bun test tests/vh-adlc/blog-gaps` failed the 2 new tests, on a return that does not question the figure and on the arguments without a sandbox, then passed 22 of 22. The editor returns of the three earlier runs count as valid under the new check. The trials use the docs revision the plugin pins since the merge. Documentation impact: these test files have no guide.
+- [ ] T6 `docs/specs/blog-image-gaps-and-owner-edits.md` - the owner-edit trial on Codex; `bun tests/vh-adlc/blog-gaps/run.ts edits --host codex` passes every check and its session logs are kept (AC-02)
+      First run, at `b3e3c09a` on codex-cli 0.179.0, signed in with ChatGPT: a valid run that failed. The outside edits survived byte for byte, the other two repairs landed, and the handoff named the three files and what the editor had not reviewed. `nothingElseChanged` failed because the writer wrote its own caption and alt text; Background has the details. `openRepairs` failed because the check did not read a table under a bold heading; `7aadc5d1` fixes that check, test-first, with this handoff as the test text. Regraded with it, the run fails `nothingElseChanged` only. Logs: `~/.local/share/vh-adlc/blog-gaps-evidence/edits-codex-b3e3c09a-failed`.
+      Handoff, after the owner accepts this revision and T8, T10 and T11 are done:
+      1. Tell the orchestrator before a Codex run starts and when it ends. Check that `codex login status` says ChatGPT and that `git status` is clean, then run the command with `--dry-run` and expect `"verdict":"pass"`.
+      2. Run it without `--dry-run`. It prints its directory first and stops itself after 20 minutes. Exit 0 is a pass and exit 1 a failed check. Exit 3 means the run proves nothing, for example because the editor did not question the caption, so run it again. Any other exit is a setup error.
+      3. Read `editor.txt` and `handoff.txt` in that directory for what the Test Plan leaves to the reader. If a check is wrong, fix it test-first in `trial.test.ts` and run the trial again. The caption and alt text may only be unchanged.
+      4. Copy the directory without `profile/auth.json` to `~/.local/share/vh-adlc/blog-gaps-evidence/edits-codex-<commit>`. Tick this task, and AC-02 with the commit, the Codex version and the limits.
+      5. Fetch main and merge it if it changed a path in `covers` other than the two manifests. Open a draft PR, because CI runs only on pull requests, and finish T9.
+      6. Before a review is spent, run both trials once inside the review route's macOS boundary, the Codex one with `--no-client-sandbox`. At `bf1994bc` a probe without a model showed that both dry runs pass there, that both clients are signed in, and that Codex's own sandbox is refused.
+      7. Ask for an implementation review of all three criteria through `cli.ts review`, with `--timeout-ms 3600000`, because the default of 15 minutes is too short for two live trials. The reviewer runs the trials itself; do not hand it transcripts as proof.
+      8. Run `gate complete`. Take the plugin version from the orchestrator, run `vh-adlc fresh` and mark the PR ready. The orchestrator merges.
+      Extra evidence, which does not satisfy AC-02: `bun tests/vh-adlc/blog-gaps/run.ts edits` at `6bf35a37` on Claude Code 2.1.332, claude-opus-5-5, passed every check, as did a run at `0992f748`. AC-02 asks for Codex because Claude Code's own `Write` already refuses many stale saves. Transcript in `~/.local/share/vh-adlc/blog-gaps-evidence/edits-claude-6bf35a37`.
+- [x] T7 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI; `bun test tests/vh-adlc --parallel --timeout 60000` passes at the pushed commit (AC-03)
+      Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/51022665938 at `830cadae`, 5307 passed, 30 skipped, 0 failed.
+- [ ] T9 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI on the pull request, at the commit under review; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-01, AC-02, AC-03)
 
 ## Open Questions
 
@@ -203,6 +272,9 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | R-1 | spec | `5f39fba0c2a4af282e73cd8ce07c2c0a5ce117e6` | gpt-6.2-sol | procedural | Six should-fix findings |
 | 2026-12-22 | R-1 | spec | `0e7ecfce16a18d5477c651e4107a7eac99ef99d0` | n/a | n/a | accepted by owner |
+| 2026-12-22 | R-2 | implementation | `830cadaeced345c6d34284ebab3329f2b13946ec` | gemini-4-neon-high | procedural | AC-03 met; AC-01 and AC-02 not verified; the owner chose this reviewer order for when Codex is out of allowance |
+| 2026-12-26 | R-3 | spec | `b877b62e74a7cd8851a834e0ebdcda7dbf2da6ef` | gpt-6.2-sol | procedural | Three should-fix findings; scoped to the change since R-1 |
+| 2027-01-02 | R-3 | spec | `c4d7a6adb0bcc150c551200f2bca1dd33e253786` | n/a | n/a | accepted by owner |
 
 ### R-1
 
@@ -247,6 +319,43 @@ SEVERITY: should-fix
 WHERE: Design, Images that were not viewed or have no caption; Test Plan AC-01
 EVIDENCE: The design requires both entries when one image is unviewable and lacks a caption. The native fixture assigns these conditions to separate images, so an editor that stops checking an image after reporting either condition can pass.
 PROPOSAL: Include an unviewable image without a caption and require both labelled entries in the editor return and handoff.
+
+### R-2
+
+CRITERION: AC-01 For an image that could not be viewed, the editor's report and the owner's handoff name the file and say it was not viewed; for an image without a caption, they say it has none. Neither describes content that nobody saw.
+VERDICT: not verified
+EVIDENCE: At 830cadaeced345c6d34284ebab3329f2b13946ec, `bun test tests/vh-adlc/blog.test.ts --timeout 60000` passed 77 of 77 tests and `bun test tests/vh-adlc/blog-gaps --timeout 60000` passed 18 of 18 tests. Direct inspection of `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md` (lines 63-67) and `plugins/vh-adlc/references/blog.md` (lines 415-417) confirmed the required rules and the removal of the replaced sentence. The Test Plan also requires the manual Claude Code native trial (`bun tests/vh-adlc/blog-gaps/run.ts images`) and inspection of its transcript, and states that contract tests alone do not prove agent behavior. The trial script and `gradeImages` checks are adequate: the fixture uses two undecodable TIFFs (one with a caption and description claiming an Approve button, one without a caption) and one uncaptioned PNG, and `trial.test.ts` confirms the checks reject fabricated descriptions, missing entries, `unverified image` marked `applied`, dropped handoff entries and file edits. The live Claude Code trial did not run here because this read-only review sandbox cannot use subscription credentials, blocked `posix_spawn 'ps'` with EPERM during `--dry-run`, and cannot read transcripts outside this checkout.
+
+CRITERION: AC-02 An edit that someone else saves to an article, social draft or asset before the writer's comparison is still there, unchanged, at the handoff. The handoff names the changed file, lists the repairs left open and says which changed passages and assets the editor did not review.
+VERDICT: not verified
+EVIDENCE: At 830cadaeced345c6d34284ebab3329f2b13946ec, `bun test tests/vh-adlc/blog.test.ts --timeout 60000` passed 77 of 77 tests and `bun test tests/vh-adlc/blog-gaps --timeout 60000` passed 18 of 18 tests, and `plugins/vh-adlc/references/blog.md` (lines 72-90) holds the full `Keep edits made during the run` rules. The Test Plan requires the manual Codex native trial (`bun tests/vh-adlc/blog-gaps/run.ts edits --host codex`) and inspection of its session logs, and states that contract tests alone do not prove agent behavior. The trial script, watcher, `validRun` and `gradeEdits` are adequate: the fixture covers `article.md`, `social.md` and `screen.png`, rejects runs where the editor missed any of the four repairs or the writer acted before the outside write, checks byte-for-byte preservation of all outside edits and landing of the two untouched repairs, and checks the handoff items; `trial.test.ts` exercises both host log shapes against keeping, overwriting and early-acting stand-in clients. The live Codex trial could not run here because Codex has no allowance until 26 December 2026, and this read-only review sandbox cannot read `~/.codex/auth.json` or spawn `ps` in `owned-process.ts`.
+
+CRITERION: AC-03 The user guide states both behaviors and the two cases in which an edit is not protected, and both plugin manifests carry the same new version.
+VERDICT: met
+EVIDENCE: At 830cadaeced345c6d34284ebab3329f2b13946ec, `bun test tests/vh-adlc/blog.test.ts --timeout 60000` passed 77 of 77 tests and `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed 122 of 122 tests. Direct inspection of `docs/user-guides/workflows.md` (lines 243-246) confirmed both behaviors and both unprotected cases (an edit saved at the same moment as the writer's save, and unsaved text). Both `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json` carry version `0.61.0`, newer than `origin/main` (`0.59.0` at `53ef6cb0`) and branch base (`0.58.0` at `ed4d90a5`). Public GitHub Actions run 51022665938 for exact `head_sha` `830cadaeced345c6d34284ebab3329f2b13946ec` completed with `conclusion: success` across all six jobs, including `checker` (job 157526388005, running `bun test tests/vh-adlc --parallel --timeout 60000`) and `checker-macos` (job 157526388145). Limits: the full suite did not run locally in this sandbox, and CI run 51022665938 ran on branch push because `.github/workflows/ci.yml` triggers on push rather than pull requests.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope; Deferred D-01; Design, Edits saved while the writer works; Design, User guide and version; Owner summary; AC-03
+EVIDENCE: R-1 F-01 still applies. “Not handled: an edit saved between the comparison and the save that follows it, because closing that gap needs a conditional save that the hosts' tools do not all offer; in-place edits keep the gap short, and the user guide states it (R-1 F-01).” An owner can save irreplaceable prose in the very passage the writer then replaces. A small edit can erase it just as a whole-file save can. D-01 defers the protection, and the guide's “at the same moment” wording understates the interval.
+PROPOSAL: Require a conditional write against the checked version and leave the repair open when the host cannot provide one. Describe the interval from comparison through save in the guide.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Edits saved while the writer works; AC-02; Test Plan AC-02; T8
+EVIDENCE: The new dependency rule requires the writer to leave caption and alt text repairs open when an image was replaced. The comparison covers only the file being saved. A writer can check and copy `screen.png`, then the owner can replace it before the writer compares `article.md`. The article still matches its baseline, so the writer can apply a caption for the wrong image. This replacement precedes the article comparison. The trial changes all three files together and would pass a writer that checks the image only before copying it.
+PROPOSAL: Require the writer to check the versions of assets a pending text repair depends on before saving that repair. Exercise an image replacement after the copy and before the article comparison.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-02; T6, steps 2 through 4
+EVIDENCE: The revised trial counts only if the editor questions the caption or alt text. `tests/vh-adlc/blog-gaps/trial.ts:272-278` checks for four phrases about the prose and posts, with no image condition. A writer whose editor omits the figure repair can preserve the fixture and pass the script without exercising the new rule. T6 sends a failed manual check to the test-fix path, although this run should be discarded and repeated.
+PROPOSAL: Check for the figure repair in the editor's return before grading the run. Treat its absence as an invalid run and repeat it.
 
 ## Sources
 
