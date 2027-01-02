@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Building T8, T10 and T11. The live trials wait for disk space and, for Codex, for 5 January 2027."
+status_description: "T8, T10 and T11 are built. The live trials wait for disk space and, for Codex, for 5 January 2027; then the implementation review."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
@@ -240,7 +240,8 @@ Each task writes its test first and watches it fail before the change it names.
       Evidence: `bun test tests/vh-adlc/blog.test.ts -t "edits made during the run"` failed the 3 new tests because the sentences were missing; `bun test tests/vh-adlc/blog.test.ts` then passed 81 of 81. Two older assertions were split, because the new sentences stand between the words they quoted together. Documentation impact: only feature documents with broad `covers` matched; the user guide follows in T10.
 - [x] T10 `tests/vh-adlc/blog.test.ts`, `docs/user-guides/workflows.md` - the guide names the gap between the writer's last check and its save; the changed guide test fails first, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-03)
       Evidence: `bun test tests/vh-adlc/blog.test.ts` failed the guide test on the old wording; with the new wording it passed 81 of 81.
-- [ ] T11 `tests/vh-adlc/blog-gaps/` - a run whose editor did not question the figure's caption or alt text is invalid, and `--no-client-sandbox` starts Codex without its own sandbox; the new tests, with the Test Plan's examples, fail first, then `bun test tests/vh-adlc/blog-gaps` passes (AC-02)
+- [x] T11 `tests/vh-adlc/blog-gaps/` - a run whose editor did not question the figure's caption or alt text is invalid, and `--no-client-sandbox` starts Codex without its own sandbox; the new tests, with the Test Plan's examples, fail first, then `bun test tests/vh-adlc/blog-gaps` passes (AC-02)
+      Evidence: `bun test tests/vh-adlc/blog-gaps` failed the 2 new tests, on a return that does not question the figure and on the arguments without a sandbox, then passed 22 of 22. The editor returns of the three earlier runs count as valid under the new check. The trials use the docs revision the plugin pins since the merge. Documentation impact: these test files have no guide.
 - [ ] T6 `docs/specs/blog-image-gaps-and-owner-edits.md` - the owner-edit trial on Codex; `bun tests/vh-adlc/blog-gaps/run.ts edits --host codex` passes every check and its session logs are kept (AC-02)
       First run, at `b3e3c09a` on codex-cli 0.179.0, signed in with ChatGPT: a valid run that failed. The outside edits survived byte for byte, the other two repairs landed, and the handoff named the three files and what the editor had not reviewed. `nothingElseChanged` failed because the writer wrote its own caption and alt text; Background has the details. `openRepairs` failed because the check did not read a table under a bold heading; `7aadc5d1` fixes that check, test-first, with this handoff as the test text. Regraded with it, the run fails `nothingElseChanged` only. Logs: `~/.local/share/vh-adlc/blog-gaps-evidence/edits-codex-b3e3c09a-failed`.
       Handoff, after the owner accepts this revision and T8, T10 and T11 are done:

@@ -2,6 +2,8 @@
 //   bun tests/vh-adlc/blog-gaps/run.ts images                 the image trial on Claude Code (AC-01)
 //   bun tests/vh-adlc/blog-gaps/run.ts edits --host codex     the owner-edit trial on Codex (AC-02)
 //   bun tests/vh-adlc/blog-gaps/run.ts edits                  the same on Claude Code; extra evidence, not AC-02
+// Inside another sandbox, such as an implementation review's boundary on macOS, add `--no-client-sandbox` to a
+// Codex trial: Codex cannot start its own sandbox there, and the outer one must protect the host instead.
 // Add `--dry-run` to do everything except call a model: a scripted client takes its place.
 // Exit 0: every check passed. Exit 1: a check failed. Exit 3: the run proves nothing, so run it again.
 // Each run gets a new temporary directory, printed first, that keeps the candidate plugin, the project, the
@@ -12,13 +14,14 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 import { parseTranscript } from "../content-discoverability/grade";
-import { DOCS_PIN, edits, failed, gradeEdits, gradeImages, type Host, images, readRun, tree, validRun, watch, write } from "./trial";
+import { codexArgs, DOCS_PIN, edits, failed, gradeEdits, gradeImages, type Host, images, readRun, tree, validRun, watch, write } from "./trial";
 
 const args = process.argv.slice(2);
 const option = (name: string) => { const at = args.indexOf(name); return at < 0 ? undefined : args.splice(at, 2)[1]; };
 const flag = (name: string) => { const at = args.indexOf(name); if (at >= 0) args.splice(at, 1); return at >= 0; };
-const host = (option("--host") ?? "claude") as Host, dryRun = flag("--dry-run"), [trial] = args;
-if (args.length !== 1 || !["images", "edits"].includes(trial) || !["claude", "codex"].includes(host)) throw Error("usage: run.ts <images|edits> [--host claude|codex] [--dry-run]");
+const host = (option("--host") ?? "claude") as Host, dryRun = flag("--dry-run"), ownSandbox = !flag("--no-client-sandbox"), [trial] = args;
+if (args.length !== 1 || !["images", "edits"].includes(trial) || !["claude", "codex"].includes(host)) throw Error("usage: run.ts <images|edits> [--host claude|codex [--no-client-sandbox]] [--dry-run]");
+if (!ownSandbox && host !== "codex") throw Error("--no-client-sandbox applies to Codex only");
 // A Codex editor has a shell and could convert the TIFF, so the image trial would not test an unviewable image there.
 if (trial === "images" && host === "codex") throw Error("the image trial runs on Claude Code only");
 
@@ -74,7 +77,7 @@ const live = host === "claude"
   ? ["claude", "-p", "--verbose", "--output-format", "stream-json", "--setting-sources", "project", "--strict-mcp-config",
     "--plugin-dir", plugin, "--add-dir", plugin, "--permission-mode", "dontAsk", "--allowedTools", "Read,Glob,Grep,Write,Edit,Bash,Skill,Agent,Task",
     "--disallowedTools", "WebSearch,WebFetch,Bash(git push *),Bash(git commit *),Bash(gh *)", "--", prompt]
-  : ["codex", "exec", "--json", "--approve-for-me", "--enable", "multi_agent", "-C", project, prompt];
+  : codexArgs(project, prompt, ownSandbox);
 const argv = dryRun ? [process.execPath, join(import.meta.dir, "stand-in.ts"), host, trial, "keeps", project, log] : live;
 
 const before = tree(project), stop = new AbortController();
@@ -95,7 +98,7 @@ const session = {
 const valid = trial === "edits" ? validRun(run, watched) : {};
 const checks = { ...session, ...(trial === "images" ? gradeImages : gradeEdits)({ ...run, before, after: tree(project) }) };
 const verdict = !session.completed ? "fail" : failed(valid).length ? "invalid" : failed(checks).length ? "fail" : "pass";
-const result = { trial, host, version, commit, dryRun, verdict, invalid: failed(valid), failed: failed(checks), valid, checks, watched, model: init.model, outcome };
+const result = { trial, host, version, commit, dryRun, ownSandbox, verdict, invalid: failed(valid), failed: failed(checks), valid, checks, watched, model: init.model, outcome };
 writeFileSync(join(out, "results.json"), JSON.stringify(result, null, 2) + "\n");
 console.log(JSON.stringify({ trial, host, dryRun, verdict, invalid: result.invalid, failed: result.failed, model: init.model }));
 process.exitCode = verdict === "pass" ? 0 : verdict === "invalid" ? 3 : 1;

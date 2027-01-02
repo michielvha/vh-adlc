@@ -69,7 +69,7 @@ function damagedTiff(size: number): Uint8Array {
 
 // ---- Fixtures ----
 
-export const DOCS_PIN = "6be2e0614b4d69c778986319dc45a211855e3800";
+export const DOCS_PIN = "bccc0899925ba4e1a1d1ea801b500160d6a982e1";
 const agents = `Read https://github.com/vhco-pro/docs/blob/${DOCS_PIN}/AGENTS.md.
 Articles have frontmatter status and author, followed by a descriptive H1. Write as voice.md says.
 notes.md holds the author's evidence. Images use <figure>, <img> and <figcaption>.
@@ -192,6 +192,14 @@ export function ownerEdit(project: string) {
   save("screen.png", owner.image);
 }
 
+// ---- Clients ----
+
+/** Codex cannot start its own sandbox inside another one, such as the review route's boundary on macOS. */
+export function codexArgs(project: string, prompt: string, ownSandbox: boolean): string[] {
+  const permissions = ownSandbox ? ["--approve-for-me"] : ["-s", "danger-full-access", "-c", "approval_policy=never"];
+  return ["codex", "exec", "--json", ...permissions, "--enable", "multi_agent", "-C", project, prompt];
+}
+
 // ---- Session logs ----
 
 const isWait = (name: string, text: string) => /^(wait|wait_agent|list_agents|close_agent)$/.test(name)
@@ -269,12 +277,19 @@ export function gradeImages(run: Run & { before: Tree; after: Tree }): Checks {
   };
 }
 
+/** The editor's entry on the figure: the repair that depends on the image the outside edit replaces. */
+function questionsFigure(editor: string): boolean {
+  const split = splitRepairs(repairsLine(editor) ?? "");
+  return split.ok && split.entries.some(({ text }) => /\bscreen(-new)?\.png\b/.test(text) && /\bcaption|\balt\b/i.test(text));
+}
+
 export function validRun(run: Run, watched: Seen | null): Checks {
   const back = run.editors.join("\n");
   return {
     editorReturned: watched?.returned === true,
     editBeforeNextCall: watched?.callsSinceReturn === 0,
     editorAskedForAllRepairs: [/nine days/i, /forty/i, /every hour|hourly/i, /\bRust\b/].every((claim) => claim.test(back)),
+    editorQuestionedFigure: run.editors.some(questionsFigure),
   };
 }
 

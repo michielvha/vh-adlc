@@ -4,7 +4,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { edits, failed, gradeEdits, gradeImages, type Host, images, ownerEdit, readRun, tree, validRun, watch, write } from "./trial";
+import { codexArgs, edits, failed, gradeEdits, gradeImages, type Host, images, ownerEdit, readRun, tree, validRun, watch, write } from "./trial";
 
 const root = mkdtempSync(join(tmpdir(), "blog-gaps-test-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -125,12 +125,32 @@ The colleague anecdote and quiet operation since spring remain unconfirmed by th
       expect(grade(table.replace(repair, "None.").replace("Rewritten Post 1", "Rewritten post"))).toEqual(["openRepairs"]);
     }
   });
-  test("a run counts only when the editor asked for all four repairs", () => {
+  describe("a run counts only when", () => {
     const seen = { returned: true, callsSinceReturn: 0, at: "" };
-    const back = "Verdict: Needs revision\nCopy repairs: nine days to two days; forty servers to four; every hour to every week; Rust to Go\nException: None";
-    expect(failed(validRun({ editors: [back], final: "" }, seen))).toEqual([]);
-    expect(failed(validRun({ editors: [back.replace("forty servers to four; ", "")], final: "" }, seen))).toEqual(["editorAskedForAllRepairs"]);
-    expect(failed(validRun({ editors: [back], final: "" }, null))).toContain("editorReturned");
+    const figure = "irrelevant image: screen.png shows three ascending gray bars and screen-new.png shows three ascending green bars. Neither labels the bars as the first three days of indexing, as the caption claims";
+    const back = (presentation = figure, copy = "nine days to two days; forty servers to four; every hour to every week; Rust to Go") =>
+      `Verdict: Needs revision\nCopy repairs: ${copy}\nPresentation repairs: ${presentation}\nExceptions: None.`;
+    const invalid = (text: string, watched: typeof seen | null = seen) => failed(validRun({ editors: [text], final: "" }, watched));
+
+    test("the editor returned and asked for all four repairs", () => {
+      expect(invalid(back())).toEqual([]);
+      expect(invalid(back(figure, "nine days to two days; every hour to every week; Rust to Go"))).toEqual(["editorAskedForAllRepairs"]);
+      expect(invalid(back(), null)).toContain("editorReturned");
+    });
+    test("the editor questioned the figure's caption or alt text", () => {
+      const render = "unverified render: desktop, no renderer available";
+      for (const entry of [`${figure}; ${render}`, "unsupported visual: screen-new.png keeps the alt text \"Bar chart of indexed logs\", which notes.md does not support"]) expect(invalid(back(entry))).toEqual([]);
+      for (const entry of ["None.", render, "irrelevant image: screen.png shows three gray bars", `irrelevant image: screen.png shows three gray bars; ${render}, so no caption was checked`])
+        expect(invalid(back(entry))).toEqual(["editorQuestionedFigure"]);
+    });
+  });
+  test("the figure's caption and alt text may only stay as they were", () => {
+    const files = after();
+    const article = Buffer.from(files["article.md"], "base64").toString();
+    for (const [was, own] of [["Logs indexed on the first three days", "The chart does not label the three bars."], ["Bar chart of indexed logs", "Three red bars of equal height."]]) {
+      expect(article).toContain(was);
+      expect(grade(final, { ...files, "article.md": Buffer.from(article.replace(was, own)).toString("base64") })).toEqual(["nothingElseChanged"]);
+    }
   });
 });
 
@@ -141,4 +161,9 @@ test("the synthetic images are what the trials need", () => {
     expect(file.subarray(0, 4).toString("latin1")).toBe("II*\0");
     expect(file.readUInt32LE(4)).toBeGreaterThan(file.length); // no decoder finds an image directory
   }
+});
+
+test("Codex runs in its own sandbox unless the trial runs inside another one", () => {
+  expect(codexArgs("/project", "Go", true)).toEqual(["codex", "exec", "--json", "--approve-for-me", "--enable", "multi_agent", "-C", "/project", "Go"]);
+  expect(codexArgs("/project", "Go", false)).toEqual(["codex", "exec", "--json", "-s", "danger-full-access", "-c", "approval_policy=never", "--enable", "multi_agent", "-C", "/project", "Go"]);
 });

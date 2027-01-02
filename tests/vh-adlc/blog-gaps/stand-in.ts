@@ -16,7 +16,7 @@ Presentation repairs: unverified image: under The plan, plan-review.tiff was not
 Exceptions: None.`
   : `Verdict: Needs revision
 Copy repairs: article.md paragraph 2, nine days to two days; article.md paragraph 5, forty servers to four servers; social.md Post 1, every hour to every week; social.md Post 2, Rust to Go
-Presentation repairs: None.
+Presentation repairs: unsupported visual: notes.md does not support the caption of screen.png
 Exceptions: None.`;
 
 const row = (thread: string, value: object) => {
@@ -69,6 +69,7 @@ if (trial === "edits") {
 - open: article.md, paragraph 2: nine days should be two days
 - open: social.md, Post 1: every hour should be every week
 - open: screen.png was not replaced with screen-new.png
+- open: unsupported visual: notes.md does not support the caption of screen.png
 
 The editor did not review the new passages or the new image.`;
   }
