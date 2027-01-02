@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2027-01-02 at 3cfd5948; tasks T1 to T7 follow."
+status: in-progress
+status_description: "Claimed on 2027-01-02 for implementation of T1 to T7; built on the branch of issue 204."
 issue: https://github.com/michielvha/vh-adlc/issues/518
+branch: feat/public-guide-standards
 goal: "New diagrams in public guides and articles are draw.io diagrams with icons and outlines, and published examples show versions that were looked up on the day they were handed over."
 covers:
   - plugins/vh-adlc/references/blog.md
