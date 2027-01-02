@@ -230,6 +230,10 @@ If no image can be reused either, report the missing diagram as a presentation g
 Leave an existing diagram in its format unless the request asks to convert or replace it. Correcting a label
 or a step in it is not a replacement.
 
+An instruction to use a named format for diagrams, such as "Use Mermaid for diagrams in public documentation",
+settles the format and also gives the permission. Permission for another kind of image, such as a hero image
+on every page, does not cover a diagram.
+
 ### Presentation inputs
 
 The writer supplies the editor with:
@@ -313,6 +317,8 @@ request or instruction behind a new diagram code block.
 
 Report an outdated version in protected copy or in text about a past release, and do not change it. The
 product's own pending release gets no version line: the launch-draft rule under Write and check covers it.
+
+When only part of the example ran, the line names that part, as in `run (local npm steps only)`.
 
 ## Write a task guide
 

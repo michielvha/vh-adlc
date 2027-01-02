@@ -11,7 +11,8 @@ covers:
   - plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md
   - plugins/vh-adlc/references/authority.md
   - plugins/vh-adlc/references/review-protocol.md
-  - plugins/vh-adlc/references/spec-reference.md - plugins/vh-adlc/references/feature-guide.md
+  - plugins/vh-adlc/references/spec-reference.md
+  - plugins/vh-adlc/references/feature-guide.md
   - plugins/vh-adlc/references/blog.md
   - plugins/vh-adlc/references/loop-settings.md
   - plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md
@@ -417,6 +418,8 @@ commits whose subjects are the changelog entries in Design (AC-07).
       Evidence: `bun test tests/vh-adlc/blog/` passed. The cases run on Claude Code from `docs-mode-run.ts`, which `run.ts` calls; `docs-mode.ts` holds their fixtures and checks, and a test runs every command of the sample guide. The live runs belong to T11.
 - [x] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - the version the orchestrator assigns; `bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main` passes (AC-07)
       Evidence: `bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main` passed with 0.74.0 in the three manifests, `references/loop-settings.md` and both docs pages; `bun test tests/vh-adlc/feature-guide.test.ts tests/vh-adlc/loop/settings.test.ts` passed, which compare those pages with the manifest.
+- [x] T12 `plugins/vh-adlc/references/blog.md`, `docs/user-guides/workflows.md`, `tests/vh-adlc/public-guides/` - the four follow-ups of issue 540: a line that names a diagram format permits the drawing, permission for another image does not, a partial run says what ran, and the trial script reads a source given as a Markdown link; the new cases fail before the change and pass after it
+      Evidence: `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/public-guides` passed; five cases failed before the change. Docs mode uses the same diagram and version rules. The kept run of the last review of issue 518, which the old script refused, was graded again without a model and passed the script. No live trial has run with the new sentences.
 - [ ] T11 `docs/specs/feature-guides.md` - `S-guide`, `S-guide-review` and the three blog cases run at the candidate commit and recorded as evidence; waits for disk space (AC-02, AC-03, AC-04, AC-05, AC-06)
 
 ## Open Questions
