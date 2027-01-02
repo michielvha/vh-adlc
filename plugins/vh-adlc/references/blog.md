@@ -172,7 +172,8 @@ or vector including SVG, needs permission in the owner's request or the adopter'
 instructions. So does embedding image data as a `data:` URI, adding inline `<svg>`
 or `<canvas>` markup, or adding or editing a diagram code block that the site
 renders as a drawing, such as Mermaid, PlantUML, dot or Graphviz, or D2. With
-permission, use the host's image capability inside the authorized destination.
+permission, make a diagram as Diagrams in public guides and articles says and any other
+image with the host's image capability, inside the authorized destination.
 Without it, use supplied assets, pull quotes and other supported treatments that
 draw nothing, and report any missing asset.
 
@@ -200,6 +201,34 @@ current batch and related articles for the same meaning as well as the same
 words; pick another supported point, or leave ordinary prose when emphasis adds
 nothing. Keep essential information in selectable text. Every image has alt text
 and a caption.
+
+### Diagrams in public guides and articles
+
+This rule covers every new or replaced diagram in an article, guide or reference page for a product's users,
+whichever procedure writes it. A README and internal documents, such as specs, investigations and contributor
+notes, may use any format.
+
+Make the diagram through `skills/vh-adlc-diagram/SKILL.md`, including a small flow, a sequence or a CI
+handoff: draw.io source, an official mark or functional icon for each component, and an outline for each
+named platform boundary. First look for a maintained diagram image that was supplied or is already in the
+project, and reuse it unchanged if it fits. Place the SVG from the complete exported bundle in the page and
+keep its draw.io source where the project keeps such files. Keep the evidence brief out of the published
+site.
+
+Use Mermaid or another diagram code block only when the owner's request or the adopter's own instructions
+ask for it. General advice in the shared conventions is not such a request, and a site that can render
+Mermaid is not one either.
+
+The image permission under Asset and quote integrity still applies, whatever the format. An accepted feature
+document gives it only for a diagram that it names, in the place it names. An instruction that only says where
+images or their sources are kept is not permission. One such as "Add a diagram where it helps the reader." is
+permission. Without permission, draw no diagram in any format. Do the same when a draw.io diagram cannot be
+made, because a prerequisite of the diagram procedure is missing or its export fails. Provider assets are a
+prerequisite only for a diagram that shows that provider, and a code block that was asked for needs no draw.io.
+If no image can be reused either, report the missing diagram as a presentation gap, with the reason.
+
+Leave an existing diagram in its format unless the request asks to convert or replace it. Correcting a label
+or a step in it is not a replacement.
 
 ### Presentation inputs
 
@@ -255,6 +284,35 @@ Always dispatch the independent editor for this pass, review-only runs included.
 Beside the ordinary inputs, give it the line `Discoverability review: requested` and
 every reader question with its source. The opt-in lives in the brief; add no article
 metadata for it.
+
+## Versions in published examples
+
+This rule covers every new or changed example in public documentation, READMEs included, whichever procedure
+writes it. It applies to each version the example names: an action, package, tool, image or runtime. A label
+that names no version, such as `ubuntu-latest`, needs no lookup.
+
+Look each version up at its registry or release page on the day of the handoff or, for a feature task or
+shipping edit, the day it is committed. Never write one from memory. Use the newest stable release, or the
+newest long-term support release where the project has such a line, and run the example with it when you can.
+Use an older version only for a stated reason, such as a failed run with the newest one or an adopter's
+instruction. If the lookup fails, use the version the project's own files use, or leave the example out and
+report the gap.
+
+Give the owner one line for each version:
+
+`Version: <name> <version>; <source URL or none>; <date>; <run or unverified: reason>`
+
+When the example names a selector such as `v7`, `22.x` or a digest, write it and the release it stands for:
+`v7 = v7.0.1`. `unverified` means that the lookup or the run did not happen, and the reason says which. Add
+`; older: <reason>` when the lookup shows a newer release than the one used.
+
+An ordinary documentation edit puts these lines in its report. A feature task puts them in the feature
+document, in its `Evidence:` text. A shipping edit has no task, so it puts them in the message of the commit
+that makes the edit. Both list them under the name of the file that holds the example, and name there the
+request or instruction behind a new diagram code block.
+
+Report an outdated version in protected copy or in text about a past release, and do not change it. The
+product's own pending release gets no version line: the launch-draft rule under Write and check covers it.
 
 ## Write a task guide
 
@@ -356,7 +414,8 @@ cached convention page it needs, built from that revision as `references/loop.md
 describes rather than by listing the cache, so neither of you searches outside the
 project, the package and those pages. Supply the original and candidate, source-position
 inventory, edit reasons, source evidence, voice references, protected spans and
-the Presentation inputs. When a discoverability review was requested, add the
+the Presentation inputs. Add the version lines and the request or instruction behind any
+diagram code block. When a discoverability review was requested, add the
 discoverability opt-in and the reader questions. For task guides, also supply the actual screenshots,
 their provenance and placements, and observed rehearsal results. For a new article, supply the brief and notes instead of
 an original. Include social copy in a promotion run; for several drafts, supply the
@@ -421,7 +480,8 @@ identify the missing check and leave the prose review unverified.
 Give the owner the saved article/social paths and a usable private preview when
 available. State the inspected project revision, checks actually executed,
 canonical public URL and release/publication dependencies. Include rehearsal
-results for the relevant reader actions here. For revisions, summarize
+results for the relevant reader actions here, and the version lines that Versions in
+published examples asks for. For revisions, summarize
 routine repairs and surface factual corrections, meaning changes and unresolved
 questions with the affected passages. Group batch exceptions in one report.
 Report the treatments placed, no-visual exceptions, presentation gaps and

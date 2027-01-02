@@ -13,7 +13,7 @@ import { linkTargets, treeEntries, TreeIndex, writeEntries, type TreeEntry } fro
 
 export const LOOP_ROLES = ["author", "implementer", "spec_reviewer", "implementation_reviewer"] as const;
 export type LoopRole = typeof LOOP_ROLES[number];
-const REVIEWER_ROLES: readonly LoopRole[] = ["spec_reviewer", "implementation_reviewer"];
+export const REVIEWER_ROLES: readonly LoopRole[] = ["spec_reviewer", "implementation_reviewer"];
 
 export type HostRoute = { route: "host"; model?: string };
 export type CommandRoute = { route: "command"; model: string; argv: string[]; model_attestation?: "codex-session" };

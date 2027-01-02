@@ -46,6 +46,11 @@ every role runs on the host with its default model.
 
 Resume takes the route of the operation it continues.
 
+The default branch decides both reviewer roles, whatever the reviewed commit or your working tree says. So a change to the
+reviewer counts from its merge, for every branch. The
+[loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#roles) says which branch that is and what happens
+when it can't be read.
+
 - **`host`** runs the role in the current client, Claude Code or Codex, with an optional requested model.
 - **`command`** runs the reviewer through an external CLI, such as the Codex CLI. Only the two reviewer
   roles accept it, so the author and the reviewer can be different models from different vendors.
@@ -74,7 +79,8 @@ A command-route review runs against a copy, never your working tree:
 - an implementation review runs in a private clone, where it may run tests;
 - the CLI gets only an allowlisted environment, not the session's credentials;
 - on Linux it runs in its own PID namespace, and on macOS under a `sandbox-exec` write profile;
-- afterwards the worktree and the clone must be unchanged, apart from declared scratch paths.
+- afterwards the worktree and the clone must be unchanged, apart from declared scratch paths, and so must the repository's
+  [local Git configuration and hooks](../../plugins/vh-adlc/references/loop-settings.md#what-the-check-after-a-review-covers).
 
 If any of that fails, or the reply's model does not match the one requested, the review stays pending.
 [Configuring a repository](../user-guides/configuring-a-repository.md#route-a-reviewer-to-another-cli)
