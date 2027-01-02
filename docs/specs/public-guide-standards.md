@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "T8 and T9 apply review R-3; T10 (live trial) and T6 (version) remain."
+status: draft
+status_description: "Returned to draft on 2027-01-02 after the live trial failed on a page without permission; T1 to T5 and T7 to T9 are built on this branch."
 issue: https://github.com/michielvha/vh-adlc/issues/518
 branch: feat/public-guide-standards
 goal: "New diagrams in public guides and articles are draw.io diagrams with icons and outlines, and published examples show versions that were looked up on the day they were handed over."
