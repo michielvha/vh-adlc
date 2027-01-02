@@ -319,6 +319,16 @@ each task and runs once when ship verifies the feature, before push, completion 
 refuse the field, so update the plugin before adding it to `.vh-adlc/loop.yaml`. See the
 [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#verification-rungs).
 
+Plugin 0.999.0 lets a verification rung declare `inputs`. A rung that already passed on the same inputs is then reported as reused and does not run again. Nothing changes for a repository that does not
+add `inputs`. Older plugins refuse the field and then stop every loop command in that repository, so follow this order:
+
+1. Update the plugin on every machine, and in every session, that works on the repository.
+2. Move the conventions pin in `AGENTS.md` to a revision whose testing page accepts a saved pass as evidence.
+3. Add `inputs` to a rung in `.vh-adlc/loop.yaml` on the default branch.
+
+To go back, remove `inputs` first and then install the older plugin. Saved passes left in the clone do no harm. See [how to declare them](../user-guides/configuring-a-repository.md#do-not-repeat-a-check-that-already-passed)
+and the [feature document](../specs/test-once.md).
+
 Plugin 0.48.0 reads `contract_verified_merge` from `.vh-adlc/loop.yaml` and adds the
 `merge-eligibility` command. Older plugins refuse the field, so update every session's plugin before adding
 it. See the [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#contract-verified-merge).
