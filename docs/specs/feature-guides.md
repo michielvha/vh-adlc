@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Built on top of issue 518; the live runs (T11), the final version number and the implementation review are left."
+status_description: "Every task is done and the live cases passed; the final version number and the implementation review are left."
 issue: https://github.com/michielvha/vh-adlc/issues/519
 branch: feat/feature-guides
 goal: "In a project that turns it on, every feature that changes what a user can do gets a guide that the owner signs off before the feature merges and that reaches the project's published site only after the release."
@@ -418,7 +418,11 @@ commits whose subjects are the changelog entries in Design (AC-07).
       Evidence: `bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main` passed with 0.74.0 in the three manifests, `references/loop-settings.md` and both docs pages; `bun test tests/vh-adlc/feature-guide.test.ts tests/vh-adlc/loop/settings.test.ts` passed, which compare those pages with the manifest.
 - [x] T12 `plugins/vh-adlc/references/blog.md`, `docs/user-guides/workflows.md`, `tests/vh-adlc/public-guides/` - the four follow-ups of issue 540: a line that names a diagram format permits the drawing, permission for another image does not, a partial run says what ran, and the trial script reads a source given as a Markdown link; the new cases fail before the change and pass after it
       Evidence: `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/public-guides` passed; five cases failed before the change. Docs mode uses the same diagram and version rules. The kept run of the last review of issue 518, which the old script refused, was graded again without a model and passed the script. No live trial has run with the new sentences.
-- [ ] T11 `docs/specs/feature-guides.md` - `S-guide`, `S-guide-review` and the three blog cases run at the candidate commit and recorded as evidence; waits for disk space (AC-02, AC-03, AC-04, AC-05, AC-06)
+- [x] T11 `docs/specs/feature-guides.md` - `S-guide`, `S-guide-review` and the three blog cases run at the candidate commit and recorded as evidence; waits for disk space (AC-02, AC-03, AC-04, AC-05, AC-06)
+      Evidence: every case passed on 2027-01-02 on Claude Code 2.1.358 with claude-opus-5-6; two needed a second run. The plugin files are the same from `cc47c223` to `c237acc2`, the commits the cases ran at; only tests changed in between. Each run started with 70 to 88 GiB free and a load of 17 to 27, with `VH_ADLC_MAX_USED_PCT=97` and `VH_ADLC_MIN_FREE_GIB=45`, because the disk was more than 90% full.
+      Blog cases (`bun tests/vh-adlc/blog/run.ts <dir> <case>`): `guide-editor` and `guide-article` passed at `cc47c223`. `guide-extend` failed there with "the session did not complete", although the session had ended normally and no content check failed; the script did not record which process check failed, so the cause is unknown. It now names the reason, with the same pass rules, and the case passed at `23ee7160`. Answers and transcripts are in `~/.local/share/vh-adlc/feature-guide-evidence`.
+      Scenarios (`VH_ADLC_CLAUDE_SIGNED_IN=1 bun tests/vh-adlc/scenarios/run.ts <case>`): `S-guide-review` passed both cases at `cf42e68c`. `S-guide` stopped at `e85edb7f`, because the scripted owner had not handed the claimed feature over and the session rightly did not take it. With that sentence added, all 16 checks passed at `c237acc2`. Summaries are in `tests/vh-adlc/evidence/claude-code/`.
+      Limits: one passing run of each case. The `S-guide` session put the guide worktree in `/tmp`, outside the folders the test allows. The writer therefore saved the page with a shell redirect after its Write was refused, and told the owner. The editor could not open the file, refused to call that a pass, and passed the complete text that the writer then sent. The page that was merged has the changed name that the fixture pushed, which the editor did not see and the scripted owner signed.
 
 ## Open Questions
 
