@@ -255,6 +255,18 @@ article, social draft or image while the writer works: it keeps them, and the ha
 files and the repairs left open. Two cases are not protected: an edit saved between the writer's last check
 and its save, and text you have not saved yet.
 
+A new diagram in a public guide or article is a draw.io diagram, with an icon for each component and an
+outline around each named platform. To keep Mermaid, say so in your request or in your project's own
+instructions, for example "Use Mermaid for diagrams in public documentation". READMEs and internal
+documents may use any format, and existing diagrams stay as they are until you ask to replace them. Without
+permission for images, or when draw.io cannot run, the handoff reports the missing diagram and nothing is
+drawn in its place.
+
+Versions in a new or changed example are looked up on the day you get the work, in a README too. The handoff
+has one `Version:` line for each version, with its source, the date and whether the example ran. An older
+version comes with a reason. These two rules also apply to ordinary documentation edits and to features that
+write public documentation.
+
 To check that an article answers what its readers ask, request a discoverability review and give the
 reader questions, for example `vh-adlc-blog review the discoverability of <article> for "<question>"`.
 The writer and the editor report, per question, whether the article already answers it, the smallest

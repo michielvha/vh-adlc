@@ -1002,4 +1002,17 @@ describe("diagrams and versions in public documentation", () => {
       ["no lookup", "Do not look versions up"],
     ]);
   });
+
+  test("the user guide explains both rules and the older spec points to them", () => {
+    states(fold(partOf("docs/user-guides/workflows.md", "## Articles and promotion")), [
+      ["the default format", "A new diagram in a public guide or article is a draw.io diagram"],
+      ["how to keep Mermaid", "To keep Mermaid, say so in your request or in your project's own instructions"],
+      ["when a diagram is missing", "Without permission for images, or when draw.io cannot run, the handoff reports the missing diagram"],
+      ["the version lines", "one `Version:` line for each version, with its source, the date and whether the example ran"],
+      ["an older version", "An older version comes with a reason"],
+    ]);
+    const context = fold(partOf("docs/specs/blog-visual-reading.md", "## Context"));
+    expect(context).toContain("[public guide standards](public-guide-standards.md)");
+    expect(context).toContain("\"With permission it uses the host's image capability inside the authorized destination\"");
+  });
 });
