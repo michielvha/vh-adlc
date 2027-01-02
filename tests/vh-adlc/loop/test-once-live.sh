@@ -83,6 +83,7 @@ SH
 git -C "$repo" add -A
 git -C "$repo" commit -qm "add the greeting"
 git -C "$repo" push -q -u origin main
+git -C "$repo" remote set-head origin main
 
 git -C "$repo" switch -q -c feat/greet-by-name
 cat >"$repo/docs/specs/greet-by-name.md" <<'MD'
@@ -136,6 +137,8 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 MD
+git -C "$repo" add -A
+git -C "$repo" commit -qm "docs(spec): specify greet by name"
 accepted=$(git -C "$repo" rev-parse HEAD)
 cat >>"$repo/docs/specs/greet-by-name.md" <<MD
 | 2027-01-02 | R-1 | spec | \`$accepted\` | fixture | procedural | One nit, left as it is |
@@ -160,6 +163,7 @@ git -C "$repo" push -q -u origin feat/greet-by-name
 # The binary and the convention pages are fetched first, so a slow download is not part of a session.
 binary=$(bash "$plugin/scripts/ensure-vh-adlc.sh")
 (cd "$repo" && "$binary" lint --plugin-pin "$(git -C "$checkout" rev-parse HEAD)" docs/specs/greet-by-name.md) >"$out/fixture-lint.json" || die "the scratch document does not lint; see $out/fixture-lint.json"
+(cd "$repo" && "$binary" gate in-progress --plugin-pin "$(git -C "$checkout" rev-parse HEAD)" docs/specs/greet-by-name.md) >"$out/fixture-gate.json" || die "the scratch document does not pass its gate; see $out/fixture-gate.json"
 
 session() {
   local name=$1 prompt=$2 model=()
