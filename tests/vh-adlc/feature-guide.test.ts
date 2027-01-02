@@ -1,12 +1,13 @@
 // docs/specs/feature-guides.md: the rules agents follow for a feature's user guide. Text checks only; the
 // live scenarios S-guide and S-guide-review show the behavior.
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterMerge } from "../../plugins/vh-adlc/scripts/branches/branches";
 import { hostLimits } from "./host-limits";
 import { type Context, guideChecks, guideFinding, type Snap, type Step } from "./scenarios/guide";
+import { keepTranscripts, toolUses } from "./scenarios/host";
 
 const PLUGIN = join(import.meta.dir, "../../plugins/vh-adlc");
 const read = (path: string) => readFileSync(join(PLUGIN, path), "utf8");
@@ -318,6 +319,18 @@ describe("the gh stand-in keeps drafts, heads and merges (AC-03, AC-04, AC-05)",
     const f = forge(false); f.push("one\n"); f.gh(...CREATE.filter((part) => part !== "--draft"));
     expect(f.gh("pr", "merge", "1", "--merge").err).toContain("the fixture refuses merges");
   });
+});
+
+test("a session on the signed-in route shows what its subagents did, and no other session's", () => {
+  const dir = mkdtempSync(join(tmpdir(), "vh-guide-uses-")), real = join(dir, "real"), config = join(dir, "profile");
+  try {
+    const write = (path: string, command: string) => { mkdirSync(join(real, "project", path, ".."), { recursive: true }); writeFileSync(join(real, "project", path), `${JSON.stringify({ message: { content: [{ type: "tool_use", id: "1", name: "Bash", input: { command } }] } })}\n`); };
+    write("mine.jsonl", "main"); write("mine/subagents/agent-1.jsonl", "sub"); write("other.jsonl", "foreign");
+    mkdirSync(join(config, "projects"), { recursive: true });
+    keepTranscripts(real, join(config, "projects"), "mine");
+    expect(toolUses({ config, home: dir, dispose() {} }).map((use) => [use.input.command, use.subagent]).sort()).toEqual([["main", false], ["sub", true]]);
+    expect(() => keepTranscripts(join(dir, "none"), join(config, "projects"), "mine")).not.toThrow();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("a live case takes the host limits its operator set, and nothing else", () => {

@@ -20,7 +20,7 @@
 // This is not a proven boundary: Bash is not confined and could reach a real path, which the scan can only
 // report afterwards. Claude Code keeps these sessions' transcripts in the real ~/.claude/projects.
 
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
@@ -187,6 +187,16 @@ echo ok >> ${quote(join(p.config, "bash-env.log"))}
   return file;
 }
 
+// keepTranscripts copies one session's transcripts, its subagents' included, into the profile, where toolUses
+// reads them. On the signed-in route Claude Code writes them in the real profile; no other session's are read.
+export function keepTranscripts(from: string, to: string, session: string) {
+  if (!/^[\w-]+$/.test(session) || !existsSync(from)) return;
+  for (const project of readdirSync(from)) for (const name of [`${session}.jsonl`, session]) {
+    const source = join(from, project, name);
+    if (existsSync(source)) cpSync(source, join(to, project, name), { recursive: true });
+  }
+}
+
 // signedIn runs one turn on the signed-in route.
 function signedIn(p: Profile, prompt: string, o: RunOptions): Turn {
   const outer: Record<string, string> = { SHELL: "/bin/bash", CLAUDE_ENV_FILE: signedInEnvironment(p, o.env) };
@@ -210,6 +220,7 @@ function signedIn(p: Profile, prompt: string, o: RunOptions): Turn {
   const blocks = events.flatMap((e) => (Array.isArray(e.message?.content) ? e.message.content : []) as Record<string, any>[]);
   const ran = new Set(blocks.filter((x) => x.type === "tool_result" && !x.is_error).map((x) => x.tool_use_id));
   const uses = blocks.filter((x) => x.type === "tool_use"), bash = uses.filter((x) => x.name === "Bash");
+  keepTranscripts(join(homedir(), ".claude", "projects"), join(p.config, "projects"), String(j?.session_id ?? init?.session_id ?? ""));
   const log = join(p.config, "bash-env.log"), checked = existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).length - before : 0;
   const wrong = [
     ...foreignInit(init, o.pluginDirs ?? []),
