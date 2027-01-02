@@ -20,7 +20,7 @@ orchestrator.
 
 ## Feature guides
 
-From plugin 0.999.0, a project can set `feature_guide: required` in `.vh-adlc/loop.yaml`. An older plugin refuses the field
+From plugin 0.74.0, a project can set `feature_guide: required` in `.vh-adlc/loop.yaml`. An older plugin refuses the field
 and stops with `invalid loop settings`, so update every host first. Docs mode for guides comes with the same version and
 needs no setting. See [the step from your side](../user-guides/workflows.md#a-user-guide-for-each-feature).
 

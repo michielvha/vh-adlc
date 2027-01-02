@@ -181,7 +181,7 @@ it), or reject.
 
 | Field | Value |
 | --- | --- |
-| `feature_guide` | `none` (default) or `required`. With `required`, each spec says which user guide its feature gets, and ship has that guide written and signed off by the owner before the feature PR merges. `cli.ts context` prints the value. Needs plugin 0.999.0 or later. |
+| `feature_guide` | `none` (default) or `required`. With `required`, each spec says which user guide its feature gets, and ship has that guide written and signed off by the owner before the feature PR merges. `cli.ts context` prints the value. Needs plugin 0.74.0 or later. |
 
 Update the plugin on every host before you set `feature_guide`. An older plugin refuses a settings file that has
 the field, so its operations stop there until the host is updated.

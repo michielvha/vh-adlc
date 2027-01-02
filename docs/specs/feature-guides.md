@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Built on top of issue 518, which is in its last review; T10 (version) and T11 (live runs) come last."
+status_description: "Built on top of issue 518, which is in its last review; the live runs (T11) are left."
 issue: https://github.com/michielvha/vh-adlc/issues/519
 branch: feat/feature-guides
 goal: "In a project that turns it on, every feature that changes what a user can do gets a guide that the owner signs off before the feature merges and that reaches the project's published site only after the release."
@@ -398,7 +398,7 @@ Each text task commits its test together with the text, after seeing the test fa
 commits whose subjects are the changelog entries in Design (AC-07).
 
 - [x] T1 `plugins/vh-adlc/scripts/loop/settings.ts`, `plugins/vh-adlc/scripts/loop/procedure.ts`, `plugins/vh-adlc/references/loop-settings.md`, `tests/vh-adlc/loop/settings.test.ts`, `tests/vh-adlc/loop/cli.test.ts` - the field `feature_guide`, its value in `context` and its documentation; the new cases in both test files fail before the change and pass after it (AC-01, AC-07)
-      Evidence: `bun test tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/loop/cli.test.ts tests/vh-adlc/loop/lenses.test.ts tests/vh-adlc/loop/context-freshness.test.ts tests/vh-adlc/retro/context.test.ts` passed; the new cases failed before the change. The documented first version and the manifests hold the placeholder 0.999.0 until T10.
+      Evidence: `bun test tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/loop/cli.test.ts tests/vh-adlc/loop/lenses.test.ts tests/vh-adlc/loop/context-freshness.test.ts tests/vh-adlc/retro/context.test.ts` passed; the new cases failed before the change. The documented first version and the manifests held the placeholder 0.999.0 until T10.
 - [x] T2 `plugins/vh-adlc/scripts/loop/cli.ts`, `plugins/vh-adlc/references/review-protocol.md`, `tests/vh-adlc/loop/cli.test.ts` - the value in every review dispatch, taken from the default branch's tip when only that has the field; the new case fails before the change and passes after it (AC-02)
       Evidence: `bun test tests/vh-adlc/loop/cli.test.ts` passed; the three new cases failed before the change. One case gives only the default branch's tip the field.
 - [x] T3 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `tests/vh-adlc/feature-guide.test.ts` - the `Guide:` line in Scope and the reviewer's check; the new cases fail before the text and pass after it (AC-02)
@@ -415,7 +415,8 @@ commits whose subjects are the changelog entries in Design (AC-07).
       Evidence: `bun test tests/vh-adlc/feature-guide.test.ts tests/vh-adlc/proportional-review.test.ts` passed; the stand-in's cases for drafts, heads and merges failed before the change. `guide.ts` holds the checks of both scenarios. A scripted session in place of the model went through all eight turns of `S-guide` and passed. The live runs belong to T11.
 - [x] T9 `tests/vh-adlc/blog/run.ts` - the three live cases for docs mode, with tests of their checks (AC-06)
       Evidence: `bun test tests/vh-adlc/blog/` passed. The cases run on Claude Code from `docs-mode-run.ts`, which `run.ts` calls; `docs-mode.ts` holds their fixtures and checks, and a test runs every command of the sample guide. The live runs belong to T11.
-- [ ] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - the version the orchestrator assigns; `bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main` passes (AC-07)
+- [x] T10 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `plugins/vh-adlc/.antigravity-plugin/plugin.json` - the version the orchestrator assigns; `bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main` passes (AC-07)
+      Evidence: `bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main` passed with 0.74.0 in the three manifests, `references/loop-settings.md` and both docs pages; `bun test tests/vh-adlc/feature-guide.test.ts tests/vh-adlc/loop/settings.test.ts` passed, which compare those pages with the manifest.
 - [ ] T11 `docs/specs/feature-guides.md` - `S-guide`, `S-guide-review` and the three blog cases run at the candidate commit and recorded as evidence; waits for disk space (AC-02, AC-03, AC-04, AC-05, AC-06)
 
 ## Open Questions

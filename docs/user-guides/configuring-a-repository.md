@@ -301,7 +301,7 @@ To have a user guide written and signed off before a feature merges, add:
 feature_guide: required
 ```
 
-Update the plugin on every host before you commit this line. It needs plugin 0.999.0 or later, and an older plugin stops
+Update the plugin on every host before you commit this line. It needs plugin 0.74.0 or later, and an older plugin stops
 at a settings file that has it. With `none`, the default, nothing changes.
 
 Each spec then says which guide its feature gets, or why it gets none. A feature that is already accepted without that
