@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Claimed on 2027-01-02 for implementation of T1 to T7; built on the branch of issue 204."
+status: draft
+status_description: "Returned to draft on 2027-01-02 to apply review R-3; T1 to T5 and T7 are built on this branch."
 issue: https://github.com/michielvha/vh-adlc/issues/518
 branch: feat/public-guide-standards
 goal: "New diagrams in public guides and articles are draw.io diagrams with icons and outlines, and published examples show versions that were looked up on the day they were handed over."
