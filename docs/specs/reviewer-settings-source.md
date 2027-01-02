@@ -1,6 +1,7 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2027-01-02 at 272d3026 after advisory review R-1. Tasks are planned. Spec and code stay on a local branch until the owner asks to ship."
+status: in-progress
+branch: feat/reviewer-settings-source
+status_description: "Accepted by the owner on 2027-01-02 at 272d3026 after advisory review R-1. Being built. Spec and code stay on a local branch until the owner asks to ship."
 issue: null
 goal: "The default branch decides who reviews a commit, and a command-route review confirms that the owning repository's Git configuration and hooks did not change while it ran."
 covers:
