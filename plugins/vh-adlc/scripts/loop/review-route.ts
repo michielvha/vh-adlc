@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { pidNamespaceAvailable, resolvedPath, runOwnedClient, seatbeltAvailable } from "../triage/owned-process";
 import { byteRecords, nulRecords, statusEntries } from "./git-paths";
@@ -332,8 +332,9 @@ export function parseReply(reply: string, pagesDir?: string): { model: string; t
   return { model: model[1]!, target: target[1]!, records: rest };
 }
 
+const PLACEHOLDER = /\{(model|prompt|prompt_file|export_dir)\}/g;
 function substitute(argv: string[], values: Record<string, string>): string[] {
-  return argv.map(part => part.replace(/\{(model|prompt|prompt_file|export_dir)\}/g, (_, name: string) => values[name] ?? ""));
+  return argv.map(part => part.replace(PLACEHOLDER, (_, name: string) => values[name] ?? ""));
 }
 
 /**
@@ -374,14 +375,28 @@ function regularFile(path: string): string {
   } finally { closeSync(file); }
 }
 
-/** What separates words in an argument that holds a shell command, an assignment or a list. */
-const WORD_BREAKS = /[\s"'`;&|()<>=,:$@[\]{}]+/;
+/**
+ * The first of `files` whose path an argument contains as text. The extension may be missing from a path with a slash. An
+ * argument that is an absolute path is left to the lookup, so a program elsewhere may have a path that ends like one of these.
+ */
+export function mentionedFile(argv: string[], files: string[]): string | undefined {
+  const texts = argv.filter(part => !isAbsolute(part)).map(part => part.replace(PLACEHOLDER, ""));
+  return files.find(file => {
+    const inDirectory = file.includes("/"), name = inDirectory ? file.slice(0, file.length - extname(file).length) : file;
+    return texts.some(text => {
+      for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1))
+        if (!/[\w-]/.test(text[at + name.length] ?? "") && (inDirectory || !/[\w.-]/.test(text[at - 1] ?? ""))) return true;
+      return false;
+    });
+  });
+}
 
 /**
- * The part of `argv` that names a file the reviewed commit holds, so that the commit would choose what the reviewer runs.
+ * What a route's `argv` names of the reviewed commit, which could then change what the reviewer runs. This catches common
+ * mistakes and proves nothing: whoever writes the route keeps the program, and everything it loads, outside the repository.
  * `cwd` holds the commit's files, and `checkouts` are the directories whose copy of such a file counts too.
  */
-function repositoryFile(argv: string[], cwd: string, checkouts: string[], path: string | undefined): string | undefined {
+function namedRepositoryFile(argv: string[], exportDir: string, commit: string, cwd: string, checkouts: string[], path: string | undefined): string | undefined {
   const program = argv[0]!;
   if (program.includes("/") && !isAbsolute(program)) return program;
   const roots = [cwd, ...checkouts].map(root => realpathSync(root));
@@ -396,8 +411,8 @@ function repositoryFile(argv: string[], cwd: string, checkouts: string[], path: 
   };
   const found = isAbsolute(program) ? program : Bun.which(program, { cwd, ...(path === undefined ? {} : { PATH: path }) });
   if (found && committed(found)) return program;
-  for (const part of argv.slice(1)) for (const word of [part, ...part.split(WORD_BREAKS)]) if (word && committed(word)) return word;
-  return undefined;
+  const files = nulRecords(checkouts[0]!, ["ls-tree", "-r", "-z", commit]).filter(row => / blob /.test(row)).map(row => row.slice(row.indexOf("\t") + 1));
+  return substitute(argv.slice(1), { export_dir: exportDir }).find(part => part && committed(part)) ?? mentionedFile(argv, files);
 }
 
 /**
@@ -623,10 +638,8 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
       if (overlap) return { status: "pending", reason: `the review_scratch entry ${overlap.entry} resolves onto a protected path (${overlap.resolved}), so allowing writes there would open it` };
     }
     const env = reviewerEnvironment(request.env), cwd = exportDir ?? cloneDir ?? repo;
-    // The prompt and the model are values this route fills in, so only the configured words are checked.
-    const named = repositoryFile(substitute(request.route.argv, { export_dir: exportDir ?? "" }), cwd,
-      [repo, ...(basename(commonDir) === ".git" ? [dirname(commonDir)] : [])], env.PATH);
-    if (named) return { status: "pending", reason: `the reviewer's program must live outside the repository, but the route's argv names ${named}, which the reviewed commit can change` };
+    const named = namedRepositoryFile(request.route.argv, exportDir ?? "", commit, cwd, [repo, ...(basename(commonDir) === ".git" ? [dirname(commonDir)] : [])], env.PATH);
+    if (named) return { status: "pending", reason: `the route's argv names ${named}, and the reviewed commit can change that file. The reviewer's program and everything it loads must lie outside the repository, and instruction text in argv may not name a repository file` };
     const promptFile = join(work, "prompt.md");
     writeFileSync(promptFile, request.prompt);
     chmodSync(promptFile, 0o400);
