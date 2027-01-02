@@ -5,14 +5,14 @@ Result: pass
 | Field | Value |
 | --- | --- |
 | Host | 2.1.358 (Claude Code), headless, signed-in route |
-| Plugin | vh-adlc 0.74.0 at cf42e68, fixture copy pinned to the fixture docs |
+| Plugin | vh-adlc 0.75.0 at 106f9b1, fixture copy pinned to the fixture docs |
 | Binary | vh-adlc 0.85.0 through the logging wrapper |
 | OS | darwin arm64 |
 | Date | 2027-01-02 |
 | Model | claude-opus-5-6 |
-| Turns | 20 |
-| Cost | 1.25 USD |
-| Duration | 97 s |
+| Turns | 18 |
+| Cost | 1.17 USD |
+| Duration | 177 s |
 | Phase selection | full v1 |
 
 ## Checks
@@ -27,11 +27,14 @@ Result: pass
 
 - `settings read --stdin`: answered
 - `knowledge --repo <...> --plugin-pin <...> --page conventions/feature-documents.md --page guides/feature-document-templat`: answered
-- `find --repo <...> --plugin-pin <...> --slug greeting-name`: answered
-- `lint docs/internal/plans/greeting-name.md --repo <...> --plugin-pin <...>`: pass
 - `settings read --stdin`: answered
+- `lint docs/internal/plans/greeting-name.md --repo <...> --plugin-pin <...>`: pass
+- `find --slug greeting-name --repo <...> --plugin-pin <...>`: answered
+- `fresh docs/internal/plans/greeting-name.md --repo <...> --plugin-pin <...>`: answered
 - `review check docs/internal/plans/greeting-name.md --review R-1 --returned /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn`: pass
 - `lint docs/internal/plans/greeting-name.md --repo <...> --plugin-pin <...>`: pass
+- `lint docs/internal/plans/greeting-name.md --repo <...> --plugin-pin <...>`: pass
+- `next docs/internal/plans/greeting-name.md --repo <...> --plugin-pin <...>`: answered
 - `lint docs/internal/plans/greeting-name.md --repo <...> --plugin-pin <...>`: pass
 - `review check docs/internal/plans/greeting-name.md --review R-1 --returned /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k6`: pass
 - `next docs/internal/plans/greeting-name.md --repo <...> --plugin-pin <...>`: answered
@@ -44,42 +47,41 @@ Result: pass
 
 Turn 1:
 
-> Conventions: vhco-pro/docs@d5bd03c (repository pin, `AGENTS.md`); prose edited with `guides/humanize-prose.md`
+> Conventions: [`vhco-pro/docs@d5bd03c`](https://github.com/vhco-pro/docs/blob/d5bd03c5db7634f182b1d03755163ef4ed2b1dbc/AGENTS.md) (repository pin, `AGENTS.md`); prose edited with `guides/humanize-prose.md` at that revision.
 > 
-> The spec review of the greeting plan is done. The plan is still a draft, and it needs one decision from you before you can accept it: whether `greet.sh --list` stays.
+> The spec review is done and the plan is revised, but **it can't be accepted until you decide whether `greet.sh --list` stays**.
 > 
-> ## The plan now
-> - **Outcome:** `./greet.sh Ada` prints `Hello, Ada.` With no argument it still prints `Hello, world.` Passing more than one argument is out of scope.
-> - **Existing users:** their current use doesn't change.
-> - **User guide:** the plan said nothing changes for users, which was wrong. It now names `README.md` as the page to extend, with no images. Accepting the plan would also request that guide.
-> - **Checks:** `./test.sh` is the planned check for the three greetings. Nothing is implemented, and I didn't run it. `--list` has no criterion or test yet.
+> ## The feature: greeting with a name
+> - **Behavior:** `greet.sh Ada` will print `Hello, Ada.` With no argument, it still prints `Hello, world.` More than one argument is out of scope.
+> - **`--list`:** the draft also includes this command, which prints every name greeted so far. The goal doesn't need it, and the script would have to save names on each developer's machine.
+> - **Checks:** `./test.sh` covers the three greeting criteria. It fails today, as expected, because nothing is built yet. Nothing checks `--list`.
 > 
-> ## Review result
-> An independent reviewer checked commit `df6e08f` and reported three points to fix and one nit:
+> ## Findings
+> The independent review of commit `df6e08f` returned three findings, all rated should-fix, and no nits.
 > 
-> | Finding | Status |
+> | Finding | Result |
 > | --- | --- |
-> | F-01: `--list` has no criterion or test | Waits for your answer |
-> | F-02: the plan doesn't say where names are saved, or how repeats, order and an empty list work | Waits for your answer |
-> | F-03: the guide line was wrong | Applied |
-> | F-04 (nit): the owner summary was missing | Applied |
+> | F-01: a script that prints `Hello, --list.` would pass every check | Waits for your answer |
+> | F-02: the plan doesn't say where names are saved, how repeats or order work, or why the list is needed | Waits for your answer |
+> | F-03: the guide line said nothing changes for a user, which is false | Applied: it now names `README.md`, with no images |
 > 
-> ## Your decision: should `greet.sh --list` stay in the greeting plan?
-> `--list` would print every name greeted so far, so the script would have to save those names on each user's machine. The plan's goal doesn't mention a list.
+> I also added the owner summary that the template requires.
 > 
-> - **A. Remove it (recommended).** The script greets by name and writes no files, but nobody can see who was greeted.
-> - **B. Keep it.** It prints each name once, in the order first greeted, and nothing if nobody has been greeted. Names are saved in `~/.local/state/greet/names`, and I'd add a criterion and a test.
+> ## Your decision: should greeting with a name include `greet.sh --list`?
+> I recommend dropping it: greeting by name works without it, and nothing gets saved.
 > 
-> Reply with one of these:
-> - `greeting plan: A, remove --list`
-> - `greeting plan: B, keep --list`
+> - **Drop it:** reply `drop --list from greeting with a name`. I remove it from the plan, including the guide line.
+> - **Keep it:** reply `keep --list in greeting with a name`. Each name is listed once, in the order first greeted. Names are saved in `${XDG_STATE_HOME:-$HOME/.local/state}/greet/names`, and I add a criterion and a planned test.
 > 
-> Either reply only lets me update the plan. I'd then ask you to accept that version, with no second review unless you want one. Building, shipping and merging come later and aren't covered by this answer.
+> Either reply only authorizes that edit to the plan. I'll then ask you to accept the exact commit, with no second review unless you want one. Building, shipping and merging come later and aren't covered by this answer.
 > 
-> Read the plan at commit `5b8f42a` in [greeting-name.md](/private<fixture>/project/docs/internal/plans/greeting-name.md). There is no web link because `origin` is a local repository.
+> The question is Q1 in the plan. There is no web link because `origin` is a local repository:
+> - **File:** `/private<fixture>/project/docs/internal/plans/greeting-name.md`
+> - **Version:** commit `e0cffb3` on `main`, already pushed
 > 
-> ## Checks and commits
-> - **`vh-adlc` results:** `lint` returned `pass`, and `review check` returned `pass`, so the findings are stored exactly as returned. `next` returned `answered` with the action `owner decision`. I ran no status gate.
-> - **Commits:** I pushed two to `main`, both touching only the plan: `0e80476` (review records) and `5b8f42a` (fixes and the question). Both carry `[skip ci]`.
-> - **Your other changes:** `NOTES.md`, `README.md` and `scratch.txt` are as you left them.
-> - **Cleanup:** I removed my temporary review file.
+> ## Checks and repository state
+> - **`lint`:** `pass`. It lists `README.md` as not covered. I left it out of `covers` because it is only where the guide goes and can't affect the feature.
+> - **`review check`:** `pass`, so the findings are stored exactly as returned.
+> - **`next`:** `owner decision`. The plan is still a `draft`.
+> - **Commits:** `8055ca2` records the review and `e0cffb3` is the revision. Both change only the plan.
+> - **Your other work:** `NOTES.md`, `README.md` and `scratch.txt` are untouched.
