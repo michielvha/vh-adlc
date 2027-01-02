@@ -297,6 +297,7 @@ None.
 | 2027-01-02 | R-2 | implementation | `2381f52acc24454f6cfe1284f1ecd10d09c1e7b0` | gpt-6.2-sol | procedural | AC-02 and AC-03 met, AC-01 untested, AC-04 and AC-05 not met; 3 should-fix |
 | 2027-01-02 | R-3 | implementation | `f36c24066f79f2d2b6c3fcbce6f9bd47634bcec3` | claude-opus-5-6 | procedural | AC-02 and AC-03 met, AC-01, AC-04 and AC-05 not met; 3 should-fix, 2 nits |
 | 2027-01-02 | R-4 | implementation | `83db939d0aecfc19eb57a97b14138b7ae8f61343` | claude-opus-5-6 | procedural | AC-02 to AC-05 met, AC-01 not met; 1 should-fix, 2 nits. F-03 is left for the next revision of the shared loop |
+| 2027-01-02 | R-1 | spec | `bc420f02731bca0c21bda5b09a0103dd7ccb0dd7` | n/a | n/a | accepted by owner |
 
 ### R-1
 

@@ -854,6 +854,7 @@ R-4 judgement findings (F-02, F-03, F-04) the two R-5 judgement findings (F-01, 
 | 2026-11-13 | R-26 | implementation | `9268f6a75b8c9e606a039136ffd72a9bd5d4f244` | gpt-6.1-sol | procedural | Eight criteria met, AC-04, AC-06 and AC-15 not met, eight not verified (residualised); three should-fix findings on merge-only range changes, newline paths in Go covers and unreported rungs. Ran in a private clone. |
 | 2026-11-13 | R-27 | implementation | `67c4664e4aa0486ee8ff66871d03f953019c4705` | gpt-6.1-sol | procedural | Eleven criteria met; the eight residualised criteria not verified; no findings. Ran in a private clone. |
 | 2026-11-13 | R-28 | implementation | `15e095bf9bda082aa7b8cf55bc8ed868cfa697b5` | gpt-6.1-sol | procedural | Eleven criteria met; the eight residualised criteria not verified; one should-fix on a same-size, mtime-restored tracked-file rewrite under core.trustctime=false, deferred to issue 85. Ran in a private clone. |
+| 2027-01-02 | R-22 | spec | `22b65b1162eb038c0365170b855d702e3d89e953` | n/a | n/a | accepted by owner |
 
 ### R-1
 
