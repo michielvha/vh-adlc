@@ -355,8 +355,9 @@ attestation, a non-zero exit or a timeout leaves the review pending, writes no R
 and the command's exit status in the handoff. Records are stored byte for byte and pass
 `vh-adlc review check`. Isolation is recorded as `structural` only when the command's tool allow-list
 is one the host is verified to enforce, otherwise `procedural`. The binary path in `argv` is
-machine-specific, so a per-user file outside the repository may override `argv[0]` and nothing else;
-the model, the arguments and the role mapping always come from the committed file.
+machine-specific, so a per-user file outside the repository may override `argv[0]` and opt in to
+a host review where no process boundary exists; the model, the arguments and the role mapping always come from the default
+branch's settings.
 
 ### Claiming from a host worktree
 
