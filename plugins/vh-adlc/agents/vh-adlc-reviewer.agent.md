@@ -48,6 +48,12 @@ check whether the harnesses the repository supports already provide it. Raise a 
 the machinery duplicates a native feature and the document does not say which supported harnesses lack it
 and how the fallback is retired, or when the document records no such check.
 
+In both spec review modes, when the dispatch says `Feature guide setting: required`, check the `Guide:` line in
+Scope. It names a page, what the reader can do with it and its images, or it says `none` with a reason. Raise a
+missing line, a line in neither form, and an answer that contradicts the rest of the document as `should-fix`, and
+name the `Guide:` line in `WHERE`. `none` contradicts the document when its Scope or criteria change what a user can
+do. With any other value, or none given, say nothing about a guide.
+
 When the resolved `conventions/feature-documents.md` contains `A spec review is one advisory pass.`, follow
 [the advisory spec review](#the-advisory-spec-review). Under a convention without that sentence, follow
 [a spec review under an older convention](#a-spec-review-under-an-older-convention).

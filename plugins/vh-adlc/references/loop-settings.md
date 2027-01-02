@@ -203,6 +203,18 @@ go in a document, and an issue update, where investigate has authority to make o
 link. An investigation ends with one verdict: act now, track (with the conditions that would change
 it), or reject.
 
+## Feature guides
+
+| Field | Value |
+| --- | --- |
+| `feature_guide` | `none` (default) or `required`. With `required`, each spec says which user guide its feature gets, and ship has that guide written and signed off by the owner before the feature PR merges. `cli.ts context` prints the value. Needs plugin 0.75.0 or later. |
+
+Update the plugin on every host before you set `feature_guide`. An older plugin refuses a settings file that has
+the field, so its operations stop there until the host is updated.
+
+Ship opens the guide as a draft PR, which stays a draft until the feature is released. In a public repository,
+anyone can read a guide's draft PR before the release.
+
 ## Claiming and isolation
 
 | Field | Value |

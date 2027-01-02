@@ -70,7 +70,7 @@ describe("loop context", () => {
 
   test("without settings the reading list is empty and no lens applies", () => {
     const context = loopContext(loadLoopSettings(repo({ "README.md": "x\n" }).root, { overridePath: null }));
-    expect(context).toEqual({ read: [], lenses: [], lensText: "" });
+    expect(context).toEqual({ read: [], lenses: [], lensText: "", feature_guide: "none" });
   });
 });
 

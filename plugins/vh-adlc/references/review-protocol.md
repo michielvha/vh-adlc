@@ -14,7 +14,8 @@ to `route` and to `review` alike, when a `reason` asks for it.
   other reviewer as a fallback, store nothing, and report `review pending` with the error in its `reason`.
 - A `host` route uses the procedure below. A model the route names counts as a requested model.
 - A `command` route runs `bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <X>
-  --kind <spec|implementation> --docs-revision <source> --binary <path> --plugin-pin <pin>`. It runs the
+  --kind <spec|implementation> --docs-revision <source> --binary <path> --plugin-pin <pin>
+  --default-branch <default branch>`. It runs the
   configured CLI with the canonical reviewer instructions and the dispatch identity, as
   `references/loop-settings.md` describes. `<source>` is written as
   `references/loop.md` (Resolve knowledge) says, and a source other than the checkout's leaves the review
@@ -74,7 +75,9 @@ access where the host supports it. Do not copy or translate the reviewer into a 
 If that canonical file cannot be read, leave the review pending rather than invent its instructions.
 
 Both routes receive the repository directory, document path, exact commit, review kind, resolved docs
-revision, verified binary path and plugin pin, and a spec review also receives its scope. A dispatch never
+revision, verified binary path and plugin pin, and a spec review also receives its scope. Both also receive
+the `feature_guide` value that `cli.ts context` printed, as `Feature guide setting: <value>`; the `review`
+command looks it up itself. A dispatch never
 tells the reviewer to skip a check, except the scope `review-scope` computes, which the reviewer applies
 when the resolved convention defines scoped re-review, the advisory convention described under Records
 included; nor does it tell the reviewer to judge from
