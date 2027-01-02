@@ -10,7 +10,9 @@ import { diffPaths, statusEntries } from "./git-paths";
 /** Where a rung runs: at each task's verification, and at push, completion and delivery. */
 export const RUNG_STAGES = ["task", "completion"] as const;
 export type RungStage = typeof RUNG_STAGES[number];
-export type Rung = { name: string; when: "always" | { paths: string[] }; stages: RungStage[]; command?: string; procedure?: string; skipped_pattern?: string; timeout_minutes?: number };
+/** What a check's result depends on; a rung that declares it can be answered from a saved pass (saved-pass.ts). */
+export type RungInputs = { paths: string[]; except: string[]; commands: string[] };
+export type Rung = { name: string; when: "always" | { paths: string[] }; stages: RungStage[]; command?: string; procedure?: string; skipped_pattern?: string; timeout_minutes?: number; inputs?: RungInputs };
 export type RungState = "passed" | "failed" | "not run";
 export type RungResult = { name: string; state: RungState; reason: string; commit: string; exit_code?: number; skipped?: string[]; timed_out?: true; output?: string; off_commit?: true };
 

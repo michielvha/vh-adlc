@@ -119,7 +119,7 @@ function rungs(value: unknown): Rung[] {
   if (!Array.isArray(value)) fail("verification_rungs");
   const out = value.map((item, index): Rung => {
     const field = `verification_rungs[${index}]`, rung = object(item, field);
-    keys(rung, ["name", "when", "command", "procedure", "skipped_pattern", "timeout_minutes", "stages"], field);
+    keys(rung, ["name", "when", "command", "procedure", "skipped_pattern", "timeout_minutes", "stages", "inputs"], field);
     const name = text(rung.name, `${field}.name`);
     if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) fail(`${field}.name`);
     let when: Rung["when"];
@@ -139,6 +139,16 @@ function rungs(value: unknown): Rung[] {
       if (rung.command === undefined) fail(`${field}.timeout_minutes needs a command`);
       if (!Number.isInteger(rung.timeout_minutes) || (rung.timeout_minutes as number) <= 0) fail(`${field}.timeout_minutes must be a positive whole number of minutes`);
     }
+    let inputs: Rung["inputs"];
+    if (rung.inputs !== undefined) {
+      if (rung.command === undefined) fail(`${field}.inputs needs a command`);
+      const block = object(rung.inputs, `${field}.inputs`);
+      keys(block, ["paths", "except", "commands"], `${field}.inputs`);
+      // `commands` is required, because a tool version is the input that is easiest to forget.
+      inputs = { paths: globs(block.paths, `${field}.inputs.paths`, { empty: false }),
+        except: block.except === undefined ? [] : globs(block.except, `${field}.inputs.except`, { empty: true }),
+        commands: globs(block.commands, `${field}.inputs.commands`, { empty: false }) };
+    }
     // Every declared rung gates push, completion and delivery, so a rung may leave out only the task stage.
     let stages: RungStage[] = [...RUNG_STAGES];
     if (rung.stages !== undefined) {
@@ -150,7 +160,8 @@ function rungs(value: unknown): Rung[] {
     return { name, when, stages,
       ...(rung.command === undefined ? { procedure: text(rung.procedure, `${field}.procedure`) } : { command: text(rung.command, `${field}.command`) }),
       ...(rung.skipped_pattern === undefined ? {} : { skipped_pattern: rung.skipped_pattern as string }),
-      ...(rung.timeout_minutes === undefined ? {} : { timeout_minutes: rung.timeout_minutes as number }) };
+      ...(rung.timeout_minutes === undefined ? {} : { timeout_minutes: rung.timeout_minutes as number }),
+      ...(inputs === undefined ? {} : { inputs }) };
   });
   if (new Set(out.map(rung => rung.name)).size !== out.length) fail("verification_rungs duplicates");
   return out;
