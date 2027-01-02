@@ -1,10 +1,10 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { finish, finishReady } from "../../../plugins/vh-adlc/scripts/items/finish";
 import { items, readItem, writeItem, type Chat } from "../../../plugins/vh-adlc/scripts/items/item";
 import { start } from "../../../plugins/vh-adlc/scripts/items/start";
-import { commit, far, fixture, git, merge } from "./fixture";
+import { both, commit, far, fixture, git, merge, publish, standIn } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
 setDefaultTimeout(300_000);
@@ -20,19 +20,20 @@ function setup(adopted = true) {
   if (adopted) { mkdirSync(join(f.work, ".vh-adlc")); writeFileSync(join(f.work, ".vh-adlc/items.yaml"), "schema_version: 1\nworktrees: ../trees\n"); commit(f.work, "settings"); git(f.work, "push", "-q", "origin", "main"); }
   const bin = join(f.dir, "bin"); mkdirSync(bin); writeFileSync(join(bin, "gh"), `#!/bin/sh\nexec "${process.execPath}" "${fakeGh}" "$@"\n`); chmodSync(join(bin, "gh"), 0o755);
 }
+/** The automatic cleanup stays out of every test that does not ask for it. */
+const environment = (root = plugin, platform = "none") => ({ ...process.env, HOME: f.dir, CLAUDE_PLUGIN_ROOT: root, PATH: `${join(f.dir, "bin")}:${process.env.PATH}`, BRANCHES_FIXTURE: join(f.dir, "github.json"), XDG_STATE_HOME: join(f.dir, "xdg"), XDG_CONFIG_HOME: join(f.dir, "config"), CLAUDE_CONFIG_DIR: join(f.dir, "claude"), CODEX_HOME: join(f.dir, "codex"), VH_ADLC_ITEMS_PLATFORM: platform });
 /** Runs the command that the plugin registers for an event, as a harness does. */
-function hook(event: string, input: Record<string, unknown> = {}, chat = "owner-chat") {
+function hook(event: string, input: Record<string, unknown> = {}, chat = "owner-chat", env: Record<string, string | undefined> = environment()) {
   const command = wired[event]![0]!.hooks[0]!.command, began = performance.now();
   const r = Bun.spawnSync(["sh", "-c", command], {
-    stdin: Buffer.from(JSON.stringify({ session_id: chat, transcript_path: `/x/${chat}.jsonl`, cwd: f.work, hook_event_name: event, ...input })), stdout: "pipe", stderr: "pipe",
-    env: { ...process.env, HOME: f.dir, CLAUDE_PLUGIN_ROOT: plugin, PATH: `${join(f.dir, "bin")}:${process.env.PATH}`, BRANCHES_FIXTURE: join(f.dir, "github.json"), XDG_STATE_HOME: join(f.dir, "xdg"), XDG_CONFIG_HOME: join(f.dir, "config"), CLAUDE_CONFIG_DIR: join(f.dir, "claude"), CODEX_HOME: join(f.dir, "codex") },
+    stdin: Buffer.from(JSON.stringify({ session_id: chat, transcript_path: `/x/${chat}.jsonl`, cwd: f.work, hook_event_name: event, ...input })), stdout: "pipe", stderr: "pipe", env,
   });
   const out = r.stdout.toString();
   return { ms: performance.now() - began, code: r.exitCode, out, json: out ? JSON.parse(out) as { decision?: string; reason?: string; hookSpecificOutput?: { additionalContext: string } } : undefined, err: r.stderr.toString() };
 }
 const until = async (done: () => boolean) => { for (let i = 0; i < 300 && !done(); i++) await Bun.sleep(100); expect(done()).toBe(true); };
 /** Waits for a background finish, so that it does not outlive its folder. */
-const settle = async () => { const folder = f.context.state; for (let i = 0; i < 300 && existsSync(folder) && readdirSync(folder).some(n => n.endsWith(".running")); i++) await Bun.sleep(100); };
+const settle = async () => { const folder = f.context.state; for (let i = 0; i < 300 && existsSync(folder) && readdirSync(folder).some(n => n.endsWith(".running") || n === "auto-clean.lock"); i++) await Bun.sleep(100); };
 const silent = { code: 0, out: "", err: "" };
 const begin = (name: string, extra = {}) => { const item = start(f.context, { name, purpose: `why ${name}`, ...extra }); commit(item.worktree!, `${name}-${++count}`); return item; };
 
@@ -172,6 +173,38 @@ test("a shell command that merges and pushes nothing does not start Bun, in any 
   const all = ["git push", "gh pr merge 1", "gh  pr\n merge", "cd /elsewhere && git -C x push origin main", `echo "$'\\ é" && git push`];
   for (const command of all) after(command);
   expect(readFileSync(started, "utf8").split("\n")).toHaveLength(all.length + 1);
+});
+
+const caches = ["clean --caches --dry-run", "clean --caches"], stored = () => JSON.parse(readFileSync(join(f.context.state, "auto-clean.json"), "utf8")) as { caches: { failed?: string }; checkouts: Record<string, { failed?: string }> };
+const look = () => existsSync(join(f.context.state, "auto-clean.look")), again = () => rmSync(join(f.context.state, "auto-clean.look"), { force: true });
+
+test("the hooks do not wait for the cleanup and print nothing about it, also when it hangs, fails or has no binary", async () => {
+  setup(); publish(f.work, both); const s = standIn(f.dir), linux = environment(s.plugin, "linux"), plain = [`clean --repo ${f.work} --dry-run`, `clean --repo ${f.work}`]; begin("one");
+  const ended = async () => { await until(look); await settle(); };
+  for (const event of ["SessionStart", "Stop"]) {
+    again(); rmSync(join(f.context.state, "auto-clean.json"), { force: true }); s.hang("caches-dry");
+    expect(hook(event, {}, "nobody", linux)).toMatchObject(silent);
+    await until(() => s.waiting() === 1); expect(existsSync(join(f.context.state, "auto-clean.json"))).toBe(false);
+    // The next turns end while the first cleanup still waits, and start no other one.
+    expect(hook("Stop", {}, "nobody", linux)).toMatchObject(silent); again(); expect(hook("Stop", {}, "nobody", linux)).toMatchObject(silent);
+    s.go("caches-dry"); await until(() => s.waiting() === 4); await settle(); expect(s.calls()).toEqual([...caches, ...plain]);
+  }
+  again(); rmSync(join(f.context.state, "auto-clean.json")); s.answer("caches-dry", "", 7); expect(hook("Stop", {}, "nobody", linux)).toMatchObject(silent); await ended(); expect(stored().caches.failed).toBe("exit-7");
+  again(); s.install("echo nothing here >&2; exit 1"); expect(hook("SessionStart", {}, "nobody", linux)).toMatchObject(silent); await ended(); expect(stored().caches.failed).toBe("no-binary");
+  // Nothing went wrong in the hook itself.
+  expect(readFileSync(join(f.context.state, "hook.log"), "utf8")).toBe("");
+});
+
+test("two chats that start together give one cleanup, and a host that is not Linux gives none", async () => {
+  setup(); publish(f.work, both); const s = standIn(f.dir); begin("one");
+  hook("SessionStart", {}, "nobody", environment(s.plugin, "darwin")); await Bun.sleep(500); expect(look()).toBe(false);
+  const env = environment(s.plugin, "linux"), chats = ["a", "b"].map(id => Bun.spawn(["sh", "-c", wired.SessionStart![0]!.hooks[0]!.command], { env, stdin: Buffer.from(JSON.stringify({ session_id: id, cwd: f.dir, hook_event_name: "SessionStart" })), stdout: "pipe", stderr: "pipe" }));
+  for (const chat of chats) expect([await chat.exited, await new Response(chat.stdout).text(), await new Response(chat.stderr).text()]).toEqual([0, "", ""]);
+  await until(() => s.waiting() === 4); await settle(); await Bun.sleep(500); await settle();
+  expect(s.calls()).toHaveLength(4); expect(s.asked()).toHaveLength(1);
+  // Nothing else on the host gets slower for it.
+  // The lowest is 19 on Linux and 20 on macOS.
+  const [nice, disk] = s.priority(); expect(Number(nice)).toBeGreaterThanOrEqual(19); expect(disk).toBe(Bun.which("ionice") ? "idle" : undefined);
 });
 
 test("a hook that fails, or whose plugin folder is gone, ends without output and without an error", () => {

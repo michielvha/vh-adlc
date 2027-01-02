@@ -1,6 +1,6 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { spawn, type Run } from "../../../plugins/vh-adlc/scripts/branches/branches";
 import type { Context } from "../../../plugins/vh-adlc/scripts/items/item";
 
@@ -73,3 +73,42 @@ export function far(f: ReturnType<typeof fixture>) {
   mkdirSync(join(f.dir, "config/vh-adlc"), { recursive: true }); writeFileSync(join(f.dir, "config/vh-adlc/hosts"), "# mine\nfar\noff\n");
   return work;
 }
+
+/** An answer of the stand-in below. `plain` is for a checkout and `caches` for the host. */
+export type Answer = "plain-dry" | "plain-real" | "caches-dry" | "caches-real";
+const size = [{ name: "go", bytes: 3 * 2 ** 30 }, { name: "npm", bytes: 2 ** 30 }];
+export const reports = {
+  "plain-dry": { command: "clean", result: "answered", findings: [{ code: "engine-absent" }], data: { dry_run: true, removed: [{}, {}], freed_bytes: 2 ** 20, unmatched: { count: 4, bytes: 2 ** 21 } } },
+  "plain-real": { command: "clean", result: "pass", findings: [{ code: "engine-absent" }], data: { dry_run: false, removed: [{}, {}], freed_bytes: 2 ** 20, unmatched: { count: 4, bytes: 2 ** 21 } } },
+  "caches-dry": { command: "clean", result: "answered", findings: [], data: { dry_run: true, entries: 7, freed_bytes: 2 ** 30, caches: size } },
+  "caches-real": { command: "clean", result: "pass", findings: [], data: { dry_run: false, entries: 7, freed_bytes: 2 ** 30, caches: size } },
+};
+/**
+ * A copy of the plugin whose installer hands out a program that answers as `vh-adlc clean` does and writes down its arguments.
+ * An applied run on a checkout deletes the folder `old` beside it, so a test can see that something went.
+ */
+export function standIn(dir: string) {
+  const plugin = join(dir, "plugin"), at = join(dir, "answers"), program = join(at, "vh-adlc"), calls = join(at, "calls"), asked = join(at, "asked");
+  cpSync(resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts"), join(plugin, "scripts"), { recursive: true }); cpSync(resolve(import.meta.dir, "../../../plugins/vh-adlc/hooks"), join(plugin, "hooks"), { recursive: true });
+  mkdirSync(at);
+  const answer = (name: Answer, out: unknown, code = 0) => { writeFileSync(join(at, name), typeof out === "string" ? out : JSON.stringify({ schema_version: 1, knowledge: null, ...(out as object) })); writeFileSync(join(at, `${name}.code`), String(code)); };
+  for (const [name, out] of Object.entries(reports)) answer(name as Answer, out);
+  writeFileSync(program, `#!/bin/sh\ncd "${at}" || exit 9\necho "$*" >> calls\nps -o ni= -p $$ | tr -d ' ' > nice; ionice > ionice 2>/dev/null\nkind=plain mode=real repo=\nfor a; do [ "$a" = --caches ] && kind=caches; [ "$a" = --dry-run ] && mode=dry; [ "$last" = --repo ] && repo=$a; last=$a; done\nwhile [ -f "$kind-$mode.hang" ]; do sleep 0.1; done\n[ "$kind-$mode" = plain-real ] && rm -rf "$repo-old"\ncat "$kind-$mode"\nexit "$(cat "$kind-$mode.code")"\n`); chmodSync(program, 0o755);
+  const installer = join(plugin, "scripts/ensure-vh-adlc.sh"), install = (body: string) => writeFileSync(installer, `echo "$*" >> "${asked}"\n${body}\n`);
+  install(`echo "${program}"`);
+  const lines = (file: string) => existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
+  return {
+    plugin, answer, install, /** Until `go`, or until the folder is gone. */ hang: (name: Answer) => writeFileSync(join(at, `${name}.hang`), ""), go: (name: Answer) => rmSync(join(at, `${name}.hang`)), asked: () => lines(asked),
+    /** The priority of the last call: its niceness, and its disk class where the host has one. */
+    priority: () => [...lines(join(at, "nice")), ...lines(join(at, "ionice"))],
+    /** The calls since the last look at them. */
+    calls: () => { const all = lines(calls); rmSync(calls, { force: true }); return all; },
+    waiting: () => lines(calls).length,
+  };
+}
+/** Puts files on the default branch of the checkout's origin and fetches them. */
+export function publish(work: string, files: Record<string, string | undefined>) {
+  for (const [path, text] of Object.entries(files)) if (text === undefined) rmSync(join(work, path)); else { mkdirSync(dirname(join(work, path)), { recursive: true }); writeFileSync(join(work, path), text); }
+  git(work, "add", "-A"); git(work, "commit", "-q", "-m", "settings"); git(work, "push", "-q", "origin", "HEAD:main"); git(work, "remote", "set-head", "origin", "main");
+}
+export const both = { ".vh-adlc/items.yaml": "schema_version: 1\nworktrees: ../trees\n", ".vh-adlc/cleanup.yaml": "schema_version: 1\nproject: demo\n" };

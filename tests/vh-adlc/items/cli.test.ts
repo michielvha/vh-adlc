@@ -20,7 +20,7 @@ function setup(settings = "schema_version: 1\nworktrees: ../trees\n") {
   writeFileSync(join(bin, "gh"), `#!/bin/sh\nexec "${process.execPath}" "${fakeGh}" "$@"\n`); chmodSync(join(bin, "gh"), 0o755);
   const env = (chat: Record<string, string>) => {
     const { CLAUDE_CODE_SESSION_ID: _a, CODEX_THREAD_ID: _b, ...rest } = process.env;
-    return { ...rest, PATH: `${bin}:${process.env.PATH}`, BRANCHES_FIXTURE: join(f.dir, "github.json"), XDG_STATE_HOME: join(f.dir, "xdg"), CLAUDE_CONFIG_DIR: join(f.dir, "claude"), CODEX_HOME: join(f.dir, "codex"), XDG_CONFIG_HOME: join(f.dir, "config"), VH_ADLC_MIN_FREE_GIB: "0", VH_ADLC_MAX_USED_PCT: "101", VH_ADLC_MAX_LOAD_PER_CPU: "9999", ...chat };
+    return { ...rest, PATH: `${bin}:${process.env.PATH}`, BRANCHES_FIXTURE: join(f.dir, "github.json"), XDG_STATE_HOME: join(f.dir, "xdg"), CLAUDE_CONFIG_DIR: join(f.dir, "claude"), CODEX_HOME: join(f.dir, "codex"), XDG_CONFIG_HOME: join(f.dir, "config"), VH_ADLC_ITEMS_PLATFORM: "linux", VH_ADLC_MIN_FREE_GIB: "0", VH_ADLC_MAX_USED_PCT: "101", VH_ADLC_MAX_LOAD_PER_CPU: "9999", ...chat };
   };
   return (cwd: string, args: string[], chat: Record<string, string> = { CODEX_THREAD_ID: "boss" }) => {
     const r = Bun.spawnSync(["bun", cli, ...args, "--repository", "acme/demo"], { cwd, env: env(chat), stdout: "pipe", stderr: "pipe" });
@@ -91,7 +91,10 @@ test("one command starts, shows and finishes items on another host, and names a 
   expect(JSON.parse(readFileSync(join(home, "state/vh-adlc/items/acme-demo/two.json"), "utf8"))).toMatchObject({ owner: "boss", purpose: "it's \"quoted\" $HOME" });
   expect(here(["start", "x", "--purpose", "p", "--host", "off"]).err).toContain("timed out");
   commit(tree, "two"); git(work, "push", "-q", "origin", "two:main");
+  // The plugin may be anywhere else there, so the command comes from that host's own file.
+  writeFileSync(join(home, "state/vh-adlc/items/auto-clean.json"), JSON.stringify({ plugin: "/there/vh-adlc", last: { at: "2027-01-01T10:00:00.000Z", freed: 0 }, days: {}, caches: { at: "2027-01-01T10:00:00.000Z", failed: "no-binary", count: 0, freed: 0 }, checkouts: {} }));
   const page = here(["status", "--hosts"]).out;
+  expect(page).toMatch(/Cleaned \(2\)\n  this host  has not run yet\n  far  failed .*: no-binary -> bash \/there\/vh-adlc\/scripts\/ensure-vh-adlc\.sh\n/);
   expect(page).toMatch(/Finished, not cleaned \(1\)\n  far  two/); expect(page).toContain("off  ssh: connect to host off: timed out"); expect(page).toContain("Result: incomplete");
   const done = here(["finish", "--ready", "--hosts"]);
   expect(done.code).toBe(1); expect(done.out).toContain("two: finished"); expect(done.out).toContain("not reached"); expect(existsSync(tree)).toBe(false); expect(existsSync(join(home, "two.db"))).toBe(false);

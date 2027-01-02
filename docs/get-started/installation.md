@@ -202,6 +202,8 @@ that the client made for a chat also ends when that chat is archived and its com
 Codex chats, runs the `remove` commands of the settings, and deletes the worktree and the branch, on GitHub too. It keeps anything with changed files,
 unmerged commits or a running process, and anything it cannot prove to be the item's own. `~/.local/state/vh-adlc/items/hook.log` holds what it did.
 
+On Linux, the hooks for the start of a chat and the end of a turn also start the [host cleanup](#host-cleanup) in the background when it is due.
+
 A repository without `.vh-adlc/items.yaml` on its default branch has no work items, so the hooks change nothing there.
 They still run. On a Linux host, the hook after a shell command took 7.5 ms at the median, of which 3 ms is starting a shell, and about 40 ms when the
 command or its output holds "push" or "merge". At the start of a chat and the end of a turn it is about 40 ms too.
@@ -228,7 +230,32 @@ there the agent runs the cleanup itself after a merge.
 
 ## Host cleanup
 
-`vh-adlc-clean` calls `vh-adlc` from the shell's `PATH`, which the installer does not
+On a Linux host, `vh-adlc clean` runs by itself once you have started or adopted a [work item](../concepts/orchestration.md#work-items) there.
+The hooks start it in the background, and no chat waits for it. You need no setting.
+
+| What goes | How often | Where |
+| --- | --- | --- |
+| Entries of the Go build cache that nobody used for a day | Once a day | The host |
+| Old, unused folders that `.vh-adlc/cleanup.yaml` names, and Go's own in `/tmp` | Every 6 hours | Each checkout where you started or adopted a work item, if the file is on its default branch |
+
+Nobody looks first. Content of a folder that a rule names is lost when it is old enough, and Go builds again what went from its cache. Docker
+images, and entries beside a repository, never go by this.
+
+Ask `Use vh-adlc-orchestrate to show the status` to see what went and how large the caches of other languages are. The cleanup uses the
+binary that belongs to the plugin and downloads nothing. If that binary is not on the host, the status shows `no-binary` with the command
+that installs it.
+
+To switch it off:
+
+- **The Go build cache**: write `go: off` in `~/.config/vh-adlc/caches.yaml` on that host.
+- **The folders of one repository**: leave out `.vh-adlc/cleanup.yaml`.
+- **Everything**: [switch the hooks off](#hooks).
+
+[Free disk space](../user-guides/configuring-a-repository.md#free-disk-space) says what frees the most.
+
+### Cleanup on request
+
+`vh-adlc-clean` is for when you ask for cleanup. It calls `vh-adlc` from the shell's `PATH`, which the installer does not
 change. After each plugin update that moves the lock, install the locked binary
 once, on Linux, from the installed plugin's directory:
 

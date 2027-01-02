@@ -24,7 +24,8 @@ run, an earlier approval or the word "continue" never stands in for one.
 | Tag, release, deploy, restart a shared app, end a live session | Your approval of that exact action |
 | Destructive Git or data operations, history rewrites, credential changes | Your approval of that exact action |
 | Change GitHub issues or labels from triage | Your approval of the exact batch the report shows |
-| Run `vh-adlc clean` | You asked for cleanup or the session is blocked on space, and the dry run with the same cleanup flags answered without a failing finding |
+| The plugin's hooks run plain `vh-adlc clean` and `vh-adlc clean --caches` on a Linux host | Nothing more, in checkouts where a [work item](orchestration.md#work-items) was started. Each run follows a dry run that answered. See [host cleanup](../get-started/installation.md#host-cleanup) |
+| An agent runs `vh-adlc clean`, with or without `--caches` | You asked for cleanup or the session is blocked on space, and the dry run with the same cleanup flags answered without a failing finding |
 | Work in another repository, account or feature | A new scope decision from you |
 
 The [authority reference](../../plugins/vh-adlc/references/authority.md#what-each-action-needs)

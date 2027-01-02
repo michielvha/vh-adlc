@@ -163,6 +163,8 @@
               "kind-unavailable",
               "removal-failed",
               "siblings-unavailable",
+              "cache-refused",
+              "caches-invalid",
               "error",
               "lines_known",
               "no_open_questions",

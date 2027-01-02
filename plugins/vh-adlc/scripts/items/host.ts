@@ -38,6 +38,17 @@ export function busy(run: Run, dir: string): number[] {
   return [...seen].filter(([pid, p]) => dirs.some(at => (p.cwd !== undefined && inside(p.cwd, at)) || (!own.has(pid) && names(p, at)))).map(([pid]) => pid);
 }
 
+/** Names processes by program, age, memory and CPU time. Their arguments can hold a secret, so nothing here reads those. */
+export function describe(run: Run, pids: number[]): string[] {
+  const known = new Map<number, string>();
+  for (const line of run(["ps", "-o", "pid=,etime=,rss=,time=,comm=", "-p", pids.join(",")]).stdout.split("\n")) {
+    const m = /^\s*(\d+)\s+(\S+)\s+(\d+)\s+(\S+)\s+(.*\S)/.exec(line);
+    // macOS gives the whole path of the program.
+    if (m) known.set(Number(m[1]), `${m[5]!.slice(m[5]!.lastIndexOf("/") + 1)} (process ${m[1]}, up ${m[2]}, ${Math.round(Number(m[3]) / 1024)} MB, CPU ${m[4]})`);
+  }
+  return pids.map(pid => known.get(pid) ?? `process ${pid}`);
+}
+
 export function capacity(run: Run, folder: string): Capacity {
   const r = run(["bash", ...(carried() ? ["-c", carried()!.capacity, "capacity"] : [join(import.meta.dir, "../host/capacity.sh")]), folder, process.env.TMPDIR || "/tmp"]);
   if (r.code !== 0) return { ok: false, detail: r.stdout.split("\n").filter(line => line.startsWith("blocked")).join("; ") || r.stderr.trim() || "the capacity check failed" };

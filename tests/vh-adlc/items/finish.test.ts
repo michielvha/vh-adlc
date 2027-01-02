@@ -1,10 +1,11 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { items, readItem, writeItem } from "../../../plugins/vh-adlc/scripts/items/item";
 import { archived, finish, finishReady } from "../../../plugins/vh-adlc/scripts/items/finish";
 import { set } from "../../../plugins/vh-adlc/scripts/items/set";
 import { start } from "../../../plugins/vh-adlc/scripts/items/start";
+import { busy } from "../../../plugins/vh-adlc/scripts/items/host";
 import { commit, fixture, git, merge } from "./fixture";
 
 // Bun keeps this for one file only. These tests run git many times, and a busy host needs far more than 5 seconds.
@@ -291,4 +292,23 @@ test("a resource whose making was cut off is on record, and goes once it was mad
   expect(() => set(f.context, "one", { resources: ["database"] })).toThrow("cut off"); f.refuse();
   expect(f.databases()).toEqual(["one"]); expect(readItem(f.context, "one")).toMatchObject({ resources: [], pending: ["database"] });
   commit(item.worktree!, "one"); merge(f.work, "one"); set(f.context, "one", { resources: ["database"] }); finish(f.context, "one"); clean();
+});
+
+test("a process that holds a finished item is named with its age, memory and CPU time, without its arguments, and keeps running", async () => {
+  f = fixture();
+  const item = begin("one"); commit(item.worktree!, "one"); merge(f.work, "one");
+  const child = Bun.spawn([process.execPath, "-e", "console.log('up'); setInterval(() => {}, 1000)", "--token=hunter2"], { cwd: item.worktree!, stdout: "pipe", stderr: "ignore" });
+  try {
+    await child.stdout.getReader().read();
+    const kept = finish({ ...f.context, busy: path => busy(f.context.run, path) }, "one").kept.join("\n");
+    expect(kept).toMatch(new RegExp(`in use by [^/\\s]+ \\(process ${child.pid}, up (\\d+-)?[\\d:]+, \\d+ MB, CPU [-\\d:.]+\\)`));
+    expect(kept).not.toContain("hunter2"); expect(kept).not.toContain(dirname(process.execPath));
+    expect(child.exitCode).toBeNull(); expect(existsSync(item.worktree!)).toBe(true);
+  } finally { child.kill(); await child.exited; }
+});
+
+test("a process that ends before its details are read is still named by its number", () => {
+  f = fixture();
+  const item = begin("one"); commit(item.worktree!, "one"); merge(f.work, "one");
+  expect(finish({ ...f.context, busy: () => [2 ** 22 + 7] }, "one").kept.join()).toContain(`in use by process ${2 ** 22 + 7}`);
 });
