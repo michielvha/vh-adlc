@@ -230,7 +230,8 @@ memory file is read from a path that a test can set.
 
 Each task writes its test first and watches it fail before the change it names.
 
-- [ ] T1 `tests/vh-adlc/host-capacity.test.ts`, `plugins/vh-adlc/scripts/host/capacity.sh` - the minimum that follows the size of the filesystem, the percentage only when set, and `--no-load`; the new cases fail first, then `bun test tests/vh-adlc/host-capacity.test.ts` passes (AC-01, AC-02, AC-06)
+- [x] T1 `tests/vh-adlc/host-capacity.test.ts`, `plugins/vh-adlc/scripts/host/capacity.sh` - the minimum that follows the size of the filesystem, the percentage only when set, and `--no-load`; the new cases fail first, then `bun test tests/vh-adlc/host-capacity.test.ts` passes (AC-01, AC-02, AC-06)
+      Evidence: `bun test tests/vh-adlc/host-capacity.test.ts` failed all 8 new tests against the old script, then passed 13 of 13 on macOS with bash 3.2.
 - [ ] T2 `tests/vh-adlc/host-capacity.test.ts`, `plugins/vh-adlc/scripts/host/capacity.sh` - the `sessions:` line from the CPUs and memory or from the host's file, and the block on a wrong file; the new cases fail first, then the same command passes on Linux and macOS (AC-03, AC-04)
 - [ ] T3 `tests/vh-adlc/items/`, `tests/vh-adlc/host-capacity.test.ts`, `plugins/vh-adlc/scripts/items/` - `start` reads the number and its origin from that line and applies the table of limits, here and on another host; one test runs the real script through the reader; the new cases fail first, then `bun test tests/vh-adlc/items tests/vh-adlc/host-capacity.test.ts --parallel --timeout 60000` passes (AC-04, AC-05)
 - [ ] T4 `plugins/vh-adlc/references/`, `plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md`, `docs/` - which work uses which form of the check, the new default, the host's file and the compatibility entry; `grep` finds no page that gives 3 as the limit, and `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes (AC-07)
