@@ -220,11 +220,12 @@ ask for it. General advice in the shared conventions is not such a request, and 
 Mermaid is not one either.
 
 The image permission under Asset and quote integrity still applies, whatever the format. An accepted feature
-document gives it only for a diagram that it names, in the place it names. Without permission, draw no diagram
-in any format. Do the same when a draw.io diagram cannot be made, because a prerequisite of the diagram
-procedure is missing or its export fails. Provider assets are a prerequisite only for a diagram that shows that
-provider, and a code block that was asked for needs no draw.io. If no image can be reused either, report the
-missing diagram as a presentation gap, with the reason.
+document gives it only for a diagram that it names, in the place it names. An instruction that only says where
+images or their sources are kept is not permission. One such as "Add a diagram where it helps the reader." is
+permission. Without permission, draw no diagram in any format. Do the same when a draw.io diagram cannot be
+made, because a prerequisite of the diagram procedure is missing or its export fails. Provider assets are a
+prerequisite only for a diagram that shows that provider, and a code block that was asked for needs no draw.io.
+If no image can be reused either, report the missing diagram as a presentation gap, with the reason.
 
 Leave an existing diagram in its format unless the request asks to convert or replace it. Correcting a label
 or a step in it is not a replacement.

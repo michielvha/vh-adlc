@@ -258,9 +258,13 @@ and its save, and text you have not saved yet.
 A new diagram in a public guide or article is a draw.io diagram, with an icon for each component and an
 outline around each named platform. To keep Mermaid, say so in your request or in your project's own
 instructions, for example "Use Mermaid for diagrams in public documentation". READMEs and internal
-documents may use any format, and existing diagrams stay as they are until you ask to replace them. Without
-permission for images, or when draw.io cannot run, the handoff reports the missing diagram and nothing is
-drawn in its place. Mermaid that you ask for needs no draw.io.
+documents may use any format, and existing diagrams stay as they are until you ask to replace them. Mermaid
+that you ask for needs no draw.io.
+
+Without permission for images, or when draw.io cannot run, the handoff reports the missing diagram and nothing
+is drawn in its place. Permission comes from your request or from your project's own instructions. To get
+diagrams without asking each time, write for example "Add a diagram where it helps the reader." in those
+instructions; a line that only says where images are kept is not permission.
 
 Versions in a new or changed example are looked up on the day you get the work, in a README too. The handoff
 has one `Version:` line for each version, with its source, the date and whether the example ran. An older

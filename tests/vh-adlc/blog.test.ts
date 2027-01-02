@@ -934,6 +934,8 @@ describe("diagrams and versions in public documentation", () => {
       ["a shared convention is no request", "General advice in the shared conventions is not such a request"],
       ["an image in the project is reused without permission", "supplied or is already in the project, and reuse it unchanged if it fits"],
       ["a feature document permits what it names", "An accepted feature document gives it only for a diagram that it names, in the place it names"],
+      ["a line on where images are kept is no permission", "An instruction that only says where images or their sources are kept is not permission"],
+      ["a project can permit diagrams in advance", 'One such as "Add a diagram where it helps the reader." is permission'],
       ["no permission, no draw.io or a failed export leaves a reported gap", "Without permission, draw no diagram in any format. Do the same when a draw.io diagram cannot be made, because a prerequisite of the diagram procedure is missing or its export fails"],
       ["the permission has its place named", "The image permission under Asset and quote integrity still applies, whatever the format"],
       ["a diagram without a provider", "Provider assets are a prerequisite only for a diagram that shows that provider"],
@@ -1021,6 +1023,7 @@ describe("diagrams and versions in public documentation", () => {
     states(fold(partOf("docs/user-guides/workflows.md", "## Articles and promotion")), [
       ["the default format", "A new diagram in a public guide or article is a draw.io diagram"],
       ["how to keep Mermaid", "To keep Mermaid, say so in your request or in your project's own instructions"],
+      ["how to ask for diagrams in advance", 'To get diagrams without asking each time, write for example "Add a diagram where it helps the reader." in those instructions; a line that only says where images are kept is not permission'],
       ["when a diagram is missing", "Without permission for images, or when draw.io cannot run, the handoff reports the missing diagram"],
       ["Mermaid without draw.io", "Mermaid that you ask for needs no draw.io"],
       ["the version lines", "one `Version:` line for each version, with its source, the date and whether the example ran"],

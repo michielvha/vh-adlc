@@ -365,7 +365,8 @@ whose subject is the changelog entry in Design (AC-05).
       Evidence: `bun test tests/vh-adlc/blog.test.ts`: the changed cases failed before the text and pass with it; the rule in `blog.md` is compared with the quoted text in this document
 - [x] T9 `tests/vh-adlc/public-guides/` - the third request and the stricter checks; `bun test tests/vh-adlc/public-guides` rejects each new failure the Test Plan names (AC-01, AC-02, AC-03)
       Evidence: `bun test tests/vh-adlc/public-guides`: a sound run with the quiet page is accepted and each new failure is rejected; the kept run of T7 passes the stricter checks for the parts it has; no model was called
-- [ ] T11 `plugins/vh-adlc/references/blog.md`, `docs/user-guides/workflows.md`, `tests/vh-adlc/blog.test.ts` - which project instructions give permission for a diagram, in the rule and in the user guide; the changed cases fail before the text and pass after it (AC-02, AC-05)
+- [x] T11 `plugins/vh-adlc/references/blog.md`, `docs/user-guides/workflows.md`, `tests/vh-adlc/blog.test.ts` - which project instructions give permission for a diagram, in the rule and in the user guide; the changed cases fail before the text and pass after it (AC-02, AC-05)
+      Evidence: `bun test tests/vh-adlc/blog.test.ts`: the two changed cases failed before the text and pass with it
 - [ ] T10 `docs/specs/public-guide-standards.md` - the changed live trial at a candidate commit that has T11, and its checks by hand, recorded as evidence (AC-01, AC-02, AC-03)
 
 ## Open Questions
