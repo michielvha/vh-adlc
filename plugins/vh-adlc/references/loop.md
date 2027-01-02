@@ -71,9 +71,11 @@ Which form you run depends on the work:
 | Work | Check |
 | --- | --- |
 | Starting an item or a session, or making a worktree or a clone, also when it is for a review; a build, a test suite, an end-to-end or cluster run; a review that runs the project's tests, which an implementation review does | All limits, as above |
-| Work that only reads and needs none of the above: a sub-agent, a spec review with the loop's `review` command, which reads an export, an investigation or an edit of a document in a session that runs already | With `--no-load` before the paths: only the disk counts, and not a busy processor or the number of items |
+| Work that only reads and needs none of the above: a sub-agent, a spec review with the loop's `review` command, an investigation or an edit of a document in a session that runs already | With `--no-load` before the paths: only the disk counts, and not a busy processor or the number of items |
 
-A filesystem needs 20 GiB free, or a quarter of its size when that is less. `VH_ADLC_MIN_FREE_GIB` sets another minimum, and
+A spec review that the loop's own `review` command starts counts as reading, although it starts a reviewer.
+
+A filesystem needs 20 GiB free, or a quarter of its size when that is less. `VH_ADLC_MIN_FREE_GIB` sets another minimum, with at most three decimals, and
 `VH_ADLC_MAX_USED_PCT` adds a limit on the used share. The line `sessions: N` says how many items one responsible chat may run on this host, and is left out with `--no-load`;
 [Settings](items.md#settings) says where that number comes from.
 

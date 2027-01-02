@@ -236,6 +236,7 @@ Plugin 0.74.0 lets a host take work for as long as it has room. You need to do n
   environment of your sessions.
 - The free room is no longer rounded up before it is compared, so a disk a hair under 20 GiB, which passed before, blocks now. The line then shows the room with two decimals, such as
   `19.99 GiB free`. Free some space, or set a lower minimum with `VH_ADLC_MIN_FREE_GIB`.
+- `VH_ADLC_MIN_FREE_GIB` takes a number with at most three decimals. Anything else blocks with that reason. Before, a value that is no number switched the minimum off.
 - Without `max_running` in `.vh-adlc/items.yaml`, a host runs one item for each CPU or each 4 GiB of memory, whichever gives less, and at least 3. More sessions at once use your model allowance
   faster. To keep 3, put `max_running: 3` in that file, or write `3` in `~/.config/vh-adlc/max-running` on one host.
 - Work that only reads checks the disk and no longer waits for a busy processor, with `capacity.sh --no-load`.

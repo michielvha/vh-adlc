@@ -105,6 +105,19 @@ describe("the room a filesystem must have", () => {
     expect(out.lines.filter(line => line.includes("GiB free"))).toEqual([expect.stringMatching(/^ok \/Volumes\/first shared: /), expect.stringMatching(/^blocked \/Volumes\/second shared: /)]);
   });
 
+  test("two mounts that differ in a last space are both checked", () => {
+    const first = join(scratch, "first shared"), second = join(scratch, "second shared"), row = (free: number, name: string) => `echo "/dev/x ${900 * KIB} 1 ${free} 50% ${name}";;`;
+    mkdirSync(first, { recursive: true }); mkdirSync(second, { recursive: true });
+    expect(on(host({ rows: `*first*) ${row(100 * KIB, "/Volumes/data")} *) ${row(KIB, "/Volumes/data ")}` }), [first, second])).toMatchObject({ code: 1, err: "", last: "capacity: blocked" });
+  });
+
+  test("numbers in the name of the source are not read as the sizes", () => {
+    const row = (free: number, used: number) => host({ rows: `*) echo "nas:/a ${900 * KIB} 1 ${800 * KIB} 10% /b ${900 * KIB} 1 ${free} ${used}% /data";;` });
+    expect(on(row(KIB, 99))).toMatchObject({ code: 1, err: "", disk: expect.stringMatching(/^blocked \/data: 1\.00 GiB free, 99% used/) });
+    expect(on({ ...row(100 * KIB, 91), VH_ADLC_MAX_USED_PCT: "90" })).toMatchObject({ code: 1, disk: expect.stringMatching(/^blocked \/data: /) });
+    expect(on(row(100 * KIB, 91))).toMatchObject({ code: 0, disk: expect.stringMatching(/^ok \/data: /) });
+  });
+
   test("a df row that cannot be read blocks", () => {
     for (const row of ["df: nothing here", "/dev/x - - - - /data", "/dev/x 100 50% /data", "/dev/x 0 0 0 - /data"])
       expect(on(host({ rows: `*) echo "${row}";;` }))).toMatchObject({ code: 1, err: "", last: "capacity: blocked", lines: expect.arrayContaining([`blocked ${scratch}: df could not read the filesystem`]) });
@@ -120,7 +133,12 @@ describe("the room a filesystem must have", () => {
     expect(on({ ...small, VH_ADLC_MIN_FREE_GIB: "20" })).toMatchObject({ code: 1, disk: expect.stringContaining("limit: 20 GiB free") });
     expect(on({ ...small, VH_ADLC_MIN_FREE_GIB: "12" }).code).toBe(0);
     // A hair above 20 GiB is more than exactly 20 GiB.
-    expect(on({ ...host({ free: 20 * KIB }), VH_ADLC_MIN_FREE_GIB: "20.000000001" })).toMatchObject({ code: 1, disk: expect.stringContaining("limit: 20.000000001 GiB free") });
+    expect(on({ ...host({ free: 20 * KIB }), VH_ADLC_MIN_FREE_GIB: "20.001" })).toMatchObject({ code: 1, disk: expect.stringContaining("limit: 20.001 GiB free") });
+    expect(on({ ...host({ free: 20 * KIB + 1048 }), VH_ADLC_MIN_FREE_GIB: "20.001" }).code).toBe(1);
+    expect(on({ ...host({ free: 20 * KIB + 1049 }), VH_ADLC_MIN_FREE_GIB: "20.001" }).code).toBe(0);
+    for (const wrong of ["20.0001", "20.000000000000001", "many", "-1", "1e3", "20,5", ".5", "20.", "1234567890"])
+      expect(on({ ...host(), VH_ADLC_MIN_FREE_GIB: wrong })).toMatchObject({ code: 1, err: "", last: "capacity: blocked", lines: expect.arrayContaining(["blocked VH_ADLC_MIN_FREE_GIB: must be a number of GiB with at most three decimals"]) });
+    expect(on({ ...host(), VH_ADLC_MIN_FREE_GIB: "08.5" }).code).toBe(0);
     expect(on({ ...host({ free: 20.5 * KIB }), VH_ADLC_MIN_FREE_GIB: "20.5" }).code).toBe(0);
     expect(on(full).code).toBe(0);
     expect(on({ ...full, VH_ADLC_MAX_USED_PCT: "90" })).toMatchObject({ code: 1, disk: expect.stringContaining("below 90%") });

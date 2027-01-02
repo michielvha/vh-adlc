@@ -119,7 +119,7 @@ cannot be read blocks.
 | 40 GiB | 10 GiB | 20 GiB |
 | 16 GiB | 4 GiB | always blocked |
 
-- `VH_ADLC_MIN_FREE_GIB` is used as it is, without the quarter.
+- `VH_ADLC_MIN_FREE_GIB` is used as it is, without the quarter. It is a number with at most three decimals; anything else blocks.
 - `VH_ADLC_MAX_USED_PCT` applies only when it is set.
 - The line for each filesystem names the limit that applied.
 - `df` does not show a user's quota, so a quota that is nearly full is not seen. That is so today too.
@@ -182,7 +182,7 @@ either. `loop.md` names which work uses what:
 | Starting an item or a session, or making a worktree or a clone, also when it is for a review; a build, a test suite, an end-to-end or cluster run | All limits |
 | Work that only reads and needs none of the above: a sub-agent, a spec review with the loop's `review` command, an investigation or an edit of a document in a session that runs already | `--no-load` |
 
-A review that runs the project's tests is in the first row. `start` always uses all limits, because it makes a
+A spec review that the loop's own `review` command starts counts as reading, although it starts a reviewer. A review that runs the project's tests is in the first row. `start` always uses all limits, because it makes a
 worktree and cannot know what the chat will do in it.
 
 ### Choices made here
@@ -246,6 +246,9 @@ Each task writes its test first and watches it fail before the change it names.
 - [x] T6 `tests/vh-adlc/host-capacity.test.ts`, `tests/vh-adlc/items/`, `plugins/vh-adlc/scripts/host/capacity.sh`, `plugins/vh-adlc/references/`, `docs/reference/compatibility.md` - the findings of implementation review R-3: each mount by its whole name, whole KiB, a number of one to four digits, `--no-load` without the host's number, a second host with its own memory, and the texts; the new cases fail first, then the test files pass (AC-01, AC-02, AC-03, AC-04, AC-05, AC-07)
       Evidence: Eight tests failed against the old script. Then `bun test tests/vh-adlc/host-capacity.test.ts tests/vh-adlc/items/cli.test.ts tests/vh-adlc/items/hooks.test.ts tests/vh-adlc/items/start.test.ts --parallel --timeout 300000` passed 63 of 63 on macOS with bash 3.2; `shellcheck` is clean.
 
+- [x] T7 `tests/vh-adlc/host-capacity.test.ts`, `plugins/vh-adlc/scripts/host/capacity.sh`, `plugins/vh-adlc/references/loop.md`, `docs/reference/compatibility.md` - the findings of implementation review R-4: mounts compared whole, the last numbers of the `df` row, a minimum with at most three decimals, and which form a spec review uses; the new cases fail first, then the test file passes (AC-01, AC-02, AC-07)
+      Evidence: Three tests failed against the old script. Then `bun test tests/vh-adlc/host-capacity.test.ts --timeout 60000` passed 30 of 30 on macOS with bash 3.2; `shellcheck` is clean.
+
 ## Open Questions
 
 None.
@@ -258,6 +261,7 @@ None.
 | 2027-01-02 | R-2 | spec | `c341d2ada814a98caa6d480d31774398a687ffc4` | gemini-4-neon-high | procedural | Two should-fix findings, both about the variable that the previous revision added. One reply covered this document and its sibling; only this document's findings are here, with the shared list of checks. One home directory path is written as `~` |
 | 2027-01-02 | R-2 | spec | `ec693f126a0e0b8130866f7a1540174e83d2d65a` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-3 | implementation | `82eb32ed72faa521c81b2ed12d84708586c7ce5c` | gpt-6.2-sol | procedural | AC-05 and AC-06 met; AC-01 to AC-04 and AC-07 not met, on edge cases; three should-fix findings. Ran through Copilot. T6 holds the fixes |
+| 2027-01-02 | R-4 | implementation | `3b0e7c9dee5c4e98f2bb4af495e0cfb0f17c0655` | gpt-6.2-sol | procedural | AC-03 to AC-06 met; AC-01, AC-02 and AC-07 not met, on corner cases. Ran through Copilot. T7 holds the fixes |
 
 ### R-1
 
@@ -402,3 +406,42 @@ CHECKS RUN
 - A scratch-only `bun -e` harness ran `bun test` on the remote CLI test variant with separate caller and remote memory. It returned 1 pass, 0 fail.
 - `shellcheck plugins/vh-adlc/scripts/host/capacity.sh` printed no diagnostics. `git diff --check refs/review/main 82eb32ed72faa521c81b2ed12d84708586c7ce5c` passed; `git status --short` was empty and `git rev-parse HEAD` matched TARGET.
 - Not checked: native Linux, live btrfs metadata, or a real SSH host. The Linux-format memory and alternate filesystem outputs were simulated on macOS.
+
+### R-4
+
+CRITERION: AC-01 Without `VH_ADLC_*` variables, a filesystem with at least 20 GiB free passes at any used percentage. One smaller than 80 GiB passes from a quarter of its size. Just below either minimum it blocks, and the line names the minimum.
+VERDICT: not met
+EVIDENCE: On TARGET, the capacity suite passed the ordinary boundaries, and native macOS passed with 70.1 GiB free at 93% used. With simulated `df` rows, `/Volumes/data` and `/Volumes/data ` were treated as the same mount. The second had 1 GiB free and blocked alone, but checking both returned `capacity: ok`. `capacity.sh:66-68` trims trailing whitespace before deduplication. A separate simulated row with a numeric tuple in the filesystem source name also passed with no free space because `capacity.sh:57-59` took the first tuple instead of the actual disk figures.
+
+CRITERION: AC-02 `VH_ADLC_MIN_FREE_GIB` is used as given on a filesystem of any size, and `VH_ADLC_MAX_USED_PCT` blocks only when it is set.
+VERDICT: not met
+EVIDENCE: On TARGET, the normal override cases passed, including the R-3 case `20.000000001` with exactly 20 GiB free. The same Bash 3.2 probe with `20.000000000000001` returned `capacity: ok`; `capacity.sh:72` lost the difference during numeric conversion. A simulated `df` row whose source name contained `80%` in a numeric tuple also passed with the ceiling set to 90 and actual use at 91%.
+
+CRITERION: AC-03 `capacity.sh` prints the default number for the host as the table under Design gives it, 3 when that is higher than the result, and 3 when the memory cannot be read.
+VERDICT: met
+EVIDENCE: On TARGET, the capacity suite passed all Design table cases, the floor of 3, unreadable memory, and both sides of the rounding boundary. Native macOS reported 12 for 18 CPUs and 48 GiB. An independent Linux-format memory probe at 14 GiB minus 1 KiB reported 3 on 8 CPUs. The Linux-format probe ran on macOS, not native Linux.
+
+CRITERION: AC-04 `start` allows as many running items of one chat as the table of limits gives, in each of its four cases, and refuses the next one with the limit and its origin. A host file without a whole number from 1 blocks.
+VERDICT: met
+EVIDENCE: On TARGET, focused `start` tests filled each limit and checked the next refusal and its origin, including both orders of the two overrides. The shell-to-`start` reader test passed. Independent Bash 3.2 probes accepted `1` and `9999` and rejected `0`, `-1`, `05`, two numbers on separate lines, and a 310-digit number under the current Design rule. The four-case test supplies the capacity result; the reader and shell tests exercise its production input separately.
+
+CRITERION: AC-05 An item started on another host is held to that host's file or size, and not to this host's.
+VERDICT: met
+EVIDENCE: On TARGET, the CLI test admitted five items and refused the sixth on the SSH stand-in with 8 CPUs and 20 GiB, while the caller had 3 CPUs and 400 GiB. Either mixed CPU and memory pair would produce a different limit. It then admitted the sixth and refused the seventh with a remote file of `6` and a caller file of `1`. No real SSH host was used.
+
+CRITERION: AC-06 With `--no-load`, the load never blocks and the disk still does. Without it, the load blocks as today.
+VERDICT: met
+EVIDENCE: On TARGET, the capacity suite passed the busy-host and low-disk cases. An independent Bash 3.2 probe at load 17 on 8 CPUs blocked without the option and passed with it at the disk cutoff. An invalid host item-limit file also did not block the disk-only check. No live btrfs metadata check was run.
+
+CRITERION: AC-07 `loop.md` names the work for each form of the check. `items.md`, `orchestrate.md`, the orchestrate skill, the guides and the concept page give the new default and the host's file, and no longer 3 as the limit. The compatibility page says what changes and how to keep the old limits.
+VERDICT: not met
+EVIDENCE: On TARGET, the named pages give the host-derived rule or link to it, and the compatibility page now correctly describes the tighter disk boundary observed against `refs/review/main`. But `loop.md:73-74` assigns every new session to the full check and explicitly assigns a command-route spec review to `--no-load`. The documented Codex command route starts a new reviewer session (`loop-settings.md:44-45`, `review-route.ts:537-538,575`). Reading an export does not resolve which check takes precedence for that session. This was a source comparison; no live reviewer was launched.
+
+CHECKS RUN
+
+- `bun test tests/vh-adlc/host-capacity.test.ts`: 27 passed, 1 failed at the default 5-second timeout in the invalid host-file test. With `--timeout 60000`: 28 passed, 0 failed.
+- `bun test tests/vh-adlc/items/start.test.ts tests/vh-adlc/items/cli.test.ts --test-name-pattern 'above the limit|the limit is the repository|an item on another host is held' --timeout 60000`: 3 passed, 0 failed. `bun test tests/vh-adlc/items/settings.test.ts --test-name-pattern 'absent|default' --timeout 60000`: 1 passed, 0 failed.
+- Inline `bun -e` probes invoking `/bin/bash` 3.2.57 checked native BSD `df` on a path with spaces, alternate `df` rows, memory, load, host-file values, and precision. The base passed at 20 GiB minus 1 KiB; TARGET blocked and printed `19.99 GiB free`. The probes also reproduced the unexpected passes in AC-01 and AC-02.
+- Scratch-only `bun -e` negative control ran seven changed capacity tests against the R-3 shell from `git show refs/review/previous:plugins/vh-adlc/scripts/host/capacity.sh`. All seven failed as expected. This demonstrates sensitivity to that earlier build, not coverage of the additional parser cases.
+- `shellcheck plugins/vh-adlc/scripts/host/capacity.sh` exited 0 with no diagnostics. `git diff --check refs/review/main HEAD` passed. `git rev-parse HEAD` matched TARGET, and `git status --short` was empty.
+- Not checked: native Linux, live btrfs metadata, a real SSH host, or a live command-route reviewer session.

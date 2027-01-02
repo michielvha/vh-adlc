@@ -39,6 +39,11 @@ else
 fi
 
 blocked=0
+if [ -n "$min_free_gib" ] && ! [[ $min_free_gib =~ ^[0-9]{1,9}([.][0-9]{1,3})?$ ]]; then
+  echo "blocked VH_ADLC_MIN_FREE_GIB: must be a number of GiB with at most three decimals"
+  blocked=1
+  min_free_gib=
+fi
 nl='
 '
 seen=$nl
@@ -53,23 +58,31 @@ for path in "${paths[@]}"; do
     continue
   fi
   # POSIX df: filesystem, 1024-blocks, used, available, capacity, mounted on. Both names may contain spaces, so the
-  # row is read from its numbers. Printed here: size, available, used share, mount.
-  line=$(df -Pk "$path" 2>/dev/null | awk 'NR == 2 && match($0, /[ \t][0-9]+[ \t]+[0-9]+[ \t]+-?[0-9]+[ \t]+[0-9]+%[ \t]+\//) {
-    split(substr($0, RSTART, RLENGTH), n); sub(/%/, "", n[4])
-    print n[1], n[3], n[4], substr($0, RSTART + RLENGTH - 1)
+  # row is read from the last numbers before a mount point. Printed here: size, available and used share, and on a
+  # line of its own the mount, whole.
+  line=$(df -Pk "$path" 2>/dev/null | awk 'NR == 2 {
+    rest = $0
+    while (match(rest, /[ \t][0-9]+[ \t]+[0-9]+[ \t]+-?[0-9]+[ \t]+[0-9]+%[ \t]+\//)) {
+      split(substr(rest, RSTART, RLENGTH), n); sub(/%/, "", n[4])
+      rest = substr(rest, RSTART + RLENGTH - 1); found = n[1] " " n[3] " " n[4] "\n" rest
+    }
+    if (found != "") print found
   }')
   if [ -z "$line" ]; then
     echo "blocked $path: df could not read the filesystem"
     blocked=1
     continue
   fi
-  read -r size_kib avail_kib used_pct mount <<<"$line"
+  mount=${line#*"$nl"}
+  read -r size_kib avail_kib used_pct <<<"${line%%"$nl"*}"
   case "$seen" in *"$nl$mount$nl"*) continue ;; esac
   seen="$seen$mount$nl"
 
   # Whole KiB decide, each rounded once and up; only what is printed is rounded to read easily.
   if [ -n "$min_free_gib" ]; then
-    min_kib=$(awk -v set="$min_free_gib" 'BEGIN { k = set * 1048576; w = sprintf("%.0f", k); if (w + 0 < k) w = sprintf("%.0f", w + 1); print w }')
+    thousandths=${min_free_gib#*.}000
+    if [ "$thousandths" = "${min_free_gib}000" ]; then thousandths=000; fi
+    min_kib=$((((10#${min_free_gib%%.*} * 1000 + 10#${thousandths:0:3}) * 1048576 + 999) / 1000))
     limit="limit: $min_free_gib GiB free"
   else
     min_kib=$(((size_kib + 3) / 4))
@@ -77,7 +90,7 @@ for path in "${paths[@]}"; do
     limit="limit: $(awk -v k="$min_kib" 'BEGIN { v = sprintf("%.1f", k / 1048576); sub(/[.]0$/, "", v); print v }') GiB free"
   fi
   state=ok
-  if gt "$min_kib" "$avail_kib"; then
+  if [ "$avail_kib" -lt "$min_kib" ]; then
     state=blocked
   fi
   if [ -n "$max_used_pct" ]; then
