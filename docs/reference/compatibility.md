@@ -20,7 +20,7 @@ orchestrator.
 
 ## Feature guides
 
-From plugin 0.74.0, a project can set `feature_guide: required` in `.vh-adlc/loop.yaml`. An older plugin refuses the field
+From plugin 0.75.0, a project can set `feature_guide: required` in `.vh-adlc/loop.yaml`. An older plugin refuses the field
 and stops with `invalid loop settings`, so update every host first. Docs mode for guides comes with the same version and
 needs no setting. See [the step from your side](../user-guides/workflows.md#a-user-guide-for-each-feature).
 
@@ -330,6 +330,20 @@ Plugin 0.48.0 reads `contract_verified_merge` from `.vh-adlc/loop.yaml` and adds
 it. See the [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#contract-verified-merge).
 From 0.70.0 the gate paths also cover agent configuration, Git hooks and attributes, `CODEOWNERS`, symlinks and
 submodules, so a contract-verified PR that touches one needs the owner. That includes a bot's submodule update.
+
+Plugin 0.73.0 takes the reviewer roles and `review_scratch` from the default branch instead of the reviewed commit or the working
+tree. No settings field changes. Three things break, and each needs an action from you:
+
+- A reviewer that exists only on an unmerged branch is no longer used. Merge the reviewer settings first.
+- In a repository with a remote named `origin`, every review needs access to it, a review on the host included. Restore the
+  connection and run the review again. A repository without that remote uses its local default branch and says so in the output.
+- A command route whose `argv` names a file of the reviewed commit, such as a wrapper script in the repository, stays pending.
+  Instruction text in `argv` counts too.
+  Move the script outside the repository and name it by its absolute path or through `PATH`.
+
+A command-route review now also stays pending when the repository's local Git configuration or a hook in effect changed while it
+ran. An older plugin reads the reviewer from its former source again; nothing has to be converted. See the
+[loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#roles).
 
 Plugin 0.46.0 pins `vhco-pro/docs@5e8e154`, where a spec review is one advisory pass and the gates no longer
 need a fresh spec review once you have accepted the current text. Under that convention the spec and review

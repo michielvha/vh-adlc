@@ -180,7 +180,7 @@ export function prepareClone(config: CaseConfig, brief: Brief, route: Route, rou
     git(clone, "add", "AGENTS.md", ".vh-adlc/loop.yaml");
     git(clone, "commit", "-q", "-m", `replay: profile, docs pin and ${route} route for the ${brief.name} brief`);
     const commit = git(clone, "rev-parse", "HEAD").trim();
-    git(root, "init", "-q", "--bare", bare);
+    git(root, "init", "-q", "--bare", "-b", "main", bare);
     const objects = git(clone, "rev-parse", "--path-format=absolute", "--git-path", "objects").trim();
     writeFileSync(join(bare, "objects", "info", "alternates"), `${readFileSync(join(objects, "info", "alternates"), "utf8").trim()}\n${objects}\n`);
     git(clone, "push", "-q", bare, `${commit}:refs/heads/main`);
@@ -194,7 +194,7 @@ export function prepareClone(config: CaseConfig, brief: Brief, route: Route, rou
 /**
  * A resumed loop clone takes the case's current route settings, so a change to how the route starts
  * its reviewer reaches a resumed loop the way it reaches a new one. The change is a commit on the
- * clone's own origin, because the command route reads its settings from the reviewed commit.
+ * clone's own origin, because its default branch decides who reviews.
  */
 function refreshRoute(clone: string, route: Route, routes: Routes): void {
   const settings = join(clone, ".vh-adlc", "loop.yaml");

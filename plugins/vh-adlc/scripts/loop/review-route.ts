@@ -4,9 +4,9 @@
 // unchanged afterwards outside the declared scratch directories. Every outcome that is not `ready`
 // is `pending`: nothing is stored.
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { pidNamespaceAvailable, resolvedPath, runOwnedClient, seatbeltAvailable } from "../triage/owned-process";
 import { byteRecords, nulRecords, statusEntries } from "./git-paths";
@@ -97,8 +97,8 @@ function logicalEnvironment() {
 }
 function logicalGit(root: string, args: string[]): Buffer { return readGitWithEnvironment(root, args, logicalEnvironment()); }
 
-/** Hash resolved repository/worktree-local values in memory, preserving each key's multi-value order. */
-export function repositoryConfigurationDigest(root: string): string {
+/** Hash resolved repository/worktree-local values in memory, preserving each key's multi-value order. `skip` leaves keys out. */
+export function repositoryConfigurationDigest(root: string, skip?: RegExp): string {
   const records = byteRecords(logicalGit(root, ["config", "--includes", "--null", "--list", "--show-scope"]));
   if (records.length % 2 !== 0) throw Error("Incomplete repository configuration snapshot");
   const values = new Map<string, string[]>();
@@ -106,13 +106,17 @@ export function repositoryConfigurationDigest(root: string): string {
     const scope = records[index].toString("ascii");
     if (scope !== "local" && scope !== "worktree") continue;
     const pair = records[index + 1], separator = pair.indexOf(10);
-    const key = (separator < 0 ? pair : pair.subarray(0, separator)).toString("hex");
-    const value = digest(separator < 0 ? Buffer.alloc(0) : pair.subarray(separator + 1));
+    const name = separator < 0 ? pair : pair.subarray(0, separator), key = name.toString("hex");
+    if (skip?.test(name.toString("latin1"))) continue;
+    // Git reads a key without a value as true and one with an empty value as false.
+    const value = separator < 0 ? "no value" : digest(pair.subarray(separator + 1));
     values.set(key, [...(values.get(key) ?? []), value]);
   }
   const exclude = logicalGit(root, ["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"]).toString().replace(/\n$/u, "");
-  const ignore = existsSync(exclude) ? digest(readFileSync(exclude)) : "absent";
-  return digest(JSON.stringify({ values: [...values].sort(([left], [right]) => Buffer.compare(Buffer.from(left, "hex"), Buffer.from(right, "hex"))), ignore }));
+  const content = (path: string) => existsSync(path) ? digest(readFileSync(path)) : undefined;
+  // Git keeps both files in one directory. Without an attributes file the digest stays what it was before that file counted.
+  const ignore = content(exclude) ?? "absent", attributes = content(join(dirname(exclude), "attributes"));
+  return digest(JSON.stringify({ values: [...values].sort(([left], [right]) => Buffer.compare(Buffer.from(left, "hex"), Buffer.from(right, "hex"))), ignore, attributes }));
 }
 
 function logicalContents(root: string, paths: Buffer[], ignoredPaths: Buffer[], directoryPaths: Buffer[], gitlinks: Set<string>, scope: "full" | "owning", scratch: string[]): string[] {
@@ -213,6 +217,40 @@ export function snapshot(root: string, scratch: string[], scope: "full" | "ownin
   };
 }
 
+/** Names, modes and contents below a hooks directory. A linked file counts with what it leads to, because that is what runs. */
+function hooksDigest(hooks: string): string {
+  const rows: string[] = [];
+  const visit = (path: string, name: string) => {
+    try {
+      const own = lstatSync(path), linked = own.isSymbolicLink(), info = linked ? statSync(path) : own;
+      rows.push(JSON.stringify([name, linked ? readlinkSync(path) : "", info.mode, info.isFile() ? digest(readFileSync(path)) : ""]));
+      if (info.isDirectory() && (!linked || name === "")) for (const child of readdirSync(path)) visit(join(path, child), `${name}/${child}`);
+    } catch (error) { rows.push(JSON.stringify([name, (error as NodeJS.ErrnoException).code ?? "unreadable"])); }
+  };
+  visit(hooks, "");
+  return digest(rows.sort().join("\n"));
+}
+
+/**
+ * What decides how Git behaves in the owning repository: its local configuration and the hooks in effect for this
+ * worktree, in the directory Git itself resolves. Another session's push or new branch writes `branch.*`, so those
+ * keys are left out.
+ */
+const repositoryControls = {
+  configuration: (root: string) => repositoryConfigurationDigest(root, /^branch\./),
+  hooks: (root: string) => hooksDigest(logicalGit(root, ["rev-parse", "--path-format=absolute", "--git-path", "hooks"]).toString().replace(/\n$/u, "")),
+};
+type Controls = Record<keyof typeof repositoryControls, string>;
+function readControls(root: string): Controls { return { configuration: repositoryControls.configuration(root), hooks: repositoryControls.hooks(root) }; }
+
+/** The controls that differ from `before`. What can no longer be read has changed, and a changed configuration explains unreadable hooks. */
+function changedControls(root: string, before: Controls): string[] {
+  const read = (name: keyof Controls) => { try { return repositoryControls[name](root); } catch { return undefined; } };
+  const configuration = read("configuration"), hooks = read("hooks");
+  if (configuration !== before.configuration) return ["configuration", ...(hooks !== undefined && hooks !== before.hooks ? ["hooks"] : [])];
+  return hooks === before.hooks ? [] : ["hooks"];
+}
+
 /** Exports `commit` read-only, exactly as its tree has it. Fails when it can't, or when a committed symlink points outside the export. */
 export function exportCommit(repo: string, commit: string): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-adlc-review-export-")));
@@ -292,8 +330,9 @@ export function parseReply(reply: string, pagesDir?: string): { model: string; t
   return { model: model[1]!, target: target[1]!, records: rest };
 }
 
+const PLACEHOLDER = /\{(model|prompt|prompt_file|export_dir)\}/g;
 function substitute(argv: string[], values: Record<string, string>): string[] {
-  return argv.map(part => part.replace(/\{(model|prompt|prompt_file|export_dir)\}/g, (_, name: string) => values[name] ?? ""));
+  return argv.map(part => part.replace(PLACEHOLDER, (_, name: string) => values[name] ?? ""));
 }
 
 /**
@@ -332,6 +371,51 @@ function regularFile(path: string): string {
     if (!fstatSync(file).isFile()) throw Error("it is not a regular file");
     return readFileSync(file, "utf8");
   } finally { closeSync(file); }
+}
+
+/** A path with a slash also counts without its extension, as `node tools/review` names it. */
+const withoutExtension = (file: string) => file.includes("/") ? file.slice(0, file.length - extname(file).length) : file;
+
+/**
+ * The first of `files` whose path an argument contains as text. An argument that is one absolute path, not a command that
+ * starts with one, is left to the lookup, so a program elsewhere may have a path that ends like one of these.
+ */
+export function mentionedFile(argv: string[], files: string[]): string | undefined {
+  const texts = argv.filter(part => !/^\/\S*$/.test(part)).map(part => part.replace(PLACEHOLDER, ""));
+  return files.find(file => {
+    const inDirectory = file.includes("/"), name = withoutExtension(file);
+    return texts.some(text => {
+      for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1))
+        if (!/[\w-]/.test(text[at + name.length] ?? "") && (inDirectory || !/[\w.-]/.test(text[at - 1] ?? ""))) return true;
+      return false;
+    });
+  });
+}
+
+/**
+ * What a route's `argv` names of the reviewed commit, which could then change what the reviewer runs. This catches common
+ * mistakes and proves nothing: whoever writes the route keeps the program, and everything it loads, outside the repository.
+ * `cwd` holds the commit's files, and `checkouts` are the directories whose copy of such a file counts too.
+ */
+function namedRepositoryFile(argv: string[], exportDir: string, commit: string, cwd: string, checkouts: string[], path: string | undefined): string | undefined {
+  const program = argv[0]!;
+  if (program.includes("/") && !isAbsolute(program)) return program;
+  const roots = [cwd, ...checkouts].map(root => realpathSync(root));
+  const files = nulRecords(checkouts[0]!, ["ls-tree", "-r", "-z", commit]).filter(row => / blob /.test(row)).map(row => row.slice(row.indexOf("\t") + 1));
+  const extensionless = new Set(files.filter(file => file.includes("/")).map(withoutExtension));
+  const committed = (name: string) => {
+    const literal = resolve(cwd, name);
+    // Both the name itself and what it links to count: either can lie in the tree.
+    for (const read of [() => join(realpathSync(dirname(literal)), basename(literal)), () => realpathSync(literal)]) try {
+      const full = read();
+      const inside = roots.filter(root => full.startsWith(root + sep)).map(root => relative(root, full));
+      if (inside.some(path => extensionless.has(path) || statSync(join(cwd, path)).isFile())) return true;
+    } catch { /* No such file there. */ }
+    return false;
+  };
+  const found = isAbsolute(program) ? program : Bun.which(program, { cwd, ...(path === undefined ? {} : { PATH: path }) });
+  if (found && committed(found)) return program;
+  return substitute(argv.slice(1), { export_dir: exportDir }).find(part => part && committed(part)) ?? mentionedFile(argv, files);
 }
 
 /**
@@ -556,14 +640,16 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
       const overlap = scratchOverlap(allows, deny, [resolvedPath(gitDir), resolvedPath(commonDir)], [...credentials.directories, ...credentials.files]);
       if (overlap) return { status: "pending", reason: `the review_scratch entry ${overlap.entry} resolves onto a protected path (${overlap.resolved}), so allowing writes there would open it` };
     }
+    const env = reviewerEnvironment(request.env), cwd = exportDir ?? cloneDir ?? repo;
+    const named = namedRepositoryFile(request.route.argv, exportDir ?? "", commit, cwd, [repo, ...(basename(commonDir) === ".git" ? [dirname(commonDir)] : [])], env.PATH);
+    if (named) return { status: "pending", reason: `the route's argv names ${named}, and the reviewed commit can change that file. The reviewer's program and everything it loads must lie outside the repository, and instruction text in argv may not name a repository file` };
     const promptFile = join(work, "prompt.md");
     writeFileSync(promptFile, request.prompt);
     chmodSync(promptFile, 0o400);
     const argv = substitute(request.route.argv, { model: request.route.model, prompt: request.prompt, prompt_file: promptFile, export_dir: exportDir ?? "" });
-    const before = snapshot(repo, scratch, "owning"), cloneBefore = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;
+    const controls = readControls(repo), before = snapshot(repo, scratch, "owning"), cloneBefore = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;
     const stdout = join(work, "stdout"), stderr = join(work, "stderr");
     mkdirSync(dirname(stdout), { recursive: true });
-    const env = reviewerEnvironment(request.env);
     if (request.signal) {
       // The clone or export and first snapshots are synchronous. Deliver any queued signal before spawning.
       await setImmediate();
@@ -572,7 +658,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     let result;
     try {
       const writeDeny = { deny, allow: allows.map(allow => allow.resolved), resolved: true, credentials };
-      result = await runOwnedClient(argv, { cwd: exportDir ?? cloneDir ?? repo, env, stdout, stderr, pidNamespace: namespace, writeDeny,
+      result = await runOwnedClient(argv, { cwd, env, stdout, stderr, pidNamespace: namespace, writeDeny,
         signal: request.signal },
         { timeout_ms: request.timeoutMs ?? 15 * 60_000, grace_ms: 500, reap_ms: 2_000 });
     } catch (error) { return { status: "pending", reason: `the reviewer command could not start: ${(error as Error).message}` }; }
@@ -591,6 +677,9 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     const reply = attested ? codexStream(raw).reply : raw;
     if (result.boundary === "marker") return { status: "pending", reason: NO_BOUNDARY, reply: readFileSync(stdout, "utf8") };
     if (!cleanup.confirmed) return { status: "pending", reason: cleanupReason(), reply };
+    // First, because Git may refuse the worktree or ignore files in it after such a change.
+    const control = changedControls(repo, controls);
+    if (control.length) return { status: "pending", reason: `the reviewer changed the owning worktree: ${control.join(", ")}`, reply };
     const after = snapshot(repo, scratch, "owning"), cloneAfter = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;
     const changed = [...Object.keys(before).filter(key => before[key] !== after[key]),
       ...(cloneBefore && cloneAfter ? Object.keys(cloneBefore).filter(key => cloneBefore[key] !== cloneAfter[key]).map(key => `private clone ${key}`) : [])];
