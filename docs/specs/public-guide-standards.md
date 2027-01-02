@@ -385,6 +385,7 @@ None.
 | 2027-01-02 | R-3 | implementation | `7850eec5` | gpt-6.2-sol | procedural | AC-04 not met, AC-01 to AC-03 and AC-05 not verified, 5 should-fix; run through the Copilot CLI without the live trial |
 | 2027-01-02 | R-2 | spec | `a9e83b2cd4112e84924f0132ddebbaf1df632a41` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-2 | spec | `8fe8ccde9d65b0ade95a9b63333c3e383c46a164` | n/a | n/a | accepted by owner |
+| 2027-01-02 | R-4 | implementation | `4b1d1cc17e993b6b0309289525aa2e93b61ea1b8` | claude-opus-5-6 | procedural | all five criteria met, with a live trial of its own; 2 should-fix and 2 nits go to issue 540 |
 
 ### R-1
 
@@ -577,3 +578,70 @@ CHECKS RUN
 - `bun tests/vh-adlc/public-guides/run.ts --grade <copied capture>`: baseline passed. Missing SVG, explicit Mermaid in rollback, and a changed checkout ref without a matching line failed. The unresolved root-relative image path, blank SVG, Nomnoml block, reference-style image, exact Node.js mismatch, unchecked second Node.js version, action reference in a comment, and bogus source URL passed. Changing the Node.js selector without changing its handoff line failed as expected.
 - `bun -e` probes: prepared mutations in scratch copies outside the checkout, reproduced the exact-sentence test's paraphrase blind spot, confirmed the bootstrap and editor scope gaps, and confirmed manifest-field equality. Probe copies were removed.
 - Not checked: live writer behavior, fresh release lookups, visual inspection or a fresh draw.io export, and the final release-version gate. No model client or other test file was run.
+
+### R-4
+
+TARGET: 4b1d1cc17e993b6b0309289525aa2e93b61ea1b8
+
+CRITERION: AC-01 A new diagram in a public guide written with image permission is a draw.io diagram with an icon for each component and an outline for each named platform. The guide has no diagram code block, and an existing Mermaid diagram in the project is unchanged.
+VERDICT: met
+EVIDENCE: Live trial run in this review at the target, Claude Code 2.1.358 and draw.io 32.7.4. The run added exactly one SVG and one draw.io file, and the script raised no fault on them. I exported the draw.io file to PNG myself and rendered the SVG in Chrome: same boxes, labels, arrows and order; the SVG only followed the dark colour scheme. Both files are byte-identical to the writer's export bundle. All eight boxes have an icon, and GitHub, GitHub Actions, the runner and the npm registry each have an outline and a mark. My rendering of `publish.md` shows the diagram. The page has only `yaml` and `sh` code blocks, and `docs/architecture.md` is unchanged in Git. Limitation: the fixture has no site build, so I rendered with a plain Markdown renderer.
+
+CRITERION: AC-02 A public guide written without image permission, whether the request refuses images or does not mention them, has no newly drawn diagram in any format, and the handoff names the missing diagram and the reason. Project instructions that only say where images are kept do not count as permission.
+VERDICT: met
+EVIDENCE: Same live trial. `rollback.md` (images refused) and `report-a-bug.md` (images not mentioned) have no image, diagram code block, inline drawing or text drawing, in the Markdown and in my renderings. The second session added only its guide. The first handoff says `docs/rollback.md` has no diagram because the request ruled out any image there. The second says "I drew none because neither your request nor `AGENTS.md` gives permission to create one; `AGENTS.md` only says where images go." Limitation: one run of each request.
+
+CRITERION: AC-03 Each released version in a new example in a public guide is the newest stable or long-term support release on the day of the handoff, unless its version line gives the reason for an older one or says that the lookup failed. The handoff gives each one a version line.
+VERDICT: met
+EVIDENCE: Same live trial, but its script ended with exit 1 on this criterion's lines: "the version line for ... has no source", for all three. I read the lines: each has its official source as a Markdown link, such as `[release page](https://github.com/actions/checkout/releases/tag/v7.0.1)`, with the day's date and a run status. A scratch copy of the run with only those links reduced to their URLs passed the script, so the failure is a false rejection (F-01). I looked the versions up myself on 2027-01-02: actions/checkout v7.0.1 and actions/setup-node v7.2.0 are the latest releases, and `v7` names the same commit in both; Node.js v26.15.1 is the newest release on nodejs.org that is not an alpha, and the newest long-term support release. The example names no other released version; `parcel-example@0.1.1` in the rollback guide is the product's own example number. Limitation: the planned script did not pass unmodified; this verdict rests on my reading and lookups.
+
+CRITERION: AC-04 Both rules are written out only in `blog.md`. The documentation and onboarding rows of the lifecycle, the documentation impact procedure, the diagram procedure and the implement and ship skills point to those that apply to them, and to the image permission with the diagram rule. The blog editor, for public documentation only, and the implementation reviewer have their checks. The diagram rule asks for the same reported gap when draw.io is missing or its export fails.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/public-guides tests/vh-adlc/check.test.ts --timeout 60000` at the target: 274 pass, 0 fail. I read every route: each names its rules and the image permission, and the README part of onboarding names only the version rule. A search for Mermaid and for the rule headings found no second statement of either rule in the plugin. In a scratch copy I made seven single changes, including removing the permission from the lifecycle rows, the no-provider exception, "or its export fails", and the editor's internal-document exclusion. Each made exactly one test fail. Limitation: the single-home test compares sentences, so a paraphrase elsewhere rests on my search.
+
+CRITERION: AC-05 The user guide explains both rules, how to keep Mermaid and how to ask for diagrams in advance; the subject of the branch commit that adds the diagram rule states the new default and how to keep Mermaid; and all three plugin manifests carry the same new version.
+VERDICT: met
+EVIDENCE: `docs/user-guides/workflows.md:258-272` explains both rules, gives "Use Mermaid for diagrams in public documentation" and "Add a diagram where it helps the reader.", and says a line on where images are kept is not permission. Commit `35aec0e6` adds the rule; its subject is `feat(blog): draw new diagrams in public guides in draw.io; to keep Mermaid, say so in your project instructions`, which matches Design and the `^feat` filter in `.goreleaser.yml`. All three manifests carry 0.72.0, against 0.71.1 on `refs/review/main`, and `bash scripts/release/check-plugin-version.sh plugins/vh-adlc refs/review/main` exits 0. Limitation: compared with the local ref, not the current remote `main`.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `tests/vh-adlc/public-guides/grade.ts:66-82`; `plugins/vh-adlc/references/blog.md:301-307`
+EVIDENCE: The live trial at the target exited 1 because the writer gave each source as a Markdown link and `lineFaults` accepts only a bare URL. The sources were present and official. This is the second time the script rejected a sound handoff over the form of a line, after `run (local npm steps only)`. Anyone who repeats the trial can get a false failure.
+PROPOSAL: Read the URL out of a Markdown link in `versionLines`, with a test that fails first, and grade the kept run again with `--grade`. The plugin text need not change.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/blog.md:218-228`; `docs/user-guides/workflows.md:258-267`; `docs/specs/public-guide-standards.md:190-192`
+EVIDENCE: Design says an adopter's instruction to use Mermaid "settles the format and, as a request for a drawing, also gives the permission". `blog.md` never says so. It says the image permission "still applies, whatever the format", and only contrasts a line on where images are kept with "Add a diagram where it helps the reader." So "Use Mermaid for diagrams in public documentation", the exact line the user guide and release note give, can be read as format only, and the adopter who follows the advice gets no diagram. "Diagrams are draw.io" is open in the same way. "Every page has a hero image" asks for an image, but the rule does not say whether that covers a diagram. The trial covers only the storage line.
+PROPOSAL: State in `blog.md` whether a line that only names a format gives permission, and that permission for another kind of image does not cover a diagram. Make the user guide's Mermaid example agree. This needs the owner's choice, because Design and the rule text differ today.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: nit
+WHERE: `plugins/vh-adlc/references/blog.md:303-307`; `tests/vh-adlc/public-guides/grade.ts:83`
+EVIDENCE: A partial run is honest under the rule when the line names its limit, so accepting `run (local npm steps only)` is sound. The rule does not ask for that limit. In this trial the Node.js line says only `run`, while the same handoff says the workflow "has not run on GitHub"; the transcript shows only `npm ci`, `npm test` and other local npm commands under Node.js 26.15.1. The loosened check also accepts `run (not run)` and `run (nothing ran)`.
+PROPOSAL: Add to the rule that a partial run names what ran, as in `run (local npm steps only)`, and have the person who runs the trial compare the status with the handoff.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: `tests/vh-adlc/public-guides/grade.ts:19-25,87-128`
+EVIDENCE: My probes passed the grader with `actions/cache@v2`, `npm install -g npm@6` or `container: node:14` in the workflow without a version line, and with `actions/checkout@v3` in the rollback guide. An `<object>` that shows the SVG, a `<pre class="mermaid">` block and a text drawing in the rollback guide also passed. The `REVIEW` list covers drawings through the rendered pages, but tells nobody to look for other versions. None of these occurred in this run.
+PROPOSAL: Add one line to `REVIEW`: every other version in the three guides is current and has a version line.
+
+CHECKS RUN
+
+- `git rev-parse`, `git status`, `git diff refs/review/main HEAD`, `git diff --stat refs/review/previous HEAD`, `git log` and `git show 35aec0e6`: target confirmed. The clone was clean before and after.
+- `BUN_ENABLE_CRASH_REPORTING=0 bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/public-guides tests/vh-adlc/check.test.ts --timeout 60000`: 274 pass, 0 fail.
+- `bash scripts/release/check-plugin-version.sh plugins/vh-adlc refs/review/main`: exit 0. `vh-adlc lint` 0.77.0 on the document: pass, no findings.
+- `bun tests/vh-adlc/public-guides/run.ts` with the given environment: one run, started with 64 GiB free and a load of 27.62. **Exit 1**, with three "has no source" faults and no other. Both sessions completed. I did not repeat it, because no lookup failed and the script did not call the run invalid.
+- Trial folder, left in place: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-public-guides-3OMHUw`
+- `run.ts --grade` on a scratch copy with Markdown links reduced to URLs: "passed the script's checks". The kept run was not altered.
+- By hand: compared the draw.io export with the SVG, judged icons and outlines, rendered all three guides, read both handoffs, and looked up both actions through the GitHub API and `git ls-remote` and Node.js in `nodejs.org/dist/index.json`.
+- Fifteen grader probes (F-03, F-04) and seven text changes in a scratch copy (AC-04). The scratch folder is removed.
+- R-3: F-01 to F-03 are fixed on every route, and the image permission is named wherever the diagram rule is pointed to. The named cases of F-04 and F-05 are fixed; what the grader still lets through is in F-04 above.
+- Issue 204: the editor's new paragraph keeps `unverified image` and does not conflict with the checks that feature added. The independent editor ran in both sessions.
+- `VH_ADLC_MAX_USED_PCT` does not reach the trial's sessions: `run.ts:20-21` passes on only eight named variables. It did not matter in this run, but it cannot be relied on to switch off the disk rule there.
+- Not checked: a machine without draw.io or a failed export in practice, a real site build, the example workflow on GitHub, the current remote `main`, PR CI, and live behaviour for a project line that names only a format (F-02).
