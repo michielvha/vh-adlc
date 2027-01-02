@@ -121,7 +121,8 @@ branch, opens one pull request and updates the linked issue. It reports CI as it
 /vh-adlc:vh-adlc-resume docs/specs/status-json.md
 ```
 
-Resume reads the document and Git, asks the binary for the next step and continues from there.
+Resume reads the document and Git, asks the binary for the next step, runs that one step and names the one
+after it. You start that one in a fresh session.
 
 ## Next
 

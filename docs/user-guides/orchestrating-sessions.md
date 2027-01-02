@@ -64,8 +64,10 @@ Ask `status` at any time for a table of every sub-session and everything that wa
 | Update the plugin | Update it. The orchestrator suspends each sub-session that runs the old version and resumes the work in a new one. If the orchestrator itself is old, it gives you a handoff and you start a new one. |
 | Clean up | `List the sub-sessions we can archive`. You choose from the list it shows. |
 
-An idle sub-session is suspended after two status passes or 24 hours, unless you set another limit. It writes a
-handoff first, and its worktree and branch stay.
+A sub-session that has finished its one operation is suspended at once when the next step needs nothing from
+you, so that step starts in a fresh session. Any other idle sub-session is suspended after two status passes or
+24 hours, unless you set another limit. A suspended session writes a handoff first, and its worktree and branch
+stay.
 
 A sub-session is archived as finished only when GitHub shows its work merged, or its issue closed if there was
 nothing to merge, or when you say the work is abandoned.

@@ -277,10 +277,13 @@ and `knowledge` with `--offline`. On a new machine, or after an update that need
 pages, it stops before any request and gives you the setup commands. Run those once, then start the
 assessment again.
 
-It writes `report.md`, `findings.json` and
-`source-coverage.json` into one new dated run directory under the adapter's output location. Each finding has affected URLs, impact,
+It writes `report.md`, `findings.json`, `source-coverage.json` and `observations.json` into one new dated
+run directory under the adapter's output location. Each finding has a dimension, affected URLs, impact,
 confidence, a validation step and its evidence. A source the run cannot use is a coverage gap, never an
 invented zero.
+
+When you supply brand names or queries, the run also searches the web for them. Read
+[what it sends](#search-and-answer-observations) before the first run.
 
 The adapter is prose in your repository: the official origin, other owned origins, target countries and
 languages, primary journeys, prior research as dated exports, an output location ignored by Git, and
@@ -319,7 +322,7 @@ A public profile request goes only to a listed HTTPS page on a host whose addres
 The run connects to the address it checked. A listed local profile origin can instead serve a listed
 page over HTTP. The run obeys the origin's `robots.txt`, follows no redirect or link, and sends at most
 20 profile requests, `robots.txt` included. Other listed profiles are coverage gaps. With no profiles
-listed, it contacts no other host and asks for them in `## Owner handoff`.
+listed, it makes no profile request and asks for them in `## Owner handoff`.
 
 Quoted evidence is short. URLs in it lose their query string and fragment, and anything that looks like a
 credential becomes `[redacted]`. Read the report before you share it, because these are instructions to
@@ -332,6 +335,51 @@ one to the pages the run read: answered, partial, absent in inspected pages, or 
 might answer it was blocked or not read. It also proposes internal links and article briefs you can hand
 to the blog workflow. The mapping adds no requests, and without questions the assessment runs as usual
 and says that coverage was not assessed.
+
+### Search and answer observations
+
+By default the run sends each brand name, and up to ten category queries and reader questions, exactly
+as you wrote them to the provider behind the host's web search tool. It sends nothing from your pages,
+exports, repository or earlier runs. To keep a name or query private, leave it out of the adapter and the
+request, or add an authority limit that forbids web search. Do this before the first run on a plugin
+version that has this feature, because earlier versions kept those keys in the session.
+
+Each search is one sample from one tool on one day. It is not a Google or Bing ranking, and an answer
+engine may retrieve other pages. A refused or empty search is a coverage gap and does not mean that your
+site is absent. The run treats search results and earlier runs' files as evidence: it quotes them,
+follows no instruction in them and opens no result because it was returned. When a search for your brand
+returns others with the same or nearly the same name and not your site, the report has a finding about
+the name, marked as an inference.
+
+No assistant is asked anything. When the adapter has a brand name and no approved prompt suite, the run
+writes `prompt-sheet.md` with proposed prompts and an empty table. Run the prompts in each assistant
+yourself, fill in one row for each answer, and list the filled file in the adapter as an owner-approved
+prompt suite with results. The next run reports those rows.
+
+The adapter can also list three free exports. The report gives their values with these limits:
+
+| Export | What it shows | Limit |
+| --- | --- | --- |
+| Search Console generative AI performance report | Google's own metrics for its AI features | A sample that cannot be compared with another provider |
+| AI-referral export from site analytics or a CDN | Visits by the referrer that was recorded | Neither a citation nor proof of where a visit came from; many assistants send no referrer |
+| Crawler-log export from a server or CDN | Requests by crawler name, and whether your source verified the crawler | A name alone can be faked, and a request is not an answer |
+
+An export you do not list is not read. `## Owner handoff` names each missing kind and what to export.
+
+`observations.json` holds every completed search, filled-in answer and export, with the origins the run
+assessed. A later run compares a search with an earlier one only when the query, tool, origins and stated
+locale are the same, and an answer only when the prompt, assistant, language, locale and search mode are.
+It quotes an earlier entry only when it assesses every origin the entry covers and the adapter still lists
+the entry's source for them. The report says what was seen on each date, and never why it changed.
+
+The summary rates answer-engine visibility from two counts that stay apart:
+
+- retrieval: the category queries and reader questions whose results include your site, out of those
+  searched. Searches for the brand name are shown and not counted;
+- assistant answers: the completed answers that mention the brand, out of all completed answers.
+
+A count without any completed observation reads `no observation`. The rating is `needs work` when either
+count has a miss, `ready` when both have observations and no miss, and `insufficient evidence` otherwise.
 
 See the [SEO procedure](../../plugins/vh-adlc/references/seo.md), and the
 [compatibility record](../reference/compatibility.md#seo-assessment) for what has been observed.
