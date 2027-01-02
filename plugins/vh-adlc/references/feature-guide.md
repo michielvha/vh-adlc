@@ -16,7 +16,8 @@ the PR of a `complete` document, whichever operation set that status, from the `
   exists.
 
 When the document has no line because it was accepted before the setting was on, ask the owner once whether the
-feature needs a guide, and do not reopen the spec.
+feature needs a guide, and do not reopen the spec. A no is the owner's word: write it as
+`Guide: none, <reason> (owner, <date>)`.
 
 Guide work is left while the line is not `none` and the guide PR is not merged. Look at the line, the branch
 `docs/guide-<slug>` and its PR before you start, continue on what exists, and never start a second draft.
@@ -26,7 +27,10 @@ Guide work is left while the line is not `none` and the guide PR is not merged. 
 1. **Feature sign-off.** An explicit ship request made after the clean implementation review counts as the owner's
    sign-off of the feature. If the request came earlier, ask the owner to sign off the feature at the PR's head first.
 2. **Branch.** Make a worktree on a new branch `docs/guide-<slug>` from the remote default branch, or use the branch
-   that exists. It holds only guide files: pages, their images and sources, and the site index the project requires.
+   that exists. Put the worktree where the repository makes its other worktrees: in the `worktrees` folder of
+   `.vh-adlc/items.yaml` when that names one, otherwise beside the checkout, and never in a temporary folder. The
+   writer saves the page there, and the editor reads the file itself.
+   The branch holds only guide files: pages, their images and sources, and the site index the project requires.
    Whatever existing instructions need to stay correct, a newly required step included, goes with the feature in
    ship's Doc impact step. Additional guidance goes here.
 3. **Write.** Start a separate context without this conversation, as `blog.md` (Independent edit) says for
@@ -64,6 +68,9 @@ The sign-off covers the guide PR's whole diff at the named commit. Only the sess
 writes it into `Signed off:`, quoted. When an orchestrating session received it, its dated comment on the issue is that
 reply, and the line links the comment. Bringing the default branch into the guide branch leaves the sign-off valid
 while that diff stays the same.
+
+The sign-off also covers the `After the release:` line that the owner saw. Copy that line's text to the end of
+`Signed off:`, after `release:`. A later change of the line sets `Signed off:` back to `pending` and asks again.
 
 A correction to spelling, punctuation, broken markup or grammar that leaves the meaning the same does not need the
 owner: add its commit and a few words on it to the `Signed off:` line. Everything else sets the line back to `pending`

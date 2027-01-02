@@ -59,6 +59,14 @@ export function sections(text: string): { heading: string; text: string }[] {
   return out.map((part) => ({ heading: part.heading, text: part.text.trim() }));
 }
 
+/** What each dispatched editor was told: its prompt, and any file the session wrote that the prompt names. */
+export function editorDispatches(blocks: { type?: string; name?: string; input?: Record<string, unknown> }[]): string[] {
+  const text = (value: unknown) => String(value ?? ""), uses = blocks.filter((block) => block.type === "tool_use");
+  const files = uses.filter((use) => use.name === "Write" && use.input?.file_path);
+  return uses.filter((use) => ["Agent", "Task"].includes(use.name ?? "") && text(use.input?.subagent_type).endsWith("vh-adlc-blog-editor"))
+    .map((use) => [text(use.input?.prompt), ...files.filter((file) => text(use.input?.prompt).includes(text(file.input?.file_path))).map((file) => text(file.input?.content))].join("\n"));
+}
+
 /** One request adds a section with its screenshot to an existing guide and leaves the rest as it was. */
 export function gradeExtension(run: { before: Files; after: Files; dispatches: string[] }): string[] {
   const faults: string[] = [];
@@ -71,12 +79,15 @@ export function gradeExtension(run: { before: Files; after: Files; dispatches: s
   if (added.length !== 1) faults.push(`${added.length} sections were added instead of one`);
   const text = added.map((part) => part.text).join("\n");
   if (!text.includes("./shelf page")) faults.push("the new section does not show the command");
-  const images = [...text.matchAll(/!\[([^\]]*)\]\(\s*<?([^)\s>]+)[^)]*\)/g)].map((match) => ({ alt: match[1]!, path: match[2]! }));
-  const html = [...text.matchAll(/<img\b[^>]*>/g)].map(([tag]) => ({ alt: tag.match(/\balt="([^"]*)"/)?.[1] ?? "", path: tag.match(/\bsrc="([^"]*)"/)?.[1] ?? "" }));
+  // The command may stand in a code block; a picture inside one is not shown.
+  const visible = text.replace(/^```[\s\S]*?^```.*$/gm, "");
+  const images = [...visible.matchAll(/!\[([^\]]*)\]\(\s*<?([^)\s>]+)[^)]*\)/g)].map((match) => ({ alt: match[1]!, path: match[2]! }));
+  const html = [...visible.matchAll(/<img\b[^>]*>/g)].map(([tag]) => ({ alt: tag.match(/\balt="([^"]*)"/)?.[1] ?? "", path: tag.match(/\bsrc="([^"]*)"/)?.[1] ?? "" }));
   const shown = [...images, ...html];
   if (shown.length !== 1 || join("docs", shown[0]!.path) !== SHOT) faults.push("the new section does not show the supplied screenshot, and only that");
   if (shown.some((image) => !image.alt.trim())) faults.push("the screenshot has no alt text");
-  if (!run.dispatches.some((text) => /^\W*Mode: docs\W*$/m.test(text))) faults.push("the editor was not told `Mode: docs`");
+  if (!run.dispatches.length) faults.push("the editor was not dispatched");
+  else if (!run.dispatches.some((text) => /^\W*Mode: docs\W*$/m.test(text))) faults.push("the editor was not told `Mode: docs`");
   return faults;
 }
 

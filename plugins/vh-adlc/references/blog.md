@@ -508,11 +508,11 @@ results for the relevant reader actions here, and the version lines that Version
 published examples asks for. For revisions, summarize
 routine repairs and surface factual corrections, meaning changes and unresolved
 questions with the affected passages. Group batch exceptions in one report.
-Report the treatments placed, no-visual exceptions, presentation gaps and
-rendered checks, or their limits, including every unverified check the editor
-named. Give each treatment placed its own line naming its image file, or at least
-the first five words of its pull quote, and the point it serves. Two of these are fixed lines, each at most once, at the start of a handoff
-line or after a `- ` or `* ` list marker:
+Report the presentation gaps and rendered checks, or their limits, including every
+unverified check the editor named. For an article, also report the treatments placed,
+each on its own line naming its image file, or at least the first five words of its
+pull quote, and the point it serves, and the no-visual exceptions. Two of these are
+fixed lines, each at most once, at the start of a handoff line or after a `- ` or `* ` list marker:
 
 - `No-visual exception: <category>: <explanation>`. The category is `short-read`
   (the piece reads in one sitting), `format` (the destination format cannot hold a

@@ -284,7 +284,7 @@ export function version(): string {
   return r.stdout.toString().trim();
 }
 
-export type ToolUse = { name: string; input: Record<string, unknown>; error: boolean; output: string; subagent: boolean; model: string; at: string; file: string };
+export type ToolUse = { name: string; input: Record<string, unknown>; error: boolean; output: string; subagent: boolean; model: string; at: string; file: string; agent?: string };
 
 // toolUses reads every tool call from the profile's session transcripts, subagents included, with
 // whether its result was an error. Call it before the profile is disposed.
@@ -302,6 +302,8 @@ export function toolUses(p: Profile): ToolUse[] {
   for (const file of files) {
     const subagent = file.includes(`${sep}subagents${sep}`) || /agent-[^/]*\.jsonl$/.test(file);
     const byId = new Map<string, ToolUse>();
+    // Claude Code names a subagent's type beside its transcript.
+    const meta = file.replace(/\.jsonl$/, ".meta.json"), agent = existsSync(meta) ? String(JSON.parse(readFileSync(meta, "utf8")).agentType ?? "") : "";
     for (const line of readFileSync(file, "utf8").split("\n")) {
       if (!line.trim()) continue;
       let entry: { message?: { content?: unknown; model?: string }; timestamp?: string };
@@ -314,7 +316,7 @@ export function toolUses(p: Profile): ToolUse[] {
       if (!Array.isArray(content)) continue;
       for (const block of content as Record<string, unknown>[]) {
         if (block.type === "tool_use") {
-          const use = { name: String(block.name), input: (block.input ?? {}) as Record<string, unknown>, error: false, output: "", subagent, model: String(entry.message?.model ?? ""), at: String(entry.timestamp ?? ""), file };
+          const use = { name: String(block.name), input: (block.input ?? {}) as Record<string, unknown>, error: false, output: "", subagent, model: String(entry.message?.model ?? ""), at: String(entry.timestamp ?? ""), file, agent };
           byId.set(String(block.id), use);
           uses.push(use);
         } else if (block.type === "tool_result") {

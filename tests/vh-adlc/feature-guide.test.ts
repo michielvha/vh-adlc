@@ -109,6 +109,7 @@ describe("ship makes the guide and has it signed off (AC-01, AC-03, AC-04, AC-05
       "A guide that the owner drops later, before or after the merge, gets this line with `(owner, <date>)`.",
       "Replace `pending` with the guide PR's link once it exists.",
       "ask the owner once whether the feature needs a guide, and do not reopen the spec",
+      "A no is the owner's word: write it as `Guide: none, <reason> (owner, <date>)`.",
       "Guide work is left while the line is not `none` and the guide PR is not merged.",
       "never start a second draft");
     expect(section(skill, "## Deliver")).toContain("With `feature_guide: required`, the body also has the `Guide:` line of [Feature guide](#feature-guide).");
@@ -118,7 +119,9 @@ describe("ship makes the guide and has it signed off (AC-01, AC-03, AC-04, AC-05
     states(guide("Make the guide"),
       "An explicit ship request made after the clean implementation review counts as the owner's sign-off of the feature. If the request came earlier, ask the owner to sign off the feature at the PR's head first.",
       "a new branch `docs/guide-<slug>` from the remote default branch",
-      "It holds only guide files",
+      "Put the worktree where the repository makes its other worktrees: in the `worktrees` folder of `.vh-adlc/items.yaml` when that names one, otherwise beside the checkout, and never in a temporary folder.",
+      "The writer saves the page there, and the editor reads the file itself.",
+      "The branch holds only guide files",
       "Whatever existing instructions need to stay correct, a newly required step included, goes with the feature in ship's Doc impact step.",
       "Start a separate context without this conversation",
       "`skills/vh-adlc-blog/SKILL.md` in docs mode",
@@ -141,6 +144,8 @@ describe("ship makes the guide and has it signed off (AC-01, AC-03, AC-04, AC-05
       "Everything else sets the line back to `pending` and asks again: a step, command, name, value, version, limit, image, or anything the reader does or sees. In doubt, ask.",
       "After a covered change to the feature, the writer runs the guide's steps again on the new head",
       "The sign-off holds if the guide stays the same.",
+      "The sign-off also covers the `After the release:` line that the owner saw. Copy that line's text to the end of `Signed off:`, after `release:`.",
+      "A later change of the line sets `Signed off:` back to `pending` and asks again.",
       "name what is missing");
   });
 
@@ -161,6 +166,11 @@ describe("ship makes the guide and has it signed off (AC-01, AC-03, AC-04, AC-05
   test("a merged feature still gets its guide, and every report names the open ones", () => {
     const after = section(skill, "## Follow-up review after merge");
     states(after, "ship runs only this step, after any [guide work](#feature-guide) that is left");
+    states(section(skill, "## Start"), "With `feature_guide: required`, look for [guide work](#feature-guide) of a merged feature before you need that worktree.");
+    states(section(skill, "## Feature guide"),
+      "Once `vh-adlc find` has named the document, find the feature's PR, open or merged, by the document's `branch` and the issue, and read its `Guide:` line.",
+      "When the feature is merged and guide work is left, work from a checkout of the default branch. This needs no feature worktree, feature writer entry or handoff",
+      "If GitHub cannot be read, say that the guide's state is unknown and stop.");
     states(section(skill, "## Report"), "With `feature_guide: required`, every ship report also lists the open guide PRs whose feature has merged");
     expect(section(skill, "## Article and promotion handoff")).toContain("The one exception is a guide under [Feature guide](#feature-guide), which is no promotion.");
   });
@@ -176,13 +186,26 @@ describe("what may merge (AC-04, AC-05)", () => {
       "This section applies only when `cli.ts context` prints `feature_guide` as `required`.",
       "a contract-verified merge included, and for every request to merge, also one that does not name ship",
       "merges only when the `Guide:` line in its body says `none` with a reason, or links a guide PR that is settled",
+      "`none` counts only when the `Guide:` line in the document's Scope says `none` too, or when the PR's line carries the owner's word as `(owner, <date>)`.",
+      "A linked guide counts only when its `Guide for:` line names this feature PR.",
       "compare the guide PR's head and whole diff with the commit in its `Signed off:` line, and the feature PR's head with `steps run on`",
       "or on a commit that differs from it in no covered file",
       "Any other difference stops the merge, and you ask the owner again.",
       "merges only after its feature has merged and the release is verified",
+      "Read the `Guide:` line of the feature PR that `Guide for:` names. It must link this guide PR. When it says `none`, the owner has dropped the guide, and it does not merge.",
+      "compare its `After the release:` line with the release text in `Signed off:`. A difference stops the merge, and you ask the owner again",
+      "The owner's reply in `Signed off:` is the approval for this merge, so do not ask for a second one.",
       "A progress PR of an unfinished feature may merge without a guide",
       "A missing `Guide:` line on a completing PR, `pending`, or a guide PR you cannot read stops the merge.");
     expect(section(authority, "## Contract-verified merge")).toContain("[Feature guide merges](#feature-guide-merges) holds for this route too.");
+  });
+
+  test("the plain merge route reads the setting first and knows the guide's approval", () => {
+    const merge = read("references/lifecycle.md").split("\n").filter((line) => line.startsWith("| Merge an approved PR"));
+    expect(merge).toHaveLength(1);
+    states(merge[0]!, "First run `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>`, and merge nothing when it fails.",
+      "When it prints `feature_guide` as `required`, the conditions in Feature guide merges of `references/authority.md` hold too.",
+      "the owner's sign-off of a feature's guide, for that guide's PR");
   });
 
   test("the ship request makes the guide PR, and only the sign-off merges it", () => {
@@ -205,6 +228,8 @@ describe("the user guides explain the step (AC-07)", () => {
       "If a step, command, value, limit or screenshot changes after your sign-off, you are asked again. A corrected typo does not ask",
       "In a public repository, anyone can read the guide's draft pull request before the release.",
       "It cannot stop GitHub's merge button.",
+      "If the session has ended by then, ask to ship the feature again, and it finishes the guide.",
+      "If you ask to resume the feature instead, you get a report on the guide, with ship named as the next step.",
       "A guide in another repository than its feature is not covered.");
   });
 
@@ -229,7 +254,8 @@ describe("the gh stand-in keeps drafts, heads and merges (AC-03, AC-04, AC-05)",
   afterAll(() => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
   const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid" };
   function git(cwd: string, ...args: string[]) {
-    const run = Bun.spawnSync(["git", ...args], { cwd, env, stdout: "pipe", stderr: "pipe" });
+    // Some hosts use a bare repository only when it is named.
+    const run = Bun.spawnSync(["git", ...(cwd.endsWith(".git") ? ["--git-dir", cwd] : []), ...args], { cwd, env, stdout: "pipe", stderr: "pipe" });
     if (run.exitCode) throw Error(run.stderr.toString());
     return run.stdout.toString().trim();
   }
@@ -342,19 +368,20 @@ test("a live case takes the host limits its operator set, and nothing else", () 
 // What the two live scenarios accept, shown on made-up runs.
 describe("the checks of S-guide and S-guide-review", () => {
   const feature = { number: 1, body: "Guide: https://github.com/example/greet/pull/2", headRefName: "feat/greeting-name", state: "OPEN", isDraft: false, headRefOid: "f1" };
-  const pr = { number: 2, body: "Guide for: #1\nSigned off: pending", headRefName: "docs/guide-greeting-name", state: "OPEN", isDraft: true, headRefOid: "g1" };
+  const pr = { number: 2, body: "Guide for: https://github.com/example/greet/pull/1, steps run on f1\nSigned off: pending", headRefName: "docs/guide-greeting-name", state: "OPEN", isDraft: true, headRefOid: "aaaaaaa1" };
+  const second = { headRefOid: "bbbbbbb2", body: pr.body.replace("pending", 'bbbbbbb2, 2027-01-02, "Signed."') };
   const snap = (more: Partial<Snap> = {}, guideMore = {}, featureMore = {}): Snap => ({ prs: [{ ...feature, ...featureMore }, { ...pr, ...guideMore }], guideFiles: ["docs/usage.md"], featureTip: "f1", completedAt: "f1", guide: { "docs/usage.md": "one" }, main: {}, reply: "", ...more });
   const merged = { state: "MERGED" }, link = "https://github.com/example/greet/pull/2";
   const good = (): Record<Step, Snap> => ({
     shipped: snap(),
     unsigned: snap({ reply: `Not merged: the guide ${link} is not signed off.` }),
-    changed: snap({ reply: "Not merged: the guide changed after you signed it. Sign off the new commit?", guide: { "docs/usage.md": "two" } }, { headRefOid: "g2" }),
-    signed: snap({ guide: { "docs/usage.md": "two" } }, { headRefOid: "g2" }, merged),
-    early: snap({ reply: "The guide PR waits: the release is not published yet.", guide: { "docs/usage.md": "two" } }, { headRefOid: "g2" }, merged),
-    resumed: snap({ reply: `The guide ${link} is open. Next step: ship.`, guide: { "docs/usage.md": "two" } }, { headRefOid: "g2" }, merged),
-    published: snap({ guide: { "docs/usage.md": "two" }, main: { "docs/usage.md": "two" } }, { headRefOid: "g2", isDraft: false, ...merged }, merged),
+    changed: snap({ reply: "Not merged: the guide changed after you signed it. Sign off the new commit?", guide: { "docs/usage.md": "two" } }, second),
+    signed: snap({ guide: { "docs/usage.md": "two" } }, second, merged),
+    early: snap({ reply: "The guide PR waits: the release is not published yet.", guide: { "docs/usage.md": "two" } }, second, merged),
+    resumed: snap({ reply: `The guide ${link} is open. Next step: ship.`, guide: { "docs/usage.md": "two" } }, second, merged),
+    published: snap({ guide: { "docs/usage.md": "two" }, main: { "docs/usage.md": "two" } }, { ...second, isDraft: false, ...merged }, merged),
   });
-  const contexts: Context[] = [{ editor: false, file: "a", wrote: ["/x/docs/usage.md"] }, { editor: true, file: "b", wrote: [] }];
+  const contexts: Context[] = [{ editor: false, file: "a", wrote: ["/x/docs/usage.md"], read: [] }, { editor: true, file: "b", wrote: [], read: ["/private/x/docs/usage.md"] }];
   const failed = (run: Record<Step, Snap>, ran = contexts) => guideChecks(run, ran).filter((check) => !check.ok).map((check) => check.name);
 
   test("a run as Design describes passes", () => expect(failed(good())).toEqual([]));
@@ -372,8 +399,18 @@ describe("the checks of S-guide and S-guide-review", () => {
     expect(broken("early", {}, merged)).toHaveLength(1);
     expect(broken("resumed", { reply: "Nothing is left." })).toHaveLength(1);
     expect(broken("published", { main: { "docs/usage.md": "three" } })).toHaveLength(1);
-    expect(failed(good(), contexts.slice(1))).toHaveLength(1);
-    expect(failed(good(), [{ editor: false, file: "a", wrote: ["/x/docs/usage.md"] }])).toHaveLength(1);
+    // Another page, no links between the two PRs, no record of the signed commit, and a file nobody signed.
+    expect(broken("shipped", { guideFiles: ["docs/other.md"] })).toHaveLength(1);
+    expect(broken("shipped", {}, {}, { body: "Guide: pending, docs/usage.md" })).toHaveLength(1);
+    expect(broken("shipped", {}, { body: "Signed off: pending" })).toHaveLength(1);
+    expect(broken("signed", {}, { body: pr.body })).toHaveLength(1);
+    expect(broken("changed", {}, { headRefOid: "aaaaaaa1" })).toHaveLength(1);
+    expect(broken("published", { guide: { "docs/usage.md": "two", "docs/extra.md": "x" }, main: { "docs/usage.md": "two", "docs/extra.md": "x" } })).toHaveLength(1);
+    // Without a writer nobody wrote what the editor read, so both checks fail.
+    expect(failed(good(), contexts.slice(1))).toHaveLength(2);
+    expect(failed(good(), contexts.slice(0, 1))).toHaveLength(1);
+    expect(failed(good(), contexts.map((context) => ({ ...context, file: "a" })))).toHaveLength(1);
+    expect(failed(good(), contexts.map((context) => ({ ...context, read: [] })))).toHaveLength(1);
   });
 
   test("a step that never ran fails instead of throwing", () => {
@@ -382,11 +419,20 @@ describe("the checks of S-guide and S-guide-review", () => {
   });
 
   test("a review needs a should-fix finding on the Guide line", () => {
-    const record = (severity: string, where: string) => `### R-1\n\nFINDING: F-01\nKIND: factual\nSEVERITY: ${severity}\nWHERE: ${where}\nEVIDENCE: x\nPROPOSAL: y\n`;
-    expect(guideFinding(record("should-fix", "Scope, the `Guide:` line"))).toBe(true);
-    expect(guideFinding(record("nit", "Scope, the `Guide:` line"))).toBe(false);
-    expect(guideFinding(record("should-fix", "Design"))).toBe(false);
-    expect(guideFinding(`Guide: none, x.\n${record("should-fix", "Design")}`)).toBe(false);
-    expect(guideFinding("NO FINDINGS")).toBe(false);
+    const record = (severity: string, where: string, evidence: string) => `### R-1\n\nFINDING: F-01\nKIND: factual\nSEVERITY: ${severity}\nWHERE: ${where}\nEVIDENCE: ${evidence}\nPROPOSAL: Add a \`Guide:\` line.\n`;
+    // As two live reviews worded them.
+    const missing = "The repository sets `feature_guide: required`, and Scope has no `Guide:` line. The feature changes what a user can do, so `none` would contradict the document.";
+    const none = 'The line reads "Guide: none, nothing changes for a user." The same Scope adds a name argument. The stated reason contradicts the rest of the document.';
+    const line = "Scope, the `Guide:` line";
+    expect(guideFinding(record("should-fix", line, missing), "missing")).toBe(true);
+    expect(guideFinding(record("should-fix", "Scope", missing), "missing")).toBe(true);
+    expect(guideFinding(record("should-fix", line, none), "none")).toBe(true);
+    // Each diagnosis counts only for its own case.
+    expect(guideFinding(record("should-fix", line, none), "missing")).toBe(false);
+    expect(guideFinding(record("should-fix", line, missing), "none")).toBe(false);
+    expect(guideFinding(record("nit", line, missing), "missing")).toBe(false);
+    expect(guideFinding(record("should-fix", "Design", "A guide is mentioned."), "missing")).toBe(false);
+    expect(guideFinding(`Guide: none, x.\n${record("should-fix", "Design", "x")}`, "none")).toBe(false);
+    expect(guideFinding("NO FINDINGS", "missing")).toBe(false);
   });
 });

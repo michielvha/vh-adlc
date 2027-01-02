@@ -32,8 +32,8 @@ Check the rendered page on desktop and phone in each theme the site supports.
 When rendering is unavailable, the handoff says `Rendered checks: unverified, <reason>`
 and names the missing assets; a Markdown-only inspection is never called a rendered review.
 
-The handoff names each treatment placed on its own line with the point it serves,
-and quotes every entry of the editor's last `Presentation repairs` line, marked
+For an article, the handoff names each treatment placed on its own line with the point it serves.
+Every handoff quotes every entry of the editor's last `Presentation repairs` line, marked
 `applied` or `open`, as `references/blog.md` shows; a summary never replaces them.
 
 When the request or the adopter's instructions ask for discoverability or content SEO

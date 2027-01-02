@@ -418,6 +418,8 @@ commits whose subjects are the changelog entries in Design (AC-07).
       Evidence: `bash scripts/release/check-plugin-version.sh plugins/vh-adlc origin/main` passed with 0.74.0 in the three manifests, `references/loop-settings.md` and both docs pages; `bun test tests/vh-adlc/feature-guide.test.ts tests/vh-adlc/loop/settings.test.ts` passed, which compare those pages with the manifest.
 - [x] T12 `plugins/vh-adlc/references/blog.md`, `docs/user-guides/workflows.md`, `tests/vh-adlc/public-guides/` - the four follow-ups of issue 540: a line that names a diagram format permits the drawing, permission for another image does not, a partial run says what ran, and the trial script reads a source given as a Markdown link; the new cases fail before the change and pass after it
       Evidence: `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/public-guides` passed; five cases failed before the change. Docs mode uses the same diagram and version rules. The kept run of the last review of issue 518, which the old script refused, was graded again without a model and passed the script. No live trial has run with the new sentences.
+- [x] T13 `plugins/vh-adlc/references/authority.md`, `plugins/vh-adlc/references/feature-guide.md`, `plugins/vh-adlc/references/lifecycle.md`, `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/references/blog.md`, `docs/user-guides/workflows.md`, `tests/vh-adlc/` - the gaps that R-3 found: when `none` and a linked guide count, the signed release line, a dropped guide, guide work without the feature's worktree, the plain merge route, placed treatments for articles only, what resume really does, the place of the guide worktree, and stricter checks in the live cases. (AC-01 to AC-07)
+      Evidence: the new text and grader checks failed before the change (10 fail, 125 pass) and pass after it. `bun test` on the 11 focused files: 509 pass, 0 fail. The stricter graders accept the finding of each earlier live review for its own case only.
 - [x] T11 `docs/specs/feature-guides.md` - `S-guide`, `S-guide-review` and the three blog cases run at the candidate commit and recorded as evidence; waits for disk space (AC-02, AC-03, AC-04, AC-05, AC-06)
       Evidence: every case passed on 2027-01-02 on Claude Code 2.1.358 with claude-opus-5-6; two needed a second run. The plugin files are the same from `cc47c223` to `c237acc2`, the commits the cases ran at; only tests changed in between. Each run started with 70 to 88 GiB free and a load of 17 to 27, with `VH_ADLC_MAX_USED_PCT=97` and `VH_ADLC_MIN_FREE_GIB=45`, because the disk was more than 90% full.
       Blog cases (`bun tests/vh-adlc/blog/run.ts <dir> <case>`): `guide-editor` and `guide-article` passed at `cc47c223`. `guide-extend` failed there with "the session did not complete", although the session had ended normally and no content check failed; the script did not record which process check failed, so the cause is unknown. It now names the reason, with the same pass rules, and the case passed at `23ee7160`. Answers and transcripts are in `~/.local/share/vh-adlc/feature-guide-evidence`.
@@ -441,6 +443,7 @@ None.
 | 2026-12-29 | R-2 | spec | `c9f5b44a` | gpt-6.2-sol | procedural | 5 should-fix; same route as R-1, limited to the changes. All applied; F-04 except a live typo case, which stays a text check. No third review |
 | 2027-01-02 | R-2 | spec | `ae05e79c` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-2 | spec | `82ee3fe8` | n/a | n/a | accepted by owner |
+| 2027-01-02 | R-3 | implementation | `58c5d6c2` | gpt-6.2-sol | procedural | AC-07 not met, AC-01 to AC-06 not verified, 2 should-fix; same route as R-1, no live case ran. F-02 and the gaps in the criterion records fixed in T13. F-01 changes accepted text and waits for the owner |
 
 ### R-1
 
@@ -572,3 +575,59 @@ CHECKS RUN
 - [Issue 519](https://github.com/michielvha/vh-adlc/issues/519): the outcome and what the owner asked for.
 - [Issue 518](https://github.com/michielvha/vh-adlc/issues/518) and [issue 204](https://github.com/michielvha/vh-adlc/issues/204): the changes this one builds on.
 - [Feature documents at the pinned revision](https://github.com/vhco-pro/docs/blob/bccc0899925ba4e1a1d1ea801b500160d6a982e1/conventions/feature-documents.md): the baseline, criteria and severity rules.
+
+### R-3
+TARGET: 58c5d6c240ba155b60986b42ffc6da4f9f794f2e
+
+CRITERION: AC-01 A project turns the step on with `feature_guide: required`. The field accepts only `none` and `required`, `context` prints its value, and a project without the field gets `none` and the same ship, spec and resume behavior as before.
+VERDICT: not verified
+EVIDENCE: At `58c5d6c2`, the parser and direct-operation compatibility tests passed, and `cli.ts context --repo .` printed `none`. The CLI fixtures stopped at bare-repository setup, before exercising the default-branch-only case. The compatibility tests compare text, not behavior. In particular, command reviews now call `contextReport`, which can fetch and update an origin tracking ref even when the setting is absent (`cli.ts:91-95,277-280`; `freshness.ts:38-63`).
+
+CRITERION: AC-02 With the step on, a new spec says in one Scope line which guide the feature gets, with its images, or why it gets none. The spec reviewer is told the setting's value and raises a missing line and a `none` that contradicts the document.
+VERDICT: not verified
+EVIDENCE: At `58c5d6c2`, the spec and reviewer text checks passed. The command-dispatch fixtures stopped in setup, and neither live review ran. A model-free probe returned `true` from `guideFinding` for a `should-fix` in `WHERE: Design` whose evidence merely mentioned a guide. The live grader does not require a finding on the `Guide:` line or distinguish the two expected diagnoses (`scenarios/guide.ts:49-52`; `scenarios/run.ts:2964-2977`).
+
+CRITERION: AC-03 With the step on, shipping a finished feature that needs a guide leaves two open PRs: the feature's, and a draft, or a `Hold:` PR where drafts are unavailable, with only guide content. A context without the build conversation wrote the guide, the blog editor reviewed it, and the feature branch has no commit after its completion commit.
+VERDICT: not verified
+EVIDENCE: At `58c5d6c2`, the model-free grader accepted an unrelated Markdown file, empty PR bodies, and writer and editor entries sharing the same context identifier. The runner counts a successful editor dispatch without checking that the editor reviewed the candidate, and the grader checks neither the feature-to-guide link nor whether the writer received build history (`scenarios/guide.ts:22-39`; `scenarios/run.ts:2871-2881`). The live ship case did not run; the six forge stand-in tests stopped in setup.
+
+CRITERION: AC-04 With the step on, a finished feature that needs a guide is not merged while the guide is not signed off, after a fact in the signed guide has changed, or after a covered change to the feature on which the guide's steps have not run, and the session says what is missing. A typo corrected after the sign-off does not block it.
+VERDICT: not verified
+EVIDENCE: At `58c5d6c2`, the live case did not run. The intended guide-diff and covered-feature checks are present, but the last merge check accepts any PR-body `Guide: none, <reason>` or a link to a settled guide. It does not reconcile `none` with the accepted Scope or an owner waiver, or require the linked guide to point back to the feature (`authority.md:79-91`; `feature-guide.md:10-22`). Also, `guideChecks` passed a synthetic run with no signed record and no intervening guide change; keywords and PR states were enough (`scenarios/guide.ts:40-45`).
+
+CRITERION: AC-05 A signed-off guide is merged only after the feature's release is verified as published, or after the feature's merge when the signed request said that the feature has no release. A failed watch always holds it back. Until then its PR stays open, and a new session finds and finishes it from a checkout of the default branch.
+VERDICT: not verified
+EVIDENCE: At `58c5d6c2`, the live case did not run. The ordinary failed-watch path says to wait, but the direct guide merge rule checks the current `After the release:` line against neither the signed request nor a retained copy. A PR-body edit can substitute `no release` when the delivery result is `manual` while leaving the signed Git diff unchanged. The same direct route does not check the feature PR's `Guide:` record, so an already signed guide can still appear authorized after the owner drops it (`authority.md:79-88`; `feature-guide.md:10-22,45-52,61-71,81-94`). For recovery, resume looks before resolving the worktree; ship still unconditionally enters through the feature writer and owning worktree before its later merged-feature exception, which is inside the convention-gated follow-up section (`vh-adlc-ship/SKILL.md:48-52,75-83,124-129,171-185`). The model-free grader also accepted a published snapshot containing an extra unsigned file.
+
+CRITERION: AC-06 In docs mode, a long guide without pictures or pull quotes gets no finding for that, and one request through `vh-adlc-blog` can add a section with its screenshot to an existing guide. An article is still held to the article rules.
+VERDICT: not verified
+EVIDENCE: At `58c5d6c2`, blog text and model-free tests passed; the three live cases did not run. A probe of `gradeExtension` returned no faults when both the command and image were inside a fenced code block and `Mode: docs` came from an unrelated `Write`, with no editor dispatch (`blog/docs-mode.ts:62-80`; `blog/docs-mode-run.ts:82-90`). The skill also exempts docs mode from naming each placed treatment, then orders every handoff to do it; `blog.md` likewise leaves that requirement unconditional (`vh-adlc-blog/SKILL.md:27-37`; `blog.md:511-520`). The editor retains the article labels when there is no mode line.
+
+CRITERION: AC-07 The user guides explain the step, the setting, its first plugin version and the need to update every host first, that a public draft PR can be read before the release, and docs mode. All three manifests carry the same new version, and the two changelog commit subjects are as in Design.
+VERDICT: not met
+EVIDENCE: At `58c5d6c2`, the public text checks passed, the three manifest versions agreed, and `git log` showed both exact subjects from Design. Direct inspection found an incorrect owner instruction: `docs/user-guides/workflows.md:242-244` says to ask to resume or ship and it finishes the guide. Resume expressly stops and requires a new explicit ship request (`vh-adlc-resume/SKILL.md:88-94`). The version bump against main was not assessed.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/specs/feature-guides.md` frontmatter and implementation-review freshness
+EVIDENCE: `references/feature-guide.md` and `references/spec-reference.md` contain the operative release, sign-off and spec instructions, but neither path matches the document's `covers`. `internal/fresh/fresh.go:346-349` filters changes through that list. A later change confined to either procedure can leave this implementation review current.
+PROPOSAL: Add both operative references to the accepted coverage before recording a completion-eligible review.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `references/lifecycle.md:73` and `references/authority.md:33,74-88`
+EVIDENCE: The plain merge route has no step to resolve `context` or stop if the guide policy is unknown, although the guide guard depends on what `context` prints. Its exhaustive list of approvals also omits the retained guide sign-off. A fresh session can miss the opt-in, or ask for a second approval after release even though the owner already granted it.
+PROPOSAL: Make the shared merge entry resolve the current guide policy before acting, and include retained guide approval in that route with the same release and content checks.
+
+## CHECKS RUN
+
+- `bun test tests/vh-adlc/feature-guide.test.ts tests/vh-adlc/blog.test.ts tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/blog/docs-mode.test.ts tests/vh-adlc/scenario-plan.test.ts tests/vh-adlc/public-guides/grade.test.ts` → 215 passed, 6 failed. All six failed at `git config maintenance.auto false` in bare-fixture setup with `fatal: not in a git directory`, before exercising the GitHub stand-in.
+- `bun test tests/vh-adlc/loop/cli.test.ts --test-name-pattern 'feature guide setting'` → 1 passed, 4 failed at the same bare-fixture setup step, before exercising context or command dispatch.
+- `bun test tests/vh-adlc/feature-guide.test.ts --test-name-pattern '^(?!.*the gh stand-in)'` → 25 passed. `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/blog/docs-mode.test.ts tests/vh-adlc/scenario-plan.test.ts tests/vh-adlc/public-guides/grade.test.ts` → 190 passed.
+- `bun test tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/blog/visual.test.ts` → 24 passed. `bun test tests/vh-adlc/check.test.ts --test-name-pattern 'all five in-repo plugins share valid manifests'` → 1 passed. A separate `bun -e` comparison confirmed manifest version equality.
+- `bun plugins/vh-adlc/scripts/loop/cli.ts context --repo .` → `feature_guide: none`, no origin. Inline `bun -e` counterexamples reproduced the three grader false positives above.
+- `git rev-parse HEAD refs/review/base`, `git diff refs/review/base HEAD`, `git log --format='%s' refs/review/base..HEAD`, and `git status --short` confirmed the target, scope, exact changelog subjects, and unchanged checkout. `git diff --check refs/review/base HEAD` reported trailing spaces on blank quote lines in the stored scenario transcripts, and no other issue.
+
+No model client was started. The live spec, ship, and blog cases were not run. The checkout has no origin, so the `origin/main` release check was not run.

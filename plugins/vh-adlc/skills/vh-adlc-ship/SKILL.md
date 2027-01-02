@@ -78,7 +78,8 @@ including its report when the resolved convention does not support declared path
    `conventions/delivery.md`, `conventions/documentation.md` and `guides/humanize-prose.md`. Report the
    one-line result and read the pages from the cache.
 2. Run `vh-adlc find`, then work in the feature's owning worktree. The handoff rule in
-   `references/authority.md` applies before the first write.
+   `references/authority.md` applies before the first write. With `feature_guide: required`, look for
+   [guide work](#feature-guide) of a merged feature before you need that worktree.
 3. Before any GitHub write, confirm which repository and account it goes to, as `references/authority.md`
    describes.
 
@@ -127,6 +128,12 @@ This section applies only when `cli.ts context` prints `feature_guide` as `requi
 for the feature's merge, follow `references/feature-guide.md`: it has the guide written in a separate context, puts it
 in a PR of its own and asks the owner to sign it off. Once the feature is merged, follow its
 section After the release, before the follow-up review below.
+
+Once `vh-adlc find` has named the document, find the feature's PR, open or merged, by the document's `branch` and the
+issue, and read its `Guide:` line. When the feature is merged and guide work is left, work from a checkout of the
+default branch. This needs no feature worktree, feature writer entry or handoff. Skip
+Make the feature shippable and Deliver, and continue where the guide stands. If GitHub cannot be read, say that the
+guide's state is unknown and stop.
 
 ## Article and promotion handoff
 

@@ -633,7 +633,8 @@ describe("visual reading handoff status markers", async () => {
   });
   test("the skill entry states the handoff rule for treatments and editor entries", () => {
     const skill = fold(raw(SKILL));
-    expect(skill).toMatch(/each treatment placed on its own line with the point it serves/);
+    expect(skill).toMatch(/For an article, the handoff names each treatment placed on its own line with the point it serves/);
+    expect(fold(raw(REF))).toMatch(/For an article, also report the treatments placed, each on its own line/);
     expect(skill).toMatch(/quotes every entry of the editor's last `Presentation repairs` line, marked `applied` or `open`/);
   });
 });

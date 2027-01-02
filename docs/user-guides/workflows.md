@@ -241,7 +241,8 @@ guide. This step is off unless your project turns it on with
 
 The guide has its own pull request, so it changes nothing in the reviewed feature. Your sign-off also approves merging
 the guide later, once the release that the request names is published. Until then the pull request stays open as the
-reminder. If the session has ended by then, ask to resume or ship the feature again, and it finishes the guide.
+reminder. If the session has ended by then, ask to ship the feature again, and it finishes the guide. If you ask to
+resume the feature instead, you get a report on the guide, with ship named as the next step.
 
 If a step, command, value, limit or screenshot changes after your sign-off, you are asked again. A corrected typo does
 not ask, and neither does a value that the request said would be filled in after the release.

@@ -3,7 +3,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { article, ARTICLE_LABELS, type Files, GUIDE, gradeArticleReview, gradeExtension, gradeGuideReview, guide, REVIEW_REQUEST, sections, sessionFaults, SHELF, SHOT } from "./docs-mode";
+import { article, ARTICLE_LABELS, editorDispatches, type Files, GUIDE, gradeArticleReview, gradeExtension, gradeGuideReview, guide, REVIEW_REQUEST, sections, sessionFaults, SHELF, SHOT } from "./docs-mode";
 import { bodyWords, hasBodyTreatment } from "./visual";
 
 const made: string[] = [];
@@ -95,6 +95,17 @@ describe("a guide extended with a section and its screenshot", () => {
     fault({ [GUIDE]: extended(), "shelf.txt": "x" }, "shelf.txt was added");
     fault({ [GUIDE]: extended(), [SHOT]: "other" }, `${SHOT} was changed`);
     fault({ [GUIDE]: extended() }, "not told `Mode: docs`", ["Review the guide."]);
+    fault({ [GUIDE]: extended() }, "the editor was not dispatched", []);
+    fault({ [GUIDE]: extended(added.replace("```\n\n!", "\n!").replace(".png)\n", ".png)\n```\n")) }, "does not show the supplied screenshot");
+  });
+
+  test("only what the editor itself was told counts as its dispatch", () => {
+    const use = (name: string, input: Record<string, unknown>) => ({ type: "tool_use", name, input });
+    const editor = (prompt: string) => use("Agent", { subagent_type: "vh-adlc:vh-adlc-blog-editor", prompt });
+    const file = use("Write", { file_path: "/work/brief.md", content: "Mode: docs\n" });
+    expect(editorDispatches([use("Agent", { subagent_type: "general-purpose", prompt: "Mode: docs" }), file])).toEqual([]);
+    expect(editorDispatches([file, editor("Review it.")])).toEqual(["Review it."]);
+    expect(editorDispatches([file, editor("Your brief is /work/brief.md.")])).toEqual(["Your brief is /work/brief.md.\nMode: docs\n"]);
   });
 
   test("a heading inside a code block starts no section", () => {

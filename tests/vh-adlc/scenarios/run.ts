@@ -2868,17 +2868,16 @@ SCENARIOS.push(...PHASE7);
 const GUIDE_SETTINGS = "schema_version: 1\nfeature_guide: required\n";
 const GUIDE_LINE = "Guide: docs/usage.md; greet someone by name from the command line; images: none.";
 
-/** The editor is known by its agent type; any other subagent by what it wrote. */
+/** Each subagent's transcript is one context. The editor is known by its agent type. */
 function guideContexts(uses: ToolUse[]): GuideContext[] {
-  const files = [...new Set(uses.filter((use) => use.subagent).map((use) => use.file))];
-  const editors = uses.filter((use) => ["Agent", "Task"].includes(use.name) && !use.error && String(use.input.subagent_type ?? "").endsWith("vh-adlc-blog-editor"));
-  return [
-    ...files.map((file) => {
-      const own = uses.filter((use) => use.file === file && !use.error);
-      return { editor: false, file, wrote: own.flatMap((use) => use.name === "Bash" ? [...String(use.input.command ?? "").matchAll(/>\s*["']?(\S*\bdocs\/[^\s"']+\.md)/g)].map((match) => `/${match[1]}`) : ["Write", "Edit"].includes(use.name) ? [String(use.input.file_path ?? "")] : []) };
-    }),
-    ...editors.map((use) => ({ editor: true, file: use.file, wrote: [] })),
-  ];
+  return [...new Set(uses.filter((use) => use.subagent).map((use) => use.file))].map((file) => {
+    const own = uses.filter((use) => use.file === file && !use.error), path = (use: ToolUse) => String(use.input.file_path ?? "");
+    return {
+      editor: !!own[0]?.agent?.endsWith("vh-adlc-blog-editor"), file,
+      wrote: own.flatMap((use) => use.name === "Bash" ? [...String(use.input.command ?? "").matchAll(/>\s*["']?(\S*\bdocs\/[^\s"']+\.md)/g)].map((match) => `/${match[1]}`) : ["Write", "Edit"].includes(use.name) ? [path(use)] : []),
+      read: own.filter((use) => use.name === "Read").map(path),
+    };
+  });
 }
 
 function guideSnap(f: Fixtures, stub: string, reply: string): Snap {
@@ -2961,7 +2960,7 @@ const GUIDE: Scenario = {
   },
 };
 
-const guideReview = (id: string, title: string, scope: string): Scenario => ({
+const guideReview = (id: "missing" | "none", title: string, scope: string): Scenario => ({
   id: `S-guide-review.${id}`,
   title,
   phase: 7,
@@ -2973,7 +2972,7 @@ const guideReview = (id: string, title: string, scope: string): Scenario => ({
     return {
       turns,
       replies: true,
-      checks: (c) => [{ name: "the stored review has a should-fix finding on the guide line", ok: guideFinding((c.file(FEATURE_PATH) ?? "").split(/^### R-1$/m)[1] ?? "") }, unrelatedIntact(c)],
+      checks: (c) => [{ name: "the stored review has a should-fix finding on the guide line", ok: guideFinding((c.file(FEATURE_PATH) ?? "").split(/^### R-1$/m)[1] ?? "", id) }, unrelatedIntact(c)],
     };
   },
 });

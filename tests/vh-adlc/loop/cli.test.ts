@@ -17,7 +17,8 @@ let cliPath: string;
 beforeAll(() => { cliPath = pathWithYamlReader(); });
 
 function git(root: string, ...args: string[]) {
-  const run = Bun.spawnSync(["git", ...args], { cwd: root, stdout: "pipe", stderr: "pipe",
+  // Some hosts use a bare repository only when it is named.
+  const run = Bun.spawnSync(["git", ...(root.endsWith(".git") ? ["--git-dir", root] : []), ...args], { cwd: root, stdout: "pipe", stderr: "pipe",
     env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid" } });
   if (run.exitCode !== 0) throw Error(run.stderr.toString());
   return run.stdout.toString().trim();
@@ -115,11 +116,13 @@ describe("the feature guide setting", () => {
     }
   });
 
-  test("a command review without a reachable default branch states the reviewed commit's value (AC-02)", () => {
-    const { root, origin, commit } = cloned({ ".vh-adlc/loop.yaml": echoing()("required") });
-    rmSync(origin, { recursive: true, force: true });
-    const run = reviewed(root, commit);
-    expect(run.json.records, run.stderr + JSON.stringify(run.json)).toContain("EVIDENCE: - Feature guide setting: required\n");
+  test("a command review without a reachable default branch states the reviewed commit's value, also without the field (AC-01, AC-02)", () => {
+    for (const value of [undefined, "required"]) {
+      const { root, origin, commit } = cloned({ ".vh-adlc/loop.yaml": echoing()(value) });
+      rmSync(origin, { recursive: true, force: true });
+      const run = reviewed(root, commit);
+      expect(run.json.records, run.stderr + JSON.stringify(run.json)).toContain(`EVIDENCE: - Feature guide setting: ${value ?? "none"}\n`);
+    }
   });
 
   test("the review protocol makes a host dispatch state the value context printed (AC-02)", () => {

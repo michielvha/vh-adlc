@@ -77,7 +77,9 @@ This section applies only when `cli.ts context` prints `feature_guide` as `requi
 Merge row, a contract-verified merge included, and for every request to merge, also one that does not name ship.
 
 - **The PR that sets a feature document `complete`** merges only when the `Guide:` line in its body says `none` with a
-  reason, or links a guide PR that is settled. Right before the merge, compare the guide PR's head and whole diff with
+  reason, or links a guide PR that is settled. `none` counts only when the `Guide:` line in the document's Scope says
+  `none` too, or when the PR's line carries the owner's word as `(owner, <date>)`. A linked guide counts only when its
+  `Guide for:` line names this feature PR. Right before the merge, compare the guide PR's head and whole diff with
   the commit in its `Signed off:` line, and the feature PR's head with `steps run on`. The guide is settled when its
   diff is what was signed, apart from the corrections that line lists, and the steps ran on the feature PR's current
   head or on a commit that differs from it in no covered file. Any other difference stops the merge, and you ask the
@@ -85,7 +87,10 @@ Merge row, a contract-verified merge included, and for every request to merge, a
 - **A guide PR**, which has a `Guide for:` line in its body, merges only after its feature has merged and the release is
   verified as `references/feature-guide.md` (After the release) describes. Compare its diff with the signed commit in
   the same way. The values filled in after the release, which its `After the release:` line lists, are the only other
-  difference allowed.
+  difference allowed. Also compare its `After the release:` line with the release text in `Signed off:`. A difference
+  stops the merge, and you ask the owner again. Read the `Guide:` line of the feature PR that `Guide for:` names. It
+  must link this guide PR. When it says `none`, the owner has dropped the guide, and it does not merge. The owner's
+  reply in `Signed off:` is the approval for this merge, so do not ask for a second one.
 
 A progress PR of an unfinished feature may merge without a guide, because the guide belongs to the PR that completes
 the feature. A missing `Guide:` line on a completing PR, `pending`, or a guide PR you cannot read stops the merge.

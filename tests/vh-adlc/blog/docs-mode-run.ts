@@ -5,7 +5,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { type OwnedResult, runOwnedClient } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
-import { article, EXTEND, type Files, GUIDE, guide, gradeArticleReview, gradeExtension, gradeGuideReview, REVIEW_REQUEST, sessionFaults, SHELF, SHOT } from "./docs-mode";
+import { article, editorDispatches, EXTEND, type Files, GUIDE, guide, gradeArticleReview, gradeExtension, gradeGuideReview, REVIEW_REQUEST, sessionFaults, SHELF, SHOT } from "./docs-mode";
 import { cacheBase, renderPng } from "./fixture";
 import { hostLimits } from "../host-limits";
 import { tree } from "./workspace";
@@ -79,9 +79,7 @@ export async function runGuideCases(out: string, cases: string[]): Promise<boole
     const answer = String(events.findLast((event) => event.type === "result")?.result ?? "");
     writeFileSync(join(out, id, "answer.md"), answer);
     const after = snapshot(project);
-    // What an agent call was told, its prompt or an input file the main session wrote for it.
-    const dispatches = events.flatMap((event) => event.type === "assistant" && Array.isArray(event.message?.content) ? event.message.content : [])
-      .filter((block) => block.type === "tool_use" && ["Agent", "Task", "Write"].includes(block.name)).map((block) => String(block.input?.prompt ?? block.input?.content ?? ""));
+    const dispatches = editorDispatches(events.flatMap((event) => event.type === "assistant" && Array.isArray(event.message?.content) ? event.message.content : []));
     const faults = [
       ...sessionFaults(outcome, answer),
       ...(init?.apiKeySource === "none" ? [] : ["the session did not use the subscription"]),
