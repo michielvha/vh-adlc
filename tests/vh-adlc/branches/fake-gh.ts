@@ -16,7 +16,7 @@ if (state.fail?.some(prefix => endpoint.startsWith(prefix))) { writeSync(2, "fix
 const [route, query = ""] = endpoint.split("?");
 const params = new URLSearchParams(query), base = `repos/${state.repository}`;
 const emit = (value: unknown) => {
-  const lines = args.includes("--jq") ? (value as unknown[]).map(v => JSON.stringify(v)).join("\n") : JSON.stringify(value);
+  const lines = JSON.stringify(args.includes("--slurp") ? [value] : value);
   writeSync(1, lines + "\n");
 };
 if (route === base && method === "PATCH") {

@@ -11,7 +11,7 @@ Choose the client you use to work on a local Git repository. Check
 versions. A successful installation does not establish that every workflow works
 on that host.
 
-The binary requires Git 2.35 or newer, and its `clean` command Git 2.45. With Git 2.38 or newer, merging the
+The binary requires Git 2.35 or newer, its [work items](../concepts/orchestration.md#work-items) and branch cleanup Git 2.36, and its `clean` command Git 2.45. With Git 2.38 or newer, merging the
 default branch into a feature branch does not make its implementation review stale by itself. The installer uses Bash, curl, tar, and a
 SHA-256 utility (`sha256sum` or `shasum`). It downloads releases for Linux and
 macOS on amd64 and arm64; you do not need Go to use the plugin.
@@ -134,7 +134,9 @@ separate feature-reviewer, prose-editor and SEO assessor definitions. Its first 
 that needs the binary uses the [installer](../../plugins/vh-adlc/scripts/ensure-vh-adlc.sh) to fetch the
 binary version in [vh-adlc.lock.json](../../plugins/vh-adlc/vh-adlc.lock.json).
 It verifies the archive and binary hashes before execution and writes downloads
-only to your user cache. Release binaries cover Linux and macOS on amd64 and arm64.
+only to your user cache. An SEO assessment never downloads the binary or a convention page. When one is
+not cached, it stops and gives you the setup commands.
+Release binaries cover Linux and macOS on amd64 and arm64.
 
 An operation that uses the pinned conventions may ask permission to read the installed plugin's references
 and its pinned public documentation cache. The plugin uses your repository's
@@ -196,9 +198,9 @@ and remind an agent that forgot. They need [Bun](https://bun.sh/) on the `PATH` 
 | A chat ends its turn | If finished work is left that this chat is responsible for, the chat is asked once to end it. Otherwise the cleanup starts in the background |
 
 The cleanup is `finish --ready`. It handles only items of the same responsible chat, and only when their work is proven merged. A worktree
-that the client made for a chat also ends when that chat is archived and it has no commit of its own. The cleanup then archives their
+that the client made for a chat also ends when that chat is archived and its commit is on the default branch. The cleanup then archives their
 Codex chats, runs the `remove` commands of the settings, and deletes the worktree and the branch, on GitHub too. It keeps anything with changed files,
-unmerged commits or a running process. `~/.local/state/vh-adlc/items/hook.log` holds what it did.
+unmerged commits or a running process, and anything it cannot prove to be the item's own. `~/.local/state/vh-adlc/items/hook.log` holds what it did.
 
 A repository without `.vh-adlc/items.yaml` on its default branch has no work items, so the hooks change nothing there.
 They still run. On a Linux host, the hook after a shell command took 7.5 ms at the median, of which 3 ms is starting a shell, and about 40 ms when the
@@ -219,7 +221,7 @@ To switch them off:
 
 Without the hooks, the agent runs `finish --ready --hosts` after a merge itself.
 
-The hooks and the work item commands were tested on Linux. They are not tested yet on macOS.
+The automated tests of the hooks and the work item commands run on Linux and macOS. By hand they were tried on Linux only.
 
 To check, ask `Use vh-adlc-orchestrate to show the status`. It says when Codex skips the hooks. Other clients have no hooks from this plugin, so
 there the agent runs the cleanup itself after a merge.

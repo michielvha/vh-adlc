@@ -434,6 +434,10 @@ test("release metadata parsing cannot import code from the caller's checkout", (
   expect(existsSync(marker)).toBe(false);
 });
 
+// While a finished group exits, macOS can answer a late signal with EPERM instead of ESRCH. The tests below still
+// require the cleanup to confirm that the group is gone.
+const GROUP_GONE = process.platform === "darwin" ? /^(ESRCH|EPERM)$/ : /^ESRCH$/;
+
 test("every download has bounded connection, transfer and retry attempts", () => {
   const maximumTransferTime = 2 * DOWNLOAD_BOUNDS.archive + DOWNLOAD_BOUNDS.metadata;
   expect(maximumTransferTime).toBeLessThan(120);
@@ -466,7 +470,7 @@ test.each([false, true])("native curl bounds Retry-After and excludes user confi
     }, { timeout_ms: 8000, grace_ms: 100, reap_ms: 2000 });
     expect(outcome.timed_out).toBe(false);
     expect(outcome.reaped).toBe(true);
-    expect(outcome.signals[0]).toEqual({ signal: "SIGTERM", accepted: false, error: "ESRCH" });
+    expect(outcome.signals[0]).toEqual({ signal: "SIGTERM", accepted: false, error: expect.stringMatching(GROUP_GONE) });
     expect(outcome.confirmed).toBe(true);
     expect(outcome.survivors).toEqual([]);
     expect(processGroup).toBeGreaterThan(0);
@@ -547,7 +551,7 @@ test("a native partial transfer times out and falls back to the verified archive
     }, { timeout_ms: 35000, grace_ms: 100, reap_ms: 2000 });
     expect(outcome.timed_out).toBe(false);
     expect(outcome.exit_code).toBe(0);
-    expect(outcome.signals[0]).toEqual({ signal: "SIGTERM", accepted: false, error: "ESRCH" });
+    expect(outcome.signals[0]).toEqual({ signal: "SIGTERM", accepted: false, error: expect.stringMatching(GROUP_GONE) });
     expect(outcome.confirmed).toBe(true);
     expect(outcome.group_absent).toBe(true);
     expect(outcome.survivors).toEqual([]);

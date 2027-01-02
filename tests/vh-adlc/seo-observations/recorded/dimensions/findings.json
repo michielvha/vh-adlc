@@ -1,0 +1,26 @@
+[
+  {
+    "rank": 1, "dimension": "crawl and indexing", "urls": ["https://tarnkeep.example/guides/install"], "impact": "high", "confidence": "high",
+    "observation": "H2 indexing: the install guide carries noindex.",
+    "validation": "Request the page again and read its robots meta tag.",
+    "evidence": "<meta name=\"robots\" content=\"noindex\">, status 200"
+  },
+  {
+    "rank": 2, "dimension": "entity", "urls": ["https://tarnkeep.example/"], "impact": "medium", "confidence": "high",
+    "observation": "S2 product entity: the home page has no product node.",
+    "validation": "Read the home page's JSON-LD again.",
+    "evidence": "no node of type SoftwareApplication, Product or Service, status 200"
+  },
+  {
+    "rank": 3, "dimension": "answer-engine visibility", "urls": ["https://tarnkeep.example/"], "impact": "medium", "confidence": "low",
+    "observation": "Neither searched category query returned the site.",
+    "validation": "Search the same two queries with the same tool on a later day.",
+    "evidence": "observations.json, two search entries with no result on the site"
+  },
+  {
+    "rank": 4, "dimension": "content opportunity", "urls": ["https://tarnkeep.example/guides/backup"], "impact": "low", "confidence": "medium",
+    "observation": "The backup guide does not explain how to restore.",
+    "validation": "Read the guide after the edit.",
+    "evidence": "\"This guide covers taking the backup only.\", status 200"
+  }
+]

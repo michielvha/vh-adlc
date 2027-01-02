@@ -1,7 +1,7 @@
 # Repository instructions
 
 Read the personal conventions at
-https://github.com/vhco-pro/docs/blob/6be2e0614b4d69c778986319dc45a211855e3800/AGENTS.md
+https://github.com/vhco-pro/docs/blob/bccc0899925ba4e1a1d1ea801b500160d6a982e1/AGENTS.md
 and follow the task routes there before implementation.
 
 For all code, read conventions/coding.md at that revision. Before diagnosing a failure,
@@ -39,6 +39,8 @@ they cover it.
 ## Local commands and constraints
 
 Feature documents: docs/specs/
+
+Documentation impact roots: ["docs/"]
 
 - The vh-adlc binary: `go test ./...`, `go vet ./...`, `golangci-lint config verify` and
   `golangci-lint run` (v2.15.0), and `go mod tidy -diff`.

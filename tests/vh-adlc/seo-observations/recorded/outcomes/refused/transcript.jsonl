@@ -1,0 +1,8 @@
+{"type":"system","subtype":"init"}
+{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"t1","name":"WebSearch","input":{"query":"Tarnkeep"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"Web search results for query: \"Tarnkeep\"\n\nLinks: [{\"title\":\"Ten walks around mountain lakes\",\"url\":\"https://walks.example/lakes?ref=search#top\"}]\n\nThe results describe lake walks."}]}}
+{"type":"assistant","message":{"id":"m2","content":[{"type":"tool_use","id":"t2","name":"WebSearch","input":{"query":"how to install a self-hosted config store"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","content":"Web search results for query: \"how to install a self-hosted config store\"\n\nLinks: [{\"title\":\"Config stores compared\",\"url\":\"https://config-results.example/store\"},{\"title\":\"Running a config store\",\"url\":\"https://hosting.example/config\"}]\n\nTwo guides cover installation."}]}}
+{"type":"assistant","message":{"id":"m3","content":[{"type":"tool_use","id":"t3","name":"WebSearch","input":{"query":"how to back up and restore a config store"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t3","is_error":true,"content":"Permission to use WebSearch has been denied."}]}}
+{"type":"result","is_error":false,"result":"Saved the report."}

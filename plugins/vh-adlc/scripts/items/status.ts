@@ -26,8 +26,10 @@ export function status(c: Context, forge: Forge, host: string): HostStatus {
 
 function row(c: Context, checkout: Checkout, item: Item, forge: Forge): Row {
   const base = { name: item.name, purpose: item.purpose }, chats = item.chats.filter(chat => c.running(chat.id));
-  if (item.into && !item.worktree) return { ...base, state: "open", notes: [`in ${item.into}, and ends with it`, ...item.chats.map(chat => `archive Claude chat ${chat.id}`)] };
-  if (item.ended || !("reason" in prove(c, checkout, item, tipOf(checkout, item.branch), {}))) {
+  if (item.into && !item.worktree) return { ...base, state: "open", notes: [`in ${item.into.name}, and ends with it`, ...item.chats.map(chat => `archive Claude chat ${chat.id}`)] };
+  const proof = item.ended ?? prove(c, checkout, item, tipOf(checkout, item.branch), {});
+  if ("reason" in proof && proof.unread) throw new Error(proof.reason);
+  if (!("reason" in proof)) {
     const waiting = item.bare ? item.chats.map(chat => `archive Claude chat ${chat.id}`) : [];
     return { ...base, state: "finished", notes: [...holding(c, checkout, item), ...waiting], next: item.bare && item.chats[0] ? `finish --archived ${item.chats[0].id}` : `finish ${item.name}` };
   }
@@ -76,7 +78,7 @@ export function render(hosts: HostStatus[], forge: Forge, short = false): string
   listed("Open", rows("open"));
   listed("Saved local files", hosts.flatMap(h => [...Map.groupBy(h.saved, s => s.folder)].map(([folder, list]) => `${h.host}  ${folder}: ${list.slice(0, 5).map(s => s.path).join(", ")}${list.length > 5 ? ` and ${list.length - 5} more` : ""}; look, then delete the folder`)));
   const strangers = hosts.filter(h => h.unregistered.length);
-  section("Not registered", strangers.reduce((n, h) => n + h.unregistered.length, 0), strangers.flatMap(h => !short ? h.unregistered.map(t => `${h.host}  ${t.path}${t.branch ? ` [${t.branch}]` : ""}`) : [`${h.host}  ${h.unregistered.length}`]));
+  section("Not registered", strangers.reduce((n, h) => n + h.unregistered.length, 0), strangers.flatMap(h => !short ? h.unregistered.map(t => `${h.host}  ${t.path.replaceAll("\n", "\\n")}${t.branch ? ` [${t.branch}]` : ""}`) : [`${h.host}  ${h.unregistered.length}`]));
   if (strangers.length) lines.splice(-1, 0, "  adopt sorts them into groups");
   if ((forge.decisions.length || hosts.some(h => h.saved.length)) && !unread.length && !hosts.some(h => h.items.length || h.unregistered.length || h.hooks)) lines.push("Everything left waits for you.");
   const result = verdict(hosts, forge);

@@ -172,7 +172,39 @@ is not in `AGENTS.md`. vh-adlc reads it as is. One section has a fixed shape, `#
 ```
 
 Missing fields keep the defaults: suspension after two idle passes or 24 hours, and handoff files in
-`.tmp/` when Git ignores it.
+`.tmp/` when Git ignores it. `Suspend after` sets how long an idle sub-session waits. A sub-session that has
+finished its one operation does not wait: it is suspended at once when its next step needs nothing from you.
+
+### Hold a ceiling on session size
+
+Every model call sends the conversation again, so a session costs more the longer it runs. In
+[a measurement of 61 Claude Code sessions on one host](../internal/analysis/session-usage-2026-12-25.md),
+reading the cached conversation again was 97 percent of all tokens, half of the sessions peaked above 386,000
+tokens, and the sessions open for more than four hours took 88 percent of the weighted usage. To measure your
+own host, run `python3 -I docs/internal/evidence/session-usage/measure.py` in a vh-adlc checkout, which runs
+[this script](../internal/evidence/session-usage/measure.py).
+
+The loop's rules keep a session to one job, and one long job can still grow large. In Claude Code, set
+`autoCompactWindow` in `~/.claude/settings.json`, and the host compacts the conversation as it nears that size.
+Try 400,000 as a pilot value:
+
+```json
+{
+  "autoCompactWindow": 400000
+}
+```
+
+This was checked on Claude Code 2.1.358 with Opus 4.8. `/autocompact` with no argument reported
+`200k tokens (from settings)` with the key at 200,000 and `400k tokens (from settings)` at 400,000. No session
+was filled far enough to watch it compact. Without the key, do not count on a limit: on four hosts, with clients
+2.1.354 and 2.1.358, the window without it was 400,000 tokens in some cases and one million in others, and on
+one host it changed within a day. Run `/autocompact` with no argument on each host to see the window in use.
+
+The pilot value comes from the analysis, which modelled handing over to a fresh session, not compaction. In
+that model a 400,000 limit saved 36 percent of weighted usage with 57 handovers, and a 300,000 limit saved 40
+percent with 133.
+
+For any other host, no equivalent setting was verified.
 
 ## Turn on work items
 
@@ -199,7 +231,14 @@ resources:
     remove: scripts/dev/database.sh remove "$VH_ADLC_ITEM"
 ```
 
-Both resource commands must be safe to run twice. They run from a copy of the default branch, so a feature branch cannot change them.
+Both resource commands must be safe to run twice. Each item needs an instance of its own: name it after `VH_ADLC_ITEM`, as above. The plugin cannot see what
+a `remove` command deletes, so one that deletes something two items share takes it from both. The commands run from a copy of the default branch, so a feature branch cannot change them.
+
+A chat whose worktree your client made has no test database on record. Tell your agents to ask for one with `set <name> --resource database`, for example in
+`AGENTS.md`. A database made in another way stays behind when the worktree goes.
+
+A chat that you want to keep using after its branch is merged must end by a word: ask it to set its work item to end only when you say so. Otherwise its
+worktree can go after the merge, while the chat waits for you.
 The [work items reference](../../plugins/vh-adlc/references/items.md#settings) describes each field.
 
 If you work on more than one host, list the ssh names of the others in `~/.config/vh-adlc/hosts`, one per line. Each host needs Bun, and the

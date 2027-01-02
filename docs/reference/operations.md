@@ -145,7 +145,7 @@ Reconstructs where a feature stands and continues the next safe step.
 | Use it when | You come back to a feature, or a session was interrupted. |
 | You give | An issue, a document, a branch or just "continue". |
 | It changes | Nothing until the next operation runs; it then follows that operation's rules. |
-| It stops | At every decision or acceptance of yours, before ship (which needs your explicit request), and when the owning worktree is unusable or the feature has another writer. Missing state is a blocker, never a reason to restart. |
+| It stops | After one step. It then names the next one and, when that needs nothing from you first, gives the command that starts it in a fresh session. It also stops at every decision or acceptance of yours, before ship (which needs your explicit request), and when the owning worktree is unusable or the feature has another writer. Missing state is a blocker, never a reason to restart. |
 
 ```text
 /vh-adlc:vh-adlc-resume https://github.com/OWNER/REPO/issues/42
@@ -162,6 +162,8 @@ Measures an issue, failure or question against the live tree and reports. It nev
 | It changes | Nothing by default. On request, or with `findings_document: always`, it writes a findings document under the analysis folder and can file a short linked issue. |
 | It stops | At its verdict: act now, track (with what would change it) or reject. |
 
+See [investigate a problem](../user-guides/investigating-a-problem.md).
+
 ## Codebase care
 
 ### vh-adlc-triage
@@ -175,7 +177,7 @@ Verifies backlog issues against source and observed checks, ranks ready work and
 | It changes | An uncommitted local report. Comments, labels, closures and new issues happen only after you approve the exact batch, and each published verdict needs proof from the [confined controller](../../plugins/vh-adlc/references/triage-boundary.md). |
 | It stops | After the report. It never implements the issues it ranks. |
 
-Optional settings live in `.vh-adlc/triage.yaml`; see the [triage settings](../../plugins/vh-adlc/references/triage-settings.md).
+See [triage a backlog](../user-guides/triaging-a-backlog.md). Optional settings live in `.vh-adlc/triage.yaml`; see the [triage settings](../../plugins/vh-adlc/references/triage-settings.md).
 
 ### vh-adlc-maintenance
 
@@ -216,7 +218,7 @@ Inventories a cross-repository GitHub Project and recommends next work.
 | It changes | Nothing, unless you approve an exact batch of issue additions or single-select field updates by its digest. |
 | It stops | Before any board, view or schema change, issue edit, deletion or merge. A card grants no work authority. |
 
-See the [projects reference](../../plugins/vh-adlc/references/projects.md).
+See [plan with GitHub Projects](../user-guides/planning-with-github-projects.md) and the [projects reference](../../plugins/vh-adlc/references/projects.md).
 
 ## Documentation and content
 
@@ -322,9 +324,9 @@ Assesses a website's technical search readiness, measured visibility and content
 | | |
 | --- | --- |
 | Use it when | You want an SEO audit from free sources and your saved exports. |
-| You give | The website or a brief; your SEO adapter names the domains, markets and output location. |
-| It changes | One new dated run directory with `report.md`, `findings.json` and `source-coverage.json`. |
-| It stops | Before calling any paid API, publishing, committing or editing the adapter. A source it cannot use is a coverage gap, never a zero. |
+| You give | The website or a brief; your SEO adapter names the domains, markets and output location. Brand names and queries in either are [sent to the host's web search provider](../user-guides/workflows.md#search-and-answer-observations) unless an authority limit forbids it. |
+| It changes | One new dated run directory with `report.md`, `findings.json`, `source-coverage.json` and `observations.json`, and `prompt-sheet.md` when it proposes prompts. |
+| It stops | Before calling any paid API, publishing, committing or editing the adapter. When the vh-adlc binary or a convention page is not cached: it downloads neither and gives you the setup commands. A source it cannot use is a coverage gap, never a zero. |
 
 ## Sessions and host
 
@@ -339,7 +341,7 @@ Turns a session into the orchestrator for a workstream of sub-sessions.
 | It changes | Work items: it starts them, and ends finished ones with their chats, resources, worktrees and branches. Dated comments on issues. No feature status. |
 | It stops | When the host has no room or `max_running` is reached, and for every scope, acceptance, rule, merge or release decision. |
 
-See [orchestration](../concepts/orchestration.md).
+See [orchestrate many sessions](../user-guides/orchestrating-sessions.md) for how to run it, and [orchestration](../concepts/orchestration.md) for its rules.
 
 ### vh-adlc-jobs
 
@@ -376,6 +378,8 @@ prevented.
 | You give | The request, or later the news that a proposal was applied or declined. |
 | It changes | It shows a ranked report in the conversation and saves only a small structured record, so later runs can see what recurs. |
 | It stops | After the report. It applies none of its proposals. |
+
+See [run a retrospective](../user-guides/running-a-retrospective.md).
 
 A bare "what went wrong in this session?" gets a question back: a retrospective, or an investigation of a
 product defect.
