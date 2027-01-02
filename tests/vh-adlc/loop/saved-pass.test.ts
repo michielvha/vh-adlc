@@ -1,10 +1,10 @@
 // Saved passes: what the hash of a rung's inputs covers, and when a rung is answered from an earlier pass.
 import { afterAll, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { SavedPasses, type Platform } from "../../../plugins/vh-adlc/scripts/loop/saved-pass";
-import { mayAdvance, runRungs, type Rung, type RungResult } from "../../../plugins/vh-adlc/scripts/loop/rungs";
+import { mayAdvance, runRungs, timeLimitMs, type Rung, type RungResult } from "../../../plugins/vh-adlc/scripts/loop/rungs";
 
 const CLI = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts");
 
@@ -60,6 +60,7 @@ const PARTS: [string, (repo: Repository) => { rung?: Partial<Rung>; platform?: P
   ["the bytes of a file, committed", ({ root }) => { write(root, { "src/app.txt": "APP\n" }); commitAll(root, "change"); }],
   ["the bytes of a file marked assume-unchanged", ({ root }) => { git(root, "update-index", "--assume-unchanged", "src/app.txt"); write(root, { "src/app.txt": "APP\n" }); }],
   ["the executable bit", ({ root }) => chmodSync(join(root, "src/app.txt"), 0o755)],
+  ["another permission bit", ({ root }) => chmodSync(join(root, "src/app.txt"), 0o640)],
   ["the target of a link", ({ root }) => { rmSync(join(root, "src/link")); symlinkSync("lib.txt", join(root, "src/link")); }],
   ["a link in the place of a file", ({ root }) => { rmSync(join(root, "src/lib.txt")); symlinkSync("app.txt", join(root, "src/lib.txt")); }],
   ["a new file", ({ root }) => write(root, { "src/new.txt": "" })],
@@ -68,6 +69,7 @@ const PARTS: [string, (repo: Repository) => { rung?: Partial<Rung>; platform?: P
   ["what a declared command prints", ({ tools }) => write(tools, { version: "2\n" })],
   ["the command", () => ({ rung: { command: "true " } })],
   ["the skipped pattern", () => ({ rung: { skipped_pattern: "^skip (.+)$" } })],
+  ["the time limit", () => ({ rung: { timeout_minutes: 5 } })],
   ["the system", () => ({ platform: { system: "darwin" } })],
   ["the release of the system", () => ({ platform: { release: "6.2" } })],
   ["the processor type", () => ({ platform: { processor: "arm64" } })],
@@ -87,6 +89,11 @@ const UNKNOWN: [string, (repo: Repository) => Partial<Rung> | void, string][] = 
   ["a link out of the worktree", ({ root, tools }) => symlinkSync(join(tools, "version"), join(root, "src/out")), "src/out is a link"],
   ["a link that reaches an input over an ignored link", ({ root }) => { symlinkSync("../src/app.txt", join(root, "ignored/hop")); symlinkSync("../ignored/hop", join(root, "src/out")); }, "src/out is a link"],
   ["a link to nothing", ({ root }) => symlinkSync("gone", join(root, "src/out")), "src/out is a link"],
+  ["a folder above an input that is a link out of the worktree", repo => {
+    write(repo.root, { "deep/er/a.txt": "a\n" }); commitAll(repo.root, "deep");
+    renameSync(join(repo.root, "deep"), join(repo.tools, "deep")); symlinkSync(join(repo.tools, "deep"), join(repo.root, "deep"));
+    return { inputs: { ...rungFor(repo).inputs!, paths: ["src/**", "deep/er/a.txt"] } };
+  }, "deep/er/a.txt lies below deep, which is a link"],
   ["a pattern without a match", repo => ({ inputs: { ...rungFor(repo).inputs!, paths: ["src/**", "scr/**"] } }), "no file matches scr/**"],
   ["a file that cannot be read", ({ root }) => chmodSync(join(root, "src/app.txt"), 0), "src/app.txt cannot be read"],
   ["a declared command that fails", repo => ({ inputs: { ...rungFor(repo).inputs!, commands: ["echo 1; exit 4"] } }), "failed with exit 4"],
@@ -99,7 +106,7 @@ if (process.platform === "linux") UNKNOWN.push(["a name that is not valid UTF-8"
 
 describe("the hash of a rung's inputs", () => {
   const hash = (repo: Repository, rung: Partial<Rung> = {}, platform: Partial<Platform> = {}) =>
-    new SavedPasses(repo.root, { platform: { ...PLATFORM, ...platform }, commandTimeoutMs: 200 }).inputs(rungFor(repo, rung));
+    new SavedPasses(repo.root, { platform: { ...PLATFORM, ...platform }, commandTimeoutMs: 200 }).inputs(rungFor(repo, rung), timeLimitMs(rungFor(repo, rung)));
 
   for (const [part, change] of PARTS) test(`changes with ${part}`, async () => {
     const repo = repository(), before = await hash(repo);
@@ -193,6 +200,12 @@ describe("reusing a saved pass", () => {
     expect(saved(repo)).toEqual([]);
   });
 
+  test("a check that fails on inputs that cannot be known says why they are unknown", async () => {
+    const repo = repository(), rung = rungFor(repo, { command: "exit 1" });
+    rung.inputs!.commands = ["exit 4"];
+    expect(await call(repo, rung)).toMatchObject({ state: "failed", not_saved: expect.stringContaining("failed with exit 4") });
+  });
+
   test("a rung without inputs runs at every call and writes nothing", async () => {
     const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
     delete rung.inputs;
@@ -222,6 +235,18 @@ describe("reusing a saved pass", () => {
     expect(starts(repo)).toBe(2);
     expect((await call(repo, rung)).reused).toBeDefined();
   });
+
+  for (const [what, field, value] of [["no rung", "rung", undefined], ["a rung that is no text", "rung", 1], ["no uncommitted", "uncommitted", undefined], ["no duration", "duration_ms", undefined],
+    ["a duration below zero", "duration_ms", -1], ["no commit", "commit", undefined], ["a list as commit", "commit", ["a".repeat(40)]], ["no time", "passed_at", undefined], ["a time in another form", "passed_at", new Date().toUTCString()],
+    ["a time in the future", "passed_at", new Date(Date.now() + 3_600_000).toISOString()], ["another version", "version", 2], ["another hash", "hash", "0".repeat(64)]] as [string, string, unknown][])
+    test(`a saved pass with ${what} leads to a run`, async () => {
+      const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
+      await call(repo, rung);
+      const file = join(passesDir(repo), saved(repo)[0]!), pass = JSON.parse(readFileSync(file, "utf8"));
+      writeFileSync(file, JSON.stringify({ ...pass, [field]: value }));
+      expect((await call(repo, rung)).reused).toBeUndefined();
+      expect(starts(repo)).toBe(2);
+    });
 
   test("the result stands when the pass cannot be written, and the report says so", async () => {
     const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
@@ -287,9 +312,52 @@ describe("only a complete pass is saved", () => {
     });
   }
 
+  /** Another repository in the worktree, under except, so the hash is known without it. */
+  const others: [string, (repo: Repository) => string][] = [
+    ["a nested repository", ({ root }) => { write(root, { "docs/other/a.txt": "a\n" }); git(join(root, "docs/other"), "init", "-q", "-b", "main"); commitAll(join(root, "docs/other"), "other"); return "docs/other"; }],
+    ["a nested repository without a commit", ({ root }) => { write(root, { "docs/other/a.txt": "a\n" }); git(join(root, "docs/other"), "init", "-q"); return "docs/other"; }],
+    ["a submodule with ignore = all", ({ dir, root }) => {
+      const other = join(dir, "other"); mkdirSync(other); git(other, "init", "-q", "-b", "main"); write(other, { "a.txt": "a\n" }); commitAll(other, "other");
+      git(root, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", other, "docs/other");
+      git(root, "config", "-f", ".gitmodules", "submodule.docs/other.ignore", "all"); commitAll(root, "submodule");
+      return "docs/other";
+    }],
+    ["a repository inside a nested one", ({ root }) => {
+      for (const path of ["docs/outer", "docs/outer/inner"]) { write(root, { [`${path}/a.txt`]: "a\n" }); git(join(root, path), "init", "-q", "-b", "main"); commitAll(join(root, path), "other"); }
+      return "docs/outer/inner";
+    }],
+  ];
+  const identity = "-c user.name=t -c user.email=t@example.invalid";
+  for (const [what, make] of others) for (const [how, act] of [["a file", "echo b > a.txt"], ["a new file", "echo b > b.txt"], ["its commit", `git ${identity} commit -q --allow-empty -m moved`]] as const)
+    test(`a check that changes ${how} in ${what} leaves no saved pass, and one that changes nothing does`, async () => {
+      const repo = repository(), folder = make(repo), mark = join(repo.tools, "act");
+      const rung = rungFor(repo, { command: counting(repo, `[ ! -e ${mark} ] || { cd ${folder}; ${act}; }`) });
+      writeFileSync(mark, "");
+      expect(await call(repo, rung)).toMatchObject({ state: "passed", not_saved: "a file in the worktree changed while the check ran" });
+      expect(saved(repo)).toEqual([]);
+      rmSync(mark);
+      await call(repo, rung);
+      expect((await call(repo, rung)).reused).toBeDefined();
+      expect(starts(repo)).toBe(2);
+    });
+
+  test("another repository that Git cannot read leaves no saved pass, and the report says why", async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
+    others[0]![1](repo); writeFileSync(join(repo.root, "docs/other/.git/index"), "broken");
+    const result = await call(repo, rung);
+    expect(result).toMatchObject({ state: "passed", not_saved: expect.any(String) });
+    expect(saved(repo)).toEqual([]);
+  });
+
+  for (const committedOnly of [false, true]) test(`changed permission bits leave no saved pass at the ${committedOnly ? "completion" : "task"} stage`, async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo, "chmod 600 docs/a.md") });
+    expect(await call(repo, rung, { committedOnly })).toMatchObject({ state: "passed", not_saved: "a file in the worktree changed while the check ran" });
+    expect(saved(repo)).toEqual([]);
+  });
+
   test("a failure removes a pass another session saved for the same inputs meanwhile", async () => {
     const repo = repository(), other = join(repo.tools, "other.json"), rung = rungFor(repo);
-    const hash = await new SavedPasses(repo.root, { platform: PLATFORM }).inputs({ ...rung, command: counting(repo, `cp ${other} .git/vh-adlc/passes/$(cat ${join(repo.tools, "hash")}).json; exit 1`) }) as { hash: string };
+    const hash = await new SavedPasses(repo.root, { platform: PLATFORM }).inputs({ ...rung, command: counting(repo, `cp ${other} .git/vh-adlc/passes/$(cat ${join(repo.tools, "hash")}).json; exit 1`) }, timeLimitMs(rung)) as { hash: string };
     mkdirSync(passesDir(repo), { recursive: true });
     write(repo.tools, { hash: hash.hash, "other.json": "{}" });
     expect((await call(repo, { ...rung, command: counting(repo, `cp ${other} .git/vh-adlc/passes/$(cat ${join(repo.tools, "hash")}).json; exit 1`) })).state).toBe("failed");
@@ -311,10 +379,75 @@ describe("the reading of the inputs", () => {
   test("a changed file is read again in the same call, also when its size and time stay", async () => {
     const repo = repository(), passes = new SavedPasses(repo.root), rung = rungFor(repo), file = join(repo.root, "src/app.txt"), old = new Date(1_000_000);
     utimesSync(file, old, old);
-    const before = await passes.inputs(rung);
+    const limit = timeLimitMs(rung), before = await passes.inputs(rung, limit);
     writeFileSync(file, "xyz\n"); utimesSync(file, old, old);
     passes.forget();
-    expect(await passes.inputs(rung)).not.toEqual(before);
+    expect(await passes.inputs(rung, limit)).not.toEqual(before);
+  });
+
+  for (const [what, change] of [["changed", (root: string) => write(root, { "src/app.txt": "xyz\n" })], ["added", (root: string) => write(root, { "src/new.txt": "new\n" })], ["removed", (root: string) => rmSync(join(root, "src/lib.txt"))]] as const)
+    test(`a file ${what} while the inputs of the next rung are read counts for that rung`, async () => {
+      const repo = repository(), mark = join(repo.tools, "act"), go = join(repo.tools, "go");
+      const first = rungFor(repo, { name: "first", command: counting(repo, "true", "first") }), second = rungFor(repo, { name: "second", command: counting(repo, "true", "second") });
+      second.inputs!.commands = [`if [ -e ${mark} ]; then touch ${mark}.reached; while [ ! -e ${go} ]; do sleep 0.01; done; fi`];
+      const both = () => runRungs(repo.root, [first, second], { passes: new SavedPasses(repo.root) });
+      await both();
+      expect((await both()).every(result => result.reused)).toBe(true);
+      writeFileSync(mark, "");
+      const call = both();
+      while (!existsSync(`${mark}.reached`)) await Bun.sleep(5);
+      change(repo.root); writeFileSync(go, "");
+      const results = await call;
+      expect([results[0]!.reused !== undefined, results[1]!.reused]).toEqual([true, undefined]);
+      expect([starts(repo, "first"), starts(repo, "second")]).toEqual([1, 2]);
+    });
+});
+
+describe("a stage that speaks for a commit", () => {
+  /** Changes a committed file in a way `git status` does not show. */
+  const hidden: [string, (repo: Repository) => void][] = [
+    ["marked assume-unchanged", ({ root }) => { git(root, "update-index", "--assume-unchanged", "src/app.txt"); write(root, { "src/app.txt": "APP\n" }); }],
+    ["marked skip-worktree", ({ root }) => { git(root, "update-index", "--skip-worktree", "src/app.txt"); write(root, { "src/app.txt": "APP\n" }); }],
+    ["marked assume-unchanged and under except", ({ root }) => { git(root, "update-index", "--assume-unchanged", "docs/a.md"); write(root, { "docs/a.md": "b\n" }); }],
+    ["left out by a sparse checkout", ({ root }) => git(root, "sparse-checkout", "set", "--no-cone", "/*", "!/src/lib.txt")],
+    ["whose executable bit core.fileMode hides", ({ root }) => { git(root, "config", "core.fileMode", "false"); chmodSync(join(root, "src/app.txt"), 0o755); }],
+  ];
+  for (const [what, hide] of hidden) test(`neither reuses nor runs on a file ${what}`, async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
+    hide(repo);
+    expect(git(repo.root, "status", "--porcelain")).toBe("");
+    // The task stage speaks for the worktree, so its pass is a good one for these bytes.
+    await call(repo, rung);
+    expect(await call(repo, rung, { committedOnly: true })).toMatchObject({ state: "not run", off_commit: true, reason: expect.stringMatching(/Git does not show.*(src\/(app|lib)\.txt|docs\/a\.md)/) });
+    expect(starts(repo)).toBe(1);
+  });
+
+  test("reuses a pass for a file whose line endings Git converts", async () => {
+    const repo = repository(), rung = rungFor(repo, { command: counting(repo) });
+    write(repo.root, { ".gitattributes": "*.txt text eol=crlf\n" }); commitAll(repo.root, "line endings");
+    rmSync(join(repo.root, "src/app.txt")); git(repo.root, "checkout", "-q", "--", "src/app.txt");
+    expect(readFileSync(join(repo.root, "src/app.txt"), "utf8")).toBe("app\r\n");
+    await call(repo, rung);
+    expect((await call(repo, rung, { committedOnly: true })).reused).toBeDefined();
+  });
+
+  test("does not reuse when a declared command left a change or moved HEAD", async () => {
+    for (const act of ["echo left > docs/left.md", "git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m moved"]) {
+      const repo = repository(), mark = join(repo.tools, "act"), rung = rungFor(repo, { command: counting(repo) });
+      rung.inputs!.commands = [`[ ! -e ${mark} ] || { ${act}; }`];
+      await call(repo, rung, { committedOnly: true });
+      writeFileSync(mark, "");
+      const result = await call(repo, rung, { committedOnly: true });
+      expect(result).toMatchObject({ state: "not run", off_commit: true }); expect(result.reused).toBeUndefined();
+      expect(starts(repo)).toBe(1);
+    }
+  });
+
+  test("leaves no file of its own in the clone", async () => {
+    const repo = repository(), list = () => readdirSync(join(repo.root, ".git")).filter(name => name !== "vh-adlc").sort(), before = list();
+    git(repo.root, "config", "core.splitIndex", "true");
+    await call(repo, rungFor(repo), { committedOnly: true });
+    expect(list()).toEqual(before);
   });
 });
 
@@ -363,7 +496,9 @@ verification_rungs:
   function rungs(repo: string, ...args: string[]) {
     const run = Bun.spawnSync([process.execPath, CLI, "rungs", "--repo", repo, "--run", "true", ...args],
       { stdout: "pipe", stderr: "pipe", env: { ...process.env, XDG_CONFIG_HOME: join(tmpdir(), "vh-saved-pass-no-override") } });
-    return { code: run.exitCode, json: JSON.parse(run.stdout.toString()), stderr: run.stderr.toString() };
+    const stdout = run.stdout.toString(), stderr = run.stderr.toString();
+    if (!stdout.trim()) throw Error(`rungs ${args.join(" ")} printed no answer: ${run.signalCode ? `stopped by ${run.signalCode}` : `exit ${run.exitCode}`}; ${stderr.trim() || "nothing on standard error"}`);
+    return { code: run.exitCode, json: JSON.parse(stdout), stderr };
   }
 
   test("a pass with uncommitted work answers the completion stage, another worktree and the merge commit", () => {
@@ -392,7 +527,7 @@ verification_rungs:
     const merge = git(root, "rev-parse", "HEAD");
     expect(rungs(root, "--merge", merge)).toMatchObject(reusedAt(merge));
     expect(starts(repo)).toBe(1);
-  });
+  }, 60_000);
 
   test("the report gives the time spent on reading, names a rung that ran faster, and --again runs it", () => {
     const repo = repository(), { root } = repo;
@@ -406,7 +541,7 @@ verification_rungs:
     expect(starts(repo)).toBe(2);
     write(root, { ".vh-adlc/loop.yaml": "schema_version: 1\nverification_rungs:\n  - name: plain\n    when: always\n    command: \"true\"\n" }); commitAll(root, "no inputs");
     expect(rungs(root, "--base", "main").json).not.toHaveProperty("inputs");
-  });
+  }, 60_000);
 
   test("a check held in one worktree does not hold up a call in another", async () => {
     const repo = repository(), { root, dir } = repo, go = join(repo.tools, "go"), second = join(dir, "second");
@@ -420,5 +555,5 @@ verification_rungs:
       expect(held.exitCode).toBeNull();
     } finally { writeFileSync(go, ""); }
     expect(await held.exited).toBe(0);
-  });
+  }, 60_000);
 });

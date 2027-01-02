@@ -198,10 +198,10 @@ writes a saved pass.
 hash, find a pass, and save or remove one. The hash covers:
 
 - a version number of this format;
-- the rung's `command`, `skipped_pattern` and `inputs` block;
+- the rung's `command`, `skipped_pattern`, time limit and `inputs` block;
 - the operating system, its release and the processor type;
 - what each command in `inputs.commands` prints, with standard output and standard error apart, since `java -version` uses the second;
-- for each input file, its path, whether it is executable, and its bytes, or the target of a symbolic link.
+- for each input file, its path, its permission bits and its bytes, or the target of a symbolic link.
 
 The input files are the tracked files and the untracked files Git does not ignore, when they match `paths` and not
 `except`. A file that matches the rung's own `when.paths` is always an input, even under `except`. Otherwise a
@@ -212,7 +212,7 @@ have the same hash. It also makes `assume-unchanged` and Git's diff settings irr
 as missing.
 
 **One reading per call.** The files and the output of the declared commands are read once and shared by all rungs of a call. They are read
-again only after a command has run, and that reading serves the next rung. In the same call, a file whose size, times and file number did not change
+again only after a command has run. Before each rung, the list of files and the size, times and file number of each are looked at again. A file where these did not change
 keeps its hash, unless it changed less than two seconds before it was read. On a Mac with a load of 16, reading and hashing the 3172 files
 of this repository (52 MB) took 0.8 seconds the first time and 0.2 the second.
 
@@ -224,6 +224,7 @@ No host name, user name or absolute path is added, so a later version can share 
 
 - an input path is a submodule or another Git repository inside the worktree;
 - an input is a symbolic link that leads to anything but an input file, or a folder whose files are all inputs;
+- an input lies below a folder that is a symbolic link;
 - a pattern in `paths` matches no file, which is usually a typing error;
 - a file cannot be read, or its name is not valid UTF-8;
 - a command in `inputs.commands` fails or takes more than 60 seconds. `saved-pass.ts` takes this limit as an option, and tests pass a short one.
@@ -239,8 +240,12 @@ For each rung it would start, `runRungs` does the following:
    for the current head. It carries `reused` with the commit and time of the run, and the reason says the same in words.
 2. Otherwise it runs the command as today.
 3. After a pass it reads the worktree again. It saves the pass only if the hash is the same, `HEAD` did not move, and no file that Git does not
-   ignore changed, `except` included. This holds at every stage and for `--only`.
+   ignore changed, `except` included. Files in a submodule or another repository in the worktree count here too, and so does its commit. This holds at every stage and for `--only`.
 4. After any ending that saves no pass it removes a saved pass with that hash. A later clean pass may be saved again.
+
+At the completion stage and for a merge, the result speaks for a commit. So between steps 1 and 2, and before a pass is reused, `runRungs` checks that the worktree holds exactly that commit: as today
+through `git status`, and for a rung with `inputs` also by comparing each file with the commit itself. A file marked `assume-unchanged` or `skip-worktree`, or left out by a sparse checkout, can differ while
+`git status` is silent. The rung then neither runs nor counts, and the reason names the file. Line endings and filters that Git applies are no difference, and submodules keep today's rule.
 
 These results never become a saved pass: a failure, a timeout, a killed run, exit 126 or 127, a run with skipped mandatory
 subchecks, a rung the owner allowed for one run, and a run that changed the worktree.
@@ -253,7 +258,7 @@ There is no lock. Sessions never wait for each other, and the work on saved pass
 Saved passes are files in `vh-adlc/passes/` in the Git directory that all worktrees of a clone share
 (`git rev-parse --git-common-dir`). They never appear in `git status` and disappear with the clone. Each holds the hash, the rung's name, the
 commit, whether the worktree had uncommitted changes, the time and the duration. It holds no output. A file is written under a
-temporary name and then renamed, so a reader never sees half of one. An unreadable one counts as absent. If
+temporary name and then renamed, so a reader never sees half of one. One that is unreadable, or has a missing or wrong field, counts as absent. If
 the directory cannot be written, for instance in a sandbox, the result of the run stands and the report says it was not saved.
 
 ### What replaces each rule
@@ -309,7 +314,8 @@ remote cache, inside the rung's command.
 ### Update and rollback
 
 1. Update the plugin on every machine, and in every session, that works on the repository.
-2. Add `inputs` to a rung in `.vh-adlc/loop.yaml` on the default branch. Start with `paths: ["**"]` and add to `except` only what the check never reads.
+2. Move the conventions pin in `AGENTS.md` to a revision that accepts a saved pass as evidence.
+3. Add `inputs` to a rung in `.vh-adlc/loop.yaml` on the default branch. Start with `paths: ["**"]` and add to `except` only what the check never reads.
 
 An older plugin stops every loop command in that repository until it is updated. To go back, remove `inputs` first and then
 install the older plugin. Saved passes left in the clone do no harm. Nothing changes for a repository that does not add
@@ -332,11 +338,11 @@ Made on 2027-01-02, each as recommended:
 ## Acceptance Criteria
 
 - [ ] AC-01: A rung with `inputs` that passed is not started again for the same inputs: not at either stage, at a later commit, on another branch, in another worktree of the clone, or after the merge. Its result is `passed` and names the commit and time of the run it relies on.
-- [ ] AC-02: A rung runs when anything in its inputs differs from its saved pass: the bytes, executable bit, link target, presence or name of an input file, committed or not and also when marked `assume-unchanged`; its command, skipped pattern or `inputs`; what a declared command prints on either output; the system, its release or the processor type. A file that matches `when.paths` counts even under `except`.
+- [ ] AC-02: A rung runs when anything in its inputs differs from its saved pass: the bytes, permission bits, link target, presence or name of an input file, committed or not and also when marked `assume-unchanged`; its command, skipped pattern, time limit or `inputs`; what a declared command prints on either output; the system, its release or the processor type. A file that matches `when.paths` counts even under `except`.
 - [ ] AC-03: When the inputs cannot be known, for each case the Design lists, the rung runs, no pass is saved and the result gives the reason.
 - [ ] AC-04: Only a complete pass is saved, at every stage. A failure, timeout, killed run, command that could not run, skipped mandatory subcheck, allowed rung, input that changed during the run, moved `HEAD`, or changed file that Git does not ignore leaves no saved pass for those inputs, and a later clean pass may be saved.
 - [ ] AC-05: A rung without `inputs` runs at every call and saves nothing. A saved pass that is damaged or cannot be written never changes the result of a run, and the report says when a pass could not be saved.
-- [ ] AC-06: `merge-eligibility` accepts a saved pass for the inputs of the exact head under the default branch's definition of the rung, names each reused rung in its `reason`, and still refuses every change it refuses today.
+- [ ] AC-06: `merge-eligibility` accepts a saved pass for the inputs of the exact head under the default branch's definition of the rung, names each reused rung in its `reason`, and still refuses every change it refuses today. A file that differs from the head counts also when `git status` does not show it.
 - [ ] AC-07: On `rungs` and `merge-eligibility`, `--again true` runs a rung that has a saved pass, a failure then removes that pass, and a pass older than 30 days is not reused.
 - [ ] AC-08: `rungs --only <rung> --run true` runs or reuses that rung alone, its pass is reused by later stages, a failure prints the check's whole output, and it never reports that a stage may advance.
 - [ ] AC-10: A wrong `inputs` block is refused with the name of the field.
@@ -352,10 +358,10 @@ Each check counts its own starts in a file outside the repository, so a test see
 | --- | --- |
 | AC-01 | `tests/vh-adlc/loop/saved-pass.test.ts`, through the command line in a real Git repository: pass with uncommitted work at the task stage, commit, then the completion stage, a second worktree on another branch and `--merge` on a merge commit. The counter stays at 1 and each result names the first run. |
 | AC-02 | The same file: a table with one case for each part of the hash, among them a tool that prints its version on standard error only. Each case starts from a saved pass, changes only that part and expects the counter to rise. System, release and processor type are passed in. Leaving any one part out of the hash makes its case fail. |
-| AC-03 | The same file: a submodule with `ignore = all`, a nested repository, a link to an ignored file, to a file under `except` and out of the worktree, a pattern without a match, an unreadable file, a name that is not UTF-8 (on Linux, since macOS refuses such a name), and a declared command that fails or exceeds a limit of 0.2 seconds passed in by the test. Two calls give two starts, no saved pass and the reason. A link to an input file is reused. |
-| AC-04 | The same file: one case for each ending, each asserting that the directory is empty, whatever the hash. For a changed input the test then checks both the old and the new content. For a file left behind or a moved `HEAD` it uses a file under `except`, at the task stage, the completion stage and with `--only`, and cleans up before the next call, which has to start the check. A fail followed by a clean pass leaves that pass saved. |
-| AC-05 | The existing `rungs.test.ts` and `cli.test.ts` cases pass with their expectations unchanged. New cases: two calls without `inputs` start twice and create no file in the directory; a saved pass cut in half leads to a run; with a directory that cannot be written the rung passes and the report says that the pass was not saved. |
-| AC-06 | `tests/vh-adlc/loop/merge.test.ts`: eligible with a saved pass, no start, and a `reason` that names the rung, commit and date; not eligible after a failing run; a pass saved under a different definition on the branch leads to a run; the existing refusals stay. |
+| AC-03 | The same file: a submodule with `ignore = all`, a nested repository, a link to an ignored file, to a file under `except` and out of the worktree, a folder above an input that became a link, a pattern without a match, an unreadable file, a name that is not UTF-8 (on Linux, since macOS refuses such a name), and a declared command that fails or exceeds a limit of 0.2 seconds passed in by the test. Two calls give two starts, no saved pass and the reason. A link to an input file is reused. |
+| AC-04 | The same file: one case for each ending, each asserting that the directory is empty, whatever the hash. For a changed input the test then checks both the old and the new content. For a file left behind or a moved `HEAD` it uses a file under `except`, at the task stage, the completion stage and with `--only`, and cleans up before the next call, which has to start the check. Changed permission bits, and a changed file or commit in a nested repository and in a submodule with `ignore = all`, leave no saved pass either. A fail followed by a clean pass leaves that pass saved. |
+| AC-05 | The existing `rungs.test.ts` and `cli.test.ts` cases pass with their expectations unchanged. New cases: two calls without `inputs` start twice and create no file in the directory; a saved pass cut in half, or with any one field missing or wrong, leads to a run; with a directory that cannot be written the rung passes and the report says that the pass was not saved. |
+| AC-06 | `tests/vh-adlc/loop/merge.test.ts`: eligible with a saved pass, no start, and a `reason` that names the rung, commit and date; not eligible after a failing run; a pass saved under a different definition on the branch, or under another time limit, leads to a run; a pass for bytes that `assume-unchanged` hides gives no eligible merge; the existing refusals stay. |
 | AC-07 | `saved-pass.test.ts` and `merge.test.ts`: with a saved pass, `--again true` starts the check. When that run fails, a normal call starts it again. A saved pass dated 31 days back is not reused. |
 | AC-08 | `tests/vh-adlc/loop/cli.test.ts`, with two rungs and separate counters: `--only` starts a rung whose path condition does not hold and one that runs only at completion, and leaves the other alone; a second call reuses; the next stage reuses. It checks the exit codes, `advance: false`, a failing check whose first of 5000 output lines arrives on standard error, and exit 2 for each refused use in the Design. |
 | AC-10 | `tests/vh-adlc/loop/settings.test.ts`: each refusal named under Settings. |
@@ -390,6 +396,8 @@ Every new test of a run counts the starts of its check, as the Test Plan says.
       Evidence: The three manifests and the compatibility entry hold 0.76.0; `bun test tests/vh-adlc/check.test.ts`: 135 pass, 0 fail. CI runs the whole suite on the pull request.
 - [x] T11 `tests/vh-adlc/loop/test-once-live.sh` - the live run with two fresh sessions: the counter is 1, and ship's report names the reused rung with the commit and date of its run; the evidence names the kept transcripts (AC-11)
       Evidence: Second live run on macOS at `a8268429`: PASS. The check started once, in the implement session at `108db52` with uncommitted changes; ship stood at `34dae26` and named `suite` as reused, with that commit and the date 2027-01-02 09:40:47 UTC. The first run, at `c0052a88`, failed: both skills saw another installed plugin version, and the implement session stopped. The prompts now say that the owner runs the candidate on purpose. Transcripts, reports and the saved pass of both runs are kept in `~/.local/share/vh-adlc/test-once-live/`, one folder for each commit.
+- [x] T12 `plugins/vh-adlc/scripts/loop/saved-pass.ts`, `plugins/vh-adlc/scripts/loop/rungs.ts`, `plugins/vh-adlc/scripts/loop/git-paths.ts`, `tests/vh-adlc/loop/saved-pass.test.ts`, `tests/vh-adlc/loop/merge.test.ts`, `plugins/vh-adlc/references/loop-settings.md`, `docs/user-guides/configuring-a-repository.md` - the findings of implementation review R-3: all permission bits and the time limit in the hash, a new look at the files before each rung, a folder that became a link, other repositories in the worktree, every field of a saved pass, files compared with the commit itself, and the texts; each new case fails first, then the loop test files pass (AC-02, AC-03, AC-04, AC-05, AC-06, AC-12)
+      Evidence: 40 new cases failed on the old code. Then `bun test` on the `saved-pass`, `merge`, `cli`, `rungs` and `settings` files of `tests/vh-adlc/loop`, `direct-operation-compatibility.test.ts` and `check.test.ts` with `--timeout 60000` passed 492 of 492 on macOS.
 
 ## Open Questions
 
@@ -402,6 +410,7 @@ None.
 | 2027-01-02 | R-1 | spec | `6e4e7eb5efb32dc328a76a1fc35794e258f4d27a` | gemini-4-neon-high | procedural | Eight should-fix findings and one nit. The reply names no model; the dispatching session took the ID from the event log. One home directory path in the list of checks is written as `~` |
 | 2027-01-02 | R-2 | spec | `07819effa7efaeef0c769a1746bd6a6dad1168fd` | gemini-4-neon-high | procedural | Four should-fix findings, all about parts the previous revision added. The reply names no model; the dispatching session took the ID from the event log. One home directory path is written as `~` |
 | 2027-01-02 | R-2 | spec | `0ff377ae83791d9d256caca29192b7d880e5a94c` | n/a | n/a | accepted by owner |
+| 2027-01-02 | R-3 | implementation | `fab354b53b3d9993428e3011a5217c507fcb3fe3` | gpt-6.2-sol | procedural | AC-01, AC-07, AC-08, AC-10 and AC-13 met; AC-11 not verified; AC-02 to AC-06 and AC-12 not met, and one should-fix finding. Ran through Copilot. T12 holds the fixes |
 
 ### R-1
 
@@ -513,6 +522,72 @@ CHECKS RUN
 - `rg -n "The command comes first|prefix_rule|Bash\(" plugins/ docs/ tests/ && git ls-files --cached --others --exclude-standard | wc -l`: exited 0; 3172 files in the repository (matching `docs/specs/test-once.md:227`) and verified Claude Code and Codex prefix allow-rule usage.
 - Direct reads of `docs/specs/test-once.md`, `.vh-adlc/loop.yaml`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/references/{review-protocol,loop-settings,authority}.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `plugins/vh-adlc/skills/vh-adlc-{implement,ship}/SKILL.md`, `plugins/vh-adlc/hooks/{hooks.json,after-command.sh}`, `plugins/vh-adlc/scripts/{settings-file.ts,items/hook.ts}`, `plugins/vh-adlc/scripts/loop/{rungs,merge,cli,settings,git-paths,review-route}.ts`, `docs/{concepts/authority,reference/compatibility}.md`, `tests/vh-adlc/{direct-operation-compatibility,check}.test.ts`, `tests/vh-adlc/items/hooks.test.ts`, `tests/vh-adlc/loop/{settings,rungs,cli,merge,glossary}.test.ts`, and cached conventions at `~/Library/Caches/vh-adlc/docs/bccc0899925ba4e1a1d1ea801b500160d6a982e1/` (`conventions/{feature-documents,testing,test-strategy,delivery}.md`, `guides/humanize-prose.md`).
 - Could not check: other test files (`rungs.test.ts`, `cli.test.ts`, `merge.test.ts`, `glossary.test.ts`, `items/hooks.test.ts`, `direct-operation-compatibility.test.ts`, `check.test.ts`) were not run because the dispatch permitted only `bun test tests/vh-adlc/loop/settings.test.ts`; the cited Mac hashing timings (0.8s / 0.2s, 0.04s / 0.17s) and `sh` hook median timings (4.9 to 5.5 ms) were not re-measured; external pages under Sources and GitHub issues #461 and #527 could not be fetched without network access.
+
+### R-3
+
+CRITERION: AC-01 A rung with `inputs` that passed is not started again for the same inputs: not at either stage, at a later commit, on another branch, in another worktree of the clone, or after the merge. Its result is `passed` and names the commit and time of the run it relies on.
+VERDICT: met
+EVIDENCE: The cross-worktree CLI test at `fab354b53b3d` passed on the focused rerun. One start covered task, completion, a later commit on another branch and worktree, and the merge commit. Each reuse named the original commit and time. The first run hit Bun's five-second test timeout.
+
+CRITERION: AC-02 A rung runs when anything in its inputs differs from its saved pass: the bytes, executable bit, link target, presence or name of an input file, committed or not and also when marked `assume-unchanged`; its command, skipped pattern or `inputs`; what a declared command prints on either output; the system, its release or the processor type. A file that matches `when.paths` counts even under `except`.
+VERDICT: not met
+EVIDENCE: Scratch probes at `fab354b53b3d` changed a file's mode from `0744` to `0740`. The rung reused a pass, while a forced run failed. `saved-pass.ts:214` hashes only owner execute. In a separate probe, a selected file's bytes changed while the second rung computed its fingerprint. It reused the first rung's earlier file reading and skipped the check; a fresh call failed. Declared environment and ignored-file changes did trigger new runs.
+
+CRITERION: AC-03 When the inputs cannot be known, for each case the Design lists, the rung runs, no pass is saved and the result gives the reason.
+VERDICT: not met
+EVIDENCE: In a scratch repository at `fab354b53b3d`, a declared file's parent became a symlink outside the worktree. With identical bytes at the destination, the CLI reused the pass; a forced run failed. `saved-pass.ts:199-214,237-249` checks the final component, not an unselected ancestor. Separately, when an inputs command and the rung both failed, no pass was saved but the result omitted the input failure reason (`rungs.ts:99-107`).
+
+CRITERION: AC-04 Only a complete pass is saved, at every stage. A failure, timeout, killed run, command that could not run, skipped mandatory subcheck, allowed rung, input that changed during the run, moved `HEAD`, or changed file that Git does not ignore leaves no saved pass for those inputs, and a later clean pass may be saved.
+VERDICT: not met
+EVIDENCE: At `fab354b53b3d`, a scratch `--only` rung changed a tracked file from `0644` to `0600`, exited zero, and left a saved pass. A separate rung changed a file in a nonignored nested repository outside its declared inputs and also saved. The worktree comparison drops permission bits other than owner execute and represents nested repositories by path alone (`saved-pass.ts:101-111,208-214`).
+
+CRITERION: AC-05 A rung without `inputs` runs at every call and saves nothing. A saved pass that is damaged or cannot be written never changes the result of a run, and the report says when a pass could not be saved.
+VERDICT: not met
+EVIDENCE: The requested tests at `fab354b53b3d` passed the truncated JSON and unwritable-store cases. But a scratch pass file missing `rung`, `uncommitted`, and `duration_ms` was accepted and skipped the check (`saved-pass.ts:116-121`). A future-dated pass was rejected. The no-input comparison against the base produced identical JSON, four starts in four calls, and no cache directory.
+
+CRITERION: AC-06 `merge-eligibility` accepts a saved pass for the inputs of the exact head under the default branch's definition of the rung, names each reused rung in its `reason`, and still refuses every change it refuses today.
+VERDICT: not met
+EVIDENCE: The 52 merge tests passed at `fab354b53b3d`. In a separate scratch probe, Git status reported clean with a tracked file marked `assume-unchanged`. The merge helper reused a pass for the local bytes and reported the PR head eligible, but a forced run on the actual committed bytes failed (`merge.ts:99-102,115-121`; `saved-pass.ts:191-214`). Another probe left the worktree dirty during a fingerprint command and still returned eligible because the reuse path skips the post-check drift check (`rungs.ts:81-95`). A pass earned under a longer effective timeout also counted under a shorter timeout that a forced run exceeded.
+
+CRITERION: AC-07 On `rungs` and `merge-eligibility`, `--again true` runs a rung that has a saved pass, a failure then removes that pass, and a pass older than 30 days is not reused.
+VERDICT: met
+EVIDENCE: The requested suites at `fab354b53b3d` observed forced starts, invalidation on failure, and expiry at 31 days. A scratch merge sequence independently observed four starts across an initial pass, a run after expiry, a forced failure, and a subsequent normal failure. The store was empty after the forced failure.
+
+CRITERION: AC-08 `rungs --only <rung> --run true` runs or reuses that rung alone, its pass is reused by later stages, a failure prints the check's whole output, and it never reports that a stage may advance.
+VERDICT: met
+EVIDENCE: The scratch CLI probe at `fab354b53b3d` ran one rung and then reused it, both with `advance: false`. Completion reused that pass but still ran a separate required rung and exited 3 when it failed. Running the failing rung alone sent all 5,000 lines to stderr. The prohibited flag combinations, missing `--run true`, unknown name, and written procedure each exited 2.
+
+CRITERION: AC-10 A wrong `inputs` block is refused with the name of the field.
+VERDICT: met
+EVIDENCE: `settings.test.ts` at `fab354b53b3d` passed the field-specific refusal cases for malformed blocks, missing or empty required lists, invalid entries, unknown keys, and `inputs` on written procedures.
+
+CRITERION: AC-11 From the last task of a feature through ship's completion stage, a session that follows implement and ship runs a rung with `inputs` once when only files under `except` change in between, and its report names the reused rung with the commit and date of that run.
+VERDICT: not verified
+EVIDENCE: Read `tests/vh-adlc/loop/test-once-live.sh` and both skills at `fab354b53b3d`. I could not start the model client needed to observe the implement and ship sessions. The second reviewer runs this check.
+
+CRITERION: AC-12 The loop settings reference, the authority reference and its concept page, the configuration guide and the compatibility page state the new rules, the terms in Words with the same meaning, the limits, among them the bare test command, and the order of the update. The guide says to leave `inputs` out for a check that is faster than reading the files, and how generated files and build tags become inputs.
+VERDICT: not met
+EVIDENCE: At `fab354b53b3d`, the configuration guide's `cat gen/*.go | shasum` example reused a pass after a generated file was renamed without changing its contents. A forced run failed because the check needed the original filename. The example does not fingerprint names or file boundaries (`docs/user-guides/configuring-a-repository.md:309-315`). The guide also tells users to add `inputs` immediately after updating the plugin, omitting the convention-pin update required by `docs/reference/compatibility.md:325-327`.
+
+CRITERION: AC-13 One call reads the files and runs each declared command once, and again only after a check has run. It waits for no other session, and its report gives the time spent on reading and names a rung that ran faster than that.
+VERDICT: met
+EVIDENCE: The focused tests at `fab354b53b3d` observed one fingerprint-command start for four reused rungs and five for four executed rungs, reported reading time, named the faster rung, and completed a second worktree's call while the first was held. A separate scratch probe started both worktrees before releasing either, observed one readable shared pass, and reused it afterward. The same-call freshness defect is recorded separately under AC-02.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `tests/vh-adlc/loop/saved-pass.test.ts:363-394`
+EVIDENCE: The requested test command hit Bun's five-second deadline during the cross-worktree CLI test. Bun killed a child, and the helper reported `Unexpected EOF` while parsing empty stdout. The focused run with a 30-second per-test limit passed.
+PROPOSAL: Bound the multi-process fixture explicitly and check child exit status and stderr before parsing stdout so a timeout reports which command did not finish.
+
+CHECKS RUN
+
+- `git rev-parse HEAD`, `git --no-optional-locks status --porcelain=v1`, and `git diff --check refs/review/main fab354b53b3d9993428e3011a5217c507fcb3fe3`: exact target, clean checkout, no diff whitespace errors. Read the protocol, reviewer instructions, pinned conventions, spec, and changed source and documentation.
+- `timeout 285s bun test tests/vh-adlc/loop/saved-pass.test.ts tests/vh-adlc/loop/rungs.test.ts tests/vh-adlc/loop/settings.test.ts`: 162 passed, 1 failed at the five-second test deadline.
+- `timeout 285s bun test tests/vh-adlc/loop/merge.test.ts`: 52 passed, 0 failed.
+- `timeout 120s bun test --timeout 30000 --test-name-pattern 'a pass with uncommitted work|the report gives the time|one worktree does not hold|four rungs on the same inputs' tests/vh-adlc/loop/saved-pass.test.ts`: 4 passed, 0 failed.
+- Scratch probes via `timeout 90s python3 -`, `timeout 120s bun run -`, `timeout 90s bun run -`, and `timeout 45s python3 -`: all completed. Observed the counterexamples and controls above. The no-input comparison showed no slowdown in the sampled calls; it was not a benchmark.
+- Did not run AC-11's live model client, the Linux-only invalid UTF-8 filename fixture, or any other test file.
 
 ## Sources
 

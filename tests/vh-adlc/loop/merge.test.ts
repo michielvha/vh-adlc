@@ -379,6 +379,25 @@ describe("a saved pass at the merge", () => {
     expect(starts()).toBe(2);
   });
 
+  test("one for bytes that are not those of the PR head does not count, although Git reports a clean worktree", async () => {
+    const { root, head, unit, starts } = setup();
+    git(root, "update-index", "--assume-unchanged", "internal/a.go"); write(root, { "internal/a.go": "package q\n" });
+    await runRungs(root, [unit()]);
+    expect(git(root, "status", "--porcelain")).toBe("");
+    const result = await check(root, head);
+    expect(result).toMatchObject({ eligible: false, results: [{ name: "unit", state: "not run", off_commit: true }, { name: "acceptance", state: "not run" }] });
+    expect(result.results[0]!.reason).toContain("internal/a.go");
+    expect(starts()).toBe(1);
+  });
+
+  test("one earned under a longer time limit does not count", async () => {
+    const { root, head, unit, starts } = setup();
+    await runRungs(root, [unit()]);
+    const result = await mergeEligibility(root, { base: "main", head, className: "provider-acceptance", timeoutMs: 30_000 });
+    expect(result.results[0]!.reused).toBeUndefined();
+    expect(starts()).toBe(2);
+  });
+
   test("--again true runs the check, and a failure leaves the merge with the owner and no saved pass", async () => {
     const { root, head, fail, unit, starts, saved } = setup();
     await runRungs(root, [unit()]);

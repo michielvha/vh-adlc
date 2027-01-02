@@ -116,15 +116,18 @@ verification_rungs:
 | `inputs.except` | Optional globs of files that cannot change the result. |
 | `inputs.commands` | Required. At least one shell command whose output is part of the inputs: a tool version, an environment variable, or a checksum of a file that Git ignores. |
 
-**What is compared.** The rung's `command`, `skipped_pattern` and `inputs`, the system, its release and the processor type, both outputs of each declared command, and the path, executable bit and bytes
+**What is compared.** The rung's `command`, `skipped_pattern`, time limit and `inputs`, the system, its release and the processor type, both outputs of each declared command, and the path, permission bits and bytes
 of every input file, as they are in the worktree. Input files are the tracked files and the untracked ones that Git does not ignore, when they match `paths` and not `except`. A file that matches the rung's
 `when.paths` is always one.
 
-**When the inputs cannot be known**, the rung runs, saves nothing and gives the reason in `not_saved`: an input is a submodule, another Git repository or a link to something that is not an input; a pattern in
+**When the inputs cannot be known**, the rung runs, saves nothing and gives the reason in `not_saved`: an input is a submodule, another Git repository, a link to something that is not an input, or a file below a folder that is a link; a pattern in
 `paths` matches no file; a file cannot be read or its name is not valid UTF-8; or a declared command fails or takes more than 60 seconds. Put a submodule or link that the check does not read under `except`.
 
-**What is saved.** Only a complete pass, at any stage, when its inputs, `HEAD` and every file that Git does not ignore are the same after the run. Any other ending removes a saved pass for those inputs. A saved
+**What is saved.** Only a complete pass, at any stage, when its inputs, `HEAD` and every file that Git does not ignore are the same after the run, files in a submodule or another repository included. Any other ending removes a saved pass for those inputs. A saved
 pass counts for 30 days. It is a file in `vh-adlc/passes/` in the Git directory that the worktrees of a clone share, and holds no output. Other machines and clones do not see it.
+
+**At the completion stage and for a merge**, the files must also be those of the commit. A rung with `inputs` compares them with the commit itself and not with what `git status` says. When a file differs because it is marked
+`assume-unchanged` or `skip-worktree`, or is left out by a sparse checkout, the rung neither runs nor counts, and the reason names the file.
 
 **In the report**, a reused rung is `passed` at the present head, and `reused` gives the commit and time of the run it relies on. `inputs` gives the time spent on reading and names a rung that ran in less time than that;
 remove `inputs` from a rung that usually does.
@@ -136,7 +139,7 @@ remove `inputs` from a rung that usually does.
 **Limits.** An input that nobody declared is not noticed, for at most 30 days. A check against a live service depends on something no hash sees, so leave `inputs` out there. The same goes for a check that is faster than reading
 the files. A test command typed by hand does not go through this, and always runs. A written procedure is performed again at each stage.
 
-An older plugin refuses `inputs` and then stops every loop command in the repository, so update the plugin on every machine first.
+An older plugin refuses `inputs` and then stops every loop command in the repository, so update the plugin on every machine first. Then move the conventions pin to a revision whose testing page accepts a saved pass as evidence, and only then add `inputs`.
 
 ## Delivery
 
