@@ -113,3 +113,24 @@ describe("the room a filesystem must have", () => {
     expect(on(full, ["--no-load", scratch])).toMatchObject({ code: 1, disk: expect.stringMatching(/^blocked/) });
   });
 });
+
+describe("how many items a host runs", () => {
+  for (const [cpus, memory, count, size] of [[4, 8, 3, "4 CPUs, 8 GiB memory"], [8, 32, 8, "8 CPUs, 32 GiB memory"], [18, 48, 12, "18 CPUs, 48 GiB memory"], [40, 128, 32, "40 CPUs, 128 GiB memory"], [4, 32, 4, "4 CPUs, 32 GiB memory"], [8, 31.1, 8, "8 CPUs, 31 GiB memory"], [2, 16, 3, "2 CPUs, 16 GiB memory"]] as const)
+    test(`${cpus} CPUs and ${memory} GiB give ${count}`, () => {
+      expect(on(host({ cpus, memory: Math.round(memory * KIB) }))).toMatchObject({ code: 0, err: "", sessions: `sessions: ${count} by default (${size})`, last: "capacity: ok" });
+    });
+
+  test("memory that cannot be read gives 3", () => {
+    expect(on(host({ cpus: 40 }))).toMatchObject({ code: 0, err: "", sessions: "sessions: 3 by default (40 CPUs, unknown memory)" });
+  });
+
+  test("the host's own file replaces the default, up and down", () => {
+    for (const [file, count] of [["5\n", 5], ["1", 1], [" 40 \n", 40]] as const)
+      expect(on(host({ cpus: 8, memory: 32 * KIB, file }))).toMatchObject({ code: 0, err: "", sessions: `sessions: ${count} from ~/.config/vh-adlc/max-running` });
+  });
+
+  test("a file without a whole number from 1 blocks and says why", () => {
+    for (const file of ["", "0\n", "many\n", "-1\n", "2.5\n", "3\n4\n"])
+      expect(on(host({ file }))).toMatchObject({ code: 1, err: "", last: "capacity: blocked", sessions: "blocked sessions: ~/.config/vh-adlc/max-running must hold one whole number from 1" });
+  });
+});

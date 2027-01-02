@@ -12,6 +12,10 @@
 #   VH_ADLC_MAX_BTRFS_METADATA_PCT used share of allocated btrfs metadata (default 80)
 #   VH_ADLC_MAX_LOAD_PER_CPU       one-minute load average per CPU        (default 2)
 #
+# The line `sessions: N ...` says how many items of one chat may run here. scripts/items/host.ts reads it, so
+# its words are a contract. N follows the CPUs and the memory, unless ~/.config/vh-adlc/max-running holds a number.
+# That is a file and not a variable, because a command over ssh does not read a shell profile.
+#
 # Btrfs needs its own check: when metadata chunks are full and no device has unallocated space for a
 # new one, every write stalls or fails with "No space left on device" while df still reports free space.
 # Per-device unallocated space, the real limit, is readable only as root, so the unprivileged check
@@ -109,6 +113,34 @@ if [ "$check_load" -eq 1 ] && [ -n "${load1:-}" ]; then
     blocked=1
   fi
   echo "$state load: ${load1} over ${cpus} CPUs (limit: ${limit})"
+fi
+
+own="${HOME:-}/.config/vh-adlc/max-running"
+if [ -e "$own" ] || [ -L "$own" ]; then
+  # Every blank goes only from the ends, so two numbers never read as one.
+  count=$(awk 'NR == 1 { gsub(/^[ \t\r]+|[ \t\r]+$/, ""); n = $0 } NR > 1 && /[^ \t\r]/ { n = "" ; exit } END { print n }' "$own" 2>/dev/null)
+  case "$count" in
+    '' | 0* | *[!0-9]*)
+      echo "blocked sessions: ~/.config/vh-adlc/max-running must hold one whole number from 1"
+      blocked=1
+      ;;
+    *) echo "sessions: $count from ~/.config/vh-adlc/max-running" ;;
+  esac
+else
+  # A test points VH_ADLC_MEMINFO at a file of its own. macOS has no such file.
+  memory=$(awk '$1 == "MemTotal:" { printf "%.0f", $2 / 1048576 * 1000 }' "${VH_ADLC_MEMINFO:-/proc/meminfo}" 2>/dev/null)
+  if [ -z "$memory" ]; then
+    memory=$(sysctl -n hw.memsize 2>/dev/null | awk '{ printf "%.0f", $1 / 1073741824 * 1000 }')
+  fi
+  # $memory is in thousandths of a GiB. One item for each CPU and each 4 GiB, and never fewer than 3.
+  awk -v cpus="$cpus" -v memory="$memory" 'BEGIN {
+    count = int(memory / 4000 + 0.5)
+    if (count > cpus) count = cpus
+    if (count < 3) count = 3
+    size = "unknown"
+    if (memory != "") size = sprintf("%.0f GiB", memory / 1000)
+    printf "sessions: %d by default (%d CPUs, %s memory)\n", count, cpus, size
+  }'
 fi
 
 if [ "$blocked" -ne 0 ]; then
