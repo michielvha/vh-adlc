@@ -411,6 +411,7 @@ None.
 | 2027-01-02 | R-2 | spec | `07819effa7efaeef0c769a1746bd6a6dad1168fd` | gemini-4-neon-high | procedural | Four should-fix findings, all about parts the previous revision added. The reply names no model; the dispatching session took the ID from the event log. One home directory path is written as `~` |
 | 2027-01-02 | R-2 | spec | `0ff377ae83791d9d256caca29192b7d880e5a94c` | n/a | n/a | accepted by owner |
 | 2027-01-02 | R-3 | implementation | `fab354b53b3d9993428e3011a5217c507fcb3fe3` | gpt-6.2-sol | procedural | AC-01, AC-07, AC-08, AC-10 and AC-13 met; AC-11 not verified; AC-02 to AC-06 and AC-12 not met, and one should-fix finding. Ran through Copilot. T12 holds the fixes |
+| 2027-01-02 | R-2 | spec | `a2f726551f7f78eefc70fbd7e2545edd253de135` | n/a | n/a | accepted by owner |
 
 ### R-1
 
