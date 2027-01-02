@@ -1,7 +1,7 @@
 ---
 status: in-progress
 branch: feat/reviewer-settings-source
-status_description: "Accepted by the owner on 2027-01-02 at 272d3026 after advisory review R-1. Implementation review R-2 left AC-01, AC-04 and AC-05 open; T8 to T12 handle it. Spec and code stay on a local branch until the owner asks to ship."
+status_description: "Accepted by the owner on 2027-01-02 at 272d3026 after advisory review R-1. T8 to T12 handle implementation review R-2; waits for the re-check and for the owner's acceptance of the revised maintenance reviewer spec. Spec and code stay on a local branch until the owner asks to ship."
 issue: null
 goal: "The default branch decides who reviews a commit, and a command-route review confirms that the owning repository's Git configuration and hooks did not change while it ran."
 covers:
@@ -245,7 +245,7 @@ Going back to an older plugin restores the former source; nothing has to be conv
 - [x] T9 `tests/vh-adlc/loop/review-route.test.ts`, `plugins/vh-adlc/scripts/loop/review-route.ts` - a key without a value and one with an empty value give different digests; the new case fails before the change (AC-04)
 - [x] T10 `tests/vh-adlc/loop/cli.test.ts`, `plugins/vh-adlc/scripts/loop/cli.ts`, `plugins/vh-adlc/scripts/loop/reviewer-policy.ts` - `review` is pending for a target that is no commit, on a host route too (R-2 F-01), and both commands refuse an origin without a URL (R-2 F-03); the new cases fail before the change (AC-01, AC-02)
 - [x] T11 `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/references/loop-settings.md` - what `status: error` means for the caller (R-2 F-02), and Git's URL rewriting as trusted local configuration (R-2 F-03); `check.test.ts` passes (AC-02, AC-05)
-- [ ] T12 `docs/specs/maintenance-reviewer-role.md` - the passages Design names take the default branch's settings, as a draft that waits for the owner's acceptance; `vh-adlc lint` passes (AC-05)
+- [x] T12 `docs/specs/maintenance-reviewer-role.md` - the passages Design names take the default branch's settings, as a draft that waits for the owner's acceptance; `vh-adlc lint` passes (AC-05)
 
 ## Open Questions
 
