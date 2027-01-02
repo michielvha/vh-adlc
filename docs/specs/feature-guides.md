@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after advisory reviews R-1 and R-2; waits for the owner's answer to Q1 and acceptance."
+status_description: "Revised after advisory reviews R-1 and R-2; the owner accepted it with option A for Q1, and the acceptance row is next."
 issue: https://github.com/michielvha/vh-adlc/issues/519
 goal: "In a project that turns it on, every feature that changes what a user can do gets a guide that the owner signs off before the feature merges and that reaches the project's published site only after the release."
 covers:
@@ -71,7 +71,7 @@ Two independent reviews raised fifteen points. Four suggestions were declined: s
 came from you, holding back unfinished features, limiting docs mode to feature guides, and a live test of the
 typo rule. No reviewer has read the last edits; the orchestrator checks them before you decide.
 
-One question is yours: whether your request to ship also counts as your sign-off of the feature (Q1).
+Your request to ship a reviewed feature also counts as your sign-off of the feature, as you decided.
 
 Nothing is built; issues 204 and 518 come first. Acceptance authorizes building this on a feature branch.
 Merging, releasing and turning it on need their own approval.
@@ -211,7 +211,8 @@ The guide is **settled** when the comparison before a merge would pass now: the 
 the steps ran on the feature PR's current head, or on a commit that differs from it in no covered file.
 
 1. **Feature sign-off.** An explicit ship request made after the clean implementation review counts. If the
-   request came earlier, ask the owner to sign off the feature at the PR's head first (Q1).
+   request came earlier, ask the owner to sign off the feature at the PR's head first. The owner chose this over a
+   separate sign-off for each feature, which would stop shipping once more.
 2. **Branch.** Make a worktree on a new branch `docs/guide-<slug>` from the remote default branch, or use that
    branch when a rerun finds it. It holds only guide files: pages, their images and sources, and the site index
    the project requires. The feature branch gets no commit, so the review, the gate, the rungs and the feature's
@@ -395,17 +396,7 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: Does your request to ship a reviewed feature also count as your sign-off of that feature?
-
-**Recommendation:** A. You ask to ship after the review has passed, so the guide still starts only after your word.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. The ship request counts** | One new action per feature: signing off the guide. If you asked to ship before the review was done, you are asked separately. | The guide may be written before you have tried the feature yourself. If you then change it, the guide's steps are run again. |
-| **B. A separate sign-off** | The guide starts only after you say that the finished feature is good, with its PR in front of you. | Two new actions per feature, and shipping waits for you once more. |
-
-**Why this is yours:** you asked for the guide to come after your sign-off of the feature, and the loop has no such
-separate moment today. Design follows option A until you answer.
+None.
 
 ## Deferred
 
