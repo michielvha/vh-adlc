@@ -762,7 +762,7 @@ describe("README", () => {
 // table names them, and their text must be gone from the reference.
 // docs/specs/session-context-rules.md replaces S-73 and S-79 after the session hygiene document.
 // docs/specs/orchestration-relay-and-stop-rules.md is read after the clean-up rules; it replaces S-02 and adds
-// S-90, S-91 and S-93 to S-97.
+// S-90, S-91, S-93, S-95 and S-97.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
 const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
 const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
@@ -807,6 +807,20 @@ const LEGACY_ASK_FIRST: RequiredSentence = {
   text: "Where the host's archive action would remove a taken-over session's worktree, ask the owner before archiving it.",
 };
 
+// Two rules this branch built and then dropped (relay rules R-5), kept only so that their return fails.
+const DROPPED_RELAY_RULES: RequiredSentence[] = [
+  {
+    id: "S-94",
+    section: "## Status pass",
+    text: "A stopped sub-session keeps its work item and is not suspended; when the owner's recorded word or the host's own record shows the cause gone, the orchestrator treats that as a cleared blocker, but with no free slot it leaves the session open and checks again at the next status pass; restarting, recreating or archiving it stays under the rules for pending and failed sessions.",
+  },
+  {
+    id: "S-96",
+    section: "## Status pass",
+    text: "Where the host can schedule a wake-up, no pause applies and no active Goal already continues the work, the orchestrator keeps at most one scheduled, at the known reset time of a stopped sub-session or, while a sub-session has runnable work and the host does not itself tell the orchestrator when one stops, no sooner than eight hours ahead, and checks that it was registered.",
+  },
+];
+
 function specSection(text: string, heading: string): string {
   const start = text.indexOf(`\n${heading}\n`);
   if (start < 0) throw new Error(`feature document has no ${heading}`);
@@ -819,7 +833,7 @@ function specSection(text: string, heading: string): string {
 // retaining the superseded wording for the reference check.
 // Each document's IDs must be unique within it first, so a duplicate fails instead of being overwritten.
 function requiredSentences(): SentenceHistory {
-  const superseded = [LEGACY_ASK_FIRST];
+  const superseded = [LEGACY_ASK_FIRST, ...DROPPED_RELAY_RULES];
   const merged: RequiredSentence[] = [];
   for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, CONTEXT_RULES_SPEC, WORKER_READY_AMENDMENT, CLEANUP_RULES_SPEC, RELAY_RULES_SPEC]) {
     const list = sentencesFrom(spec);
@@ -961,7 +975,7 @@ describe("workstream orchestration reference", () => {
   const sentences = history.active;
 
   test("the feature document lists the required sentences with unique IDs", () => {
-    expect(sentences.length).toBe(55);
+    expect(sentences.length).toBe(53);
     expect(new Set(sentences.map((s) => s.id)).size).toBe(sentences.length);
   });
 
@@ -1009,6 +1023,7 @@ describe("workstream orchestration reference", () => {
   for (const [index, former] of history.superseded.entries()) {
     if (sentences.some((rule) => normalise(rule.text) === normalise(former.text))) continue;
     if (retiredIds().includes(former.id)) continue; // It has no replacement; the test above covers it.
+    if (DROPPED_RELAY_RULES.includes(former)) continue; // The relay rules case covers these.
     test(`rejects superseded ${former.id} (history entry ${index + 1}) beside its replacement`, () => {
       const current = sentences.find((rule) => rule.id === former.id);
       if (!current) throw new Error(`Missing active sentence ${former.id}`);
@@ -1156,12 +1171,15 @@ describe("workstream orchestration reference", () => {
 
   test("the relay and stop rules are in their sections with exact spelling (relay rules AC-01, AC-02)", () => {
     const listed = sentencesFrom(RELAY_RULES_SPEC);
-    expect(listed.map((s) => s.id).sort()).toEqual(["S-02", "S-90", "S-91", "S-93", "S-94", "S-95", "S-96", "S-97"]);
+    expect(listed.map((s) => s.id).sort()).toEqual(["S-02", "S-90", "S-91", "S-93", "S-95", "S-97"]);
     expect(misspelledSentences(reference, listed)).toEqual([]);
     const s93 = listed.find((s) => s.id === "S-93")?.text ?? "";
     const without = reference.replace(s93, "");
     expect(without).not.toBe(reference);
     expect(misspelledSentences(without, listed)).toEqual(["S-93"]);
+    for (const rule of DROPPED_RELAY_RULES) {
+      expect(sentenceViolations(`${reference}\n\n${rule.text}\n`, history)).toEqual({ missing: [], superseded: [rule] });
+    }
   });
 
   test("carries the Stopped glossary row verbatim (relay rules AC-01)", () => {
@@ -1260,7 +1278,7 @@ describe("workstream orchestration reference", () => {
       expect(row.ids.length).toBeGreaterThan(0);
       for (const id of row.ids) expect(ids.has(id)).toBe(true);
     }
-    expect(rows.slice(17).map((r) => r.ids)).toEqual([["S-90"], ["S-91"], ["S-93", "S-94", "S-95", "S-96"]]);
+    expect(rows.slice(17).map((r) => r.ids)).toEqual([["S-90"], ["S-91"], ["S-93", "S-95"]]);
   });
 
   test("no file in the plugin names a known adopter (AC-14)", () => {
