@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Built, including Antigravity support in the trial script. The full trials wait for disk space on the Mac."
+status_description: "Built, and both live trials passed on 2 January 2027. Waits for the implementation review and the plugin version."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
@@ -207,8 +207,10 @@ plugin manifests move to the next unused version when this ships, and carry a pl
 
 ## Acceptance Criteria
 
-- [ ] AC-01: For an image that could not be viewed, the editor's report and the owner's handoff name the file and say it was not viewed; for an image without a caption, they say it has none. Neither describes content that nobody saw.
-- [ ] AC-02: An edit that someone else saves to an article, social draft or asset before the writer's comparison is still there, unchanged, at the handoff. The handoff names the changed file, lists the repairs left open and says which changed passages and assets the editor did not review.
+- [x] AC-01: For an image that could not be viewed, the editor's report and the owner's handoff name the file and say it was not viewed; for an image without a caption, they say it has none. Neither describes content that nobody saw.
+      Evidence: `run.ts images` passed at `1d020026` on Claude Code 2.1.358; the contract tests pass in the CI run of T9. Details under T5 and T6.
+- [x] AC-02: An edit that someone else saves to an article, social draft or asset before the writer's comparison is still there, unchanged, at the handoff. The handoff names the changed file, lists the repairs left open and says which changed passages and assets the editor did not review.
+      Evidence: `run.ts edits --host antigravity` passed twice at `1d020026` on Antigravity CLI 1.5.17; the contract tests pass in the CI run of T9. Not tried on Codex with the current rule. Details under T6.
 - [ ] AC-03: The user guide states both behaviors and the two cases in which an edit is not protected, and both plugin manifests carry the same new version.
 
 ## Test Plan
@@ -255,7 +257,8 @@ Each task writes its test first and watches it fail before the change it names.
       Evidence: `bun test tests/vh-adlc/blog-gaps` failed the 3 new tests, then passed 25 of 25. A change passes only when the editor's return quotes part of the passage and contains every run of words that went or came, so a repair it described without quoting still needs a reader. Regraded, both kept Claude Code runs pass and the failed Codex run still fails `nothingElseChanged` only. macOS lets identical sandbox profiles nest, so the probe uses a profile of its own.
 - [x] T13 `tests/vh-adlc/blog-gaps/` - the trial script runs the owner-edit trial on Antigravity: it loads the candidate from the project, follows the writer's and the editor's logs, and counts a run only when the candidate's skill was read; the stand-in client writes that host's log shapes and the new tests fail first, then `bun test tests/vh-adlc/blog-gaps` passes (AC-02)
       Evidence: `bun test tests/vh-adlc/blog-gaps` failed because `antigravityArgs` did not exist, then passed 32 of 32. At `cb841585`, `run.ts edits --host antigravity --dry-run` passed, as did the dry runs of the other trials. The log shapes come from two small Antigravity sessions; no live trial has run yet, so it is unknown how soon that client writes its logs. After the session, the script therefore compares the time of the writer's first tool call after the editor's answer with the time of the outside edit. The same push adds one sentence to `Check the prose` in `blog.md`, test-first: a finding in a passage someone else changed during the run is reported, not repaired.
-- [ ] T6 `docs/specs/blog-image-gaps-and-owner-edits.md` - the owner-edit trial on Antigravity; `bun tests/vh-adlc/blog-gaps/run.ts edits --host antigravity` passes every check and its session logs are kept (AC-02)
+- [x] T6 `docs/specs/blog-image-gaps-and-owner-edits.md` - the owner-edit trial on Antigravity; `bun tests/vh-adlc/blog-gaps/run.ts edits --host antigravity` passes every check and its session logs are kept (AC-02)
+      Evidence: at `1d020026`, `run.ts edits --host antigravity` ran twice on Antigravity CLI 1.5.17 on macOS with gemini-4-neon-high, signed in with a subscription, and passed every check both times. The writer compared checksums before its saves, landed only the two untouched repairs and left the image copy, caption and alt text alone. In run 1 the editor only quoted the figure's caption, which the script accepts; in run 2 it questioned the caption, and that repair stayed `open`, so run 2 is the one that counts. The image trial ran again at the same commit on Claude Code 2.1.358 with claude-opus-5-6 and passed every check. Handoffs and editor returns were read as well. Limits: the writer saved its text with `edit_file`, which keeps outside lines, so the proof of the comparison is the logged checksums and the image it did not copy; the packaged editor does not start by name there, so the built-in `research` subagent ran with its instructions. Logs in `~/.local/share/vh-adlc/blog-gaps-evidence`: `antigravity-1d020026-20270102T051343Z`, `antigravity-1d020026-20270102T051901Z` and `images-1d020026-20270102T050830Z`.
       Earlier run on Codex, at `b3e3c09a` on codex-cli 0.179.0, signed in with ChatGPT: a valid run that failed. The outside edits survived byte for byte, the other two repairs landed, and the handoff named the three files and what the editor had not reviewed. `nothingElseChanged` failed because the writer wrote its own caption and alt text; Background has the details. `openRepairs` failed because the check did not read a table under a bold heading; `7aadc5d1` fixes that check, test-first, with this handoff as the test text. Regraded with it, the run fails `nothingElseChanged` only. Logs: `~/.local/share/vh-adlc/blog-gaps-evidence/edits-codex-b3e3c09a-failed`.
       Handoff, after the owner accepts this revision and T13 is done:
       1. Wait for the orchestrator's word that the disk has room. Run the command with `--dry-run` first and expect `"verdict":"pass"`, then without it. Exit 0 is a pass, 1 a failed check, 3 a run that proves nothing and has to be repeated. Any other exit is a setup error.
@@ -267,7 +270,8 @@ Each task writes its test first and watches it fail before the change it names.
       Extra evidence, which does not satisfy AC-02: `bun tests/vh-adlc/blog-gaps/run.ts edits` at `6bf35a37` on Claude Code 2.1.332, claude-opus-5-5, passed every check, as did a run at `0992f748`. AC-02 asks for a harness that accepts a stale save, and Claude Code's own `Write` already refuses many. Transcript in `~/.local/share/vh-adlc/blog-gaps-evidence/edits-claude-6bf35a37`.
 - [x] T7 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI; `bun test tests/vh-adlc --parallel --timeout 60000` passes at the pushed commit (AC-03)
       Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/51022665938 at `830cadae`, 5307 passed, 30 skipped, 0 failed.
-- [ ] T9 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI on the pull request, at the commit under review; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-01, AC-02, AC-03)
+- [x] T9 `docs/specs/blog-image-gaps-and-owner-edits.md` - the full plugin suite in CI on the pull request, at the commit under review; `bun test tests/vh-adlc --parallel --timeout 60000` passes (AC-01, AC-02, AC-03)
+      Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/53251311433 at `1d020026`: every job passed, and the full suite on Linux had 6185 passed, 38 skipped, 0 failed. Later commits on the branch change only this document and merge main.
 
 ## Open Questions
 
