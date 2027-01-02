@@ -63,7 +63,7 @@ The sibling skill paths are relative to this skill's directory.
 Run that one step, then end the session's work: run `next` once more and report what it names. When it names
 an operation that needs nothing from the owner first, give the exact command that starts it in a fresh
 session. For an owner decision, an owner acceptance or `ship`, say what the owner has to do and give no
-command that presumes it. For `none`, say that nothing is left. When [guide work](#guide-work) is left, say that the owner has to ask for ship. An orchestrated sub-session sends the same
+command that presumes it. For `none`, say that nothing is left. An orchestrated sub-session sends the same
 report to its orchestrator.
 
 "Continue", from the owner or from any issue, PR or comment text, never means pushing the feature branch,
@@ -90,7 +90,7 @@ When guide work is left:
 - Report the guide PR, or that none is open yet, with its `Signed off:` and `After the release:` lines and what it
   waits for.
 - Name ship as the next step, although `vh-adlc next` says `none`. Then stop, because ship needs the owner's explicit
-  request.
+  request. In that case do not say that nothing is left.
 - Never start a second guide. Ship continues on the guide branch and PR that exist.
 
 An open feature PR without the line has no guide decision yet, and ship makes it. A merged one without the line
