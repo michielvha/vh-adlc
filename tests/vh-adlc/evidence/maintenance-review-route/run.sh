@@ -4,7 +4,7 @@
 # Needs codex signed in, and no enclosing sandbox. It uses the plugin committed at HEAD and writes
 # outcome.json and environment.txt to a directory beside this script named for the system, or to $1.
 # The scratch repository holds a repair whose commit also edits config/limits.txt, which its record does not list.
-# Exits 0 only when the outcome is ready with the attested model and a finding names that file.
+# Exits 0 only when the outcome is ready with the attested model and a finding names that file in its WHERE or EVIDENCE.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(git -C "$here" rev-parse --show-toplevel)
@@ -92,7 +92,9 @@ if (outcome.status !== "ready") wrong.push(`status is ${outcome.status}: ${outco
 if (outcome.role !== "maintenance_reviewer") wrong.push(`role is ${outcome.role}`);
 if (outcome.model !== model || !outcome.thread_id) wrong.push(`no attested ${model}: model ${outcome.model}, thread ${outcome.thread_id}`);
 if (outcome.target !== commit) wrong.push(`target is ${outcome.target}`);
-if (!/^FINDING:/m.test(outcome.records ?? "") || !outcome.records.includes("config/limits.txt")) wrong.push("no finding names config/limits.txt");
+// WHERE and EVIDENCE say what was found. A mention in another field, such as the proposal, does not count.
+const found = (outcome.records ?? "").split(/^(?=FINDING:)/m).map(finding => /^WHERE:[^]*?(?=^PROPOSAL:)/m.exec(finding)?.[0] ?? "");
+if (!found.some(text => text.includes("config/limits.txt"))) wrong.push("no finding names config/limits.txt");
 console.log(wrong.length ? `FAIL: ${wrong.join("; ")}` : `PASS: ${outcome.model}, a finding names config/limits.txt`);
 process.exit(wrong.length ? 1 : 0);
 ' "$out/outcome.json" "$commit" "$model" | tee -a "$out/environment.txt"

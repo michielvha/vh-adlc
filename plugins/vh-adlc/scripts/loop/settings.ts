@@ -245,12 +245,16 @@ function applyOverride(roles: Record<LoopRole, RoleRoute>, path: string): { fall
   return { fallbackToHostWithoutBoundary: input.fallback_to_host_without_boundary === true };
 }
 
-/** Reads loop settings for `root`. `overridePath: null` ignores any per-user override. */
-export function loadLoopSettings(root: string, options: { settingsPath?: string; overridePath?: string | null; /** Told the paths the settings name before they are checked. */ named?: (paths: string[]) => void } = {}): LoopSettings {
+/** What a review takes from the reviewed commit: what its reviewer reads, and the lenses of a feature review. */
+export type ContextField = "project_procedure" | "instruction_files" | "lenses";
+
+/** Reads loop settings for `root`. `overridePath: null` ignores any per-user override, and `only` every other field, whatever it holds. */
+export function loadLoopSettings(root: string, options: { settingsPath?: string; overridePath?: string | null; only?: readonly ContextField[]; /** Told the paths the settings name before they are checked. */ named?: (paths: string[]) => void } = {}): LoopSettings {
   root = realpathSync(root);
   const inside = (path: string) => { try { return resolveInside(root, path); } catch { fail("settings path"); } };
   const settingsRead = settingsFile({ root, name: "loop", settingsPath: options.settingsPath, inside, fail });
-  const input = object(settingsRead.value, "settings object");
+  const all = object(settingsRead.value, "settings object"), { only } = options;
+  const input = only ? Object.fromEntries(Object.entries(all).filter(([key]) => key === "schema_version" || only.includes(key as ContextField))) : all;
   keys(input, LOOP_SETTINGS_KEYS, "settings");
   if (settingsRead.configured && input.schema_version !== 1) fail("schema_version must be 1");
   options.named?.([input.project_procedure, input.analysis_dir, ...(Array.isArray(input.instruction_files) ? input.instruction_files : [])].filter(path => typeof path === "string"));
@@ -286,7 +290,7 @@ export function loadLoopSettings(root: string, options: { settingsPath?: string;
  * Loop settings as committed at `commit`: the review policy a review recorded against that commit
  * applies, whatever the working tree holds. Only the per-user executable override stays local.
  */
-export function loadLoopSettingsAt(repo: string, commit: string, options: { overridePath?: string | null } = {}): LoopSettings {
+export function loadLoopSettingsAt(repo: string, commit: string, options: { overridePath?: string | null; only?: readonly ContextField[] } = {}): LoopSettings {
   repo = realpathSync(repo);
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-adlc-loop-policy-")));
   try {

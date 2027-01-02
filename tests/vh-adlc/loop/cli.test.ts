@@ -460,6 +460,18 @@ ${name === attested ? "    model_attestation: codex-session\n" : ""}`).join("")}
       expect(stubs.started()).toEqual([]);
     });
 
+    test("settings at the commit that are broken outside the reviewer's reading list do not stop the default branch's reviewer", () => {
+      const { root, stubs } = cloned(), file = join(root, ".vh-adlc/loop.yaml");
+      const list = "project_procedure: docs/commit-procedure.md\ninstruction_files: [docs/commit-rules.md]\n";
+      for (const broken of [`roles:\n  ${role}:\n    route: command\n`, "roles:\n  later_reviewer:\n    route: host\n", "later_field: 1\n", ...(kind === "maintenance" ? ["lenses: broken\n"] : [])]) {
+        writeFileSync(file, `schema_version: 1\n${list}${broken}`);
+        git(root, "add", "-A"); git(root, ...identity, "commit", "-q", "-m", "broken settings");
+        expect([broken, review(root, git(root, "rev-parse", "HEAD"), kind)]).toMatchObject([broken, { code: 0, json: { role, status: "ready", model: "gpt-settled" } }]);
+        expect(readFileSync(join(stubs.dir, "settled.prompt"), "utf8")).toContain("docs/commit-rules.md, docs/commit-procedure.md");
+      }
+      expect(stubs.started()).toEqual(["settled"]);
+    });
+
     test("a reply under the model that the commit names is pending", () => {
       const { root, commit, stubs } = cloned();
       writeFileSync(join(stubs.dir, "model"), "gpt-commit");
@@ -836,6 +848,31 @@ describe("maintenance review", () => {
     for (const value of [`Maintenance record: ${RECORD}`, `Commit: ${commit}`, "Authorized outcome: Fix the greeting.", `Conventions source: ${sourceName("abc")}`, references, `TARGET: ${commit}`, "PAGE NOT CACHED: <page>", "AGENTS.md"])
       expect(prompt).toContain(value);
     for (const other of ["# vh-adlc reviewer", "spec-lens", "- Scope:", "- Review kind:"]) expect(prompt).not.toContain(other);
+  });
+  test("a reply ready to store leaves no second copy behind", () => {
+    const { root, commit } = setup(command("maintenance_reviewer")), { json } = review(root, commit, "--outcome", "Fix the greeting.");
+    expect(json).toMatchObject({ status: "ready", records: "NO FINDINGS\n" });
+    expect(Object.keys(json).filter(key => key.startsWith("records_"))).toEqual([]);
+  });
+  const host = "  maintenance_reviewer:\n    route: host\n    model: opus\n";
+  test.each([
+    ["the command route it was told", command("maintenance_reviewer"), ["command", "gpt-6.1-sol"], 0, "ready"],
+    ["a command route instead of the host", command("maintenance_reviewer"), ["host"], 3, "pending"],
+    ["another model on the command route", command("maintenance_reviewer"), ["command", "gpt-6.2-sol"], 3, "pending"],
+    ["the host route it was told", () => host, ["host", "opus"], 0, "host"],
+    ["the host instead of a command route", () => host, ["command", "opus"], 3, "pending"],
+    ["a host model it was not told", () => host, ["host"], 3, "pending"],
+  ] as const)("compares the route with the caller's: %s", (_, route, [kind, model], code, status) => {
+    const { root, commit, seen } = setup(route), run = review(root, commit, "--outcome", "Fix it.", "--expected-route", kind, ...(model ? ["--expected-model", model] : []));
+    expect([run.code, run.json.status]).toEqual([code, status]);
+    if (status === "pending") expect(run.json.reason).toStartWith("the reviewer's route changed after the caller read it: ");
+    expect(existsSync(seen)).toBe(status === "ready");
+  });
+  test("refuses an expected route it can't compare", () => {
+    const { root, commit, seen } = setup(command("maintenance_reviewer"));
+    for (const more of [["--expected-route", "codex"], ["--expected-model", "gpt-6.1-sol"]])
+      expect(review(root, commit, "--outcome", "Fix it.", ...more)).toMatchObject({ code: 2, json: { status: "error", reason: expect.stringContaining("--expected-route") } });
+    expect(existsSync(seen)).toBe(false);
   });
   test("starts nothing without an authorized outcome", () => {
     const { root, commit, seen } = setup(command("maintenance_reviewer"));

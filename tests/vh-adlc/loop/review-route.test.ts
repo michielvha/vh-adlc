@@ -171,6 +171,15 @@ describe("replies", () => {
       pending(await review(root, commit, stub("", reply(commit))), reason);
     });
 
+  routed("an abbreviated target counts only when Git resolves it to the reviewed commit", async () => {
+    const { root, commit } = repository(), short = commit.slice(0, 10);
+    expect(await review(root, commit, stub("", ok(short)))).toMatchObject({ status: "ready", target: commit });
+    // Git takes a tag of that name before the abbreviated commit.
+    git(root, "tag", short, git(root, "commit-tree", "-m", "another", `${commit}^{tree}`));
+    pending(await review(root, commit, stub("", ok(short))), `target ${short}`);
+    expect((await review(root, commit, stub("", ok(commit)))).status).toBe("ready");
+  });
+
   routed("a non-zero exit leaves the review pending", async () => {
     const { root, commit } = repository();
     pending(await review(root, commit, stub("exit 3", ok(commit))), "exit");
@@ -749,6 +758,7 @@ describe("maintenance reviews", () => {
     expect(await maintenance(root, commit, records.replace(/\n$/, ""))).toMatchObject({ status: "ready", records });
   });
   routed.each([
+    ["a finding whose number has one digit", finding("F-1")],
     ["a finding without PROPOSAL", finding("F-01").replace(/PROPOSAL.*\n/, "")],
     ["a finding with an empty field", finding("F-01").replace(/WHERE.*/, "WHERE:")],
     ["a finding with an unlisted severity", finding("F-01").replace("should-fix", "major")],
@@ -761,7 +771,7 @@ describe("maintenance reviews", () => {
     ["NO FINDINGS after a finding", `${finding("F-01")}\nNO FINDINGS`],
   ])("%s leaves the review pending", async (_, records) => {
     const { root, commit } = repository();
-    expect((await maintenance(root, commit, records)).status).toBe("pending");
+    pending(await maintenance(root, commit, records), records.startsWith("I looked") ? "neither FINDING" : "a maintenance review returns complete finding records or NO FINDINGS");
   });
   routed("another model leaves the review pending", async () => {
     const { root, commit } = repository();

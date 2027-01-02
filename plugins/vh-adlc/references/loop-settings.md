@@ -41,7 +41,8 @@ Resume takes the route of the operation it continues.
 route, model, `argv`, `model_attestation` and `review_scratch` from `.vh-adlc/loop.yaml` at the tip of the default branch.
 The reviewed commit and the working tree have no say, so a commit that changes these settings is reviewed by the reviewer the
 default branch already has. Without a settings file there, the host reviews. In a command-route review the instruction files,
-project procedure and lenses come from the reviewed commit. The other roles read the working tree.
+project procedure and lenses come from the reviewed commit, and nothing else in its settings is read, so a mistake elsewhere in
+them doesn't stop the review. A maintenance review uses no lenses. The other roles read the working tree.
 
 | The repository | Which branch decides | What it costs |
 | --- | --- | --- |

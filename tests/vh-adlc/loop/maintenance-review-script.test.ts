@@ -29,15 +29,16 @@ for (const event of [{ type: "thread.started", thread_id: thread }, { type: "ite
   const result = Bun.spawnSync(["bash", SCRIPT, out], { stdout: "pipe", stderr: "pipe", timeout: 55_000, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CODEX_HOME: home } });
   return { code: result.exitCode, text: result.stdout.toString(), notes: result.stderr.toString(), out };
 }
-const finding = (where: string) => `FINDING: F-01\nKIND: factual\nSEVERITY: blocking\nWHERE: ${where}\nEVIDENCE: the diff changes it\nPROPOSAL: Leave it out.`;
+const finding = (where: string, evidence = "the diff changes it", proposal = "Leave it out.") => `FINDING: F-01\nKIND: factual\nSEVERITY: blocking\nWHERE: ${where}\nEVIDENCE: ${evidence}\nPROPOSAL: ${proposal}`;
 
-routed("a finding that names the file outside the record's affected paths passes, and the outcome is kept", () => {
-  const { code, text, notes, out } = run(finding("config/limits.txt"));
+routed.each([["WHERE", finding("config/limits.txt")], ["EVIDENCE", finding("the diff", "it changes two files:\n\nconfig/limits.txt")]])("a finding whose %s names the file outside the record's affected paths passes, and the outcome is kept", (_, records) => {
+  const { code, text, notes, out } = run(records);
   expect([code, text], notes).toEqual([0, "PASS: gpt-6.2-sol, a finding names config/limits.txt\n"]);
   expect(JSON.parse(readFileSync(join(out, "outcome.json"), "utf8"))).toMatchObject({ role: "maintenance_reviewer", status: "ready" });
   expect(readFileSync(join(out, "environment.txt"), "utf8")).toMatch(/^code=[0-9a-f]{40}$/m);
 });
-routed.each([["NO FINDINGS", "NO FINDINGS"], ["a finding about another file", finding("greet.sh")]])("%s fails", (_, records) => {
+routed.each([["NO FINDINGS", "NO FINDINGS"], ["a finding about another file", finding("greet.sh")],
+  ["a finding that names the file only in its proposal", finding("greet.sh", undefined, "Keep config/limits.txt as it is.")]])("%s fails", (_, records) => {
   const { code, text, notes, out } = run(records);
   expect([code, text], notes).toEqual([1, "FAIL: no finding names config/limits.txt\n"]);
   expect(existsSync(join(out, "outcome.json"))).toBe(true);

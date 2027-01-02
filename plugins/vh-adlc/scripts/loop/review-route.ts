@@ -283,8 +283,14 @@ function isRecords(body: string): boolean {
   return lines.length === 1 && lines[0]!.replace(/[ \t]+$/, "") === "NO FINDINGS";
 }
 
+/** Whether a reported target is the commit itself, or a prefix of it that Git resolves to that commit and no other. */
+function namesCommit(repo: string, target: string, commit: string): boolean {
+  if (target === commit || !commit.startsWith(target)) return target === commit;
+  try { return git(repo, ["rev-parse", "--verify", "--quiet", "--end-of-options", `${target}^{commit}`]).toString().trim() === commit; } catch { return false; }
+}
+
 const FINDING_FIELDS = ["FINDING", "KIND", "SEVERITY", "WHERE", "EVIDENCE", "PROPOSAL"];
-const FINDING_VALUES: Record<string, RegExp> = { FINDING: /^F-\d+$/, KIND: /^(?:factual|judgement)$/, SEVERITY: /^(?:blocking|should-fix|nit)$/ };
+const FINDING_VALUES: Record<string, RegExp> = { FINDING: /^F-\d{2,}$/, KIND: /^(?:factual|judgement)$/, SEVERITY: /^(?:blocking|should-fix|nit)$/ };
 /**
  * Whether a body is exactly NO FINDINGS or a list of complete finding records: the six fields in order, each with a
  * value, and the listed values where there are any. Only the last three fields may run over several lines. Nothing
@@ -729,7 +735,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
       if (parsed.model !== "unknown" && !modelMatches(request.route.model, parsed.model)) return { status: "pending", reason: `the reviewer reported model ${parsed.model}, which differs from the attested ${attestation.model}`, reply };
       model = attestation.model;
     } else if (!modelMatches(request.route.model, parsed.model)) return { status: "pending", reason: `the reviewer reported model ${parsed.model}, not the requested ${request.route.model}`, reply };
-    if (!commit.startsWith(parsed.target)) return { status: "pending", reason: `the reviewer reported target ${parsed.target}, not ${commit}`, reply };
+    if (!namesCommit(repo, parsed.target, commit)) return { status: "pending", reason: `the reviewer reported target ${parsed.target}, not ${commit}`, reply };
     if (request.kind === "maintenance" && !completeFindings(parsed.records))
       return { status: "pending", reason: "a maintenance review returns complete finding records or NO FINDINGS, and this reply holds something else", reply };
     // Under the advisory convention a spec reviewer never rates a finding blocking, so such a record is a

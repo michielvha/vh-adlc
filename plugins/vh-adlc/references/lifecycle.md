@@ -192,13 +192,18 @@ Apply the existing handoff rule to another session's claimed work.
 5. Get an independent review of the exact commit. Never substitute self-review.
    - When the owner named a reviewer model, or the task is paired, first run
      `bun scripts/loop/cli.ts route --repo <dir> --operation "maintenance review"`.
-     If it answers `command`, a paired task stays `review pending`, because that
+     On a `command` answer, a paired task stays `review pending`, because that
      route reviews one commit. So does a task whose owner named another model
-     than the route's.
-   - Otherwise, and on a `host` answer, run `bun scripts/loop/cli.ts review
+     than the route's. When the owner named the route's own model, go on: the
+     command route runs the review. On a `pending` or `error` answer, stop as
+     described for those below.
+   - Then, and for every other task at once, run `bun scripts/loop/cli.ts review
      --repo <dir> --document <record path> --commit <commit> --kind maintenance
      --outcome "<authorized outcome>" --docs-revision <source> --binary <path>
-     --plugin-pin <pin>`. It reads the `maintenance_reviewer` role from the
+     --plugin-pin <pin>`. After a `route` call, add what it answered:
+     `--expected-route <host|command>`, and `--expected-model <model>` when it
+     named a model. `review` stays pending and starts nothing when the route has
+     changed since; begin this step again, once. It reads the `maintenance_reviewer` role from the
      default branch, and `references/review-protocol.md` (Routes) explains
      `--default-branch` and the values.
    - `status: host`: dispatch an independent context with
